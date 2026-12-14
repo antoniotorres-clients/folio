@@ -118,7 +118,7 @@ export function renderFisc(el, vm) {
   const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h3>Vendas registadas no CSV (Anexo J, quadro 9.2A)</h3></div>
 <div class="htbl"><table class="n"><thead><tr><th>Ano</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a 28% (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
 <p class="fine">FIFO por ISIN, custo da ordem de venda repartido pelos lotes, exclusão de cada lote à data da venda. Confirmar com o Relatório Fiscal da Trade Republic, que prevalece.</p></section>` : '';
-  el.innerHTML = `<h2 class="d">Fiscalidade</h2>
+  el.innerHTML = `
 <div class="ftiles">
 <div class="ft"><div class="fig d n ok">0 €</div><b>Sem imposto até à venda</b><p>ETF de acumulação: os dividendos são reinvestidos no fundo. Não há rendimento a declarar enquanto não houver venda.</p></div>
 <div class="ft"><div class="fig d n bad">28%</div><b>Mais-valias na venda</b><p>Taxa autónoma sobre o ganho (valor de venda menos custo de aquisição), reduzida pela antiguidade do lote.</p></div>
@@ -152,5 +152,5 @@ ${vendas}
 }
 
 export function renderFiscEmpty(el) {
-  el.innerHTML = '<h2 class="d">Fiscalidade</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

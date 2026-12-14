@@ -15,11 +15,17 @@ and commands. This repository is public and holds code only.
   Every personal choice is a setting the user enters in Dados (`site/js/settings.js`), stored in the browser; the code
   holds only invented demo settings and public facts (tax law, ETF data). When porting a tab, classify each constant
   of the artifact as public fact or personal choice, and ask when unsure.
-- Typography, option B: Instrument Sans for everything; titles and large figures at `font-stretch: 84%`, weight 600,
-  letter-spacing -0.025em; tabular figures in every column of numbers.
-- Layout: ink header with the total in lime; tabs as an underline in each tab's colour; strong colours in tiles and
-  charts; thin lines instead of heavy borders. Splash and login on pale violet paper ("papel"), with the note that
-  the portfolio's numbers stay in this browser.
+- Design, direction "Nota" (owner decision of 2026-12-14, replacing option B): the visual language of banknotes and
+  cheques, for calm and trust. Banknote paper and green ink (tokens at the top of `site/css/app.css`); Source Serif 4
+  for titles and amounts, Source Sans 3 for the rest; running text of at least 16 px, WCAG AA, tabular figures in every
+  column of numbers. Colour only where it means something: the three classes in muted greens, blue-grey and ochre,
+  gains and losses, states. Thin rules instead of boxes; no shadow but the floating tip's.
+- Layout: a rail on the left with the total in figures and in words (as on a cheque), the age of the data and the menu
+  in four groups; under 1200 px a bar on top and the menu as a sheet. Each page has its own address (`#posicoes`), so
+  the back button works, a title, one sentence of context, and links to the previous and the next page.
+- Splash and login as security paper: a certificate's double rule, a faint wavy tint, the name in serif over a rule of
+  microprint that repeats where the numbers stay; no drawing. The login card says that the numbers stay in this
+  browser; the address antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

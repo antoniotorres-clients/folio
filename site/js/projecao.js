@@ -130,7 +130,7 @@ export function projVM(C, S, ui, hist) {
     falta: '', intro, ref, refFmt: f(ref), refMax: Math.max(2000, Math.ceil(pl.mensal * 2 / 50) * 50), ano, anoLabel: mLab(REF, 12 * ano), rP, rB, rF, hasP: !!pru0, hasF: !!fav0,
     chart, tabela, comp,
     partidaLab: 'partida (património de ' + dt(REF) + ', ' + f(T, 2) + ' €) mais reforços',
-    projNota: 'Valorização = valor menos (património de ' + dt(REF) + ' + reforços), antes de IRS e inflação. Não inclui os ' + f(T - C.depLiq, 2) + ' € já ganhos até ' + dt(REF) + '; o separador Fiscalidade mede o ganho face aos depósitos líquidos.',
+    projNota: 'Valorização = valor menos (património de ' + dt(REF) + ' + reforços), antes de IRS e inflação. Não inclui os ' + f(T - C.depLiq, 2) + ' € já ganhos até ' + dt(REF) + '; a página Fiscalidade mede o ganho face aos depósitos líquidos.',
     projQueda: 'Queda de ' + CRASH_Y8 + '% nas ações no ano 8 (base): cerca de -' + f(r100(CRASH_Y8 / 100 * b8.A)) + ' € (' + f(CRASH_Y8 / 100 * b8.A / b8.T * 100) + '% do património); o defensivo vale então cerca de ' + f(r100(b8.D)) + ' €.',
     irsLab: 'IRS se vendesse tudo (base, ' + f(pl.mensal) + ' €/mês):', projIrs: tax.slice(1).map((t) => 'ano ' + t.n + ': ' + f(Math.round(t.irs / 10) * 10) + ' €').join('; '), // to tens, as in the tool
     projInfl: hist ? hist.infl : '', projHist: hist ? hist.projeta : '',
@@ -138,14 +138,14 @@ export function projVM(C, S, ui, hist) {
 }
 
 export function renderProj(el, vm) {
-  if (vm.falta) { el.innerHTML = `<h2 class="d">Projeção a 10 anos</h2><p class="hmsg warn">${esc(vm.falta)}</p>`; return; }
+  if (vm.falta) { el.innerHTML = `<p class="hmsg warn">${esc(vm.falta)}</p>`; return; }
   const c = vm.chart;
   const num = (id, lab, v, cls) => `<label class="fld pr ${cls}"><span>${lab}</span><input class="in n" type="text" inputmode="decimal" id="${id}" value="${v === null ? '' : esc(String(v).replace('.', ','))}"></label>`;
   const cols = c.cols.map((h) => `<button type="button" class="pcol${h.sel ? ' sel' : ''}" style="left:${h.l.toFixed(3)}%;width:${h.w.toFixed(3)}%" data-tip="${esc(JSON.stringify(h.tip))}" aria-label="${esc(h.tip.title + ': ' + h.tip.lines.map((q) => q[0] + ' ' + q[1]).join('; '))}"></button>`).join('');
   const th = ['Ano', 'Partida + reforços'].concat(vm.hasP ? ['Prudente'] : [], ['Base'], vm.hasF ? ['Favorável'] : [], ['Valorização (base)']);
   const rows = vm.tabela.map((r) => `<tr class="${r.sel ? 'sel' : ''}"${tipAttr(r.tip)}><td>${esc(r.ano)}</td><td class="r">${r.inv} €</td>${vm.hasP ? `<td class="r">${r.pru} €</td>` : ''}<td class="r"><b>${r.bas} €</b></td>${vm.hasF ? `<td class="r">${r.fav} €</td>` : ''}<td class="r ok">+${r.ganho} €</td></tr>`).join('');
   const cm = vm.comp;
-  el.innerHTML = `<div class="hhead"><h2 class="d">Projeção a 10 anos</h2><span class="state none">estimativa</span></div>
+  el.innerHTML = `<p class="hhead"><span class="state none">estimativa</span></p>
 <p class="lede">${esc(vm.intro)}</p>
 <div class="pctl">
 <label class="slide"><span>Reforço mensal: <b class="n" id="pjRefL">${vm.refFmt} €</b></span><input type="range" id="pjRef" min="0" max="${vm.refMax}" step="50" value="${vm.ref}" aria-label="Reforço mensal em euros" aria-valuetext="${vm.refFmt} €"></label>
@@ -167,7 +167,7 @@ ${c.dots.map(([k, y]) => `<circle cx="${c.mx}" cy="${y.toFixed(1)}" r="${k === '
 <div class="legend"><span><i class="k-inv"></i>${esc(vm.partidaLab)}</span>${vm.hasP ? '<span><i class="k-pru"></i>prudente</span>' : ''}<span><i class="k-base"></i>base</span>${vm.hasF ? '<span><i class="k-fav"></i>favorável</span>' : ''}${vm.hasP && vm.hasF ? '<span><i class="k-area"></i>intervalo prudente a favorável</span>' : ''}</div>
 <section class="hcard"><div class="htbl"><table class="n pjt"><thead><tr>${th.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>
 <section class="hcard"><div class="hh"><h3>Composição no cenário base, ${esc(vm.anoLabel)}: ${cm.tot} €</h3></div>
-<div class="pbar"${tipAttr(cm.tip)}><div class="pseg" style="width:${cm.a.toFixed(2)}%;background:#FF4F8B"><span>Ações ${esc(pct(cm.a))}</span></div><div class="pseg" style="width:${cm.d.toFixed(2)}%;background:#18C6B4"><span>Defensivo ${esc(pct(cm.d))}</span></div><div class="pseg" style="width:${cm.c.toFixed(2)}%;background:#FFC93C"><span>Conta ${esc(pct(cm.c))}</span></div></div>
+<div class="pbar"${tipAttr(cm.tip)}><div class="pseg" style="width:${cm.a.toFixed(2)}%;background:var(--c-acoes)"><span>Ações ${esc(pct(cm.a))}</span></div><div class="pseg" style="width:${cm.d.toFixed(2)}%;background:var(--c-def)"><span>Defensivo ${esc(pct(cm.d))}</span></div><div class="pseg" style="width:${cm.c.toFixed(2)}%;background:var(--c-cash)"><span>Conta ${esc(pct(cm.c))}</span></div></div>
 <p class="fine n">Ações ${cm.ae} € · Defensivo ${cm.de} € · Conta ${cm.cce} €</p></section>
 <div class="pnotes">
 <p>${esc(vm.projNota)}</p>
@@ -179,5 +179,5 @@ ${vm.projHist ? `<p>${esc(vm.projHist)}</p>` : ''}
 }
 
 export function renderProjEmpty(el) {
-  el.innerHTML = '<h2 class="d">Projeção a 10 anos</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

@@ -7,9 +7,9 @@ import { fmt, pct, sg, dt, excl, IRS } from './engine.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
-const EQ_COLORS = ['#FF4F8B', '#FF7BA8', '#FFA3C2', '#FFC1D6', '#B9A6FF', '#D7CCFF'];
-const DEF_COLORS = ['#18C6B4', '#6FDCCF', '#A8EEE5'];
-const CASH_COLOR = '#FFC93C';
+const EQ_COLORS = ['var(--c-acoes)', 'var(--c-acoes-2)', 'var(--c-acoes-3)', 'var(--c-acoes-4)', 'var(--c-acoes-5)', 'var(--c-acoes-6)'];
+const DEF_COLORS = ['var(--c-def)', 'var(--c-def-2)', 'var(--c-def-3)'];
+const CASH_COLOR = 'var(--c-cash)';
 const VWCE = 'IE00BK5BQT80';
 
 // Units without trailing zeros: 21,505025 stays, 20,000000 becomes 20.
@@ -106,7 +106,7 @@ export function posVM(C, M, S, inst) {
 // ---------- drawing ----------
 
 function cellName(tk, color, nome, full, sub, t) {
-  return `<td${full ? ` title="${esc(full)}"` : ''}><div class="pz"${tipAttr(t)}${t ? ` aria-label="${esc(tk)}: detalhe"` : ''}><span class="tk" style="background:${color}">${esc(tk)}</span><span class="tx"><span class="nm">${esc(nome)}</span><small>${esc(sub)}</small></span></div></td>`;
+  return `<td${full ? ` title="${esc(full)}"` : ''}><div class="pz"${tipAttr(t)}${t ? ` aria-label="${esc(tk)}: detalhe"` : ''}><span class="tk" style="--k:${color}">${esc(tk)}</span><span class="tx"><span class="nm">${esc(nome)}</span><small>${esc(sub)}</small></span></div></td>`;
 }
 
 export function renderPos(el, vm) {
@@ -119,7 +119,7 @@ export function renderPos(el, vm) {
   const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td><td></td><td class="r" data-l="EUA*">${t.eua}</td></tr>`;
   const bar = vm.dist.map((s) => `<div style="flex:${s.w.toFixed(3)};background:${s.color}"${tipAttr(s.tip)}><span>${esc(s.lab)}<i> ${esc(pct(s.w))}</i></span></div>`).join('');
   const stats = vm.stats.map(([fig, txt, tag]) => `<div class="stat"><div class="fig d n">${fig}</div><div class="t">${esc(txt)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div></div>`).join('');
-  el.innerHTML = `<h2 class="d">Posições</h2>
+  el.innerHTML = `
 <div class="ptbl"><table class="n">
   <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA*</th></tr></thead>
   <tbody>${r}${conta}${tot}</tbody>
@@ -134,5 +134,5 @@ export function renderPos(el, vm) {
 }
 
 export function renderPosEmpty(el) {
-  el.innerHTML = '<h2 class="d">Posições</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }
