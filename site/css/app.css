@@ -292,6 +292,37 @@ body.locked > :not(#gate) { display: none !important; }
 .lims p { margin: 0 0 8px; }
 .lims b { color: var(--ink); }
 
+/* ---------- Evolução ---------- */
+.hcard.first { margin-top: 18px; }
+.evo { position: relative; }
+.evo svg { display: block; overflow: visible; font-size: 9.5px; fill: var(--ink3); }
+.evo .g { stroke: var(--line); }
+.evo .ax { stroke: var(--ink); stroke-width: 1.5; }
+.evo .l-dep { fill: none; stroke: #FFB000; stroke-width: 3.5; stroke-linejoin: round; }
+.evo .l-cost { fill: none; stroke: var(--violet); stroke-width: 2.5; stroke-linejoin: round; }
+.evo .b-eq { fill: var(--ink); }
+.evo .b-def { fill: var(--teal); stroke: var(--ink); stroke-width: 1.2; }
+.evo .now { fill: var(--lime); stroke: var(--ink); stroke-width: 2; }
+.evo .nowl { font-size: 11px; font-weight: 600; fill: var(--ink); }
+.hots { position: absolute; inset: 0; pointer-events: none; }
+.hot { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; pointer-events: auto; }
+.hot:hover, .hot:focus-visible { background: rgba(108, 75, 255, .18); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--ink2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; }
+.legend .k-dep { width: 22px; height: 4px; background: #FFB000; }
+.legend .k-cost { width: 22px; height: 3px; background: var(--violet); }
+.legend .k-eq { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+.legend .k-def { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); border: 1px solid var(--ink); }
+.legend .k-now { width: 12px; height: 12px; border-radius: 50%; background: var(--lime); border: 2px solid var(--ink); }
+.evt tr.today td { background: #F3FBE3; }
+.jbars { display: flex; align-items: flex-end; gap: 4px; height: 140px; border-bottom: 1.5px solid var(--ink); }
+.jb { flex: 1; display: flex; align-items: flex-end; height: 100%; min-width: 0; }
+.jb i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--lime); }
+.jb i.alt { background: var(--teal); }
+.jb:hover i, .jb:focus-visible i { filter: brightness(.9); }
+.jl { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--ink3); }
+
 /* ---------- Dados ---------- */
 .lede { max-width: 760px; margin: -8px 0 8px; color: var(--ink2); }
 body:not(.demo) .demoonly { display: none; }

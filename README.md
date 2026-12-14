@@ -10,7 +10,7 @@ stay in the visitor's browser (local storage); they never reach this repository 
 Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
-Status: the splash and login, the header, Resumo, Posições, Risco, Histórico and Dados (the CSV import, today's prices, the balance check and
+Status: the splash and login, the header, Resumo, Posições, Risco, Histórico, Evolução and Dados (the CSV import, today's prices, the balance check and
 the user's preferences) work; the other tabs are still empty.
 
 ## Layout
@@ -28,6 +28,7 @@ the user's preferences) work; the other tabs are still empty.
 | `site/js/dados.js` | The Dados tab: import, prices, balance check, the user's preferences, the data in use |
 | `site/js/resumo.js` | The Resumo tab and the header figures |
 | `site/js/risco.js` | The Risco tab: the drop simulator, against the drop the user accepts |
+| `site/js/evolucao.js` | The Evolução tab: deposits and securities at cost month by month, today at market value, the interest |
 | `site/js/historico.js` | The Histórico tab: the portfolio in the crises since 1999, from monthly index returns |
 | `site/data/historico.js` | The index series of Histórico (Curvo Backtest, Eurostat). Not in git: third-party data, kept local |
 | `site/js/posicoes.js` | The Posições tab: the compact table (cards on a phone), the distribution, concentration and US exposure |
