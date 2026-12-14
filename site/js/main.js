@@ -1,4 +1,4 @@
-// The page behind the splash: the rail with the total and the menu, and the 11 pages. Who comes in through the demo
+// The page behind the splash: the rail with the total and the menu, and the 12 pages. Who comes in through the demo
 // sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
 import { enter, leave } from './gate.js';
@@ -22,6 +22,8 @@ import { loadRef, saveRef, clearRef } from './refdata.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, applyPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 import { inWords } from './words.js';
+import { loadApp, saveApp, shownTheme } from './app-settings.js';
+import { mountDefinicoes } from './definicoes.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -59,6 +61,13 @@ function nav() {
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) show(true); });
   show(false);
 }
+
+// How the page behaves in this browser (app-settings.js), changed in Definições. The theme is first set by the head
+// script of index.html; from here on it also follows the device when the choice is "Do sistema".
+let A = loadApp();
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const theme = () => document.documentElement.setAttribute('data-theme', shownTheme(A.tema, dark.matches));
+dark.addEventListener('change', theme);
 
 // The total counts up the first time, once the splash is gone (tabular figures keep its width still), unless motion
 // is reduced. After a change in Dados it is simply written. Under it, the same amount in words, as on a cheque.
@@ -245,6 +254,16 @@ function start(gone, demo) {
   });
   paint();
   mountDados($('#dados .pb'), app);
+  // Definições: every change applies at once and is kept in this browser; in the demo, for the visit only.
+  mountDefinicoes($('#definicoes .pb'), {
+    demo,
+    app: () => A,
+    set(patch) {
+      A = { ...A, ...patch };
+      theme();
+      return demo || saveApp(A);
+    },
+  });
 }
 
 enter((gone, demo) => {

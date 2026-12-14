@@ -26,6 +26,12 @@ and commands. This repository is public and holds code only.
 - Splash and login on security paper: a faint wavy tint, the name in serif over a short hairline, the line "Os teus
   investimentos, vistos com clareza."; no drawing, no frame, no microprint. The login card says that the numbers stay
   in this browser; the address antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
+- Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
+  (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
+  kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login
+  are read before anyone is in; the defaults keep the page as before. Theme: light, dark or the device's; the dark one
+  is the same tokens with other values (`html[data-theme="dark"]` in `app.css`), set by the head script of
+  `index.html` before the page shows.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

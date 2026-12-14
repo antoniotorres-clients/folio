@@ -2,7 +2,8 @@
 
 A portfolio viewer for Trade Republic exports, published at `https://antoniotorres.eu/folio/`, next to
 Field Viewer, Bici Viewer and Eco Viewer. It rebuilds the owner's "Carteira TR" tool with a calmer, more readable UI:
-the same 11 pages and calculations, in the visual language of banknotes and cheques.
+the same 11 pages and calculations, in the visual language of banknotes and cheques, plus a Definições page for how
+the page behaves in this browser.
 
 The page ships an invented portfolio for the demo. Real numbers enter only through the Trade Republic CSV import and
 stay in the visitor's browser (local storage); they never reach this repository or any server.
@@ -11,14 +12,15 @@ Nothing personal is in the code: the user's profile, plan, emergency fund and sc
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
-Calendário, Recomendações and Dados (the CSV import, today's prices, the balance check and the user's preferences)
+Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences) and
+Definições (the theme)
 work.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `site/index.html` | The page: splash and login, then the menu and the 11 pages, each with its title and one sentence of context (pt-PT) |
+| `site/index.html` | The page: splash and login, then the menu and the 12 pages, each with its title and one sentence of context (pt-PT) |
 | `site/js/main.js` | The menu (links with their own `#address`, so the back button works; a sheet on a phone), the total, and the start after the login |
 | `site/js/words.js` | The total in words, as on a cheque (pt-PT) |
 | `site/js/engine.js` | The calculations of the "Carteira TR" tool (FIFO lots, values, cash, gains, tax, projection, plan), pure and tested |
@@ -28,6 +30,8 @@ work.
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
+| `site/js/definicoes.js` | The Definições page: the theme |
+| `site/js/app-settings.js` | How the page behaves in this browser (theme), kept apart from the investment preferences; read before the login |
 | `site/js/resumo.js` | The Resumo page and the figures beside the menu |
 | `site/js/risco.js` | The Risco page: the drop simulator, against the drop the user accepts |
 | `site/js/evolucao.js` | The Evolução page: deposits and securities at cost month by month, today at market value, the interest |

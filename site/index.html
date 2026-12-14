@@ -19,6 +19,16 @@
   loc.replace('https://antoniotorres.eu' + loc.pathname + loc.search + loc.hash);
 })(location, sessionStorage);
 </script>
+<!-- The theme, before the page shows, so it never flashes light: the choice made in Definições (app-settings.js keeps
+     it under the same key), else light. "sistema" follows the device; main.js keeps it in step after that. -->
+<script id="theme">
+(function (root) {
+  var t = 'claro';
+  try { var a = JSON.parse(localStorage.getItem('money.app.v1') || 'null'); if (a && a.v === 1 && a.tema) t = a.tema; } catch (e) {}
+  var dark = t === 'escuro' || (t === 'sistema' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  root.setAttribute('data-theme', dark ? 'dark' : 'light');
+})(document.documentElement);
+</script>
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -85,7 +95,8 @@
       <div class="grp"><p class="gl" id="g4">Impostos</p><ul aria-labelledby="g4">
         <li><a class="nl" href="#fiscalidade">Fiscalidade</a></li></ul></div>
       <div class="grp tools"><ul>
-        <li><a class="nl" href="#dados">Dados</a></li></ul></div>
+        <li><a class="nl" href="#dados">Dados</a></li>
+        <li><a class="nl" href="#definicoes">Definições</a></li></ul></div>
     </nav>
     <div class="rfoot">
       <p class="demonote" id="demoNote" title="Os números desta página são inventados" hidden><span class="long">Demonstração com dados fictícios</span><span class="short">Dados fictícios</span></p>
@@ -106,6 +117,7 @@
     <section class="pane" id="recomendacoes" aria-labelledby="h-recomendacoes" tabindex="-1" hidden><header class="phead"><h2 id="h-recomendacoes">Recomendações</h2><p class="intro">Os fundos que melhor cumprem os teus filtros, para o próximo reforço.</p></header><div class="pb"></div></section>
     <section class="pane" id="fiscalidade" aria-labelledby="h-fiscalidade" tabindex="-1" hidden><header class="phead"><h2 id="h-fiscalidade">Fiscalidade</h2><p class="intro">Quanto IRS pagarias se vendesses, e como a antiguidade de cada lote baixa a taxa.</p></header><div class="pb"></div></section>
     <section class="pane" id="dados" aria-labelledby="h-dados" tabindex="-1" hidden><header class="phead"><h2 id="h-dados">Dados</h2></header><div class="pb"></div></section>
+    <section class="pane" id="definicoes" aria-labelledby="h-definicoes" tabindex="-1" hidden><header class="phead"><h2 id="h-definicoes">Definições</h2><p class="intro">Como a página se comporta neste navegador. As tuas preferências de investimento estão em Dados.</p></header><div class="pb"></div></section>
     <nav class="pager" aria-label="Página anterior e seguinte">
       <a class="pg prev" id="pgPrev" href="#"><span class="k">Anterior</span><span class="t"></span></a>
       <a class="pg next" id="pgNext" href="#"><span class="k">Seguinte</span><span class="t"></span></a>

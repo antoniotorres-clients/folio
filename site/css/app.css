@@ -21,8 +21,29 @@
   --tx28: #D3E1DB; --tx25: #A6C3B8; --tx22: #6F9C8D; --tx19: #2F6153;
   --rail-bg: #E5EAE4; --rail-ink: #13261F; --rail-ink2: #3D5049; --rail-ink3: #56675F; --rail-line: #CFD8D2; --rail-line2: #B5C2BA;
   --rail-hover: rgba(19, 38, 31, .05); --rail-active: #FBFCFA; --rail-mark: #1D4A3F; --mbar-bg: #E5EAE4;
+  --danger-ink: #FFFFFF; --shadow: rgba(0, 0, 0, .16);
+  --tint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='9'%3E%3Cg fill='none' stroke='%231D4A3F' stroke-width='.55' stroke-opacity='.16'%3E%3Cpath d='M0 4.5C16 .5 32 .5 48 4.5S80 8.5 96 4.5'/%3E%3Cpath d='M0 4.5C16 8.5 32 8.5 48 4.5S80 .5 96 4.5'/%3E%3C/g%3E%3C/svg%3E");
   --rail-w: 272px; --r-s: 6px; --r-m: 10px; --r-l: 14px; --ease: cubic-bezier(.22, .7, .2, 1);
   color-scheme: light;
+}
+/* The dark theme (Definições): the same note printed on dark paper. Only the values change; every text pair stays at
+   or above WCAG AA (the lowest, ink3 on surface, is 6.5:1). The head script of index.html sets data-theme. */
+html[data-theme="dark"] {
+  --bg: #0F1814; --surface: #15211C; --field: #1A2822;
+  --ink: #E3EBE6; --ink2: #B3C2BA; --ink3: #95A79E;
+  --line: #2B3C35; --line2: #22312B; --line-strong: #3E5249;
+  --accent: #8FC6AF; --accent-dk: #A8D6C3; --accent-ink: #0C1713; --link: #9DD0BA; --focus: #9DD0BA; --focus-soft: rgba(157, 208, 186, .22);
+  --up: #86CFA4; --down: #F2A595; --warn: #E2C67C; --warn-dot: #C9A440; --warn-line: #5C4C22;
+  --ok-bg: #18302A; --warn-bg: #2B2716; --bad-bg: #36201C; --info-bg: #1A2A25; --row-hover: #1A2822; --row-sel: #1D2F28;
+  --panel: #1F3B33; --panel-ink: #EEF3F0; --panel-ink2: #B9C9C1;
+  --seg-ink: #0C1713;
+  --c-acoes: #6F9C8D; --c-def: #8296B0; --c-cash: #C4A660;
+  --ch-cost: #9DD0BA; --ch-eq: #E3EBE6; --pj-base: #9DD0BA; --pj-pru-ink: #E2C67C; --pj-area: rgba(157, 208, 186, .12); --tx19: #9DD0BA;
+  --rail-bg: #0B1310; --rail-ink: #E3EBE6; --rail-ink2: #B3C2BA; --rail-ink3: #8FA298; --rail-line: #24342D; --rail-line2: #33463D;
+  --rail-hover: rgba(255, 255, 255, .05); --rail-active: #15211C; --rail-mark: #9DD0BA; --mbar-bg: #0B1310;
+  --danger-ink: #1A0C09; --shadow: rgba(0, 0, 0, .5);
+  --tint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='9'%3E%3Cg fill='none' stroke='%239DD0BA' stroke-width='.55' stroke-opacity='.11'%3E%3Cpath d='M0 4.5C16 .5 32 .5 48 4.5S80 8.5 96 4.5'/%3E%3Cpath d='M0 4.5C16 8.5 32 8.5 48 4.5S80 .5 96 4.5'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
@@ -44,7 +65,7 @@ body.locked > :not(#gate) { display: none !important; }
 .gate.out { opacity: 0; pointer-events: none; }
 /* The tint: two fine waves crossing into a chain, row after row, as on cheque paper. It fades out behind the login. */
 .gate::before { content: ""; position: fixed; inset: 0; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='9'%3E%3Cg fill='none' stroke='%231D4A3F' stroke-width='.55' stroke-opacity='.16'%3E%3Cpath d='M0 4.5C16 .5 32 .5 48 4.5S80 8.5 96 4.5'/%3E%3Cpath d='M0 4.5C16 8.5 32 8.5 48 4.5S80 .5 96 4.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: var(--tint);
   -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 35%, #000 100%); }
 .gatebox { position: relative; align-self: center; width: min(380px, 100%); margin: 0 auto; text-align: center; }
 .gatename { margin: 0; font-family: var(--f-display); font-weight: 520; font-size: 80px; line-height: 1; letter-spacing: -.012em; animation: rise .9s var(--ease) backwards; }
@@ -116,13 +137,16 @@ body.locked > :not(#gate) { display: none !important; }
 .rail .textbtn { color: var(--rail-ink); font-size: 14.5px; }
 /* In the demo the dashed note says what matters; the splash and Dados already say where the numbers stay. */
 body.demo .rfoot .safe { display: none; }
-/* Laptops of 768 to 860 pixels high: a tighter menu, so all 11 pages show without a scroll. */
+/* Laptops of 768 to 860 pixels high: a tighter menu, so all 12 pages show without a scroll. Dados and Definições
+   share one line there; the open one keeps its light ground, without the mark on the left. */
 @media (min-width: 1200px) and (max-height: 860px) {
   .rail { padding-top: 16px; }
   .worth { margin-top: 12px; padding: 10px 0; }
   .nl { padding: 3px 12px; }
   .grp + .grp { margin-top: 6px; }
   .grp.tools { margin-top: 8px; padding-top: 6px; }
+  .grp.tools ul { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+  .grp.tools .nl[aria-current="page"]::before { display: none; }
 }
 
 .main { width: 100%; max-width: 1160px; padding: 52px clamp(24px, 3.5vw, 64px) 64px; container: page / inline-size; }
@@ -456,6 +480,7 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .sbar { max-width: 680px; height: 30px; margin-top: 12px; border: 1px solid var(--line); }
 .sbar .sb0 { background: var(--surface); justify-content: flex-start; } .sbar .sb1 { background: var(--c-acoes-4); } .sbar .sb2 { background: var(--bad-bg); }
 .sbar .pseg { font-size: 12.5px; color: var(--ink); }
+.sbar .sb1 { color: var(--seg-ink); }
 .pn { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
 .pn p { margin: 6px 0 10px; padding: 0; border: 0; font-size: 15.5px; line-height: 1.55; }
 
@@ -536,7 +561,7 @@ body:not(.demo) .demoonly { display: none; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; }
 .btn.ghost { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
 .btn.ghost:hover { border-color: var(--ink3); background: var(--surface); }
-.btn.danger { background: var(--down); color: #fff; }
+.btn.danger { background: var(--down); color: var(--danger-ink); }
 .btn.danger:hover { filter: brightness(.9); }
 .in { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--field); font-size: 16px; }
 .in:focus { border-color: var(--accent); outline: 2px solid var(--focus-soft); outline-offset: 0; }
@@ -595,7 +620,7 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .privacy b { color: var(--ink2); }
 
 /* The floating tip (tip.js). */
-.tip { position: absolute; top: 0; left: 0; z-index: 40; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px; border-radius: var(--r-m); background: var(--panel); color: var(--panel-ink); font-size: 14px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); pointer-events: none; }
+.tip { position: absolute; top: 0; left: 0; z-index: 40; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px; border-radius: var(--r-m); background: var(--panel); color: var(--panel-ink); font-size: 14px; line-height: 1.45; box-shadow: 0 10px 30px var(--shadow); pointer-events: none; }
 .tip b { display: block; margin-bottom: 6px; font-size: 14.5px; }
 .tip .tl { display: flex; justify-content: space-between; gap: 18px; padding: 2px 0; }
 .tip .tl span:first-child { color: var(--panel-ink2); }
@@ -663,3 +688,11 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 }
 @container page (min-width: 700px) and (max-width: 900px) { .tiles, .hks { grid-template-columns: 1fr 1fr; } .tile:nth-child(3), .hk:nth-child(3) { padding-left: 0; border-left: 0; } .tile:nth-child(n+3), .hk:nth-child(n+3) { border-top: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- Definições (definicoes.js) ---------- */
+.sset { max-width: 720px; }
+#definicoes .step:first-of-type { border-top: 0; padding-top: 6px; }
+.sset .segs { margin: 10px 0 0; }
+.sset .msg { max-width: 64ch; margin-top: 14px; }
+.msg.info { border-color: var(--ink3); background: var(--info-bg); }
+.sdemo { max-width: 720px; margin-bottom: 18px; }
