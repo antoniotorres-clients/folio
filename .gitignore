@@ -12,8 +12,10 @@ _site/
 # Editor
 .idea/
 
-# Real portfolio data must never be committed (this repository is public): Trade Republic exports are CSV files
+# Real portfolio data must never be committed (this repository is public): Trade Republic exports are CSV files, and
+# the backups saved from Definições hold the same numbers
 *.csv
+folio-copia-*.json
 exports/
 private/
 

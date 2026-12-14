@@ -40,6 +40,11 @@ and commands. This repository is public and holds code only.
 - Login modes (owner decision of 2026-12-14): remembered in this browser (the default, as before), asked on every
   visit (the hash in sessionStorage), or locked after 5, 15, 30 or 60 minutes without use (`money.seen`, shared by
   the tabs). The page says the login only keeps passers-by out. The demo has no login: the choices show, disabled.
+- Backup and "Apagar tudo" (owner decision of 2026-12-14): one JSON file of type `folio-copia` with every `money.*`
+  part this browser keeps, never the login; not encrypted for now, and the page says so. A restore checks every part
+  with the page's own checks, shows what the file has, then replaces everything (all or nothing). "Apagar tudo" removes
+  every `money.*` key and the login. Neither exists in the demo. A new browser key must be added to `PARTS` in
+  `site/js/backup.js`, or the backup and "Apagar tudo" miss it.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

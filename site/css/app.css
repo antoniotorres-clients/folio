@@ -730,3 +730,10 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .snote { display: flex; gap: 9px; align-items: flex-start; max-width: 64ch; margin: 14px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--ink2); }
 .snote .lock { margin-top: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The backup and "Apagar tudo" in Definições. */
+.sset .kv { max-width: 640px; }
+.sset .confirm .row { margin-top: 10px; }
+.sprev { margin: 18px -18px 0; }
+.sprev .hint { margin-top: 10px; }
+.btn.danger-o { border: 1px solid var(--down); background: transparent; color: var(--down); }
+.btn.danger-o:hover { background: var(--bad-bg); }

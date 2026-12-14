@@ -13,7 +13,7 @@ page, kept in their browser with the imported data. The demo uses invented setti
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
 Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences) and
-Definições (the theme, hiding the amounts, when the login is asked again)
+Definições (the theme, hiding the amounts, when the login is asked again, a backup file and clearing everything)
 work.
 
 ## Layout
@@ -30,7 +30,8 @@ work.
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
-| `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again |
+| `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again, the backup, clearing everything |
+| `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login), read back with the page's own checks and restored all or nothing |
 | `site/js/mask.js` | Hiding the amounts in euros and the units (the eye next to the total): a pass over the drawn text that keeps the originals; the calculations are untouched |
 | `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding, login mode), kept apart from the investment preferences; read before the login |
 | `site/js/resumo.js` | The Resumo page and the figures beside the menu |
