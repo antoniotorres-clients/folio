@@ -37,6 +37,9 @@ and commands. This repository is public and holds code only.
   the formatting, so the calculations and the parity are untouched. Units in tables are marked `data-mask`; public
   figures that are not the user's can be left visible with `data-nomask`. New text with an amount needs nothing as
   long as the amount ends in €, "mil" or "un.".
+- Login modes (owner decision of 2026-12-14): remembered in this browser (the default, as before), asked on every
+  visit (the hash in sessionStorage), or locked after 5, 15, 30 or 60 minutes without use (`money.seen`, shared by
+  the tabs). The page says the login only keeps passers-by out. The demo has no login: the choices show, disabled.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

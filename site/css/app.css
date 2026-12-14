@@ -718,3 +718,15 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .swl { display: flex; flex-direction: column; gap: 2px; font-size: 15.5px; color: var(--ink2); }
 .swl b { font-size: 16.5px; font-weight: 600; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .stog .knob, .stog .knob::after { transition: none; } }
+/* The choices of the login in Definições, and the note under them. */
+.radios { display: flex; flex-direction: column; max-width: 64ch; margin: 6px 0 0; padding: 0; border: 0; border-top: 1px solid var(--line2); }
+.radios[disabled] { opacity: .6; }
+.ra { display: flex; gap: 12px; align-items: flex-start; padding: 12px 2px; border-bottom: 1px solid var(--line2); cursor: pointer; }
+.radios[disabled] .ra { cursor: default; }
+.ra input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.ra > span { display: flex; flex-direction: column; gap: 2px; font-size: 15.5px; color: var(--ink2); }
+.ra b { font-size: 16.5px; font-weight: 600; color: var(--ink); }
+.in.sm { display: inline-block; width: auto; min-height: 32px; margin: 0 2px; padding: 2px 6px; font-size: 15px; }
+.snote { display: flex; gap: 9px; align-items: flex-start; max-width: 64ch; margin: 14px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--ink2); }
+.snote .lock { margin-top: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

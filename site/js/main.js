@@ -1,7 +1,7 @@
 // The page behind the splash: the rail with the total and the menu, and the 12 pages. Who comes in through the demo
 // sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
-import { enter, leave } from './gate.js';
+import { enter, leave, moveLogin, watchIdle } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
@@ -267,11 +267,15 @@ function start(gone, demo) {
     A = { ...A, ...patch };
     theme();
     hide();
-    return demo || saveApp(A);
+    if (demo) return true;
+    const ok = saveApp(A);
+    if ('login' in patch) moveLogin(A.login);
+    return ok;
   };
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp });
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
   hide();
+  if (!demo) watchIdle(() => A);
 }
 
 enter((gone, demo) => {

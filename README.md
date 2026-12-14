@@ -13,7 +13,7 @@ page, kept in their browser with the imported data. The demo uses invented setti
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
 Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences) and
-Definições (the theme, hiding the amounts)
+Definições (the theme, hiding the amounts, when the login is asked again)
 work.
 
 ## Layout
@@ -30,9 +30,9 @@ work.
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
-| `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts |
+| `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again |
 | `site/js/mask.js` | Hiding the amounts in euros and the units (the eye next to the total): a pass over the drawn text that keeps the originals; the calculations are untouched |
-| `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding), kept apart from the investment preferences; read before the login |
+| `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding, login mode), kept apart from the investment preferences; read before the login |
 | `site/js/resumo.js` | The Resumo page and the figures beside the menu |
 | `site/js/risco.js` | The Risco page: the drop simulator, against the drop the user accepts |
 | `site/js/evolucao.js` | The Evolução page: deposits and securities at cost month by month, today at market value, the interest |
@@ -46,7 +46,7 @@ work.
 | `site/data/reco.js` | The ETF base of Recomendações (justETF profile pages). Not in git: third-party data, kept local |
 | `site/js/posicoes.js` | The Posições page: the compact table (cards on a phone), the distribution, concentration and US exposure |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
-| `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen; only a salted hash of the login is committed |
+| `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen, kept by the mode chosen in Definições (this browser, this tab, or until some minutes without use); only a salted hash of the login is committed |
 | `site/css/app.css` | Direction "Nota": banknote paper and green ink, Source Serif 4 for titles and amounts, Source Sans 3 for the rest; the splash as security paper. Every colour is a token at the top |
 | `site/vendor/` | Source Serif 4 and Source Sans 3 (variable, from Fontsource 5.3.2), unmodified files under the SIL OFL, so the page contacts no third party |
 | `tools/login-hash.mjs` | Prints a new login hash |
