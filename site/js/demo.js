@@ -45,5 +45,7 @@ export function demoModel(now = new Date()) {
   const model = { v: 1, fonte: 'demo', ref, nomes: {}, precos, tx, mov };
   const settings = structuredClone(DEMO);
   settings.plano.inicio = inicio;
+  settings.revisao.desde = firstOf(ref, 1).slice(0, 8) + '15';
+  settings.lembretes[0].d = firstOf(ref, 2).slice(0, 8) + '10';
   return { model, settings };
 }

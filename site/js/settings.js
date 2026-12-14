@@ -10,6 +10,9 @@
 //   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional) }
 //   risco:   { min, max (temporary drop of the total the user accepts, %), ano (loss in a calendar year, %, optional) }
 //   regras:  [ short texts ]  the user's own rules, shown in Plano (at most 8)
+//   revisao: { freq (months between reviews: 1, 3, 6 or 12), desde (YYYY-MM-DD, the date of one review) }
+//   lembretes: [ { d? (YYYY-MM-DD), t (text) } ]  the user's own reminders, shown in Calendário (at most 12)
+//   concentracao: { max }  the most one equity ETF should weigh in the equity class, %
 //   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
 
 const KEY = 'money.settings.v1';
@@ -32,11 +35,14 @@ export const DEMO = {
   conta: { bruta: 2, desde: null },
   risco: { min: 15, max: 22, ano: 12 },
   regras: ['Reforçar todos os meses, no mesmo dia.', 'Rever a carteira uma vez por mês, com o CSV.', 'Não usar o fundo de emergência para investir.'],
+  revisao: { freq: 3, desde: null }, // desde: set by demo.js
+  lembretes: [{ d: null, t: 'Atualizar as despesas fixas e o fundo de emergência.' }, { t: 'Antes de uma despesa grande, passar o valor para o defensivo com 2 a 3 anos de antecedência.' }], // the first date: set by demo.js
+  concentracao: { max: 30 },
   instrumentos: {},
 };
 
 const num = (v) => typeof v === 'number' && isFinite(v);
-const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
 
 // Problems with the settings, in words for the user. An empty list means they can be used. A missing part is not a
 // problem: the tabs that need it say so.
@@ -74,6 +80,9 @@ export function check(s) {
     if (r.ano !== undefined && r.ano !== null && !(num(r.ano) && r.ano >= 0 && r.ano <= 100)) out.push('Risco: a perda num ano civil tem de ficar entre 0 e 100%.');
   }
   if (s.regras !== undefined && !(Array.isArray(s.regras) && s.regras.length <= 8 && s.regras.every((r) => typeof r === 'string' && r.trim() && r.length <= 200))) out.push('Regras: até 8 regras, uma por linha, com até 200 caracteres cada.');
+  if (s.revisao && !([1, 3, 6, 12].includes(s.revisao.freq) && iso(s.revisao.desde))) out.push('Revisões: escolhe a frequência e a data de uma revisão.');
+  if (s.lembretes !== undefined && !(Array.isArray(s.lembretes) && s.lembretes.length <= 12 && s.lembretes.every((r) => r && typeof r.t === 'string' && r.t.trim() && r.t.length <= 200 && (r.d === undefined || r.d === null || iso(r.d))))) out.push('Lembretes: até 12, um por linha, com até 200 caracteres e, se quiseres, uma data válida no início (dd/mm/aaaa).');
+  if (s.concentracao && !(num(s.concentracao.max) && s.concentracao.max > 0 && s.concentracao.max <= 100)) out.push('Concentração: o peso máximo de um ETF nas ações tem de ficar entre 0 e 100%.');
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;

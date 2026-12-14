@@ -15,7 +15,7 @@ const tone = (v) => (v >= 0 ? 'ok' : 'bad');
 // The top bracket of the IRS (taxable income a year), for the rule on lots held under 365 days.
 const ESCALAO = '86.634 € em 2026; 89.995 € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
 // Trade Republic paid interest from its German entity until July 2026; since August 2026 its Portuguese branch withholds 28%.
-const TR_PT = '2026-08-01';
+export const TR_PT = '2026-08-01';
 const BANDS = [['Até 2 anos', '28%', 280], ['Mais de 2 anos', '25,2%', 252], ['5 a 8 anos', '22,4%', 224], ['8 anos ou mais', '19,6%', 196]];
 
 export const UI = { tax: 4 };

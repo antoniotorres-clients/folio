@@ -76,7 +76,7 @@ export function csvParse(text) {
   const iCat = ix('category'), iAC = ix('asset_class'), iN = ix('name'), iS = ix('symbol'), iSh = ix('shares'), iP = ix('price'), iF = ix('fee'), iTx = ix('tax'), iCur = ix('currency'), iId = ix('transaction_id');
   const g = (r, i) => (i < 0 || r[i] == null ? '' : String(r[i]).trim());
   const N = (r, i) => (i < 0 ? null : csvNum(r[i], P.delim));
-  const tx = [], mov = [], names = {}, lastPx = {}, bad = [], warn = [], ids = {}, ign = {}, cnt = { B: 0, S: 0, DEP: 0, LEV: 0, JUR: 0, DIV: 0, OUT: 0, dup: 0 };
+  const tx = [], mov = [], mig = [], names = {}, lastPx = {}, bad = [], warn = [], ids = {}, ign = {}, cnt = { B: 0, S: 0, DEP: 0, LEV: 0, JUR: 0, DIV: 0, OUT: 0, dup: 0 };
   const addIgn = (k) => { ign[k] = (ign[k] || 0) + 1; };
   let de = null, ate = null;
   for (let k = 1; k < P.rows.length; k++) {
@@ -89,7 +89,7 @@ export function csvParse(text) {
     if (id) { if (ids[id]) { cnt.dup++; continue; } ids[id] = 1; }
     if (/CRYPTO/.test(type) || /CRYPTO/.test(ac) || /^XF/.test(isin)) { addIgn('cripto (fora do âmbito)'); continue; }
     if (cur && cur !== 'EUR') { addIgn('moeda ' + cur); continue; }
-    if (/MIGRATION|TRANSFER_IN_SECURITIES|DELIVERY|SAVEBACK|REFERRAL|SPLIT|MERGE/.test(type)) { addIgn(type.indexOf('MIGRATION') >= 0 ? 'MIGRATION (lotes originais mantidos)' : type + ' (neutra)'); continue; }
+    if (/MIGRATION|TRANSFER_IN_SECURITIES|DELIVERY|SAVEBACK|REFERRAL|SPLIT|MERGE/.test(type)) { if (type.indexOf('MIGRATION') >= 0 && isin) mig.push({ d, isin, px: px ? Math.abs(px) : null }); addIgn(type.indexOf('MIGRATION') >= 0 ? 'MIGRATION (lotes originais mantidos)' : type + ' (neutra)'); continue; }
     if (amount !== null && Math.abs(amount) > 1000000) { bad.push(L + ': valor de ' + fmt(amount, 2) + ' € implausível. Convenção decimal inesperada ou ficheiro alterado.'); continue; }
     if (de === null || d < de) de = d;
     if (ate === null || d > ate) ate = d;
@@ -121,7 +121,7 @@ export function csvParse(text) {
     else addIgn('outro: ' + (type || 'sem tipo'));
   }
   if (!tx.length && !mov.length) return { ok: false, msgs: [{ t: 'Nenhuma transação reconhecida no ficheiro.', tone: 'bad' }].concat(bad.slice(0, 5).map((b) => ({ t: b, tone: 'bad' }))) };
-  return { ok: true, delim: P.delim, linhas: P.rows.length - 1, tx, mov, names, lastPx, bad, warn, ign, cnt, de, ate };
+  return { ok: true, delim: P.delim, linhas: P.rows.length - 1, tx, mov, mig, names, lastPx, bad, warn, ign, cnt, de, ate };
 }
 
 export function inicio(M) { let m = null; M.tx.concat(M.mov).forEach((e) => { if (m === null || e.d < m) m = e.d; }); return m; }
@@ -138,7 +138,7 @@ export function merge(base, P, nome, today = isoToday()) {
   const nomes = { ...(b.nomes || {}), ...P.names };
   return {
     v: 1, fonte: 'csv', ref: full ? P.ate : (P.ate > b.ref ? P.ate : b.ref),
-    tx: b.tx.filter(keep).concat(P.tx), mov: b.mov.filter(keep).concat(P.mov), precos, nomes,
+    tx: b.tx.filter(keep).concat(P.tx), mov: b.mov.filter(keep).concat(P.mov), mig: (b.mig || []).filter(keep).concat(P.mig || []), precos, nomes,
     csv: { nome: nome || 'texto colado', em: today, de: P.de, ate: P.ate, linhas: P.linhas, full },
   };
 }

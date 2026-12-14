@@ -137,7 +137,7 @@ export function mountDados(el, app) {
   }
 
   function paintPref() {
-    const S = app.S || {}, rg = S.regras || [], pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
+    const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
     const held = c ? c.pos : [];
     ui.held = heldKey();
@@ -154,7 +154,7 @@ export function mountDados(el, app) {
             <input class="in fn" type="text" name="p.${k}.funcao" value="${esc(x.funcao || '')}" aria-label="${nome}, para que serve" placeholder="opcional">`; }).join('')}
           </div><p class="sum n" id="dSum"></p></fieldset>
         <fieldset><legend>Risco: a queda que aceitas, em % do património</legend><div class="frow">
-          ${fld('Queda temporária mínima', inp('r.min', ri.min, ''))}${fld('Queda temporária máxima', inp('r.max', ri.max, ''))}${fld('Perda num ano civil (opcional)', inp('r.ano', ri.ano, ''))}</div></fieldset>
+          ${fld('Queda temporária mínima', inp('r.min', ri.min, ''))}${fld('Queda temporária máxima', inp('r.max', ri.max, ''))}${fld('Perda num ano civil (opcional)', inp('r.ano', ri.ano, ''))}${fld('Peso máximo de um ETF nas ações (opcional)', inp('x.max', cx.max, ''))}</div></fieldset>
         <fieldset><legend>Fundo de emergência</legend><div class="frow">
           ${fld('Despesas fixas por mês (€)', inp('f.despesas', fu.despesas, ''))}${fld('Meses de despesas', inp('f.meses', fu.meses, ''))}</div></fieldset>
         <fieldset><legend>Plano de reforço</legend><div class="frow">
@@ -170,6 +170,10 @@ export function mountDados(el, app) {
           ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}</div></fieldset>
         <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
+        <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
+          ${fld('Frequência', `<select class="in" name="v.freq"><option value="">sem revisões</option>${[[1, 'mensal'], [3, 'trimestral'], [6, 'semestral'], [12, 'anual']].map(([k, t]) => `<option value="${k}"${rv.freq === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}${fld('Data de uma revisão', `<input class="in n" type="date" name="v.desde" value="${esc(rv.desde || '')}">`)}</div></fieldset>
+        <fieldset><legend>Lembretes (aparecem no Calendário)</legend>
+          ${fld('Um por linha, até 12; uma data no início (dd/mm/aaaa) põe-no na data', `<textarea class="in" name="g.lembretes" rows="4">${esc(lb.map((r) => (r.d ? dt(r.d) + ' ' : '') + r.t).join('\n'))}</textarea>`, 'wide')}</fieldset>
         ${held.length ? `<fieldset><legend>Instrumentos: corrige o que a página assume</legend>
           <p class="hint">Vazio fica o valor público (justETF) ou, num produto que a página não conhece, a classificação pelo nome.</p>
           <table class="tbl ins"><thead><tr><th>Produto</th><th>Classe</th><th>EUA (%)</th><th>TER (%)</th></tr></thead><tbody>
@@ -224,6 +228,15 @@ export function mountDados(el, app) {
     if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
     const regras = get('g.regras').split('\n').map((r) => r.trim()).filter(Boolean);
     if (regras.length) S.regras = regras;
+    const freq = get('v.freq'), desde = get('v.desde');
+    if (freq || desde) S.revisao = { freq: freq ? Number(freq) : null, desde: desde || null };
+    const lembretes = get('g.lembretes').split('\n').map((r) => r.trim()).filter(Boolean).map((r) => {
+      const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(.+)$/.exec(r);
+      return m ? { d: m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'), t: m[4].trim() } : { t: r };
+    });
+    if (lembretes.length) S.lembretes = lembretes;
+    const cmax = N('x.max');
+    if (cmax !== undefined) S.concentracao = { max: cmax };
     // Corrections: those of products not on the form (not held now) are kept as they were.
     const c = C(), held = c ? c.pos : [], ins = {};
     for (const [isin, o] of Object.entries((app.S || {}).instrumentos || {})) if (!held.some((p) => p.isin === isin)) ins[isin] = o;

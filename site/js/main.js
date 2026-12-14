@@ -16,6 +16,7 @@ import { planoVM, renderPlano, renderPlanoEmpty } from './plano.js';
 import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, withRates } from './projecao.js';
 import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
+import { calVM, renderCal, renderCalEmpty } from './calendario.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
 const $ = (s) => document.querySelector(s);
@@ -140,7 +141,7 @@ function start(gone, demo) {
   $('#fiscalidade').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); renderFiscEmpty($('#fiscalidade')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); renderFiscEmpty($('#fiscalidade')); renderCalEmpty($('#calendario')); paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
@@ -152,6 +153,7 @@ function start(gone, demo) {
     paintHist();
     paintProj();
     paintFisc();
+    renderCal($('#calendario'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos)));
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;
