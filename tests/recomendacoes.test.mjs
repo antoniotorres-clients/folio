@@ -77,7 +77,7 @@ test('the view on the demo: three cards, the plan\'s amount, the plan named, not
 });
 
 test('what is missing is named: the base, the filters', () => {
-  assert.match(recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY).falta, /não tem a base de ETF/);
+  assert.match(recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY).falta, /Sem base de ETF neste navegador/);
   assert.match(recoVM(C, M, { ...S, filtros: undefined }, inst, RB, UI0, TODAY).falta, /define em Dados os teus filtros/);
   const pasted = recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, { ...UI0, ds: R.ds }, TODAY);
   assert.equal(pasted.picks.length, 3, 'a pasted base works without the embedded one');

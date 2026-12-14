@@ -17,6 +17,7 @@ import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, w
 import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
+import { loadRef, saveRef, clearRef } from './refdata.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, applyPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
@@ -81,10 +82,18 @@ function start(gone, demo) {
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
   // The index series of Histórico come in a data file of their own, loaded once; an installation without it says so.
   let D = null, Dstate = 'loading';
-  // The ETF base of Recomendações, also a data file of its own; a pasted newer base is kept in this browser.
+  // Reference data from third parties (refdata.js): the files of this installation (site/data/, local only), else the
+  // copy imported in Dados and kept in this browser (in the demo, for the visit only).
   let RB = { raw: null, base: null, fonte: '' };
-  import('../data/reco.js').then((m) => { const r = recoNorm(m.base, null); RB = { raw: m.base, base: r.ok ? r.ds : null, fonte: m.fonte || '' }; loadPasted(RB.base, RB.raw, !app.demo); paintReco(); }, () => { loadPasted(null, null, !app.demo); paintReco(); });
-  import('../data/historico.js').then((raw) => { D = prepare(raw); Dstate = 'ok'; paint(); }, () => { Dstate = 'missing'; paint(); });
+  const ref = { hist: null, reco: null }; // where each part comes from: 'instalação' or 'navegador'
+  const kept = demo ? null : loadRef();
+  const useReco = (part, src) => { const r = recoNorm(part.base, null); RB = { raw: part.base, base: r.ok ? r.ds : null, fonte: part.fonte || '' }; ref.reco = src; };
+  const useHist = (part, src) => { D = prepare(part); Dstate = 'ok'; ref.hist = src; };
+  Promise.all([
+    import('../data/reco.js').then((m) => { useReco(m, 'instalação'); }, () => { if (kept && kept.reco) useReco(kept.reco, 'navegador'); })
+      .then(() => { loadPasted(RB.base, RB.raw, !app.demo); }),
+    import('../data/historico.js').then((raw) => { useHist(raw, 'instalação'); }, () => { if (kept && kept.historico) useHist(kept.historico, 'navegador'); else Dstate = 'missing'; }),
+  ]).then(() => { paint(); if (app.refChanged) app.refChanged(); });
   const crashNow = () => (risco ? risco.crash() : CRASH0);
   const hist = () => {
     if (!D) return null;
@@ -94,7 +103,7 @@ function start(gone, demo) {
   const paintHist = () => {
     const el = $('#historico');
     if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.'); return; }
-    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Esta instalação não tem o ficheiro de dados do Histórico (data/historico.js).'); return; }
+    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Importa o ficheiro de dados de referência no separador Dados: fica guardado neste navegador.'); return; }
     const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
     renderHist(el, hist());
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
@@ -207,6 +216,21 @@ function start(gone, demo) {
     },
     clearData() { clearData(); app.M = null; paint(); },
     clearSettings() { clearSettings(); app.S = {}; app.hasSettings = false; paint(); },
+    refInfo() { return { ...ref, kept: !demo && !!loadRef() }; },
+    // data: the parts read by refdata.readRef. Returns false when this browser would not keep them.
+    setRef(data) {
+      const ok = demo || saveRef(data);
+      if (data.historico) useHist(data.historico, 'navegador');
+      if (data.reco) { useReco(data.reco, 'navegador'); RUI.ds = null; }
+      paint();
+      return ok;
+    },
+    clearRef() {
+      clearRef();
+      if (ref.hist === 'navegador') { D = null; Dstate = 'missing'; ref.hist = null; }
+      if (ref.reco === 'navegador') { RB = { raw: null, base: null, fonte: '' }; ref.reco = null; }
+      paint();
+    },
   });
   paint();
   mountDados($('#dados'), app);

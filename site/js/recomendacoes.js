@@ -257,7 +257,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   }
 
   const vm = { antes, msgs: ui.msgs, json: ui.json, upd: ui.upd, showPrompt: ui.prompt, copy: ui.copy, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
-  if (!ds) return { ...vm, falta: 'Esta instalação não tem a base de ETF (data/reco.js). Cola em baixo o JSON com os dados do justETF.', upd: true };
+  if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência no separador Dados, ou cola em baixo o JSON com os dados do justETF.', upd: true };
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · recolhidos a ' : 'recolhidos a ') + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
   vm.dataLab = 'Dados do ' + (ds.fonte || 'justETF') + ': ' + whenLab + (ui.ds ? ' (colados)' : '') + ' · ' + (age === null ? 'idade desconhecida' : (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias'))) + ' · não é tempo real';
