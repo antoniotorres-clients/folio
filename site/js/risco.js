@@ -1,0 +1,100 @@
+// The Risco tab: a drop simulator. A slider applies a fall to the shares; the page shows the loss, what is left, where
+// the loss sits against the drop the user accepts (a setting) and whether the defensive part and the account cover it.
+// riscoVM is pure and gives the same numbers and sentences as the "Carteira TR" tool; the tool's tolerance (20 to 25%,
+// about 15% in a calendar year), its emergency fund and its "regra 1" were its owner's, so they come from the settings
+// or are left out. The tool's 2025 precedent held the owner's own figures: it is not here.
+import { fmt, pct } from './engine.js';
+
+export const CRASH0 = 35; // where the slider starts
+
+export function riscoVM(C, S, crash) {
+  const f = fmt, T = C.T, AC = C.AC, DV = C.DV, CASH = C.CASH, R = S.risco || null;
+  const lossE = AC * crash / 100, lossP = T ? lossE / T * 100 : 0, lossR = Math.round(lossP * 10) / 10;
+  const faixa = R ? R.min + ' a ' + R.max + '%' : '';
+  let tag, tone, msg;
+  if (!R) { tag = 'Sem limite definido'; tone = 'none'; msg = 'Define em Dados a queda temporária que aceitas, para a comparar com esta perda.'; }
+  else if (lossR < R.min) { tag = 'Dentro do perfil'; tone = 'ok'; msg = 'Perda abaixo do limite aceite pelo perfil.'; }
+  else if (lossR <= R.max) { tag = 'No limite do perfil'; tone = 'warn'; msg = 'Perda dentro do intervalo máximo aceite (' + faixa + ').'; }
+  else { tag = 'Acima do perfil'; tone = 'bad'; msg = 'Perda superior ao máximo aceite pelo perfil (' + faixa + ').'; }
+
+  const cob = DV + CASH, coverOk = lossE <= cob + 1e-9;
+  const FE = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+  const cover = coverOk
+    ? 'Defensivo e liquidez (' + f(cob) + ' €) chegam para esta perda: não é preciso vender ações.' + (FE !== null && CASH < FE ? ' A conta (' + f(CASH) + ' €) está abaixo do fundo de emergência de ' + f(FE) + ' €, que não serve para compensar perdas.' : '')
+    : 'Esta perda (' + f(lossE) + ' €) é maior do que o defensivo e a liquidez juntos (' + f(cob) + ' €).' + (FE !== null ? ' O fundo de emergência não serve para compensar a perda.' : '');
+
+  // The ruler: 0 to 40% of the total, longer only when the accepted drop needs it.
+  const max = R && R.max > 35 ? Math.ceil((R.max + 10) / 10) * 10 : 40;
+  const qAc = (pt) => (AC ? pt * T / AC : 0);
+  const lines = [
+    ['Perda', '-' + f(lossE) + ' € (' + f(lossP, 1) + '% do património)', 'bad'],
+    ['Património após a queda', f(T - lossE) + ' €'],
+  ];
+  if (R) lines.push(['Perda de ' + R.min + '% do património', 'ações a -' + f(qAc(R.min), 1) + '%'], ['Perda de ' + R.max + '% do património', 'ações a -' + f(qAc(R.max), 1) + '%']);
+  lines.push(['Defensivo e liquidez', f(cob) + ' €'], ['Cobrem quedas das ações até', '-' + f(AC ? cob / AC * 100 : 0, 1) + '%']);
+  const tip = {
+    title: 'Queda de ' + crash + '% nas ações', lines,
+    note: 'Régua de 0 a ' + max + '% do património' + (R ? '; riscado: ' + faixa + ', a queda temporária aceite pelo perfil.' : '.'),
+  };
+  const legend = R
+    ? 'Queda temporária aceite pelo perfil: ' + faixa + ' (riscado)' + (R.ano !== undefined && R.ano !== null ? '; perda num ano civil: cerca de ' + R.ano + '%' : '')
+    : 'Queda que aceitas: por definir em Dados';
+  const wA = T ? AC / T * 100 : 0, usA = AC ? C.usac / AC * 100 : 0;
+  return {
+    crash, lossEur: '-' + f(lossE), lossPct: '-' + f(lossP, 1) + '%', depois: f(T - lossE),
+    gaugeW: Math.min(100, lossP / max * 100), zone: R ? { l: Math.min(100, R.min / max * 100), w: Math.min(100, R.max / max * 100) - Math.min(100, R.min / max * 100) } : null,
+    max, legend, tag, tone, msg, cover, coverOk, tip,
+    fonte: 'As ações valem ' + pct(wA) + ' do património e cerca de ' + pct(usA) + ' delas têm exposição aos EUA (estimativa). Uma queda do mercado americano afeta ' + (usA > 85 ? 'quase toda a parte acionista.' : 'a maior parte das ações.'),
+  };
+}
+
+// ---------- drawing ----------
+// The slider is drawn once; moving it rewrites only the figures, so it keeps the focus.
+
+export function mountRisco(el, getVM) {
+  let crash = CRASH0;
+  el.innerHTML = `<h2 class="d">Risco: simulador de queda</h2>
+<div class="crash">
+  <label class="slide"><span>Queda aplicada às ações: <b class="n" id="rkCrash"></b></span>
+    <input type="range" id="rkIn" min="0" max="50" step="1" value="${crash}" aria-label="Queda das ações em percentagem"></label>
+  <div class="ink3">
+    <div><span>Perda em euros</span><b class="d n neg" id="rkEur"></b></div>
+    <div><span>Perda em % do património</span><b class="d n neg" id="rkPct"></b></div>
+    <div><span>Património após a queda</span><b class="d n pos" id="rkAfter"></b></div>
+  </div>
+  <div class="gauge" id="rkGauge" tabindex="0"><div class="gz" id="rkZone"></div><div class="gf" id="rkFill"></div></div>
+  <div class="gscale"><span>0%</span><span id="rkLegend"></span><span id="rkMax"></span></div>
+  <p class="verdict2"><span class="state" id="rkTag"></span><span id="rkMsg"></span></p>
+  <p class="cover" id="rkCover"></p>
+</div>
+<div class="card2"><b>Fonte do risco.</b> <span id="rkFonte"></span></div>`;
+  const $ = (id) => el.querySelector('#' + id);
+  const paint = () => {
+    const v = getVM(crash);
+    if (!v) return;
+    $('rkCrash').textContent = '-' + v.crash + '%';
+    $('rkEur').textContent = v.lossEur + ' €';
+    $('rkPct').textContent = v.lossPct;
+    $('rkAfter').textContent = v.depois + ' €';
+    $('rkFill').style.width = v.gaugeW.toFixed(2) + '%';
+    $('rkZone').hidden = !v.zone;
+    if (v.zone) { $('rkZone').style.left = v.zone.l.toFixed(2) + '%'; $('rkZone').style.width = v.zone.w.toFixed(2) + '%'; }
+    $('rkGauge').dataset.tip = JSON.stringify(v.tip);
+    $('rkGauge').setAttribute('aria-label', v.tip.title + ': ' + v.tip.lines.map(([k, x]) => k + ' ' + x).join('; '));
+    $('rkLegend').textContent = v.legend;
+    $('rkMax').textContent = v.max + '%';
+    $('rkTag').textContent = v.tag;
+    $('rkTag').className = 'state ' + v.tone;
+    $('rkMsg').textContent = v.msg;
+    $('rkCover').textContent = v.cover;
+    $('rkCover').className = 'cover ' + (v.coverOk ? 'ok' : 'bad');
+    $('rkFonte').textContent = v.fonte;
+  };
+  $('rkIn').addEventListener('input', (e) => { crash = Number(e.target.value); paint(); });
+  paint();
+  return { refresh: paint };
+}
+
+export function renderRiscoEmpty(el) {
+  el.innerHTML = '<h2 class="d">Risco: simulador de queda</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+}

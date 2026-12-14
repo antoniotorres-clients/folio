@@ -137,7 +137,7 @@ export function mountDados(el, app) {
   }
 
   function paintPref() {
-    const S = app.S || {}, pf = S.perfil || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
+    const S = app.S || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
     const held = c ? c.pos : [];
     ui.held = heldKey();
@@ -145,7 +145,7 @@ export function mountDados(el, app) {
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
     part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
-      <p class="hint">Tudo o que é escolha tua: o perfil, o fundo de emergência, o plano de reforço, o cenário e a taxa da conta. Um grupo vazio fica por definir, e os separadores que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
+      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o plano de reforço, o cenário e a taxa da conta. Um grupo vazio fica por definir, e os separadores que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
           <div class="pgrid"><span class="e"></span><span class="ph">Alvo</span><span class="ph">Mínimo</span><span class="ph">Máximo</span><span class="ph fnh">Para que serve</span>
@@ -153,6 +153,8 @@ export function mountDados(el, app) {
             ${inp(`p.${k}.alvo`, x.alvo, nome + ', alvo (%)', 'alvo', 'pct')}${inp(`p.${k}.min`, x.min, nome + ', mínimo da banda (%)', 'mín.', 'pct')}${inp(`p.${k}.max`, x.max, nome + ', máximo da banda (%)', 'máx.', 'pct')}
             <input class="in fn" type="text" name="p.${k}.funcao" value="${esc(x.funcao || '')}" aria-label="${nome}, para que serve" placeholder="opcional">`; }).join('')}
           </div><p class="sum n" id="dSum"></p></fieldset>
+        <fieldset><legend>Risco: a queda que aceitas, em % do património</legend><div class="frow">
+          ${fld('Queda temporária mínima', inp('r.min', ri.min, ''))}${fld('Queda temporária máxima', inp('r.max', ri.max, ''))}${fld('Perda num ano civil (opcional)', inp('r.ano', ri.ano, ''))}</div></fieldset>
         <fieldset><legend>Fundo de emergência</legend><div class="frow">
           ${fld('Despesas fixas por mês (€)', inp('f.despesas', fu.despesas, ''))}${fld('Meses de despesas', inp('f.meses', fu.meses, ''))}</div></fieldset>
         <fieldset><legend>Plano de reforço</legend><div class="frow">
@@ -203,6 +205,8 @@ export function mountDados(el, app) {
       if (any(perfil[k])) pfAny = true;
     }
     if (pfAny) S.perfil = perfil;
+    const risco = { min: N('r.min'), max: N('r.max'), ano: N('r.ano') };
+    if (any(risco)) S.risco = risco;
     const fundo = { despesas: N('f.despesas'), meses: N('f.meses') };
     if (any(fundo)) S.fundo = fundo;
     const plano = { inicio: get('pl.inicio') || null, mensal: N('pl.mensal'), defIsin: get('pl.defIsin'), acoesIsin: get('pl.acoesIsin') };

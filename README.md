@@ -10,7 +10,7 @@ stay in the visitor's browser (local storage); they never reach this repository 
 Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
-Status: the splash and login, the header, Resumo, Posições and Dados (the CSV import, today's prices, the balance check and
+Status: the splash and login, the header, Resumo, Posições, Risco and Dados (the CSV import, today's prices, the balance check and
 the user's preferences) work; the other tabs are still empty.
 
 ## Layout
@@ -27,6 +27,7 @@ the user's preferences) work; the other tabs are still empty.
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados tab: import, prices, balance check, the user's preferences, the data in use |
 | `site/js/resumo.js` | The Resumo tab and the header figures |
+| `site/js/risco.js` | The Risco tab: the drop simulator, against the drop the user accepts |
 | `site/js/posicoes.js` | The Posições tab: the compact table (cards on a phone), the distribution, concentration and US exposure |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
 | `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen; only a salted hash of the login is committed |

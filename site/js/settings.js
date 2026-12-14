@@ -7,6 +7,7 @@
 //   plano:   { inicio (YYYY-MM-DD), mensal (€), defIsin, acoesIsin, fase1 (all to the defensive ETF until its target) }
 //   cenario: { acoes, defensivo, conta (yearly returns of the base scenario, %) }
 //   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional) }
+//   risco:   { min, max (temporary drop of the total the user accepts, %), ano (loss in a calendar year, %, optional) }
 //   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
 
 const KEY = 'money.settings.v1';
@@ -27,6 +28,7 @@ export const DEMO = {
   plano: { inicio: null, mensal: 800, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: true }, // inicio: set by demo.js
   cenario: { acoes: 7, defensivo: 2.3, conta: 1.8 },
   conta: { bruta: 2, desde: null },
+  risco: { min: 15, max: 22, ano: 12 },
   instrumentos: {},
 };
 
@@ -58,6 +60,12 @@ export function check(s) {
     if (!s.perfil) out.push('Plano: precisa do perfil, que diz como se divide o reforço.');
   }
   if (s.cenario && !['acoes', 'defensivo', 'conta'].every((k) => num(s.cenario[k]))) out.push('Cenário base: indica o retorno anual de cada classe.');
+  if (s.risco) {
+    const r = s.risco;
+    if (!num(r.min) || !num(r.max)) out.push('Risco: indica a queda temporária que aceitas, mínima e máxima.');
+    else if (!(r.min >= 0 && r.min <= r.max && r.max <= 100)) out.push('Risco: a queda mínima tem de ser menor ou igual à máxima, entre 0 e 100%.');
+    if (r.ano !== undefined && r.ano !== null && !(num(r.ano) && r.ano >= 0 && r.ano <= 100)) out.push('Risco: a perda num ano civil tem de ficar entre 0 e 100%.');
+  }
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;

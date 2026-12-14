@@ -10,6 +10,7 @@ import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
 import { tips } from './tip.js';
 import { mountDados } from './dados.js';
 import { posVM, renderPos, renderPosEmpty } from './posicoes.js';
+import { riscoVM, mountRisco, renderRiscoEmpty } from './risco.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -69,14 +70,16 @@ function start(gone, demo) {
   if (demo) ({ model: app.M, settings: app.S } = demoModel());
   else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
+  let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
-    const C = calc(app.M, inst);
+    C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
     renderResumo($('#resumo'), vm);
     renderPos($('#posicoes'), posVM(C, app.M, app.S, inst));
+    if (risco) risco.refresh(); else risco = mountRisco($('#risco'), (crash) => riscoVM(C, app.S, crash));
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;
