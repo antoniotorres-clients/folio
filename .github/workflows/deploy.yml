@@ -1,0 +1,74 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'tests/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run smoke test
+        run: npm test
+
+  deploy:
+    name: Publish site/
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # Third-party data (site/data/) is never published: the server would serve it to anyone with its address.
+      - name: No reference data in the published folder
+        run: test ! -e site/data
+      # New folder names for each commit, so a browser never mixes two versions of the page.
+      # A "?v=" suffix is not enough: the Pages CDN ignores the query string.
+      - name: Version the JS and CSS folders
+        working-directory: site
+        run: |
+          v="${GITHUB_SHA::12}"
+          grep -q 'href="css/app.css"' index.html
+          grep -q 'src="js/main.js"' index.html
+          mv css "css-$v"
+          mv js "js-$v"
+          sed -i -e "s|href=\"css/app.css\"|href=\"css-$v/app.css\"|" -e "s|src=\"js/main.js\"|src=\"js-$v/main.js\"|" index.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      # GitHub sometimes does not find the artifact uploaded seconds before (twice on 2026-12-07), so a
+      # failed deploy is tried once more. If that fails too, the run fails.
+      - name: Deploy to GitHub Pages
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages, second try
+        id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4

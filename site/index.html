@@ -6,6 +6,19 @@
 <meta name="robots" content="noindex">
 <title>Money Viewer</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- The public address is antoniotorres.eu/money-viewer/ (worker/site.js serves these files there): GitHub Pages only
+     publishes them, so a visit to its address moves on. Once per tab: if the address ever leads back here, the page
+     stays instead of bouncing between the two. -->
+<script id="address">
+(function (loc, store) {
+  if (loc.hostname !== 'antoniotorres-clients.github.io') return;
+  try {
+    if (store.getItem('money.moved')) return;
+    store.setItem('money.moved', '1');
+  } catch (e) { return; }
+  loc.replace('https://antoniotorres.eu' + loc.pathname + loc.search + loc.hash);
+})(location, sessionStorage);
+</script>
 <link rel="stylesheet" href="vendor/instrument-sans/instrument-sans.css">
 <link rel="stylesheet" href="css/app.css">
 </head>

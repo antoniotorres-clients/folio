@@ -43,6 +43,8 @@ the user's preferences) work; the other tabs are still empty.
 | `site/css/app.css` | Option B, Swiss: Instrument Sans, the artifact's strong colours, the antoniotorres.eu brand layer |
 | `site/vendor/instrument-sans/` | Instrument Sans v4 (variable: weight 400 to 700, width 75% to 100%), unmodified files under the SIL OFL, so the page contacts no third party |
 | `tools/login-hash.mjs` | Prints a new login hash |
+| `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
+| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/money-viewer` |
 | `tests/` | Smoke test and unit tests (`node --test`) |
 
 ## Commands
@@ -64,5 +66,22 @@ and nothing more: the code is public and runs in the browser. Who has no login c
 
 ## Deploy
 
-Not yet: a public repository `antoniotorres-clients/money-viewer`, GitHub Pages and a Cloudflare Worker route
-`antoniotorres.eu/money-viewer`, as in Eco Viewer.
+As in Eco Viewer:
+
+1. GitHub: repository `antoniotorres-clients/money-viewer`, public (Pages on the Free plan needs it; the repository holds
+   no data or secrets). Settings, Pages, Source: GitHub Actions. A push to `main` runs `deploy.yml`, which publishes
+   `site/` to `https://antoniotorres-clients.github.io/money-viewer/`. It stops if `site/data/` is there.
+2. Cloudflare, zone `antoniotorres.eu`: Workers and Pages, create a Worker (for example `money-viewer-site`), paste
+   `worker/site.js`, deploy. Then add two routes to it: `antoniotorres.eu/money-viewer` and `antoniotorres.eu/money-viewer/*`.
+3. Check `https://antoniotorres.eu/money-viewer/`: the splash, the login, then the tabs; and "Vê a demonstração".
+
+The GitHub Pages address moves visitors on to `antoniotorres.eu/money-viewer/` (script `address` in `index.html`), so
+set up the Worker route right after the first deploy.
+
+## Reference data
+
+Histórico and Recomendações need third-party data: the index series (Curvo Backtest, Eurostat) and the ETF base
+(justETF). It is never in git nor on the server, where a file would be open to anyone who knows its address, login or
+not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored). Elsewhere, import the file
+`money-viewer-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the browser, like
+the portfolio. Without it, the two tabs say what is missing and the others work as before.
