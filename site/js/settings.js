@@ -5,7 +5,8 @@
 //   perfil:  { acoes, defensivo, liquidez: { alvo, min, max (% of the total), funcao (free text) } }
 //   fundo:   { despesas (fixed monthly expenses, €), meses }
 //   plano:   { inicio (YYYY-MM-DD), mensal (€), defIsin, acoesIsin, fase1 (all to the defensive ETF until its target) }
-//   cenario: { acoes, defensivo, conta (yearly returns of the base scenario, %) }
+//   cenario: { acoes, defensivo, conta (yearly returns of the base scenario, %),
+//              prudente?, favoravel?: { acoes, defensivo } (the other two scenarios of Projeção; the account as in the base) }
 //   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional) }
 //   risco:   { min, max (temporary drop of the total the user accepts, %), ano (loss in a calendar year, %, optional) }
 //   regras:  [ short texts ]  the user's own rules, shown in Plano (at most 8)
@@ -27,7 +28,7 @@ export const DEMO = {
   },
   fundo: { despesas: 900, meses: 6 },
   plano: { inicio: null, mensal: 800, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: true }, // inicio: set by demo.js
-  cenario: { acoes: 7, defensivo: 2.3, conta: 1.8 },
+  cenario: { acoes: 7, defensivo: 2.3, conta: 1.8, prudente: { acoes: 4.5, defensivo: 1.5 }, favoravel: { acoes: 9.5, defensivo: 3 } },
   conta: { bruta: 2, desde: null },
   risco: { min: 15, max: 22, ano: 12 },
   regras: ['Reforçar todos os meses, no mesmo dia.', 'Rever a carteira uma vez por mês, com o CSV.', 'Não usar o fundo de emergência para investir.'],
@@ -62,6 +63,10 @@ export function check(s) {
     if (!s.perfil) out.push('Plano: precisa do perfil, que diz como se divide o reforço.');
   }
   if (s.cenario && !['acoes', 'defensivo', 'conta'].every((k) => num(s.cenario[k]))) out.push('Cenário base: indica o retorno anual de cada classe.');
+  for (const [k, nome] of [['prudente', 'prudente'], ['favoravel', 'favorável']]) {
+    const c = s.cenario && s.cenario[k];
+    if (c !== undefined && c !== null && !(num(c.acoes) && num(c.defensivo))) out.push(`Cenário ${nome}: indica o retorno das ações e do defensivo.`);
+  }
   if (s.risco) {
     const r = s.risco;
     if (!num(r.min) || !num(r.max)) out.push('Risco: indica a queda temporária que aceitas, mínima e máxima.');

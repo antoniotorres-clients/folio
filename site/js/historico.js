@@ -340,28 +340,34 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const under1 = DC[c1.p].under, back1 = c1.rec !== null ? c1.rec - c1.p : null;
   const dcaMsg = 'Com reforços iguais todos os meses, o valor ficou abaixo do total investido ao fim de 5 anos em ' + b5.length + ' de ' + e5.length + ' períodos e ao fim de 10 anos em ' + b10.length + ' de ' + e10.length + (b10.length ? ' (pior: ' + pc(w10) + ')' : '') + '. Começando a reforçar no pico de ' + L(c1.p) + ', o valor esteve ' + under1 + ' meses abaixo do investido; sem reforços, a carteira ' + (back1 !== null ? 'levou ' + back1 + ' meses a voltar ao pico' : 'não voltou ao pico até ' + L(N)) + '.' + (back1 === null || under1 < back1 ? ' Manter os reforços encurtou a espera.' : '');
 
-  // The projection against history (10-year periods): the user's base scenario.
+  // The projection against history (10-year periods): the user's scenarios, prudent / base / favourable as far as set.
   const Ac = ST.acoes.roll[10].an, Ca = stats(D, { ca: 1 }).roll[10].an, Ob = OBS.roll[10].an;
   const below = (xs, t) => xs.filter((x) => x < t / 100).length / xs.length * 100;
   const ce = S.cenario || null;
+  const scen = ce ? [['prudente', ce.prudente], ['base', ce], ['favorável', ce.favoravel]].filter(([, c]) => c) : [];
+  const thA = scen.map(([n, c]) => [n, c.acoes]), thD = scen.map(([n, c]) => [n, c.defensivo]);
   const row = (lb, xs, th, note) => {
     let tl = [['Períodos', String(xs.length)]];
-    if (th !== null && th !== undefined) tl.push(['Abaixo do cenário base (' + f(th, 1) + '%)', f(below(xs, th), 0) + '%']);
+    if (th && th.length) tl = tl.concat(th.map(([n, t]) => ['Abaixo do cenário ' + n + ' (' + f(t, 1) + '%)', f(below(xs, t), 0) + '%']));
     else tl.push(['Pior / mediana / melhor', pc(Math.min(...xs)) + ' / ' + pc(quantile(xs, 0.5)) + ' / ' + pc(Math.max(...xs))]);
     return { lab: lb, min: pc(Math.min(...xs)), p10: pc(quantile(xs, 0.1)), p25: pc(quantile(xs, 0.25)), med: pc(quantile(xs, 0.5)), p75: pc(quantile(xs, 0.75)), p90: pc(quantile(xs, 0.9)), max: pc(Math.max(...xs)),
-      proj: th !== null && th !== undefined ? f(th, 1) + '%' : ce ? 'fora da projeção' : 'por definir', tip: tip(lb + ': períodos de 10 anos', tl, note) };
+      proj: th && th.length ? th.map(([, t]) => f(t, 1)).join(' / ') + '%' : th ? 'por definir' : 'fora da projeção', tip: tip(lb + ': períodos de 10 anos', tl, note) };
   };
   const proj = [
-    row('Parte em ações (mistura atual)', Ac, ce ? ce.acoes : null, 'Cenário base das tuas preferências.'),
-    row('Monetário (defensivo monetário e conta)', Ca, ce ? ce.defensivo : null, 'Antes de 02/2003, EONIA menos 0,10% por ano; de 06/2014 a 07/2022 a taxa de depósito do BCE foi negativa.'),
+    row('Parte em ações (mistura atual)', Ac, thA, 'Cenários das tuas preferências (separador Dados).'),
+    row('Monetário (defensivo monetário e conta)', Ca, thD, 'Antes de 02/2003, EONIA menos 0,10% por ano; de 06/2014 a 07/2022 a taxa de depósito do BCE foi negativa.'),
     row('Obrigações do Estado da zona euro', Ob, null, 'Serve de comparação. Todas as maturidades, em euros.'),
   ];
-  proj[2].proj = 'fora da projeção';
+  // "menos de 4,0% por ano em 30% deles, menos de 7,0% em 55% e menos de 9,0% em 70%"
+  const belowTxt = (tail) => {
+    const p = thA.map(([, t], i) => 'menos de ' + f(t, 1) + '%' + (i ? '' : ' por ano') + ' em ' + f(below(Ac, t), 0) + '%' + (i ? '' : tail));
+    return p.length > 1 ? p.slice(0, -1).join(', ') + ' e ' + p[p.length - 1] : p[0];
+  };
   const projMsg = (ce
-    ? 'Em ' + Ac.length + ' períodos de 10 anos entre ' + L(0) + ' e ' + L(N) + ', a parte em ações rendeu menos de ' + f(ce.acoes, 1) + '% por ano (o teu cenário base) em ' + f(below(Ac, ce.acoes), 0) + '% deles (mediana ' + pc(quantile(Ac, 0.5)) + '). O monetário rendeu ' + pc(quantile(Ca, 0.5)) + ' por ano na mediana, ' + (quantile(Ca, 0.5) < ce.defensivo / 100 ? 'abaixo' : 'acima') + ' dos ' + f(ce.defensivo, 1) + '% do teu cenário base para o defensivo'
-    : 'Em ' + Ac.length + ' períodos de 10 anos entre ' + L(0) + ' e ' + L(N) + ', a parte em ações rendeu ' + pc(quantile(Ac, 0.5)) + ' por ano na mediana e o monetário ' + pc(quantile(Ca, 0.5)) + ' (define o cenário base em Dados para o comparar)') +
+    ? 'Em ' + Ac.length + ' períodos de 10 anos entre ' + L(0) + ' e ' + L(N) + ', a parte em ações rendeu ' + belowTxt(' deles') + ' (mediana ' + pc(quantile(Ac, 0.5)) + '). O monetário rendeu ' + pc(quantile(Ca, 0.5)) + ' por ano na mediana, ' + (quantile(Ca, 0.5) < ce.defensivo / 100 ? 'abaixo' : 'acima') + ' dos ' + f(ce.defensivo, 1) + '% do cenário base'
+    : 'Em ' + Ac.length + ' períodos de 10 anos entre ' + L(0) + ' e ' + L(N) + ', a parte em ações rendeu ' + pc(quantile(Ac, 0.5)) + ' por ano na mediana e o monetário ' + pc(quantile(Ca, 0.5)) + ' (define os cenários em Dados para os comparar)') +
     '; as obrigações do Estado da zona euro, ' + pc(quantile(Ob, 0.5)) + '. A amostra começa perto do pico de 2000, o que pesa nos piores períodos.';
-  const projeta = ce ? 'Histórico (' + L(0) + ' a ' + L(N) + '): em 10 anos, a parte em ações rendeu menos de ' + f(ce.acoes, 1) + '% por ano em ' + f(below(Ac, ce.acoes), 0) + '% dos períodos (mediana ' + pc(quantile(Ac, 0.5)) + '). Detalhe no separador Histórico.' : '';
+  const projeta = ce ? 'Histórico (' + L(0) + ' a ' + L(N) + '): em 10 anos, a parte em ações rendeu ' + belowTxt(' dos períodos') + ' (mediana ' + pc(quantile(Ac, 0.5)) + '). Detalhe no separador Histórico.' : '';
 
   // The fall of each index in each crisis.
   const R = D.r, cr = corr(R.sp, R.eu), crOb = corr(R.aw, R.ob);
@@ -444,7 +450,7 @@ ${card('Quanto em ações cabe nos limites do perfil', tbl(['Ações', 'Monetár
 ${card('Retorno por ano civil: ' + esc(vm.selLab), `<div class="ybars">${bars}${vm.limY !== null ? `<div class="ylim" style="top:${vm.limY.toFixed(2)}%"></div>` : ''}</div>` + note(vm.anosNota), vm.anosChip ? `<span class="state ${vm.anosTone}">${esc(vm.anosChip)}</span>` : '')}
 ${card('Quanto tempo foi preciso ficar investido: ' + esc(vm.selLab), tbl(['Período', 'Períodos analisados', 'Com perda', 'Com perda depois da inflação', 'Pior, por ano', '10% piores, até', 'Mediana, por ano'], horiz) + note(vm.horizNota))}
 ${card('Reforços mensais ao longo de uma crise: ' + esc(vm.selLab), tbl(['Começar a reforçar em', 'Pior momento face ao investido', 'Meses abaixo do investido', 'Ao fim de 5 anos', '8 anos', '10 anos'], dcaR) + msg(vm.dcaMsg))}
-${card('A projeção face ao histórico (períodos de 10 anos)', tbl(['Retorno por ano em 10 anos', 'Pior', '10%', '25%', 'Mediana', '75%', '90%', 'Melhor', 'Cenário base'], proj) + msg(vm.projMsg))}
+${card('A projeção face ao histórico (períodos de 10 anos)', tbl(['Retorno por ano em 10 anos', 'Pior', '10%', '25%', 'Mediana', '75%', '90%', 'Melhor', 'Cenários'], proj) + msg(vm.projMsg))}
 ${card('Queda de cada índice nas crises', tbl(['Crise', 'S&amp;P 500', 'FTSE All-World', 'MSCI World', 'STOXX Europe 600', 'Monetário', 'Obrigações'], etf) + msg(vm.corrMsg))}
 ${card('Histórico longo de cada ETF', tbl(['ETF', 'Desde', 'Retorno por ano', 'Volatilidade', 'Pior queda', 'Pior ano'], longo) + note(vm.longoNota))}
 <div class="lims">${vm.lims.map(([t, x]) => `<p><b>${esc(t)}</b> ${esc(x)}</p>`).join('')}</div>

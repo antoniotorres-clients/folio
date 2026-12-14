@@ -348,6 +348,36 @@ body.locked > :not(#gate) { display: none !important; }
 .regras li:last-child { border-bottom: 0; }
 textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: inherit; font-size: 14px; }
 
+/* ---------- Projeção ---------- */
+.pctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 28px; margin: 18px 0 6px; }
+.pctl .slide { max-width: none; }
+.prr { align-items: flex-end; margin: 10px 0 16px; }
+.prr .btn { min-height: 40px; }
+.fld.pr.k-p span { color: #C2550F; }
+.fld.pr.k-b span { color: var(--violet-dk); }
+.fld.pr.k-f span { color: #0B7A3B; }
+.pj .p-area { fill: rgba(108, 75, 255, .13); }
+.pj .p-mk { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.pj .p-inv { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 6; }
+.pj .p-pru { fill: none; stroke: #FF8A3D; stroke-width: 3; stroke-linejoin: round; }
+.pj .p-fav { fill: none; stroke: #12A150; stroke-width: 3; stroke-linejoin: round; }
+.pj .p-base { fill: none; stroke: var(--violet); stroke-width: 4; stroke-linejoin: round; }
+.pj .d-pru { fill: #FF8A3D; stroke: var(--ink); stroke-width: 1.5; }
+.pj .d-fav { fill: #12A150; stroke: var(--ink); stroke-width: 1.5; }
+.pj .d-base { fill: var(--violet); stroke: var(--ink); stroke-width: 1.5; }
+.pcol { position: absolute; top: 0; bottom: 10%; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+.pcol:hover, .pcol:focus-visible { background: rgba(108, 75, 255, .07); }
+.legend .k-inv { width: 22px; border-top: 2.5px dashed var(--ink); }
+.legend .k-pru { width: 22px; height: 3px; background: #FF8A3D; }
+.legend .k-base { width: 22px; height: 4px; background: var(--violet); }
+.legend .k-fav { width: 22px; height: 3px; background: #12A150; }
+.legend .k-area { width: 22px; height: 10px; background: rgba(108, 75, 255, .2); }
+.pjt tr.sel td { background: #F3FBE3; font-weight: 600; }
+.pjt td.ok { color: var(--up); font-weight: 600; }
+.pnotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 26px; font-size: 14px; }
+.pnotes p { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.pnotes p.warn { background: #FFF4D1; border-color: transparent; }
+
 /* ---------- Dados ---------- */
 .lede { max-width: 760px; margin: -8px 0 8px; color: var(--ink2); }
 body:not(.demo) .demoonly { display: none; }

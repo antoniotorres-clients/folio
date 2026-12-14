@@ -13,6 +13,8 @@ import { posVM, renderPos, renderPosEmpty } from './posicoes.js';
 import { riscoVM, mountRisco, renderRiscoEmpty, CRASH0 } from './risco.js';
 import { evoVM, renderEvo, renderEvoEmpty } from './evolucao.js';
 import { planoVM, renderPlano, renderPlanoEmpty } from './plano.js';
+import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, withRates } from './projecao.js';
+import { typedNum } from './csv.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
 const $ = (s) => document.querySelector(s);
@@ -81,7 +83,7 @@ function start(gone, demo) {
   const hist = () => {
     if (!D) return null;
     const inst = makeInst(app.S.instrumentos), crash = crashNow();
-    return histVM(C, app.S, inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0 });
+    return histVM(C, withRates(app.S, PUI), inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0 });
   };
   const paintHist = () => {
     const el = $('#historico');
@@ -107,9 +109,29 @@ function start(gone, demo) {
     if (had && $('#plMes')) $('#plMes').focus();
   };
   $('#plano').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } });
+  // Projeção: the controls change the view for this visit only (projecao.js UI); the focus stays on the control.
+  const paintProj = () => {
+    if (!app.M || !C) return;
+    const el = $('#projecao'), id = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
+    renderProj(el, projVM(C, app.S, PUI, hist()));
+    if (id && document.getElementById(id)) document.getElementById(id).focus();
+  };
+  $('#projecao').addEventListener('input', (e) => {
+    if (e.target.id === 'pjRef') { PUI.reforco = Number(e.target.value); paintProj(); }
+    if (e.target.id === 'pjAno') { PUI.ano = Number(e.target.value); paintProj(); }
+  });
+  $('#projecao').addEventListener('change', (e) => {
+    const key = { pjRP: 'rP', pjRB: 'rB', pjRF: 'rF' }[e.target.id];
+    if (!key) return;
+    const v = typedNum(e.target.value);
+    if (v !== null && v >= 0 && v <= 30) PUI[key] = v;
+    paintProj();
+    paintHist();
+  });
+  $('#projecao').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
@@ -119,6 +141,7 @@ function start(gone, demo) {
     renderEvo($('#evolucao'), evoVM(app.M, C, inst));
     paintPlano();
     paintHist();
+    paintProj();
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;
