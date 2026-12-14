@@ -32,6 +32,11 @@ and commands. This repository is public and holds code only.
   are read before anyone is in; the defaults keep the page as before. Theme: light, dark or the device's; the dark one
   is the same tokens with other values (`html[data-theme="dark"]` in `app.css`), set by the head script of
   `index.html` before the page shows.
+- Hiding the amounts (owner decision of 2026-12-14): the eye next to the total, or Definições, turns the amounts in
+  euros and the units into •••; percentages stay. It is a pass over the drawn text (`site/js/mask.js`), not a change in
+  the formatting, so the calculations and the parity are untouched. Units in tables are marked `data-mask`; public
+  figures that are not the user's can be left visible with `data-nomask`. New text with an amount needs nothing as
+  long as the amount ends in €, "mil" or "un.".
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

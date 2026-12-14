@@ -17,15 +17,24 @@ export function mountDefinicoes(el, ctx) {
       ${msg(ui.msg.aspeto)}`);
   };
 
+  const privacidade = () => sec('Privacidade', `<label class="stog"><input type="checkbox" role="switch" data-esconder="1"${ctx.app().esconder ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="swl"><b>Esconder os valores em euros e as unidades</b><span>Os montantes e as unidades aparecem como •••, e as percentagens continuam à vista. Útil em público ou a partilhar o ecrã. O olho ao lado do património faz o mesmo.</span></span></label>
+      ${msg(ui.msg.privacidade)}`);
+
   function paint() {
     // The focus stays on the control that was used, as the page is drawn again.
     const a = document.activeElement, keep = a && el.contains(a) ? [...a.attributes].map((x) => x.name).find((n) => n.startsWith('data-')) : null;
     const sel = keep ? `[${keep}="${a.getAttribute(keep)}"]` : '';
-    el.innerHTML = (ctx.demo ? '<p class="msg info sdemo">Na demonstração, o que mudares aqui vale só para esta visita.</p>' : '') + aspeto();
+    el.innerHTML = (ctx.demo ? '<p class="msg info sdemo">Na demonstração, o que mudares aqui vale só para esta visita.</p>' : '') + aspeto() + privacidade();
     if (sel && el.querySelector(sel)) el.querySelector(sel).focus();
   }
 
   const saved = (part, ok) => { ui.msg[part] = ok || ctx.demo ? null : { t: 'Este navegador não deixou guardar: vale só para esta visita.', tone: 'warn' }; };
+
+  el.addEventListener('change', (e) => {
+    if (!e.target.dataset.esconder) return;
+    saved('privacidade', ctx.set({ esconder: e.target.checked }));
+    paint();
+  });
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');

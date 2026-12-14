@@ -1,5 +1,6 @@
 // One floating tip for the whole page: any element with data-tip='{"title","lines":[[label, value, tone]],"note"}'
-// shows it on hover and on keyboard focus; it goes on leave, blur or Escape.
+// shows it on hover and on keyboard focus; it goes on leave, blur or Escape. A line labelled Unidades is marked for
+// mask.js, which hides it with the amounts when the user asks.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function tips() {
@@ -16,7 +17,7 @@ export function tips() {
     try { t = JSON.parse(el.dataset.tip); } catch { return; }
     on = el;
     box.innerHTML = `<b>${esc(t.title)}</b>` +
-      (t.lines || []).map(([k, v, tone]) => `<div class="tl"><span>${esc(k)}</span><span class="n${tone ? ' ' + tone : ''}">${esc(v)}</span></div>`).join('') +
+      (t.lines || []).map(([k, v, tone]) => `<div class="tl"><span>${esc(k)}</span><span class="n${tone ? ' ' + tone : ''}"${k === 'Unidades' ? ' data-mask="•••"' : ''}>${esc(v)}</span></div>`).join('') +
       (t.note ? `<p>${esc(t.note)}</p>` : '');
     box.hidden = false;
     el.setAttribute('aria-describedby', 'tip');

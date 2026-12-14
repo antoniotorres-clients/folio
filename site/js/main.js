@@ -24,6 +24,7 @@ import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './his
 import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
+import { createMask } from './mask.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -68,6 +69,13 @@ let A = loadApp();
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const theme = () => document.documentElement.setAttribute('data-theme', shownTheme(A.tema, dark.matches));
 dark.addEventListener('change', theme);
+// Hiding the amounts and the units (mask.js), with the eye next to the total or in Definições.
+const mask = createMask();
+const hide = () => {
+  if (A.esconder) mask.on(); else mask.off();
+  const t = A.esconder ? 'Mostrar os valores' : 'Esconder os valores';
+  for (const b of document.querySelectorAll('.eye')) { b.setAttribute('aria-pressed', A.esconder); b.setAttribute('aria-label', t); b.title = t; }
+};
 
 // The total counts up the first time, once the splash is gone (tabular figures keep its width still), unless motion
 // is reduced. After a change in Dados it is simply written. Under it, the same amount in words, as on a cheque.
@@ -255,15 +263,15 @@ function start(gone, demo) {
   paint();
   mountDados($('#dados .pb'), app);
   // Definições: every change applies at once and is kept in this browser; in the demo, for the visit only.
-  mountDefinicoes($('#definicoes .pb'), {
-    demo,
-    app: () => A,
-    set(patch) {
-      A = { ...A, ...patch };
-      theme();
-      return demo || saveApp(A);
-    },
-  });
+  const setApp = (patch) => {
+    A = { ...A, ...patch };
+    theme();
+    hide();
+    return demo || saveApp(A);
+  };
+  const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp });
+  for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
+  hide();
 }
 
 enter((gone, demo) => {

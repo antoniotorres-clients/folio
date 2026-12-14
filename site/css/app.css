@@ -696,3 +696,25 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .sset .msg { max-width: 64ch; margin-top: 14px; }
 .msg.info { border-color: var(--ink3); background: var(--info-bg); }
 .sdemo { max-width: 720px; margin-bottom: 18px; }
+
+/* The eye next to the total (and in the bar on top of a phone): hides the amounts and the units (mask.js). */
+.labrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eye { display: inline-grid; place-items: center; width: 34px; height: 30px; margin: -4px -6px -4px 0; padding: 0; border: 1px solid transparent; border-radius: var(--r-s); background: none; color: var(--rail-ink2); cursor: pointer; }
+.eye:hover { border-color: var(--rail-line2); color: var(--rail-ink); }
+.eye[aria-pressed="true"] { border-color: var(--rail-line2); background: var(--rail-active); color: var(--rail-ink); }
+.eye svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.eye .slash { display: none; }
+.eye[aria-pressed="true"] .slash { display: inline; }
+.mbar .eye { display: none; }
+@media (max-width: 1199px) { .mbar .eye { display: inline-grid; flex: none; width: 42px; height: 42px; margin: 0; border-color: var(--rail-line2); } }
+/* The switch of Definições: a checkbox with role switch. */
+.stog { position: relative; display: flex; gap: 14px; align-items: flex-start; max-width: 64ch; cursor: pointer; }
+.stog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.stog .knob { flex: none; position: relative; width: 46px; height: 28px; margin-top: 1px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--field); transition: background .15s ease; }
+.stog .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink3); transition: transform .15s ease, background .15s ease; }
+.stog input:checked + .knob { border-color: var(--accent); background: var(--accent); }
+.stog input:checked + .knob::after { transform: translateX(18px); background: var(--accent-ink); }
+.stog input:focus-visible + .knob { outline: 2px solid var(--focus); outline-offset: 2px; }
+.swl { display: flex; flex-direction: column; gap: 2px; font-size: 15.5px; color: var(--ink2); }
+.swl b { font-size: 16.5px; font-weight: 600; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .stog .knob, .stog .knob::after { transition: none; } }

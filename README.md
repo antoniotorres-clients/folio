@@ -13,7 +13,7 @@ page, kept in their browser with the imported data. The demo uses invented setti
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
 Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences) and
-Definições (the theme)
+Definições (the theme, hiding the amounts)
 work.
 
 ## Layout
@@ -30,8 +30,9 @@ work.
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
-| `site/js/definicoes.js` | The Definições page: the theme |
-| `site/js/app-settings.js` | How the page behaves in this browser (theme), kept apart from the investment preferences; read before the login |
+| `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts |
+| `site/js/mask.js` | Hiding the amounts in euros and the units (the eye next to the total): a pass over the drawn text that keeps the originals; the calculations are untouched |
+| `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding), kept apart from the investment preferences; read before the login |
 | `site/js/resumo.js` | The Resumo page and the figures beside the menu |
 | `site/js/risco.js` | The Risco page: the drop simulator, against the drop the user accepts |
 | `site/js/evolucao.js` | The Evolução page: deposits and securities at cost month by month, today at market value, the interest |

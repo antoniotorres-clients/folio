@@ -65,6 +65,7 @@
   <div class="mbar">
     <a class="brand" href="#resumo">Folio</a>
     <span class="mnow" id="mNow">Resumo</span>
+    <button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button>
     <button class="navbtn" id="navBtn" type="button" aria-expanded="false" aria-controls="rail"><span class="bars" aria-hidden="true"></span>Menu</button>
   </div>
 
@@ -74,9 +75,9 @@
       <button class="navclose" id="navClose" type="button">Fechar</button>
     </div>
     <div class="worth">
-      <div class="lab">Património total</div>
+      <div class="labrow"><div class="lab">Património total</div><button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button></div>
       <div class="fig n" id="total">–</div>
-      <div class="words" id="totalWords"></div>
+      <div class="words" id="totalWords" data-mask="valores escondidos"></div>
       <div class="age" id="age" hidden></div>
     </div>
     <nav class="nav" aria-label="Páginas">
@@ -106,7 +107,7 @@
   </aside>
 
   <main class="main" id="main">
-    <section class="pane" id="resumo" aria-labelledby="h-resumo" tabindex="-1" hidden><header class="phead"><h2 id="h-resumo">Resumo</h2><p class="intro">O essencial da carteira: quanto vale, quanto rendeu e se cada classe está dentro do teu perfil.</p><div class="mworth"><div class="lab">Património total</div><div class="fig n" id="mTotal">–</div><div class="words" id="mWords"></div></div></header><div class="pb"></div></section>
+    <section class="pane" id="resumo" aria-labelledby="h-resumo" tabindex="-1" hidden><header class="phead"><h2 id="h-resumo">Resumo</h2><p class="intro">O essencial da carteira: quanto vale, quanto rendeu e se cada classe está dentro do teu perfil.</p><div class="mworth"><div class="lab">Património total</div><div class="fig n" id="mTotal">–</div><div class="words" id="mWords" data-mask="valores escondidos"></div></div></header><div class="pb"></div></section>
     <section class="pane" id="posicoes" aria-labelledby="h-posicoes" tabindex="-1" hidden><header class="phead"><h2 id="h-posicoes">Posições</h2><p class="intro">Cada fundo que tens, quanto vale hoje e quanto ganhou desde que o compraste.</p></header><div class="pb"></div></section>
     <section class="pane" id="evolucao" aria-labelledby="h-evolucao" tabindex="-1" hidden><header class="phead"><h2 id="h-evolucao">Evolução</h2><p class="intro">Como o património cresceu mês a mês, entre o que depositaste e o que os títulos valem.</p></header><div class="pb"></div></section>
     <section class="pane" id="risco" aria-labelledby="h-risco" tabindex="-1" hidden><header class="phead"><h2 id="h-risco">Risco</h2><p class="intro">Quanto perderias numa queda forte do mercado, e se o fundo de emergência aguenta.</p></header><div class="pb"></div></section>
