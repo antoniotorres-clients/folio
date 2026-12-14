@@ -46,16 +46,11 @@ body.locked > :not(#gate) { display: none !important; }
 .gate::before { content: ""; position: fixed; inset: 0; pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='9'%3E%3Cg fill='none' stroke='%231D4A3F' stroke-width='.55' stroke-opacity='.16'%3E%3Cpath d='M0 4.5C16 .5 32 .5 48 4.5S80 8.5 96 4.5'/%3E%3Cpath d='M0 4.5C16 8.5 32 8.5 48 4.5S80 .5 96 4.5'/%3E%3C/g%3E%3C/svg%3E");
   -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 35%, #000 100%); }
-/* The certificate's double rule around the page. */
-.frame { position: fixed; inset: 18px; border: 1px solid rgba(19, 38, 31, .3); pointer-events: none; }
-.frame::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(19, 38, 31, .16); }
 .gatebox { position: relative; align-self: center; width: min(380px, 100%); margin: 0 auto; text-align: center; }
 .gatename { margin: 0; font-family: var(--f-display); font-weight: 520; font-size: 80px; line-height: 1; letter-spacing: -.012em; animation: rise .9s var(--ease) backwards; }
-/* The rule under the name is text: the page's promise three times, so small that it reads as a line. It opens from
-   the middle, once. */
-.micro { display: block; width: 340px; max-width: 100%; height: 4.5px; margin: 20px auto 0; overflow: visible; will-change: transform; animation: open 1.3s .35s var(--ease) backwards; } /* its own layer: grey edges, no colour fringes */
-.micro text { font-family: var(--f-text); font-size: 4.6px; font-weight: 600; fill: var(--ink2); }
-.gatetag { margin: 16px 0 0; font-family: var(--f-display); font-style: italic; font-size: 21px; color: var(--ink2); animation: rise .9s .55s var(--ease) backwards; }
+/* A short hairline under the name. It opens from the middle, once. */
+.rule { display: block; width: 56px; height: 1px; margin: 22px auto 0; background: var(--ink3); animation: open 1.1s .35s var(--ease) backwards; }
+.gatetag { margin: 16px 0 0; text-wrap: balance; font-family: var(--f-display); font-style: italic; font-size: 21px; color: var(--ink2); animation: rise .9s .55s var(--ease) backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes open { from { clip-path: inset(0 50%); } }
 .gatelogin { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
@@ -77,10 +72,7 @@ body.locked > :not(#gate) { display: none !important; }
 .imprint { position: relative; margin: 24px 0 0; font-size: 13px; letter-spacing: .02em; text-align: center; color: var(--ink3); }
 @media (max-width: 560px) {
   .gate { padding: 44px 22px 24px; }
-  .frame { inset: 10px; }
-  .frame::after { inset: 3px; }
   .gatename { font-size: 64px; }
-  .micro { width: 280px; height: 3.7px; }
   .gatetag { font-size: 19px; }
   .gate .card { margin-top: 32px; padding: 24px 22px 20px; }
 }
