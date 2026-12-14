@@ -17,6 +17,7 @@ import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, w
 import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
+import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, applyPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
 const $ = (s) => document.querySelector(s);
@@ -80,6 +81,9 @@ function start(gone, demo) {
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
   // The index series of Histórico come in a data file of their own, loaded once; an installation without it says so.
   let D = null, Dstate = 'loading';
+  // The ETF base of Recomendações, also a data file of its own; a pasted newer base is kept in this browser.
+  let RB = { raw: null, base: null, fonte: '' };
+  import('../data/reco.js').then((m) => { const r = recoNorm(m.base, null); RB = { raw: m.base, base: r.ok ? r.ds : null, fonte: m.fonte || '' }; loadPasted(RB.base, RB.raw, !app.demo); paintReco(); }, () => { loadPasted(null, null, !app.demo); paintReco(); });
   import('../data/historico.js').then((raw) => { D = prepare(raw); Dstate = 'ok'; paint(); }, () => { Dstate = 'missing'; paint(); });
   const crashNow = () => (risco ? risco.crash() : CRASH0);
   const hist = () => {
@@ -139,9 +143,39 @@ function start(gone, demo) {
     if (k !== null && el.querySelector(`[data-tax="${k}"]`)) el.querySelector(`[data-tax="${k}"]`).focus();
   };
   $('#fiscalidade').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
+  const paintReco = () => {
+    if (!app.M || !C) return;
+    const el = $('#recomendacoes'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
+    renderReco(el, recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday()));
+    if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
+  };
+  $('#recomendacoes').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'rcUpd') RUI.upd = !RUI.upd;
+    else if (b.id === 'rcTer') RUI.ter = !RUI.ter;
+    else if (b.id === 'rcRest') RUI.rest = !RUI.rest;
+    else if (b.id === 'rcShowPrompt') RUI.prompt = !RUI.prompt;
+    else if (b.id === 'rcApply') applyPasted(RB.raw, !app.demo);
+    else if (b.id === 'rcReset') resetPasted(RB.base);
+    else if (b.id === 'rcCopy') {
+      const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, { ...RUI, prompt: true }, isoToday());
+      const done = (ok) => { RUI.copy = ok ? 'ok' : 'ko'; paintReco(); };
+      try { navigator.clipboard.writeText(vm.prompt).then(() => done(true), () => done(false)); } catch { done(false); }
+      return;
+    } else return;
+    paintReco();
+  });
+  $('#recomendacoes').addEventListener('input', (e) => { if (e.target.id === 'rcJson') RUI.json = e.target.value; });
+  $('#recomendacoes').addEventListener('change', (e) => {
+    if (e.target.id !== 'rcAmt') return;
+    const v = typedNum(e.target.value);
+    if (v !== null && v >= 0 && v <= 1000000) RUI.amount = v;
+    paintReco();
+  });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); renderFiscEmpty($('#fiscalidade')); renderCalEmpty($('#calendario')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); renderFiscEmpty($('#fiscalidade')); renderCalEmpty($('#calendario')); renderRecoEmpty($('#recomendacoes')); paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
@@ -154,6 +188,7 @@ function start(gone, demo) {
     paintProj();
     paintFisc();
     renderCal($('#calendario'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos)));
+    paintReco();
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;

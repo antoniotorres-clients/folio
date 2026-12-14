@@ -13,6 +13,8 @@
 //   revisao: { freq (months between reviews: 1, 3, 6 or 12), desde (YYYY-MM-DD, the date of one review) }
 //   lembretes: [ { d? (YYYY-MM-DD), t (text) } ]  the user's own reminders, shown in Calendário (at most 12)
 //   concentracao: { max }  the most one equity ETF should weigh in the equity class, %
+//   filtros: { terMax, terRisco? (%, the second only for "diversify with more risk", shown as an exception),
+//              aumMin (M€), anosMin, acumulacao (bool), domicilios: [ country codes ] }  the ETF filters of Recomendações
 //   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
 
 const KEY = 'money.settings.v1';
@@ -38,6 +40,7 @@ export const DEMO = {
   revisao: { freq: 3, desde: null }, // desde: set by demo.js
   lembretes: [{ d: null, t: 'Atualizar as despesas fixas e o fundo de emergência.' }, { t: 'Antes de uma despesa grande, passar o valor para o defensivo com 2 a 3 anos de antecedência.' }], // the first date: set by demo.js
   concentracao: { max: 30 },
+  filtros: { terMax: 0.25, terRisco: 0.45, aumMin: 300, anosMin: 3, acumulacao: true, domicilios: ['IE', 'LU'] },
   instrumentos: {},
 };
 
@@ -83,6 +86,12 @@ export function check(s) {
   if (s.revisao && !([1, 3, 6, 12].includes(s.revisao.freq) && iso(s.revisao.desde))) out.push('Revisões: escolhe a frequência e a data de uma revisão.');
   if (s.lembretes !== undefined && !(Array.isArray(s.lembretes) && s.lembretes.length <= 12 && s.lembretes.every((r) => r && typeof r.t === 'string' && r.t.trim() && r.t.length <= 200 && (r.d === undefined || r.d === null || iso(r.d))))) out.push('Lembretes: até 12, um por linha, com até 200 caracteres e, se quiseres, uma data válida no início (dd/mm/aaaa).');
   if (s.concentracao && !(num(s.concentracao.max) && s.concentracao.max > 0 && s.concentracao.max <= 100)) out.push('Concentração: o peso máximo de um ETF nas ações tem de ficar entre 0 e 100%.');
+  if (s.filtros) {
+    const x = s.filtros;
+    if (!(num(x.terMax) && x.terMax > 0 && x.terMax <= 2) || !(num(x.aumMin) && x.aumMin > 0) || !(num(x.anosMin) && x.anosMin >= 0)) out.push('Filtros dos ETF: indica a TER máxima, a dimensão mínima (maior do que zero) e os anos de histórico.');
+    if (x.terRisco !== undefined && x.terRisco !== null && !(num(x.terRisco) && x.terRisco > 0 && x.terRisco <= 2)) out.push('Filtros dos ETF: a TER da exceção tem de ficar entre 0 e 2%.');
+    if (!Array.isArray(x.domicilios) || !x.domicilios.every((c) => /^[A-Z]{2}$/.test(c))) out.push('Filtros dos ETF: os domicílios são códigos de país de 2 letras, separados por vírgulas (por exemplo IE, LU).');
+  }
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;

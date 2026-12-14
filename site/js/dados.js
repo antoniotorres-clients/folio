@@ -137,7 +137,7 @@ export function mountDados(el, app) {
   }
 
   function paintPref() {
-    const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
+    const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, fx = S.filtros || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
     const held = c ? c.pos : [];
     ui.held = heldKey();
@@ -172,6 +172,9 @@ export function mountDados(el, app) {
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
           ${fld('Frequência', `<select class="in" name="v.freq"><option value="">sem revisões</option>${[[1, 'mensal'], [3, 'trimestral'], [6, 'semestral'], [12, 'anual']].map(([k, t]) => `<option value="${k}"${rv.freq === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}${fld('Data de uma revisão', `<input class="in n" type="date" name="v.desde" value="${esc(rv.desde || '')}">`)}</div></fieldset>
+        <fieldset><legend>Filtros dos ETF (Recomendações)</legend><div class="frow">
+          ${fld('TER máxima (%)', inp('x.terMax', fx.terMax, ''))}${fld('TER máxima em mais risco (opcional)', inp('x.terRisco', fx.terRisco, ''))}${fld('Dimensão mínima (M€)', inp('x.aumMin', fx.aumMin, ''))}${fld('Anos de histórico mínimos', inp('x.anosMin', fx.anosMin, ''))}${fld('Domicílios (códigos)', `<input class="in" name="x.dom" value="${esc((fx.domicilios || []).join(', '))}" placeholder="IE, LU">`)}</div>
+          <label class="chk"><input type="checkbox" name="x.acc"${fx.acumulacao ? ' checked' : ''}><span>Só ETF de acumulação.</span></label></fieldset>
         <fieldset><legend>Lembretes (aparecem no Calendário)</legend>
           ${fld('Um por linha, até 12; uma data no início (dd/mm/aaaa) põe-no na data', `<textarea class="in" name="g.lembretes" rows="4">${esc(lb.map((r) => (r.d ? dt(r.d) + ' ' : '') + r.t).join('\n'))}</textarea>`, 'wide')}</fieldset>
         ${held.length ? `<fieldset><legend>Instrumentos: corrige o que a página assume</legend>
@@ -235,6 +238,8 @@ export function mountDados(el, app) {
       return m ? { d: m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'), t: m[4].trim() } : { t: r };
     });
     if (lembretes.length) S.lembretes = lembretes;
+    const fl = { terMax: N('x.terMax'), terRisco: N('x.terRisco'), aumMin: N('x.aumMin'), anosMin: N('x.anosMin') }, dom = get('x.dom');
+    if (any(fl) || dom) S.filtros = { ...fl, acumulacao: f.elements['x.acc'].checked, domicilios: dom ? dom.split(/[,;\s]+/).filter(Boolean).map((c) => c.toUpperCase()) : [] };
     const cmax = N('x.max');
     if (cmax !== undefined) S.concentracao = { max: cmax };
     // Corrections: those of products not on the form (not held now) are kept as they were.
