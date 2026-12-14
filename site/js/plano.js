@@ -1,0 +1,120 @@
+// The Plano tab: the classes against the profile, the phases of the monthly plan, how the plan has gone (from the
+// CSV), the defensive class month by month in the base scenario, and the user's rules. The calculations are those of
+// the "Carteira TR" tool; every amount, ticker, target and rule comes from the settings (S), and a part not set yet
+// is named, never invented.
+import { fmt, pct, mLab, dt, planExec } from './engine.js';
+import { resumoVM, baseScenario } from './resumo.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
+const tip = (title, lines, note) => ({ title, lines: lines.map((q) => q.filter((v) => v !== null && v !== undefined)), note: note || '' });
+const COLORS = { acoes: '#FF4F8B', defensivo: '#18C6B4', liquidez: '#FFC93C' };
+
+export function planoVM(C, M, S, inst, today, mes = 0) {
+  const f = fmt, T = C.T, DV = C.DV, REF = C.ref;
+  const R = resumoVM(C, M, S, inst, today);
+  const pf = S.perfil || null, pl = S.plano || null, ce = S.cenario || null;
+  const tkOf = (isin) => (isin ? inst(isin).tk : '');
+  const eqs = C.pos.filter((p) => p.classe === 'Ações'), defs = C.pos.filter((p) => p.classe !== 'Ações');
+
+  // The classes.
+  const tkD = pl ? tkOf(pl.defIsin) : '', tkA = pl ? tkOf(pl.acoesIsin) : '';
+  const inst3 = {
+    acoes: (eqs.map((p) => p.tk).join(', ') || 'sem ações') + (tkA ? ' (reforços em ' + tkA + ')' : ''),
+    defensivo: defs.map((p) => p.tk).join(', ') || (tkD ? tkD + ' (por comprar)' : 'sem defensivo'),
+    liquidez: 'Conta',
+  };
+  const classes = R.bands ? R.bands.map((b) => ({ key: b.key, nome: b.nome, color: COLORS[b.key], funcao: b.funcao, inst: inst3[b.key], atual: b.peso, alvo: b.alvo, banda: b.banda, tone: b.tone, chip: b.chip, tip: b.tip })) : null;
+
+  // The base scenario, month by month (needs the plan, the profile and the scenario).
+  const mb = pl && pf ? baseScenario(C, S) : null;
+  const alvoD = pf ? pf.defensivo.alvo : null;
+  let tm = -1, mMax = -1, mMin = 0, cMin = 100, cMax = 0;
+  if (mb) {
+    for (let i = 0; i < mb.length; i++) {
+      if (tm < 0 && mb[i].D / mb[i].T >= alvoD / 100) tm = i;
+      if (mMax < 0 && mb[i].A / mb[i].T <= pf.acoes.max / 100 + 1e-9) mMax = i;
+      if (mb[i].A / mb[i].T < mb[mMin].A / mb[mMin].T) mMin = i;
+    }
+    mb.forEach((o) => { const w = o.C / o.T * 100; if (w < cMin) cMin = w; if (w > cMax) cMax = w; });
+  }
+  const PX = pl ? planExec(C, M, pl, inst) : null;
+  const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(ce.conta, 1).replace(/,0$/, '') + '%), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
+
+  // The phases.
+  let fases = null;
+  if (pl && pf) {
+    const m = pl.mensal, parts = [['acoes', tkA + ' (ações)', tkA], ['defensivo', tkD + ' (defensivo)', tkD], ['liquidez', 'conta (liquidez)', 'conta']].map(([k, nome, curto]) => ({ k, v: m * pf[k].alvo / 100, w: pf[k].alvo, nome, curto }));
+    const f1Chip = !mb ? 'cenário base por definir' : tm > 0 ? mLab(REF, 1) + ' a ' + mLab(REF, tm) + ' (estimativa)' : 'concluída';
+    const f2Chip = !mb ? 'cenário base por definir' : tm >= 0 ? 'a partir de ' + mLab(REF, Math.max(tm, 0) + 1) + ' (estimativa)' : 'depois de 10 anos (estimativa)';
+    const f2s = (p) => tip(f(p.v) + ' € por mês · ' + p.nome, [['Parte do reforço', f(p.w) + '%'], ['Por ano', f(p.v * 12) + ' €'], ['Alvo da classe', p.w + '%']], pl.fase1 ? 'Fase 2 ' + f2Chip + '.' : '');
+    const split = pf.acoes.alvo + '/' + pf.defensivo.alvo + '/' + pf.liquidez.alvo;
+    const f2Txt = 'Divide o reforço como o alvo (' + split + ').' + (mb ? ' No cenário base ' + (mMax > 0 ? 'as ações descem para ' + pf.acoes.max + '% por volta de ' + mLab(REF, mMax) : mMax === 0 ? 'as ações já estão na banda' : 'as ações não descem para ' + pf.acoes.max + '% em 10 anos (mínimo de ' + pct(mb[mMin].A / mb[mMin].T * 100) + ' em ' + mLab(REF, mMin) + ')') + ' e a conta fica entre ' + pct(cMin) + ' e ' + pct(cMax) + ' do património (ver Projeção).' : ' Define o cenário base em Dados para ver como evolui.');
+    fases = {
+      fase1: !!pl.fase1, mensal: f(m), tkD, f1Chip, f2Chip, f2Txt,
+      f1Tip: tip('Fase 1 · construir o defensivo', [['Reforço mensal', f(m) + ' € em ' + tkD], ['Período', f1Chip], ['Executado desde ' + dt(pl.inicio), PX.nMes ? f(PX.def, 2) + ' € de ' + f(PX.prev, 2) + ' €' : 'por começar', PX.nMes ? (PX.ok ? 'ok' : 'warn') : null]], 'Termina quando o defensivo chega a ' + alvoD + '% do património.'),
+      f1Txt: 'Até o defensivo atingir ' + alvoD + '% do património.',
+      parts: parts.map((p) => ({ ...p, lab: f(p.v) + ' € ' + p.curto, tip: f2s(p) })),
+    };
+  }
+
+  // How the plan has gone, from the CSV.
+  const exec = !pl ? null : {
+    txt: PX.txt || 'O plano começa a ' + dt(pl.inicio) + '.',
+    chip: !PX.nMes ? 'por começar' : PX.ok ? (pl.fase1 ? 'em linha com a fase 1' : 'em linha com o plano') : (pl.fase1 ? 'diferente da fase 1' : 'diferente do plano'),
+    tone: !PX.nMes ? 'none' : PX.ok ? 'ok' : 'warn',
+  };
+
+  // The defensive class, month by month: 0 is the reference date.
+  let prog = null;
+  if (mb) {
+    const k = Math.max(0, Math.min(12, Math.round(mes))), pm = mb[k], wD = T ? DV / T * 100 : 0, top = alvoD + 5;
+    const lo = pf.defensivo.min, hi = pf.defensivo.max;
+    let tag, msg, tone;
+    if (k === 0) { tag = 'Data de referência'; msg = 'Defensivo a ' + pct(wD) + ': ' + (wD < lo ? 'abaixo da banda (mín. ' + lo + '%)' : wD > hi ? 'acima da banda (máx. ' + hi + '%)' : 'dentro da banda (mín. ' + lo + '%)') + (wD < alvoD ? ', abaixo do alvo de ' + alvoD + '%.' : ', no alvo de ' + alvoD + '% ou acima.'); tone = 'none'; }
+    else if (pl.fase1 && (tm < 0 || k < tm)) { tag = 'Fase 1'; msg = f(pl.mensal) + ' € por mês em ' + tkD + '.'; tone = 'warn'; }
+    else if (pl.fase1 && k === tm) { tag = 'Alvo atingido'; msg = 'Defensivo acima de ' + alvoD + '% no mês ' + tm + ' (' + mLab(REF, tm) + ').'; tone = 'ok'; }
+    else { tag = pl.fase1 ? 'Fase 2' : 'Plano'; msg = fases.parts.map((p) => p.lab).join(', ') + '.'; tone = 'bad'; }
+    const on = pm.D >= alvoD / 100 * pm.T;
+    prog = {
+      mes: k, mesLabel: mLab(REF, k) + (k ? ' (mês ' + k + ')' : ' (data de referência)'),
+      w: Math.min(top / 100, pm.D / pm.T) / (top / 100) * 100, mark: alvoD / top * 100, top, alvoD,
+      pct: f(pm.D / pm.T * 100, 1) + '%', eur: f(pm.D), tot: f(pm.T), tag, msg, tone,
+      tip: tip('Defensivo em ' + mLab(REF, k) + (k ? ' (mês ' + k + ')' : ' (data de referência)'), [['Defensivo', f(pm.D) + ' € (' + f(pm.D / pm.T * 100, 1) + '%)'], ['Património', f(pm.T) + ' €'], [alvoD + '% do património', f(alvoD / 100 * pm.T) + ' €'], [on ? 'Acima de ' + alvoD + '%' : 'Falta para ' + alvoD + '%', f(Math.abs(alvoD / 100 * pm.T - pm.D)) + ' €', on ? 'ok' : 'warn'], ['Ações', f(pm.A) + ' € (' + f(pm.A / pm.T * 100, 1) + '%)'], ['Conta', f(pm.C) + ' € (' + f(pm.C / pm.T * 100, 1) + '%)']], scenTxt),
+    };
+  }
+
+  const falta = [];
+  if (!pf) falta.push('o perfil');
+  if (!pl) falta.push('o plano de reforço');
+  if (!ce) falta.push('o cenário base');
+  return { classes, fases, exec, prog, regras: S.regras || [], falta: falta.length ? 'Por definir em Dados: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
+}
+
+export function renderPlano(el, vm) {
+  const cls = vm.classes ? `<div class="htbl"><table class="n plt"><thead><tr><th>Classe</th><th>Função</th><th>Instrumentos</th><th class="r">Atual</th><th class="r">Alvo</th><th class="r">Banda</th></tr></thead><tbody>${vm.classes.map((c) => `<tr${tipAttr(c.tip)}><td class="cn"><span class="sw" style="background:${c.color}"></span>${esc(c.nome)}</td><td class="wrap" data-l="Função">${esc(c.funcao)}</td><td class="wrap" data-l="Instrumentos">${esc(c.inst)}</td><td class="r" data-l="Atual"><b>${esc(c.atual)}</b> <span class="state ${c.tone}">${esc(c.chip)}</span></td><td class="r" data-l="Alvo">${esc(c.alvo)}</td><td class="r" data-l="Banda">${esc(c.banda)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const F = vm.fases;
+  // The account's share is narrow: its segment shows the amount only, as in the tool; the tip names it.
+  const seg = (p) => `<div class="pseg" style="width:${p.w}%;background:${COLORS[p.k]}"${tipAttr(p.tip)} aria-label="${esc(p.lab)}"><span>${esc(p.k === 'liquidez' ? p.lab.replace(/ conta$/, '') : p.lab)}</span></div>`;
+  const fases = !F ? '' : `<div class="fases">
+${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensivo</b><span class="state warn">${esc(F.f1Chip)}</span></div>
+<div class="pbar"><div class="pseg" style="width:100%;background:${COLORS.defensivo}"${tipAttr(F.f1Tip)}><span>${esc(F.mensal)} € → ${esc(F.tkD)}</span></div></div><p class="hint">${esc(F.f1Txt)}</p></div>` : ''}
+<div class="fase"><div class="fh"><b>${F.fase1 ? 'Fase 2 · Manutenção' : 'Reforço mensal'}</b><span class="state ok">${esc(F.fase1 ? F.f2Chip : F.mensal + ' € por mês')}</span></div>
+<div class="pbar split">${F.parts.filter((p) => p.w > 0).map(seg).join('')}</div><div class="plg">${F.parts.filter((p) => p.w > 0).map((p) => `<span><i style="background:${COLORS[p.k]}"></i>${esc(p.lab)}</span>`).join('')}</div><p class="hint">${esc(F.f2Txt)}</p></div></div>`;
+  const ex = !vm.exec ? '' : `<section class="hcard"><div class="hh"><h3>Execução do plano (a partir do CSV)</h3><span class="state ${vm.exec.tone}">${esc(vm.exec.chip)}</span></div><p class="hmsg">${esc(vm.exec.txt)}</p></section>`;
+  const P = vm.prog;
+  const prog = !P ? '' : `<section class="hcard"><div class="hh"><h3>Progresso do defensivo até ${P.alvoD}%</h3><span class="state none">cenário base, estimativa</span></div>
+<label class="slide"><span>Mês: <b class="n" id="plMesL">${esc(P.mesLabel)}</b></span><input type="range" id="plMes" min="0" max="12" step="1" value="${P.mes}" aria-label="Mês da projeção" aria-valuetext="${esc(P.mesLabel)}"></label>
+<div class="dbar"${tipAttr(P.tip)} aria-label="Defensivo ${esc(P.pct)}"><div class="df" style="width:${P.w.toFixed(2)}%"></div><div class="dm" style="left:${P.mark.toFixed(2)}%"></div><span class="n">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span></div>
+<div class="jl"><span>0%</span><span>alvo ${P.alvoD}% (traço)</span><span>${P.top}%</span></div>
+<p class="fase-msg"><span class="state ${P.tone}">${esc(P.tag)}</span> ${esc(P.msg)}</p></section>`;
+  const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
+    : `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
+  el.innerHTML = `<h2 class="d">Plano de investimento</h2>
+${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)}</p>` : ''}
+${cls}${fases}${ex}${prog}${regras}`;
+}
+
+export function renderPlanoEmpty(el) {
+  el.innerHTML = '<h2 class="d">Plano de investimento</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+}

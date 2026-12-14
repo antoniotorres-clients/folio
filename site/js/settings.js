@@ -8,6 +8,7 @@
 //   cenario: { acoes, defensivo, conta (yearly returns of the base scenario, %) }
 //   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional) }
 //   risco:   { min, max (temporary drop of the total the user accepts, %), ano (loss in a calendar year, %, optional) }
+//   regras:  [ short texts ]  the user's own rules, shown in Plano (at most 8)
 //   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
 
 const KEY = 'money.settings.v1';
@@ -29,6 +30,7 @@ export const DEMO = {
   cenario: { acoes: 7, defensivo: 2.3, conta: 1.8 },
   conta: { bruta: 2, desde: null },
   risco: { min: 15, max: 22, ano: 12 },
+  regras: ['Reforçar todos os meses, no mesmo dia.', 'Rever a carteira uma vez por mês, com o CSV.', 'Não usar o fundo de emergência para investir.'],
   instrumentos: {},
 };
 
@@ -66,6 +68,7 @@ export function check(s) {
     else if (!(r.min >= 0 && r.min <= r.max && r.max <= 100)) out.push('Risco: a queda mínima tem de ser menor ou igual à máxima, entre 0 e 100%.');
     if (r.ano !== undefined && r.ano !== null && !(num(r.ano) && r.ano >= 0 && r.ano <= 100)) out.push('Risco: a perda num ano civil tem de ficar entre 0 e 100%.');
   }
+  if (s.regras !== undefined && !(Array.isArray(s.regras) && s.regras.length <= 8 && s.regras.every((r) => typeof r === 'string' && r.trim() && r.length <= 200))) out.push('Regras: até 8 regras, uma por linha, com até 200 caracteres cada.');
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;

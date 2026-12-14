@@ -12,6 +12,7 @@ import { mountDados } from './dados.js';
 import { posVM, renderPos, renderPosEmpty } from './posicoes.js';
 import { riscoVM, mountRisco, renderRiscoEmpty, CRASH0 } from './risco.js';
 import { evoVM, renderEvo, renderEvoEmpty } from './evolucao.js';
+import { planoVM, renderPlano, renderPlanoEmpty } from './plano.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
 const $ = (s) => document.querySelector(s);
@@ -97,9 +98,18 @@ function start(gone, demo) {
     paintHist();
   });
   $('#historico').addEventListener('input', (e) => { if (e.target.id === 'hEq') { HUI.eq = Number(e.target.value); paintHist(); } });
+  // Plano: the month of the slider stays while the data change; the slider keeps the focus as the tab redraws.
+  let plMes = 0;
+  const paintPlano = () => {
+    if (!app.M || !C) return;
+    const el = $('#plano'), had = document.activeElement && document.activeElement.id === 'plMes';
+    renderPlano(el, planoVM(C, app.M, app.S, makeInst(app.S.instrumentos), isoToday(), plMes));
+    if (had && $('#plMes')) $('#plMes').focus();
+  };
+  $('#plano').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
@@ -107,6 +117,7 @@ function start(gone, demo) {
     renderPos($('#posicoes'), posVM(C, app.M, app.S, inst));
     if (risco) risco.refresh(); else { risco = mountRisco($('#risco'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
     renderEvo($('#evolucao'), evoVM(app.M, C, inst));
+    paintPlano();
     paintHist();
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;

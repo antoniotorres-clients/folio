@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
 // The monthly projection of the base scenario, when the plan, the profile and the scenario are all set.
-function baseScenario(C, S) {
+export function baseScenario(C, S) {
   if (!S.plano || !S.perfil || !S.cenario) return null;
   const p = S.perfil;
   return projM(C, {

@@ -137,7 +137,7 @@ export function mountDados(el, app) {
   }
 
   function paintPref() {
-    const S = app.S || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
+    const S = app.S || {}, rg = S.regras || [], pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
     const held = c ? c.pos : [];
     ui.held = heldKey();
@@ -145,7 +145,7 @@ export function mountDados(el, app) {
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
     part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
-      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o plano de reforço, o cenário e a taxa da conta. Um grupo vazio fica por definir, e os separadores que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
+      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e os separadores que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
           <div class="pgrid"><span class="e"></span><span class="ph">Alvo</span><span class="ph">Mínimo</span><span class="ph">Máximo</span><span class="ph fnh">Para que serve</span>
@@ -166,6 +166,8 @@ export function mountDados(el, app) {
           ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}${fld('Conta', inp('c.conta', ce.conta, ''))}</div></fieldset>
         <fieldset><legend>Conta</legend><div class="frow">
           ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}</div></fieldset>
+        <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
+          ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         ${held.length ? `<fieldset><legend>Instrumentos: corrige o que a página assume</legend>
           <p class="hint">Vazio fica o valor público (justETF) ou, num produto que a página não conhece, a classificação pelo nome.</p>
           <table class="tbl ins"><thead><tr><th>Produto</th><th>Classe</th><th>EUA (%)</th><th>TER (%)</th></tr></thead><tbody>
@@ -215,6 +217,8 @@ export function mountDados(el, app) {
     if (any(cenario)) S.cenario = cenario;
     const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
     if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    const regras = get('g.regras').split('\n').map((r) => r.trim()).filter(Boolean);
+    if (regras.length) S.regras = regras;
     // Corrections: those of products not on the form (not held now) are kept as they were.
     const c = C(), held = c ? c.pos : [], ins = {};
     for (const [isin, o] of Object.entries((app.S || {}).instrumentos || {})) if (!held.some((p) => p.isin === isin)) ins[isin] = o;
