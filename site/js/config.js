@@ -2,9 +2,7 @@
 
 // Shared login of the page (gate.js): only a salted hash, never the credentials. To change it, run
 // `node tools/login-hash.mjs` and paste its output here; every browser is then asked again.
-// PLACEHOLDER: made from random credentials that were thrown away, so no login opens the page until the real one is
-// set; "Vê a demonstração" still does.
 export const LOGIN = {
-  salt: '58df0fe26421cd8e6ffa3a28f2c8d5b3',
-  hash: '548f1722529239c4e4189fa5cd7638b225442881299d5485e9ead6797b72ee14',
+  salt: '864ed46d89c19bfcb066a5adf9302466',
+  hash: 'c0a3dcd5917f9784311f7b0b49c26cdaccee83b1a951c5f48aafc6312bf2af0c',
 };
