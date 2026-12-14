@@ -10,7 +10,7 @@ stay in the visitor's browser (local storage); they never reach this repository 
 Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
-Status: the splash and login, the header, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção and Dados (the CSV import, today's prices, the balance check and
+Status: the splash and login, the header, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade and Dados (the CSV import, today's prices, the balance check and
 the user's preferences) work; the other tabs are still empty.
 
 ## Layout
@@ -31,6 +31,7 @@ the user's preferences) work; the other tabs are still empty.
 | `site/js/evolucao.js` | The Evolução tab: deposits and securities at cost month by month, today at market value, the interest |
 | `site/js/plano.js` | The Plano tab: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
 | `site/js/projecao.js` | The Projeção tab: ten years in three scenarios, the sale tax, the notes from Histórico |
+| `site/js/fiscalidade.js` | The Fiscalidade tab: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations |
 | `site/js/historico.js` | The Histórico tab: the portfolio in the crises since 1999, from monthly index returns |
 | `site/data/historico.js` | The index series of Histórico (Curvo Backtest, Eurostat). Not in git: third-party data, kept local |
 | `site/js/posicoes.js` | The Posições tab: the compact table (cards on a phone), the distribution, concentration and US exposure |

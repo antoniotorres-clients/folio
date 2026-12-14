@@ -15,6 +15,7 @@ import { evoVM, renderEvo, renderEvoEmpty } from './evolucao.js';
 import { planoVM, renderPlano, renderPlanoEmpty } from './plano.js';
 import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, withRates } from './projecao.js';
 import { typedNum } from './csv.js';
+import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
 const $ = (s) => document.querySelector(s);
@@ -129,9 +130,17 @@ function start(gone, demo) {
     paintHist();
   });
   $('#projecao').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
+  // Fiscalidade: the moment of the simulated sale is kept for the visit; the pressed button keeps the focus.
+  const paintFisc = () => {
+    if (!app.M || !C) return;
+    const el = $('#fiscalidade'), a = document.activeElement, k = a && el.contains(a) && a.dataset.tax !== undefined ? a.dataset.tax : null;
+    renderFisc(el, fiscVM(C, app.M, app.S, FUI));
+    if (k !== null && el.querySelector(`[data-tax="${k}"]`)) el.querySelector(`[data-tax="${k}"]`).focus();
+  };
+  $('#fiscalidade').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); renderFiscEmpty($('#fiscalidade')); paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
@@ -142,6 +151,7 @@ function start(gone, demo) {
     paintPlano();
     paintHist();
     paintProj();
+    paintFisc();
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;
