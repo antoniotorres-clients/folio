@@ -1,0 +1,28 @@
+# CLAUDE.md - Money Viewer
+
+Portfolio viewer for Trade Republic exports, to be published at `antoniotorres.eu/money-viewer` next to Field, Bici and
+Eco Viewer. It rebuilds the owner's claude.ai artifact "Carteira TR" with a calmer UI. See `README.md` for the layout
+and commands. This repository is public and holds code only.
+
+## Decisions
+
+- Owner decisions of 2026-12-14: a repository of its own; an invented portfolio for the demo plus the CSV import,
+  never the real data embedded in the artifact; everything in the artifact (11 tabs: Resumo, Posições, Risco,
+  Histórico, Evolução, Plano, Projeção, Fiscalidade, Calendário, Recomendações, Dados); a demo link with a guided
+  visit; pt-PT only.
+- For the same data the page gives the same numbers as the artifact: its calculations are ported, not redesigned.
+- Typography, option B: Instrument Sans for everything; titles and large figures at `font-stretch: 84%`, weight 600,
+  letter-spacing -0.025em; tabular figures in every column of numbers.
+- Layout: ink header with the total in lime; tabs as an underline in each tab's colour; strong colours in tiles and
+  charts; thin lines instead of heavy borders. Splash and login on pale violet paper ("papel"), with the note that
+  the portfolio's numbers stay in this browser.
+- Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
+  another; units without trailing zeros; full name in the cell's title); cards on a phone.
+
+## Hard rules
+
+- No real portfolio data in the repository: no Trade Republic CSV, ISIN lots, units, deposits or prices of the owner.
+  Examples and the demo use the invented portfolio only.
+- No plain login credentials anywhere in the repository: only the salted hash in `site/js/config.js`.
+- The page contacts no third party: fonts and scripts are local; the smoke test checks it.
+- Global rules apply by ID. CLOSE-01 is the only closing block.

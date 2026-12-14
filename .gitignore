@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+_site/
+
+# Secrets and local configuration
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.wrangler/
+
+# Editor
+.idea/
+
+# Real portfolio data must never be committed (this repository is public): Trade Republic exports are CSV files
+*.csv
+exports/
+private/
+
+# Local Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json

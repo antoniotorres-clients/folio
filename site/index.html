@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Money Viewer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/instrument-sans/instrument-sans.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="locked">
+
+<!-- The splash, on every load, with the login for who is not in yet. While the body is "locked" only this shows
+     (app.css). gate.js opens it. The fields have no name, so the browser can never put them in an address.
+     The drawing: two years of an invented portfolio and the projection ahead. The bar on top, the rule and the label
+     under the name are the antoniotorres.eu brand layer (app.css), as in Field, Bici and Eco Viewer. -->
+<section class="gate" id="gate" aria-labelledby="gateName"
+  style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .62 .6 0 0 0 -.25'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23g)'/%3E%3C/svg%3E&quot;)">
+  <div class="at-bar"><span class="at-sign">antoniotorres.eu<span>/money-viewer</span></span></div>
+  <div class="land">
+  <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path class="cone" d="M1000 830L1050 815L1100 800L1150 785L1200 770L1250 755L1300 740L1350 725L1400 710L1450 695L1500 680L1550 665L1600 650L1650 635L1700 620L1700 774L1650 778L1600 782L1550 786L1500 790L1450 794L1400 798L1350 802L1300 806L1250 810L1200 814L1150 818L1100 822L1050 826L1000 830Z"/>
+    <path class="today" d="M1000 848V1000"/>
+    <path class="inv" d="M-80 990H-35V986.4H10V982.8H55V979.2H100V975.6H145V972H190V968.4H235V964.8H280V961.2H325V957.6H370V954H415V950.4H460V946.8H505V943.2H550V939.6H595V936H640V932.4H685V928.8H730V925.2H775V921.6H820V918H865V914.4H910V910.8H955V907.2H1000V903.6"/>
+    <path class="val" d="M-80 987.6L-35 974.1L10 969.7L55 972.4L100 968.7L145 956.2L190 946.7L235 948.1L280 952.3L325 945.8L370 929.4L415 916.8L460 914.9L505 914.6L550 905L595 890L640 881.6L685 884.4L730 886.1L775 876.1L820 860.2L865 851.4L910 850.8L955 845.9L1000 830"/>
+    <path class="proj" d="M1000 830L1700 711"/>
+    <g class="dep"><circle cx="55" cy="979.2" r="5"/><circle cx="190" cy="968.4" r="5"/><circle cx="325" cy="957.6" r="5"/><circle cx="460" cy="946.8" r="5"/><circle cx="595" cy="936" r="5"/><circle cx="730" cy="925.2" r="5"/><circle cx="865" cy="914.4" r="5"/></g>
+    <circle class="now" cx="1000" cy="830" r="8"/>
+  </svg>
+  </div>
+  <div class="gatebox">
+    <p class="gatename d" id="gateName"><i aria-hidden="true"></i><span>Money Viewer</span></p>
+    <div class="at-rule"></div>
+    <p class="gatetag"><span class="at-label">A tua carteira, por dentro</span>
+      <span class="at-turn"><span class="on">património</span><span>risco</span><span>projeção</span><span>fiscalidade</span></span></p>
+    <div class="gatelogin"><div>
+      <form class="card" id="gateForm">
+        <label class="f" for="gateUser">Utilizador</label>
+        <input class="in" id="gateUser" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label class="f" for="gatePass">Palavra-passe</label>
+        <input class="in" id="gatePass" type="password" autocomplete="current-password" required>
+        <button class="btn" id="gateBtn" type="submit">Entrar</button>
+        <div class="error" id="gateError" role="alert" hidden></div>
+        <p class="local">Os números da tua carteira ficam só neste navegador.</p>
+      </form>
+      <p class="gatedemo">Ainda não tens conta? <button class="textbtn" type="button" id="gateDemo">Vê a demonstração</button>.</p>
+    </div></div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="brand"><i aria-hidden="true"></i><b>Money Viewer</b></div>
+    <span class="demonote" id="demoNote" title="Os números desta página são inventados" hidden><span class="long">Demonstração com dados fictícios</span><span class="short">Dados fictícios</span></span>
+    <button class="textbtn leave" id="leaveBtn" type="button">Sair</button>
+  </div>
+
+  <header class="top">
+    <div>
+      <h1 class="d">Carteira</h1>
+      <div class="meta"><span class="pill ghost">Trade Republic</span></div>
+    </div>
+    <div class="worth">
+      <div class="lab">Património total</div>
+      <div class="fig d n" id="total">–</div>
+    </div>
+  </header>
+
+  <main class="sheet">
+    <div class="tabs" role="tablist" aria-label="Separadores">
+      <button class="tab" type="button" role="tab" id="tab-resumo" aria-controls="resumo" aria-selected="false" tabindex="-1" style="--c: #FF4F8B"><i aria-hidden="true"></i>Resumo</button>
+      <button class="tab" type="button" role="tab" id="tab-posicoes" aria-controls="posicoes" aria-selected="false" tabindex="-1" style="--c: #FF8FB4"><i aria-hidden="true"></i>Posições</button>
+      <button class="tab" type="button" role="tab" id="tab-risco" aria-controls="risco" aria-selected="false" tabindex="-1" style="--c: #FF8A3D"><i aria-hidden="true"></i>Risco</button>
+      <button class="tab" type="button" role="tab" id="tab-historico" aria-controls="historico" aria-selected="false" tabindex="-1" style="--c: #A0522D"><i aria-hidden="true"></i>Histórico</button>
+      <button class="tab" type="button" role="tab" id="tab-evolucao" aria-controls="evolucao" aria-selected="false" tabindex="-1" style="--c: #FFC93C"><i aria-hidden="true"></i>Evolução</button>
+      <button class="tab" type="button" role="tab" id="tab-plano" aria-controls="plano" aria-selected="false" tabindex="-1" style="--c: #18C6B4"><i aria-hidden="true"></i>Plano</button>
+      <button class="tab" type="button" role="tab" id="tab-projecao" aria-controls="projecao" aria-selected="false" tabindex="-1" style="--c: #6C4BFF"><i aria-hidden="true"></i>Projeção</button>
+      <button class="tab" type="button" role="tab" id="tab-fiscalidade" aria-controls="fiscalidade" aria-selected="false" tabindex="-1" style="--c: #B6F23C"><i aria-hidden="true"></i>Fiscalidade</button>
+      <button class="tab" type="button" role="tab" id="tab-calendario" aria-controls="calendario" aria-selected="false" tabindex="-1" style="--c: #4FC3FF"><i aria-hidden="true"></i>Calendário</button>
+      <button class="tab" type="button" role="tab" id="tab-recomendacoes" aria-controls="recomendacoes" aria-selected="false" tabindex="-1" style="--c: #12A150"><i aria-hidden="true"></i>Recomendações</button>
+      <button class="tab" type="button" role="tab" id="tab-dados" aria-controls="dados" aria-selected="false" tabindex="-1" style="--c: #15131A"><i aria-hidden="true"></i>Dados</button>
+    </div>
+    <section class="pane" id="resumo" role="tabpanel" aria-labelledby="tab-resumo" hidden><h2 class="d">Resumo</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="posicoes" role="tabpanel" aria-labelledby="tab-posicoes" hidden><h2 class="d">Posições</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="risco" role="tabpanel" aria-labelledby="tab-risco" hidden><h2 class="d">Risco</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="historico" role="tabpanel" aria-labelledby="tab-historico" hidden><h2 class="d">Histórico</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="evolucao" role="tabpanel" aria-labelledby="tab-evolucao" hidden><h2 class="d">Evolução</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="plano" role="tabpanel" aria-labelledby="tab-plano" hidden><h2 class="d">Plano</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="projecao" role="tabpanel" aria-labelledby="tab-projecao" hidden><h2 class="d">Projeção</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="fiscalidade" role="tabpanel" aria-labelledby="tab-fiscalidade" hidden><h2 class="d">Fiscalidade</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="calendario" role="tabpanel" aria-labelledby="tab-calendario" hidden><h2 class="d">Calendário</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="recomendacoes" role="tabpanel" aria-labelledby="tab-recomendacoes" hidden><h2 class="d">Recomendações</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="dados" role="tabpanel" aria-labelledby="tab-dados" hidden><h2 class="d">Dados</h2><p class="todo">Por construir.</p></section>
+  </main>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
