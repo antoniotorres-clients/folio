@@ -26,15 +26,13 @@
 
 <!-- The splash, on every load, with the login for who is not in yet. While the body is "locked" only this shows
      (app.css). gate.js opens it. The fields have no name, so the browser can never put them in an address.
-     Security paper: a certificate's double rule around the page, a faint wavy tint in the paper (app.css), and under
-     the name a rule that is microprint, as on the signature line of a cheque: up close it says where the numbers stay.
-     The address at the foot, as a printer's imprint. -->
+     Security paper: a faint wavy tint in the paper (app.css), the name over a short hairline, and the address at the
+     foot, as a printer's imprint. -->
 <section class="gate" id="gate" aria-labelledby="gateName">
-  <div class="frame" aria-hidden="true"></div>
   <div class="gatebox">
     <h1 class="gatename" id="gateName">Folio</h1>
-    <svg class="micro" viewBox="0 0 460 6" preserveAspectRatio="none" aria-hidden="true"><text x="0" y="4.4" textLength="460" lengthAdjust="spacing">OS NÚMEROS DA TUA CARTEIRA FICAM SÓ NESTE NAVEGADOR · OS NÚMEROS DA TUA CARTEIRA FICAM SÓ NESTE NAVEGADOR · OS NÚMEROS DA TUA CARTEIRA FICAM SÓ NESTE NAVEGADOR</text></svg>
-    <p class="gatetag">A tua carteira, lida com calma.</p>
+    <span class="rule" aria-hidden="true"></span>
+    <p class="gatetag">Os teus investimentos, vistos com clareza.</p>
     <div class="gatelogin"><div>
       <form class="card" id="gateForm">
         <label class="f" for="gateUser">Utilizador</label>

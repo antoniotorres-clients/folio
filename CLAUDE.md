@@ -23,9 +23,9 @@ and commands. This repository is public and holds code only.
 - Layout: a rail on the left with the total in figures and in words (as on a cheque), the age of the data and the menu
   in four groups; under 1200 px a bar on top and the menu as a sheet. Each page has its own address (`#posicoes`), so
   the back button works, a title, one sentence of context, and links to the previous and the next page.
-- Splash and login as security paper: a certificate's double rule, a faint wavy tint, the name in serif over a rule of
-  microprint that repeats where the numbers stay; no drawing. The login card says that the numbers stay in this
-  browser; the address antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
+- Splash and login on security paper: a faint wavy tint, the name in serif over a short hairline, the line "Os teus
+  investimentos, vistos com clareza."; no drawing, no frame, no microprint. The login card says that the numbers stay
+  in this browser; the address antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 
