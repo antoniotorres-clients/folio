@@ -7,3 +7,12 @@ export function loadData() {
     return m && m.v === 1 && Array.isArray(m.tx) && Array.isArray(m.mov) ? m : null;
   } catch { return null; }
 }
+
+// True when the browser kept it.
+export function saveData(M) {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...M, v: 1 })); return true; } catch { return false; }
+}
+
+export function clearData() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+}

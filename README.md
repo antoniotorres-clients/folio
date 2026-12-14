@@ -10,8 +10,8 @@ stay in the visitor's browser (local storage); they never reach this repository 
 Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
-Status: the splash and login, the header and the Resumo tab work, on the demo portfolio; the other tabs are still
-empty, and the CSV import and the settings form (Dados) come next.
+Status: the splash and login, the header, Resumo and Dados (the CSV import, today's prices, the balance check and
+the user's preferences) work; the other tabs are still empty.
 
 ## Layout
 
@@ -24,6 +24,8 @@ empty, and the CSV import and the settings form (Dados) come next.
 | `site/js/inst.js`, `instruments.js` | What each instrument is: public ETF facts (justETF), the user's corrections, a guess by the name |
 | `site/js/demo.js` | The invented demo portfolio, dated back from today |
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
+| `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
+| `site/js/dados.js` | The Dados tab: import, prices, balance check, the user's preferences, the data in use |
 | `site/js/resumo.js` | The Resumo tab and the header figures |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
 | `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen; only a salted hash of the login is committed |

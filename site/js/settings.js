@@ -59,6 +59,13 @@ export function check(s) {
   }
   if (s.cenario && !['acoes', 'defensivo', 'conta'].every((k) => num(s.cenario[k]))) out.push('Cenário base: indica o retorno anual de cada classe.');
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
+  for (const [isin, o] of Object.entries(s.instrumentos || {})) {
+    const nome = (o && o.tk) || isin;
+    if (!o || typeof o !== 'object') { out.push(`Instrumentos: a correção de ${nome} não é válida.`); continue; }
+    if (o.classe !== undefined && !['Ações', 'Defensivo'].includes(o.classe)) out.push(`Instrumentos: a classe de ${nome} tem de ser Ações ou Defensivo.`);
+    if (o.eua !== undefined && !(num(o.eua) && o.eua >= 0 && o.eua <= 100)) out.push(`Instrumentos: o peso dos EUA em ${nome} tem de ficar entre 0 e 100%.`);
+    if (o.ter !== undefined && !(num(o.ter) && o.ter >= 0 && o.ter <= 5)) out.push(`Instrumentos: a TER de ${nome} tem de ficar entre 0 e 5%.`);
+  }
   return out;
 }
 
@@ -74,4 +81,8 @@ export function save(s) {
   if (problems.length) return problems;
   try { localStorage.setItem(KEY, JSON.stringify({ ...s, v: 1 })); } catch { return ['Este navegador não deixou guardar as definições.']; }
   return [];
+}
+
+export function clear() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
 }

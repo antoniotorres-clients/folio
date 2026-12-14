@@ -1,0 +1,325 @@
+// The Dados tab: the CSV import with its preview, today's prices, the account check, the user's preferences and the
+// data in use. The import, the prices and the check are ported from the "Carteira TR" tool; the preferences are new,
+// because nothing personal is in the code: every choice of the user is entered here and stays in this browser.
+import { calc, fmt, dt, isoToday, days } from './engine.js';
+import { preview, typedNum, summary } from './csv.js';
+import { EQUITY, DEFENSIVE } from './instruments.js';
+import { makeInst } from './inst.js';
+import { CLASSES } from './settings.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const MAX_FILE = 5000000;
+const CLASS_COLOR = { acoes: '#FF4F8B', defensivo: '#18C6B4', liquidez: '#FFC93C' };
+const SHOWN = 40;
+
+const msgs = (list, live = true) => `<div class="msgs"${live ? ' role="status"' : ''}>${(list || []).map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}</div>`;
+const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>`;
+const head = (no, title, extra = '') => `<div class="sh">${no ? `<span class="no">${no}</span>` : ''}<h3>${esc(title)}</h3>${extra}</div>`;
+// A number as a form shows it: 2,5 and not 2.5; nothing when unset.
+const numVal = (v) => (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : '');
+
+// app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings() }
+export function mountDados(el, app) {
+  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
+  el.innerHTML = `<h2 class="d">Dados</h2>
+    <p class="lede">Carrega o Transaction export (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todos os separadores passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
+    <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dSaldo"></div><div id="dPref"></div><div id="dInfo"></div>`;
+  const part = (id) => el.querySelector('#' + id);
+  const inst = () => makeInst((app.S || {}).instrumentos);
+  const C = () => (app.M ? calc(app.M, inst()) : null);
+  const base = () => (app.invented ? null : app.M); // a file is never merged with the invented demo portfolio
+
+  // ---------- 1. Import ----------
+  function paintImp() {
+    const b = base();
+    part('dImp').innerHTML = `<section class="step">${head(1, 'Importar o CSV')}
+      <p class="hint">${b
+        ? 'Serve o histórico completo ou só os meses mais recentes, desde que comece em ' + esc(dt(b.ref)) + ' ou antes. O que vier no ficheiro substitui o que a página tem entre a primeira e a última data do ficheiro; o resto mantém-se.'
+        : 'Usa o histórico completo, desde a abertura da conta: os lotes FIFO e as mais-valias precisam de todas as compras.'} Nada muda antes de carregares em Aplicar.</p>
+      <div class="row"><button class="btn" type="button" data-act="pick">Escolher o ficheiro CSV</button><input type="file" id="dFile" accept=".csv,text/csv,text/plain" hidden>
+      <button class="textbtn" type="button" data-act="paste" aria-expanded="${ui.paste}">${ui.paste ? 'Esconder o texto colado' : 'Colar o conteúdo do CSV em vez do ficheiro'}</button></div>
+      ${ui.paste ? `<label class="fld wide"><span>Conteúdo do CSV, com a linha de cabeçalho</span><textarea class="in" id="dTxt" rows="6" spellcheck="false" placeholder="datetime,date,account_type,category,type,...">${esc(ui.txt)}</textarea></label>
+      <div class="row"><button class="btn ghost" type="button" data-act="readTxt">Ler o texto colado</button></div>` : ''}
+      ${msgs(ui.impMsgs)}</section>`;
+  }
+
+  function run(text, nome) {
+    ui.imp = null;
+    const r = preview(text, nome, base(), inst(), isoToday());
+    ui.impMsgs = r.msgs;
+    if (r.ok) ui.imp = r;
+    paintImp(); paintPrev();
+    if (ui.imp) part('dPrev').querySelector('h3').focus();
+  }
+
+  // ---------- Preview ----------
+  function paintPrev() {
+    const I = ui.imp;
+    if (!I) { part('dPrev').innerHTML = ''; return; }
+    const n = I.novos.length;
+    const lab = I.ref0
+      ? (n ? n + ' movimento(s) depois de ' + dt(I.ref0) : 'Nenhum movimento depois de ' + dt(I.ref0) + '.')
+      : n + ' movimento(s) no ficheiro';
+    const rows = I.novos.slice(-SHOWN);
+    part('dPrev').innerHTML = `<section class="step prev">${head('', 'Pré-visualização: ' + I.nome, '<span class="state warn">ainda não aplicado</span>')}
+      ${kv(I.stats)}
+      ${msgs(I.log, false)}
+      <p class="hint">${esc(lab)}${n > SHOWN ? ' (os ' + SHOWN + ' mais recentes)' : ''}${n ? ':' : ''}</p>
+      ${n ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Produto</th><th class="r">Unidades</th><th class="r">Efeito na conta</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td class="n">${esc(r.data)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tk)}</td><td class="r n">${esc(r.un)}</td><td class="r n">${esc(r.val)}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}
+      <div class="row"><button class="btn" type="button" data-act="apply"${I.block ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
+    </section>`;
+    part('dPrev').querySelector('h3').tabIndex = -1;
+  }
+
+  // ---------- 2. Prices ----------
+  function paintPx() {
+    const c = C();
+    if (!c || !c.pos.length) { part('dPx').innerHTML = ''; return; }
+    const today = isoToday();
+    part('dPx').innerHTML = `<section class="step">${head(2, 'Preços do dia (opcional)')}
+      <p class="hint">O CSV só tem o preço de cada compra. Escreve o preço por unidade que a app mostra hoje; os campos vazios ficam como estão. Sem isto, as posições ficam valorizadas ao último preço conhecido.</p>
+      <table class="tbl px"><thead><tr><th>Produto</th><th>Preço em uso</th><th>Preço de hoje (€)</th></tr></thead><tbody>
+      ${c.pos.map((p) => `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(p.nome)}</span></td>
+        <td data-l="Preço em uso"><span class="n">${esc(fmt(p.preco, 2))} €</span><span class="sub n">${esc(dt(p.pd))} · ${esc(p.psrc)}${days(p.pd, today) > 7 ? ' · <b class="old">há mais de 7 dias</b>' : ''}</span></td>
+        <td data-l="Preço de hoje (€)"><input class="in n" type="text" inputmode="decimal" autocomplete="off" data-px="${esc(p.isin)}" value="${esc(ui.draft[p.isin] ?? '')}" aria-label="Preço de hoje de ${esc(p.tk)}, em euros" placeholder="ex.: ${esc(fmt(p.preco, 2))}"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="row"><button class="btn" type="button" data-act="prices">Guardar preços</button></div>
+      ${msgs(ui.priceMsgs)}</section>`;
+  }
+
+  function savePrices() {
+    const cur = app.M, np = { ...cur.precos }, warn = [], tk = (isin) => inst()(isin, (cur.nomes || {})[isin]).tk;
+    let n = 0;
+    for (const [isin, raw] of Object.entries(ui.draft)) {
+      if (String(raw).trim() === '') continue;
+      const v = typedNum(raw);
+      if (v === null) { warn.push({ t: tk(isin) + ': não é um número, ignorado.', tone: 'bad' }); continue; }
+      if (v <= 0 || v > 100000) { warn.push({ t: tk(isin) + ': preço inválido, ignorado.', tone: 'bad' }); continue; }
+      const old = (cur.precos[isin] || {}).p;
+      if (old && Math.abs(v / old - 1) > 0.3) warn.push({ t: tk(isin) + ': preço ' + Math.round(Math.abs(v / old - 1) * 100) + '% diferente do anterior. Confirma que é o preço por unidade em euros.', tone: 'warn' });
+      np[isin] = { p: v, d: isoToday(), src: 'escrito por ti' };
+      n++;
+    }
+    if (!n) { ui.priceMsgs = warn.length ? warn : [{ t: 'Nenhum preço novo para guardar.', tone: 'warn' }]; paintPx(); return; }
+    ui.draft = {};
+    const saved = app.setData({ ...cur, precos: np });
+    ui.priceMsgs = [{ t: n + ' preço(s) guardado(s) com a data de hoje.' + (saved ? '' : ' Não foi possível guardar neste navegador.'), tone: saved ? 'ok' : 'warn' }].concat(warn);
+    paintAll(false);
+  }
+
+  // ---------- 3. Account balance ----------
+  function saldoMsg() {
+    const c = C(), v = typedNum(ui.saldo);
+    if (!c || v === null) return '';
+    const dif = Math.round((v - c.CASH) * 100) / 100;
+    return Math.abs(dif) < 0.005
+      ? `<p class="msg ok">Confere: o saldo calculado (${esc(fmt(c.CASH, 2))} €) é igual ao da app.</p>`
+      : `<p class="msg bad">Diferença de ${dif > 0 ? '+' : ''}${esc(fmt(dif, 2))} € (app menos calculado). Falta um movimento no CSV, há um juro ainda não lançado, ou a data do CSV é anterior à do saldo. Exporta o período até hoje e volta a importar.</p>`;
+  }
+  function paintSaldo() {
+    if (!app.M) { part('dSaldo').innerHTML = ''; return; }
+    part('dSaldo').innerHTML = `<section class="step">${head(3, 'Conferir o saldo da conta (opcional)')}
+      <p class="hint">O saldo é calculado a partir das transações. Se for diferente do que a app mostra, falta algum movimento no ficheiro.</p>
+      <label class="fld"><span>Saldo na app (€)</span><input class="in n" id="dSaldoIn" type="text" inputmode="decimal" autocomplete="off" value="${esc(ui.saldo)}" placeholder="ex.: 5.000,00"></label>
+      <div class="msgs" id="dSaldoMsg" role="status">${saldoMsg()}</div></section>`;
+  }
+
+  // ---------- 4. Preferences ----------
+  function heldKey() { const c = C(); return c ? c.pos.map((p) => p.isin).join(',') : ''; }
+
+  function etfOptions(list, extra, chosen) {
+    const seen = new Set(), opts = [];
+    for (const e of list.concat(extra)) if (!seen.has(e.isin)) { seen.add(e.isin); opts.push(e); }
+    if (chosen && !seen.has(chosen)) opts.push({ isin: chosen, tk: chosen, nome: '' });
+    return '<option value="">por definir</option>' + opts.map((e) => `<option value="${esc(e.isin)}"${e.isin === chosen ? ' selected' : ''}>${esc(e.tk)}${e.nome ? ' · ' + esc(e.nome) : ''}</option>`).join('');
+  }
+
+  function paintPref() {
+    const S = app.S || {}, pf = S.perfil || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
+    const c = C(), pub = makeInst({});
+    const held = c ? c.pos : [];
+    ui.held = heldKey();
+    const inp = (name, v, label, ph = '', cls = '') => `<input class="in n ${cls}" type="text" inputmode="decimal" autocomplete="off" name="${name}" value="${esc(numVal(v))}" aria-label="${esc(label)}"${ph ? ` placeholder="${esc(ph)}"` : ''}>`;
+    const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
+    const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
+    part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
+      <p class="hint">Tudo o que é escolha tua: o perfil, o fundo de emergência, o plano de reforço, o cenário e a taxa da conta. Um grupo vazio fica por definir, e os separadores que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
+      <form id="dPrefForm" novalidate>
+        <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
+          <div class="pgrid"><span class="e"></span><span class="ph">Alvo</span><span class="ph">Mínimo</span><span class="ph">Máximo</span><span class="ph fnh">Para que serve</span>
+          ${CLASSES.map(([k, nome]) => { const x = pf[k] || {}; return `<span class="cl"><i style="background:${CLASS_COLOR[k]}"></i>${nome}</span>
+            ${inp(`p.${k}.alvo`, x.alvo, nome + ', alvo (%)', 'alvo', 'pct')}${inp(`p.${k}.min`, x.min, nome + ', mínimo da banda (%)', 'mín.', 'pct')}${inp(`p.${k}.max`, x.max, nome + ', máximo da banda (%)', 'máx.', 'pct')}
+            <input class="in fn" type="text" name="p.${k}.funcao" value="${esc(x.funcao || '')}" aria-label="${nome}, para que serve" placeholder="opcional">`; }).join('')}
+          </div><p class="sum n" id="dSum"></p></fieldset>
+        <fieldset><legend>Fundo de emergência</legend><div class="frow">
+          ${fld('Despesas fixas por mês (€)', inp('f.despesas', fu.despesas, ''))}${fld('Meses de despesas', inp('f.meses', fu.meses, ''))}</div></fieldset>
+        <fieldset><legend>Plano de reforço</legend><div class="frow">
+          ${fld('Início', `<input class="in n" type="date" name="pl.inicio" value="${esc(pl.inicio || '')}">`)}${fld('Valor por mês (€)', inp('pl.mensal', pl.mensal, ''))}
+          ${fld('ETF defensivo', `<select class="in" name="pl.defIsin">${etfOptions(DEFENSIVE, heldBy('Defensivo'), pl.defIsin)}</select>`, 'wide')}
+          ${fld('ETF de reforço das ações', `<select class="in" name="pl.acoesIsin">${etfOptions(heldBy('Ações'), EQUITY, pl.acoesIsin)}</select>`, 'wide')}</div>
+          <label class="chk"><input type="checkbox" name="pl.fase1"${pl.fase1 ? ' checked' : ''}><span>Fase 1: todo o reforço vai para o ETF defensivo até o defensivo chegar ao alvo; depois divide-se pelos alvos do perfil.</span></label></fieldset>
+        <fieldset><legend>Cenário base: retorno anual esperado, em %</legend><div class="frow">
+          ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}${fld('Conta', inp('c.conta', ce.conta, ''))}</div></fieldset>
+        <fieldset><legend>Conta</legend><div class="frow">
+          ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}</div></fieldset>
+        ${held.length ? `<fieldset><legend>Instrumentos: corrige o que a página assume</legend>
+          <p class="hint">Vazio fica o valor público (justETF) ou, num produto que a página não conhece, a classificação pelo nome.</p>
+          <table class="tbl ins"><thead><tr><th>Produto</th><th>Classe</th><th>EUA (%)</th><th>TER (%)</th></tr></thead><tbody>
+          ${held.map((p) => { const o = own[p.isin] || {}, pb = pub(p.isin, (app.M.nomes || {})[p.isin]); return `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(pb.auto ? pb.auto : 'valores públicos')}</span></td>
+            <td data-l="Classe"><select class="in" name="i.${esc(p.isin)}.classe" aria-label="Classe de ${esc(p.tk)}"><option value="">${esc(pb.classe)}${pb.auto ? ' (pelo nome)' : ''}</option>${['Ações', 'Defensivo'].map((k) => `<option${o.classe === k ? ' selected' : ''}>${k}</option>`).join('')}</select></td>
+            <td data-l="EUA (%)">${inp(`i.${p.isin}.eua`, o.eua, 'Peso dos EUA em ' + p.tk + ' (%)', pb.eua === null ? 'n/d' : fmt(pb.eua, 1))}</td>
+            <td data-l="TER (%)">${inp(`i.${p.isin}.ter`, o.ter, 'TER de ' + p.tk + ' (%)', pb.ter.replace('%', ''))}</td></tr>`; }).join('')}
+          </tbody></table></fieldset>` : ''}
+        <div class="row"><button class="btn" type="submit">Guardar preferências</button></div>
+        ${msgs(ui.prefMsgs)}
+      </form></section>`;
+    sum();
+  }
+
+  function sum() {
+    const f = part('dPref').querySelector('form');
+    if (!f) return;
+    const v = CLASSES.map(([k]) => typedNum(f.elements[`p.${k}.alvo`].value));
+    const out = part('dPref').querySelector('#dSum');
+    if (v.every((x) => x === null)) { out.textContent = ''; return; }
+    const s = Math.round(v.reduce((a, x) => a + (x || 0), 0) * 100) / 100;
+    out.textContent = 'Soma dos alvos: ' + fmt(s, s % 1 ? 1 : 0) + '%' + (s === 100 ? '' : ' (tem de dar 100%)');
+    out.className = 'sum n ' + (s === 100 ? 'ok' : 'warn');
+  }
+
+  // The settings from the form. A group left empty is left out; a field with text that is not a number becomes null,
+  // so the check names it.
+  function readPref(f) {
+    const get = (n) => String((f.elements[n] || {}).value ?? '').trim();
+    const N = (n) => { const s = get(n); return s === '' ? undefined : typedNum(s); };
+    const any = (o) => Object.values(o).some((x) => x !== undefined && x !== ''); // null (text that is not a number) counts
+    const S = { v: 1 };
+    const perfil = {};
+    let pfAny = false;
+    for (const [k] of CLASSES) {
+      perfil[k] = { alvo: N(`p.${k}.alvo`), min: N(`p.${k}.min`), max: N(`p.${k}.max`), funcao: get(`p.${k}.funcao`) };
+      if (any(perfil[k])) pfAny = true;
+    }
+    if (pfAny) S.perfil = perfil;
+    const fundo = { despesas: N('f.despesas'), meses: N('f.meses') };
+    if (any(fundo)) S.fundo = fundo;
+    const plano = { inicio: get('pl.inicio') || null, mensal: N('pl.mensal'), defIsin: get('pl.defIsin'), acoesIsin: get('pl.acoesIsin') };
+    if (plano.inicio || any({ m: plano.mensal, d: plano.defIsin, a: plano.acoesIsin })) S.plano = { ...plano, fase1: f.elements['pl.fase1'].checked };
+    const cenario = { acoes: N('c.acoes'), defensivo: N('c.defensivo'), conta: N('c.conta') };
+    if (any(cenario)) S.cenario = cenario;
+    const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
+    if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    // Corrections: those of products not on the form (not held now) are kept as they were.
+    const c = C(), held = c ? c.pos : [], ins = {};
+    for (const [isin, o] of Object.entries((app.S || {}).instrumentos || {})) if (!held.some((p) => p.isin === isin)) ins[isin] = o;
+    for (const p of held) {
+      const o = {}, cl = get(`i.${p.isin}.classe`), eua = N(`i.${p.isin}.eua`), ter = N(`i.${p.isin}.ter`);
+      if (cl) o.classe = cl;
+      if (eua !== undefined) o.eua = eua;
+      if (ter !== undefined) o.ter = ter;
+      if (Object.keys(o).length) ins[p.isin] = { ...o, tk: p.tk };
+    }
+    if (Object.keys(ins).length) S.instrumentos = ins;
+    return S;
+  }
+
+  function savePref(f) {
+    const problems = app.setSettings(readPref(f));
+    ui.prefMsgs = problems.length
+      ? problems.map((t) => ({ t, tone: 'bad' }))
+      : [{ t: app.demo ? 'Preferências aplicadas a esta visita. Na demonstração não ficam guardadas.' : 'Preferências guardadas neste navegador.', tone: 'ok' }];
+    if (problems.length) { part('dPref').querySelector('.msgs').outerHTML = msgs(ui.prefMsgs); return; }
+    paintAll(true);
+  }
+
+  // ---------- Data in use ----------
+  function paintInfo() {
+    const M = app.M, c = C();
+    let body;
+    if (!M) body = '<p class="hint">Ainda sem carteira neste navegador.</p>';
+    else {
+      const rows = [
+        ['Fonte', app.invented ? 'Demonstração: carteira inventada' : M.csv ? 'CSV "' + M.csv.nome + '", importado a ' + dt(M.csv.em) : 'Importada neste navegador'],
+        ['Data de referência', dt(c.ref) + ' (último movimento conhecido)'],
+        ['Último ficheiro', M.csv ? dt(M.csv.de) + ' a ' + dt(M.csv.ate) + (M.csv.full ? ', histórico completo' : ', parcial') : 'nenhum importado'],
+        ['Transações', M.tx.length + ' compras e vendas · ' + M.mov.length + ' movimentos de caixa · ' + c.openLots.length + ' lotes abertos'],
+        ['Calculado', fmt(c.T, 2) + ' € de património · conta ' + fmt(c.CASH, 2) + ' €'],
+      ];
+      if (c.short.length) rows.push(['Atenção', 'vendas sem lotes suficientes: falta histórico de compras']);
+      body = kv(rows) + `<div class="row"><button class="btn ghost" type="button" data-act="copy">Copiar o resumo em texto</button><span class="msg ${ui.copy === 'ko' ? 'bad' : 'ok'}" role="status">${ui.copy === 'ok' ? 'Resumo copiado.' : ui.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
+        ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.invented))}</textarea>` : ''}`;
+    }
+    let del = '';
+    if (!app.demo && (app.M || app.hasSettings)) {
+      del = ui.confirm
+        ? `<div class="confirm" role="group" aria-label="Confirmar"><p>${ui.confirm === 'data' ? 'Apagar a carteira importada deste navegador? Para a voltar a ver, importas o CSV outra vez.' : 'Apagar as tuas preferências deste navegador? Para as voltar a ter, escreves tudo outra vez.'}</p>
+          <div class="row"><button class="btn danger" type="button" data-act="del">Apagar</button><button class="btn ghost" type="button" data-act="noDel">Cancelar</button></div></div>`
+        : `<div class="row">${app.M ? '<button class="textbtn" type="button" data-act="askData">Apagar a carteira deste navegador</button>' : ''}${app.hasSettings ? '<button class="textbtn" type="button" data-act="askPrefs">Apagar as preferências deste navegador</button>' : ''}</div>`;
+    }
+    part('dInfo').innerHTML = `<section class="step">${head('', 'Dados em uso')}${body}${del}
+      <p class="privacy"><b>Privacidade.</b> O ficheiro é lido só neste navegador e não sai daqui. A página guarda apenas datas, ISIN, unidades, valores, preços e nomes de produtos, e as tuas preferências, no armazenamento local deste navegador; IBAN, descrições e referências são descartados na leitura. Noutro dispositivo, volta a importar o CSV e a definir as preferências. Linhas MIGRATION, cripto e moedas diferentes do euro ficam de fora.</p></section>`;
+  }
+
+  function paintAll(withPref) {
+    paintImp(); paintPrev(); paintPx(); paintSaldo(); paintInfo();
+    if (withPref || ui.held !== heldKey()) paintPref();
+  }
+
+  // ---------- Events ----------
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'pick') el.querySelector('#dFile').click();
+    else if (act === 'paste') { ui.paste = !ui.paste; paintImp(); if (ui.paste) el.querySelector('#dTxt').focus(); }
+    else if (act === 'readTxt') run(ui.txt, 'texto colado');
+    else if (act === 'cancel') { ui.imp = null; ui.impMsgs = []; paintImp(); paintPrev(); el.querySelector('[data-act="pick"]').focus(); }
+    else if (act === 'apply') {
+      const I = ui.imp;
+      if (!I || I.block) return;
+      const saved = app.setData(I.M);
+      ui.imp = null; ui.txt = ''; ui.draft = {}; ui.copy = '';
+      ui.impMsgs = [{ t: 'Carteira atualizada com o CSV (dados até ' + dt(I.M.ref) + ').' + (app.demo ? ' Na demonstração não fica guardada.' : saved ? ' Guardada neste navegador.' : ' Não foi possível guardar neste navegador: ao reabrir, volta aos dados anteriores.'), tone: saved || app.demo ? 'ok' : 'warn' }];
+      paintAll(false);
+      el.querySelector('[data-act="pick"]').focus();
+    } else if (act === 'prices') savePrices();
+    else if (act === 'copy') {
+      const txt = summary(C(), app.M, app.invented);
+      const done = (r) => { ui.copy = r; paintInfo(); };
+      try { navigator.clipboard.writeText(txt).then(() => done('ok'), () => done('ko')); } catch { done('ko'); }
+    } else if (act === 'askData' || act === 'askPrefs') { ui.confirm = act === 'askData' ? 'data' : 'prefs'; paintInfo(); el.querySelector('[data-act="noDel"]').focus(); }
+    else if (act === 'noDel') { ui.confirm = ''; paintInfo(); }
+    else if (act === 'del') {
+      const what = ui.confirm;
+      ui.confirm = '';
+      if (what === 'data') { ui.imp = null; ui.impMsgs = [{ t: 'Carteira apagada deste navegador.', tone: 'ok' }]; app.clearData(); }
+      else { ui.prefMsgs = []; app.clearSettings(); ui.impMsgs = [{ t: 'Preferências apagadas deste navegador.', tone: 'ok' }]; }
+      paintAll(true);
+      el.querySelector('[data-act="pick"]').focus();
+    }
+  });
+  el.addEventListener('change', (e) => {
+    if (e.target.id !== 'dFile') return;
+    const fl = e.target.files && e.target.files[0];
+    if (!fl) return;
+    e.target.value = '';
+    if (fl.size > MAX_FILE) { ui.imp = null; ui.impMsgs = [{ t: 'Ficheiro com mais de 5 MB: não parece o Transaction export.', tone: 'bad' }]; paintImp(); paintPrev(); return; }
+    const rd = new FileReader();
+    rd.onload = () => run(String(rd.result || ''), fl.name);
+    rd.onerror = () => { ui.impMsgs = [{ t: 'Não consegui ler o ficheiro. Usa a opção de colar o conteúdo.', tone: 'bad' }]; paintImp(); };
+    rd.readAsText(fl, 'utf-8');
+  });
+  el.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.px) ui.draft[t.dataset.px] = t.value;
+    else if (t.id === 'dTxt') ui.txt = t.value;
+    else if (t.id === 'dSaldoIn') { ui.saldo = t.value; el.querySelector('#dSaldoMsg').innerHTML = saldoMsg(); }
+    else if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
+  });
+  el.addEventListener('submit', (e) => { e.preventDefault(); savePref(e.target); });
+
+  paintAll(true);
+  return { refresh: () => paintAll(true) };
+}

@@ -4,10 +4,11 @@ import { enter, leave } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
-import { load as loadSettings } from './settings.js';
-import { loadData } from './store.js';
+import { load as loadSettings, save as saveSettings, clear as clearSettings, check } from './settings.js';
+import { loadData, saveData, clearData } from './store.js';
 import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
 import { tips } from './tip.js';
+import { mountDados } from './dados.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -40,11 +41,14 @@ function tabs() {
   show(fromHash());
 }
 
-// The total counts up once the splash is gone (tabular figures keep its width still), unless motion is reduced.
+// The total counts up the first time, once the splash is gone (tabular figures keep its width still), unless motion
+// is reduced. After a change in Dados it is simply written.
+let counted = false;
 function total(T, gone) {
   const fig = $('#total');
-  const put = (v) => { fig.innerHTML = `${fmt(v, 2)}<small>€</small>`; };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { put(T); return; }
+  const put = (v) => { fig.innerHTML = T === null ? '–' : `${fmt(v, 2)}<small>€</small>`; };
+  if (counted || T === null || matchMedia('(prefers-reduced-motion: reduce)').matches) { put(T); return; }
+  counted = true;
   put(0);
   gone.then(() => {
     const t0 = performance.now(), ms = 900;
@@ -57,19 +61,40 @@ function total(T, gone) {
   });
 }
 
-function show(gone, demo) {
-  let M, S;
-  if (demo) ({ model: M, settings: S } = demoModel());
-  else { M = loadData(); S = loadSettings() || {}; }
-  if (!M) { renderEmpty($('#resumo')); return; }
-  const inst = makeInst(S.instrumentos);
-  const vm = resumoVM(calc(M, inst), M, S, inst, isoToday());
-  renderResumo($('#resumo'), vm);
-  const age = $('#age');
-  age.textContent = vm.idadeLab;
-  age.className = 'pill ' + vm.idadeTone;
-  age.hidden = false;
-  total(vm.total, gone);
+// The state of the page: the portfolio (M) and the settings (S). The demo starts from the invented ones and keeps
+// every change in memory; with the login, both come from this browser and every change is saved there.
+function start(gone, demo) {
+  const app = { demo, invented: demo, M: null, S: {}, hasSettings: false };
+  if (demo) ({ model: app.M, settings: app.S } = demoModel());
+  else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
+
+  const paint = () => {
+    const age = $('#age');
+    if (!app.M) { renderEmpty($('#resumo')); age.hidden = true; total(null, gone); return; }
+    const inst = makeInst(app.S.instrumentos);
+    const vm = resumoVM(calc(app.M, inst), app.M, app.S, inst, isoToday());
+    renderResumo($('#resumo'), vm);
+    age.textContent = vm.idadeLab;
+    age.className = 'pill ' + vm.idadeTone;
+    age.hidden = false;
+    total(vm.total, gone);
+  };
+  // Once the visitor of the demo brings their own file or choices, the page no longer shows invented numbers only.
+  const changed = () => { if (demo) { $('#demoNote').title = 'Na demonstração, o que mudas em Dados vale só para esta visita'; $('#demoNote .long').textContent = 'Demonstração: nada fica guardado'; $('#demoNote .short').textContent = 'Nada fica guardado'; } };
+
+  Object.assign(app, {
+    setData(M) { app.M = M; app.invented = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
+    setSettings(S) {
+      const problems = check(S);
+      if (problems.length) return problems;
+      if (!demo) { const e = saveSettings(S); if (e.length) return e; app.hasSettings = true; }
+      app.S = S; changed(); paint(); return [];
+    },
+    clearData() { clearData(); app.M = null; paint(); },
+    clearSettings() { clearSettings(); app.S = {}; app.hasSettings = false; paint(); },
+  });
+  paint();
+  mountDados($('#dados'), app);
 }
 
 enter((gone, demo) => {
@@ -77,7 +102,7 @@ enter((gone, demo) => {
   $('#demoNote').hidden = !demo;
   tabs();
   tips();
-  show(gone, demo);
+  start(gone, demo);
   $('#leaveBtn').addEventListener('click', leave);
-  $('#csvBtn').addEventListener('click', () => { location.hash = '#dados'; });
+  $('#csvBtn').addEventListener('click', () => { $('#tab-dados').click(); $('#dados [data-act="pick"]').focus(); });
 });
