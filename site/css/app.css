@@ -1,4 +1,4 @@
-/* Money Viewer. Option B, Swiss: Instrument Sans for everything, titles and large figures at 84% width. The strong
+/* Folio. Option B, Swiss: Instrument Sans for everything, titles and large figures at 84% width. The strong
    colours of the "Carteira TR" artifact (violet, lime, pink, teal, yellow) carry the tiles, tabs and charts; thin
    lines replace its heavy borders. The splash and login follow Field, Bici and Eco Viewer, on pale violet paper. */
 :root {
@@ -20,8 +20,8 @@ b, strong { font-weight: 600; }
 
 
 /* ---------- antoniotorres.eu brand layer ----------
-   The same block heads the stylesheet of Field Viewer and Bici Viewer (kobo-viewer), Eco Viewer (eco-viewer) and Money
-   Viewer (money-viewer): copied, not shared, so the products stay apart. Change it in every repository together. Each page brings its own
+   The same block heads the stylesheet of Field Viewer and Bici Viewer (kobo-viewer), Eco Viewer (eco-viewer) and Folio
+   (folio): copied, not shared, so the products stay apart. Change it in every repository together. Each page brings its own
    colours; the brand is the ink, the hairlines, the small tracked labels, the yellow dot and the way things arrive:
    content rises into place, a rule draws itself, one word turns (inspired by upnorthgroup.eu). */
 :root {

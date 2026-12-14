@@ -4,6 +4,8 @@
 // Dados and the page keeps it in this browser, next to the portfolio. The file is only parsed, never run.
 import { norm } from './recomendacoes.js';
 
+// The key and the type keep the page's first name (Money Viewer), so that data kept or exported before the rename to
+// Folio still loads.
 const KEY = 'money.ref.v1';
 export const TIPO = 'money-viewer-referencia';
 export const MAX_REF = 2000000;
@@ -32,7 +34,7 @@ function checkHist(h) {
 export function readRef(text) {
   let o;
   try { o = JSON.parse(String(text || '')); } catch (e) { return { ok: false, msgs: [{ t: 'O ficheiro não é JSON válido: ' + e.message, tone: 'bad' }] }; }
-  if (!o || o.tipo !== TIPO || o.v !== 1) return { ok: false, msgs: [{ t: 'Não é um ficheiro de dados de referência do Money Viewer.', tone: 'bad' }] };
+  if (!o || o.tipo !== TIPO || o.v !== 1) return { ok: false, msgs: [{ t: 'Não é um ficheiro de dados de referência do Folio.', tone: 'bad' }] };
   const data = {}, msgs = [];
   if (o.historico !== undefined) {
     const p = checkHist(o.historico);

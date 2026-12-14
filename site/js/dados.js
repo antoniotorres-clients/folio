@@ -272,7 +272,7 @@ export function mountDados(el, app) {
     const r = app.refInfo ? app.refInfo() : { hist: null, reco: null, kept: false };
     const src = (s) => (s === 'instalação' ? 'ficheiro desta instalação' : s === 'navegador' ? (app.demo ? 'importado nesta visita' : 'guardado neste navegador') : 'em falta');
     part('dRef').innerHTML = `<section class="step">${head(5, 'Dados de referência')}
-      <p class="hint">As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (justETF) são dados de terceiros: não vêm com a página. Importa o ficheiro money-viewer-dados.json uma vez em cada navegador; fica guardado aqui${app.demo ? ' (na demonstração, só para esta visita)' : ''}, como a carteira.</p>
+      <p class="hint">As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (justETF) são dados de terceiros: não vêm com a página. Importa o ficheiro folio-dados.json uma vez em cada navegador; fica guardado aqui${app.demo ? ' (na demonstração, só para esta visita)' : ''}, como a carteira.</p>
       ${kv([['Histórico', src(r.hist)], ['Recomendações', src(r.reco)]])}
       <div class="row"><button class="btn ghost" type="button" data-act="refPick">Importar o ficheiro de dados</button><input type="file" id="dRefFile" accept=".json,application/json" hidden>
       ${r.kept ? '<button class="textbtn" type="button" data-act="refDel">Apagar os dados de referência deste navegador</button>' : ''}</div>
