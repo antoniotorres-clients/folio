@@ -1,6 +1,6 @@
-# CLAUDE.md - Money Viewer
+# CLAUDE.md - Folio
 
-Portfolio viewer for Trade Republic exports, to be published at `antoniotorres.eu/money-viewer` next to Field, Bici and
+Portfolio viewer for Trade Republic exports, published at `antoniotorres.eu/folio` next to Field, Bici and
 Eco Viewer. It rebuilds the owner's claude.ai artifact "Carteira TR" with a calmer UI. See `README.md` for the layout
 and commands. This repository is public and holds code only.
 
@@ -22,6 +22,10 @@ and commands. This repository is public and holds code only.
   the portfolio's numbers stay in this browser.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
+
+- Name (owner decision of 2026-12-14): Folio, at `antoniotorres.eu/folio`, repository `antoniotorres-clients/folio`;
+  first published as Money Viewer at `/money-viewer`, which the Worker redirects. Keep the browser keys `money.*` and
+  the reference data type `money-viewer-referencia`: renaming them loses what browsers already keep.
 
 ## Hard rules
 

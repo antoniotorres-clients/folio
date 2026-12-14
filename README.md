@@ -1,6 +1,6 @@
-# Money Viewer
+# Folio
 
-A portfolio viewer for Trade Republic exports, to be published at `https://antoniotorres.eu/money-viewer/`, next to
+A portfolio viewer for Trade Republic exports, published at `https://antoniotorres.eu/folio/`, next to
 Field Viewer, Bici Viewer and Eco Viewer. It rebuilds the owner's "Carteira TR" tool with a calmer, more professional
 UI: the same 11 tabs and calculations, the same strong colours.
 
@@ -44,7 +44,7 @@ the user's preferences) work; the other tabs are still empty.
 | `site/vendor/instrument-sans/` | Instrument Sans v4 (variable: weight 400 to 700, width 75% to 100%), unmodified files under the SIL OFL, so the page contacts no third party |
 | `tools/login-hash.mjs` | Prints a new login hash |
 | `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
-| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/money-viewer` |
+| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio` and moves the old address `/money-viewer` on to it |
 | `tests/` | Smoke test and unit tests (`node --test`) |
 
 ## Commands
@@ -68,20 +68,27 @@ and nothing more: the code is public and runs in the browser. Who has no login c
 
 As in Eco Viewer:
 
-1. GitHub: repository `antoniotorres-clients/money-viewer`, public (Pages on the Free plan needs it; the repository holds
+1. GitHub: repository `antoniotorres-clients/folio`, public (Pages on the Free plan needs it; the repository holds
    no data or secrets). Settings, Pages, Source: GitHub Actions. A push to `main` runs `deploy.yml`, which publishes
-   `site/` to `https://antoniotorres-clients.github.io/money-viewer/`. It stops if `site/data/` is there.
-2. Cloudflare, zone `antoniotorres.eu`: Workers and Pages, create a Worker (for example `money-viewer-site`), paste
-   `worker/site.js`, deploy. Then add two routes to it: `antoniotorres.eu/money-viewer` and `antoniotorres.eu/money-viewer/*`.
-3. Check `https://antoniotorres.eu/money-viewer/`: the splash, the login, then the tabs; and "Vê a demonstração".
+   `site/` to `https://antoniotorres-clients.github.io/folio/`. It stops if `site/data/` is there.
+2. Cloudflare, zone `antoniotorres.eu`: Workers and Pages, create a Worker (for example `folio-site`), paste
+   `worker/site.js`, deploy. Then add four routes to it: `antoniotorres.eu/folio` and `antoniotorres.eu/folio/*`, and
+   for the page's first address `antoniotorres.eu/money-viewer` and `antoniotorres.eu/money-viewer/*` (they answer
+   with a permanent redirect to the same path under `/folio`).
+3. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the tabs; and "Vê a demonstração". Check that
+   `https://antoniotorres.eu/money-viewer/` moves on to it.
 
-The GitHub Pages address moves visitors on to `antoniotorres.eu/money-viewer/` (script `address` in `index.html`), so
+The GitHub Pages address moves visitors on to `antoniotorres.eu/folio/` (script `address` in `index.html`), so
 set up the Worker route right after the first deploy.
+
+The page was first published as Money Viewer, from the repository `antoniotorres-clients/money-viewer`. The browser
+keys (`money.*`) and the type of the reference data file (`money-viewer-referencia`) keep that name, so what a browser
+kept before the rename still loads.
 
 ## Reference data
 
 Histórico and Recomendações need third-party data: the index series (Curvo Backtest, Eurostat) and the ETF base
 (justETF). It is never in git nor on the server, where a file would be open to anyone who knows its address, login or
 not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored). Elsewhere, import the file
-`money-viewer-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the browser, like
+`folio-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the browser, like
 the portfolio. Without it, the two tabs say what is missing and the others work as before.
