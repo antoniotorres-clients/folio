@@ -17,6 +17,9 @@ _site/
 exports/
 private/
 
+# Index return series (Histórico): third-party data, kept local until the owner decides how to publish them
+site/data/
+
 # Local Claude Code files
 CLAUDE.local.md
 .claude/settings.local.json

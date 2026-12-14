@@ -10,7 +10,8 @@ import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
 import { tips } from './tip.js';
 import { mountDados } from './dados.js';
 import { posVM, renderPos, renderPosEmpty } from './posicoes.js';
-import { riscoVM, mountRisco, renderRiscoEmpty } from './risco.js';
+import { riscoVM, mountRisco, renderRiscoEmpty, CRASH0 } from './risco.js';
+import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -71,15 +72,40 @@ function start(gone, demo) {
   else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
+  // The index series of Histórico come in a data file of their own, loaded once; an installation without it says so.
+  let D = null, Dstate = 'loading';
+  import('../data/historico.js').then((raw) => { D = prepare(raw); Dstate = 'ok'; paint(); }, () => { Dstate = 'missing'; paint(); });
+  const crashNow = () => (risco ? risco.crash() : CRASH0);
+  const hist = () => {
+    if (!D) return null;
+    const inst = makeInst(app.S.instrumentos), crash = crashNow();
+    return histVM(C, app.S, inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0 });
+  };
+  const paintHist = () => {
+    const el = $('#historico');
+    if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.'); return; }
+    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Esta instalação não tem o ficheiro de dados do Histórico (data/historico.js).'); return; }
+    const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
+    renderHist(el, hist());
+    if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
+  };
+  $('#historico').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-prof],[data-def]');
+    if (!b) return;
+    if (b.dataset.prof) HUI.prof = b.dataset.prof; else HUI.def = b.dataset.def;
+    paintHist();
+  });
+  $('#historico').addEventListener('input', (e) => { if (e.target.id === 'hEq') { HUI.eq = Number(e.target.value); paintHist(); } });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
     renderResumo($('#resumo'), vm);
     renderPos($('#posicoes'), posVM(C, app.M, app.S, inst));
-    if (risco) risco.refresh(); else risco = mountRisco($('#risco'), (crash) => riscoVM(C, app.S, crash));
+    if (risco) risco.refresh(); else { risco = mountRisco($('#risco'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
+    paintHist();
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;

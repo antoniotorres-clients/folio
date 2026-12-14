@@ -51,7 +51,7 @@ export function riscoVM(C, S, crash) {
 // ---------- drawing ----------
 // The slider is drawn once; moving it rewrites only the figures, so it keeps the focus.
 
-export function mountRisco(el, getVM) {
+export function mountRisco(el, getVM, getHist) {
   let crash = CRASH0;
   el.innerHTML = `<h2 class="d">Risco: simulador de queda</h2>
 <div class="crash">
@@ -67,7 +67,8 @@ export function mountRisco(el, getVM) {
   <p class="verdict2"><span class="state" id="rkTag"></span><span id="rkMsg"></span></p>
   <p class="cover" id="rkCover"></p>
 </div>
-<div class="card2"><b>Fonte do risco.</b> <span id="rkFonte"></span></div>`;
+<div class="card2"><b>Fonte do risco.</b> <span id="rkFonte"></span></div>
+<div class="card2" id="rkHist" hidden><b>Comparação histórica.</b> <span id="rkHistT"></span> <button type="button" class="textbtn" id="rkGo">Ver o separador Histórico</button></div>`;
   const $ = (id) => el.querySelector('#' + id);
   const paint = () => {
     const v = getVM(crash);
@@ -89,10 +90,16 @@ export function mountRisco(el, getVM) {
     $('rkCover').textContent = v.cover;
     $('rkCover').className = 'cover ' + (v.coverOk ? 'ok' : 'bad');
     $('rkFonte').textContent = v.fonte;
+    const h = getHist ? getHist(v) : '';
+    $('rkHist').hidden = !h;
+    $('rkHistT').textContent = h;
   };
-  $('rkIn').addEventListener('input', (e) => { crash = Number(e.target.value); paint(); });
+  const moved = [];
+  $('rkIn').addEventListener('input', (e) => { crash = Number(e.target.value); paint(); moved.forEach((fn) => fn()); });
+  $('rkGo').addEventListener('click', () => document.getElementById('tab-historico').click());
   paint();
-  return { refresh: paint };
+  // crash: where the slider is; onMove: other tabs that quote the simulator (Histórico) follow it.
+  return { refresh: paint, crash: () => crash, onMove: (fn) => moved.push(fn) };
 }
 
 export function renderRiscoEmpty(el) {
