@@ -1,0 +1,138 @@
+// The Posições tab: one row per ETF, the account and the total, with a tip on each; the distribution of the total;
+// the concentration and the exposure to the US. posVM is pure (numbers and sentences as in the "Carteira TR" tool);
+// renderPos draws it in the compact table (9 columns, cards on a phone). The tool's "correção prevista" was a rule
+// of its owner (which ETFs not to reinforce, a ceiling for one of them): it is left out; only the user's own plan is
+// named.
+import { fmt, pct, sg, dt, excl, IRS } from './engine.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
+const EQ_COLORS = ['#FF4F8B', '#FF7BA8', '#FFA3C2', '#FFC1D6', '#B9A6FF', '#D7CCFF'];
+const DEF_COLORS = ['#18C6B4', '#6FDCCF', '#A8EEE5'];
+const CASH_COLOR = '#FFC93C';
+const VWCE = 'IE00BK5BQT80';
+
+// Units without trailing zeros: 21,505025 stays, 20,000000 becomes 20.
+const units = (u) => { const s = fmt(u, 6); return s.indexOf(',') < 0 ? s : s.replace(/0+$/, '').replace(/,$/, ''); };
+// The name without the fund-wrapper tail: "iShares Core S&P 500 UCITS ETF USD (Acc)" becomes "iShares Core S&P 500".
+const short = (n) => String(n).replace(/\s+UCITS ETF.*$/i, '') || n;
+
+export function posVM(C, M, S, inst) {
+  const f = fmt, T = C.T, AC = C.AC, DV = C.DV, CASH = C.CASH, AV = C.av;
+  const tone = (v) => (v >= 0 ? 'ok' : 'bad');
+  const sgp = (v, base) => (v >= 0 ? '+' : '') + f(base ? v / base * 100 : 0, 1) + '%';
+  const tip = (title, lines, note) => ({ title, lines, note });
+
+  let ie = 0, id = 0;
+  const color = (p) => (p.classe === 'Ações' ? EQ_COLORS[ie++ % EQ_COLORS.length] : DEF_COLORS[id++ % DEF_COLORS.length]);
+  const rows = C.pos.map((p) => {
+    const g = p.valor - p.custo, gp = p.custo ? g / p.custo * 100 : 0, cl = p.classe === 'Ações' ? AC : DV;
+    let txb = 0;
+    p.lots.forEach((l) => { txb += (l.valor - l.custo) * (1 - excl(l.d, AV)); });
+    const lines = [
+      ['Preço médio de compra', f(p.un ? p.custo / p.un : 0, 2) + ' €'],
+      ['Preço em uso', f(p.preco, 2) + ' € (' + dt(p.pd) + ')'],
+      ['Lotes abertos', p.lots.length + ', desde ' + dt(p.lots[0].d)],
+      ['Ganho latente', sg(g) + ' € (' + sgp(g, p.custo) + ')', tone(g)],
+      [p.classe === 'Ações' ? 'Peso nas ações' : 'Peso no defensivo', pct(cl ? p.valor / cl * 100 : 0)],
+      ['Peso no património', pct(T ? p.valor / T * 100 : 0)],
+    ];
+    if (p.eua !== null) lines.push(['Exposição aos EUA', f(p.valor * p.eua / 100) + ' € (estimativa)']);
+    lines.push(['IRS se vendesse hoje', f(Math.max(0, IRS * txb), 2) + ' €']);
+    return {
+      isin: p.isin, tk: p.tk, nome: p.nome, curto: short(p.nome), classe: p.classe, color: color(p),
+      unidades: units(p.un), preco: f(p.preco, 2), valor: f(p.valor, 2), custo: f(p.custo, 2),
+      ganho: sg(g), ganhoPct: (g >= 0 ? '+' : '') + f(Math.abs(gp) < 0.05 ? 0 : gp, 1) + '%', up: g >= 0,
+      peso: pct(T ? p.valor / T * 100 : 0), pesoN: T ? p.valor / T * 100 : 0, ter: p.ter,
+      eua: p.eua === null ? 'n/d' : p.eua % 1 === 0 ? p.eua + '%' : pct(p.eua),
+      tip: tip(p.tk + ' · ' + p.nome, lines, 'IRS a 28%, com a exclusão de cada lote à data de avaliação (' + dt(AV) + '); estimativa.' + (p.auto ? ' Classificação: ' + p.auto + '.' : '')),
+    };
+  });
+
+  // The account: the emergency fund and the rate come from the user's settings, when set.
+  const wC = T ? CASH / T * 100 : 0;
+  const cl = [['Saldo', f(CASH, 2) + ' €'], ['Peso no património', pct(wC)]];
+  if (S.fundo) {
+    const fe = S.fundo.despesas * S.fundo.meses;
+    cl.push(CASH >= fe ? ['Fundo de emergência', 'coberto (' + f(fe) + ' €)', 'ok'] : ['Falta para o fundo de emergência', f(fe - CASH, 2) + ' €', 'warn']);
+    if (S.fundo.despesas) cl.push(['Meses de despesas cobertos', f(CASH / S.fundo.despesas, 1)]);
+  }
+  cl.push(['Juros líquidos recebidos', f(C.jur, 2) + ' €']);
+  const conta = {
+    valor: f(CASH, 2), peso: pct(wC), pesoN: wC,
+    tip: tip('Conta Trade Republic', cl, S.conta ? 'Remuneração: ' + f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido.' : 'Taxa da conta por definir em Dados.'),
+  };
+
+  const custo = C.eqCost + C.dvCost, usT = T ? C.usac / T * 100 : 0, usA = AC ? C.usac / AC * 100 : 0;
+  const total = {
+    valor: f(T, 2), custo: f(custo, 2), ganho: sg(C.gain), up: C.gain >= 0,
+    ganhoPct: (C.gain >= 0 ? '+' : '') + pct(custo ? C.gain / custo * 100 : 0), eua: pct(usT),
+    tip: tip('Total da carteira', [
+      ['Património', f(T, 2) + ' €'],
+      ['Depósitos líquidos', f(C.depLiq, 2) + ' €'],
+      ['Retorno sobre depósitos', sg(T - C.depLiq) + ' € (' + sgp(T - C.depLiq, C.depLiq) + ')', tone(T - C.depLiq)],
+      ['Mais-valia latente dos títulos', sg(C.gain) + ' €', tone(C.gain)],
+      ['IRS latente', f(C.irs, 2) + ' €'],
+    ], 'IRS latente à data de avaliação (' + dt(AV) + '), com a exclusão por antiguidade de cada lote.'),
+  };
+
+  // Prices in use, grouped by date and source; buys with values in the tax column.
+  const grp = {};
+  C.pos.forEach((p) => { const k = p.pd + '|' + p.psrc; (grp[k] = grp[k] || []).push(p.tk); });
+  const precosTxt = Object.keys(grp).sort().map((k) => { const [d, src] = k.split('|'); return grp[k].join(', ') + ' a preços de ' + dt(d) + ' (' + src + ')'; }).join('; ');
+  let nTax = 0, taxTot = 0;
+  C.tx.forEach((t) => { if (t.t === 'B' && t.tax > 0) { nTax++; taxTot += t.tax; } });
+  const vw = C.posBy[VWCE];
+  const nota = '* Exposição aos EUA: peso dos EUA em cada ETF segundo o justETF (países a 30/09/2026)' +
+    (C.usEst ? '; num produto sem esse dado, a página assume 60%' : '') + '.' +
+    (vw && !vw.auto ? ' TER do VWCE: 0,14% desde 28/07/2026 (aviso da Vanguard de 21/07/2026).' : '') +
+    ' Ganho total inclui o defensivo (' + sg(C.dvGain) + ' €). Custo inclui o custo de cada ordem e os valores da coluna tax nas compras (' +
+    (nTax ? f(taxTot, 2) + ' € em ' + nTax + (nTax === 1 ? ' compra' : ' compras') + ', natureza por confirmar' : 'nenhum') + ').' +
+    (precosTxt ? ' Preços: ' + precosTxt + '.' : '');
+
+  const dist = rows.map((r) => ({ lab: r.tk, w: r.pesoN, color: r.color, tip: r.tip })).concat([{ lab: 'Conta', w: wC, color: CASH_COLOR, tip: conta.tip }]).filter((s) => s.w > 0);
+  const eqs = C.pos.filter((p) => p.classe === 'Ações');
+  const big = eqs.slice().sort((a, b) => b.valor - a.valor)[0] || null;
+  const stats = [
+    [pct(big && AC ? big.valor / AC * 100 : 0), big ? 'das ações estão no ' + big.tk + ', a maior posição' : 'sem posições em ações'],
+    [pct(big && T ? big.valor / T * 100 : 0), 'do património no ' + (big ? big.tk : 'n/d')],
+    [pct(usT), 'do património exposto aos EUA (' + pct(usA) + ' das ações)', 'estimativa'],
+  ];
+  const acoesIsin = S.plano && S.plano.acoesIsin;
+  const plano = acoesIsin ? 'Pelo teu plano, os reforços de ações vão para ' + inst(acoesIsin).tk + '.' : '';
+  return { rows, conta, total, nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
+}
+
+// ---------- drawing ----------
+
+function cellName(tk, color, nome, full, sub, t) {
+  return `<td${full ? ` title="${esc(full)}"` : ''}><div class="pz"${tipAttr(t)}${t ? ` aria-label="${esc(tk)}: detalhe"` : ''}><span class="tk" style="background:${color}">${esc(tk)}</span><span class="tx"><span class="nm">${esc(nome)}</span><small>${esc(sub)}</small></span></div></td>`;
+}
+
+export function renderPos(el, vm) {
+  const r = vm.rows.map((p) => `<tr>${cellName(p.tk, p.color, p.curto, p.nome, p.isin + ' · ' + p.classe, p.tip)}
+    <td class="r" data-l="Unidades">${p.unidades}</td><td class="r" data-l="Preço">${p.preco} €</td><td class="r" data-l="Valor"><b>${p.valor} €</b></td>
+    <td class="r" data-l="Custo">${p.custo} €</td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td>
+    <td class="r" data-l="Peso">${p.peso}</td><td class="r" data-l="TER">${esc(p.ter)}</td><td class="r" data-l="EUA*">${esc(p.eua)}</td></tr>`).join('');
+  const c = vm.conta, t = vm.total;
+  const conta = `<tr>${cellName('Conta', CASH_COLOR, 'Dinheiro na conta', '', 'Liquidez', c.tip)}<td></td><td></td><td class="r" data-l="Valor"><b>${c.valor} €</b></td><td></td><td></td><td class="r" data-l="Peso">${c.peso}</td><td></td><td class="r" data-l="EUA*">0%</td></tr>`;
+  const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td><td></td><td class="r" data-l="EUA*">${t.eua}</td></tr>`;
+  const bar = vm.dist.map((s) => `<div style="flex:${s.w.toFixed(3)};background:${s.color}"${tipAttr(s.tip)}><span>${esc(s.lab)}<i> ${esc(pct(s.w))}</i></span></div>`).join('');
+  const stats = vm.stats.map(([fig, txt, tag]) => `<div class="stat"><div class="fig d n">${fig}</div><div class="t">${esc(txt)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div></div>`).join('');
+  el.innerHTML = `<h2 class="d">Posições</h2>
+<div class="ptbl"><table class="n">
+  <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA*</th></tr></thead>
+  <tbody>${r}${conta}${tot}</tbody>
+</table></div>
+<p class="fine">${esc(vm.nota)}</p>
+<div class="dist">
+  <h3>Distribuição do património</h3>
+  <div class="distbar" role="img" aria-label="${esc(vm.distAria)}">${bar}</div>
+  <div class="stats">${stats}</div>
+  ${vm.plano ? `<p class="fine">${esc(vm.plano)}</p>` : ''}
+</div>`;
+}
+
+export function renderPosEmpty(el) {
+  el.innerHTML = '<h2 class="d">Posições</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+}

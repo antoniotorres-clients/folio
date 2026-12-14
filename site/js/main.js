@@ -9,6 +9,7 @@ import { loadData, saveData, clearData } from './store.js';
 import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
 import { tips } from './tip.js';
 import { mountDados } from './dados.js';
+import { posVM, renderPos, renderPosEmpty } from './posicoes.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -70,10 +71,12 @@ function start(gone, demo) {
 
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
-    const vm = resumoVM(calc(app.M, inst), app.M, app.S, inst, isoToday());
+    const C = calc(app.M, inst);
+    const vm = resumoVM(C, app.M, app.S, inst, isoToday());
     renderResumo($('#resumo'), vm);
+    renderPos($('#posicoes'), posVM(C, app.M, app.S, inst));
     age.textContent = vm.idadeLab;
     age.className = 'pill ' + vm.idadeTone;
     age.hidden = false;
