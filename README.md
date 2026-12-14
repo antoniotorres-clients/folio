@@ -7,14 +7,25 @@ UI: the same 11 tabs and calculations, the same strong colours.
 The page ships an invented portfolio for the demo. Real numbers enter only through the Trade Republic CSV import and
 stay in the visitor's browser (local storage); they never reach this repository or any server.
 
-Status: skeleton. The splash and login, the header and the 11 tabs are in place; the tabs are still empty.
+Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
+page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
+
+Status: the splash and login, the header and the Resumo tab work, on the demo portfolio; the other tabs are still
+empty, and the CSV import and the settings form (Dados) come next.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `site/index.html` | The page: splash and login, then the header and the 11 tabs (pt-PT) |
-| `site/js/main.js` | Tabs (click, arrow keys, `#address`) and the start after the login |
+| `site/js/main.js` | Tabs (click, arrow keys, `#address`), the header, and the start after the login |
+| `site/js/engine.js` | The calculations of the "Carteira TR" tool (FIFO lots, values, cash, gains, tax, projection, plan), pure and tested |
+| `site/js/settings.js` | The user's settings (profile, emergency fund, plan, scenario, account rate) and the demo's invented ones |
+| `site/js/inst.js`, `instruments.js` | What each instrument is: public ETF facts (justETF), the user's corrections, a guess by the name |
+| `site/js/demo.js` | The invented demo portfolio, dated back from today |
+| `site/js/store.js` | The imported portfolio, kept only in this browser |
+| `site/js/resumo.js` | The Resumo tab and the header figures |
+| `site/js/tip.js` | The floating tip (hover and keyboard focus) |
 | `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen; only a salted hash of the login is committed |
 | `site/css/app.css` | Option B, Swiss: Instrument Sans, the artifact's strong colours, the antoniotorres.eu brand layer |
 | `site/vendor/instrument-sans/` | Instrument Sans v4 (variable: weight 400 to 700, width 75% to 100%), unmodified files under the SIL OFL, so the page contacts no third party |

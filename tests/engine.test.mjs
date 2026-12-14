@@ -1,0 +1,112 @@
+// The calculations (site/js/engine.js), the demo and the settings check, on invented data only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fmt, excl, calc, projM, planExec, mLab, saldoAte } from '../site/js/engine.js';
+import { makeInst } from '../site/js/inst.js';
+import { demoModel } from '../site/js/demo.js';
+import { check, DEMO } from '../site/js/settings.js';
+import { resumoVM } from '../site/js/resumo.js';
+
+const inst = makeInst();
+const A = 'IE00BK5BQT80', D = 'LU0290358497';
+
+test('numbers are written in pt-PT', () => {
+  assert.equal(fmt(39867, 2), '39.867,00');
+  assert.equal(fmt(-1234.5, 1), '-1.234,5');
+  assert.equal(fmt(0.07, 2), '0,07');
+  assert.equal(mLab('2026-11-15', 2), 'jan. 2027');
+});
+
+test('the exclusion grows with the holding period, on the exact dates', () => {
+  assert.equal(excl('2024-03-10', '2026-03-10'), 0);
+  assert.equal(excl('2024-03-10', '2026-03-11'), 0.1);
+  assert.equal(excl('2024-03-10', '2029-03-10'), 0.2);
+  assert.equal(excl('2024-03-10', '2032-03-10'), 0.3);
+});
+
+test('FIFO: a sale takes the oldest lot first, and the cash follows every movement', () => {
+  const M = {
+    ref: '2026-06-01', precos: { [A]: { p: 120, d: '2026-06-01', src: 't' } }, nomes: {},
+    tx: [
+      { d: '2026-01-10', t: 'B', isin: A, un: 10, amt: 1001, fee: 1 },
+      { d: '2026-02-10', t: 'B', isin: A, un: 10, amt: 1101, fee: 1 },
+      { d: '2026-05-10', t: 'S', isin: A, un: 15, amt: 1800, fee: 1 },
+    ],
+    mov: [{ d: '2026-01-01', t: 'DEP', v: 3000 }, { d: '2026-03-01', t: 'JUR', v: 5 }],
+  };
+  const C = calc(M, inst);
+  assert.equal(C.realized.length, 2);
+  assert.equal(C.realized[0].un, 10);
+  assert.equal(C.realized[1].un, 5);
+  assert.equal(C.pos[0].un, 5);
+  assert.equal(C.pos[0].custo, 550.5);
+  assert.equal(C.AC, 600);
+  assert.equal(C.CASH, 3000 + 5 - 1001 - 1101 + 1800 - 1);
+  assert.equal(saldoAte(M, '2026-02-28'), 3000 - 1001 - 1101);
+  assert.equal(C.T, C.AC + C.CASH);
+});
+
+test('the projection fills the defensive class first while the plan has a first phase', () => {
+  const C = { AC: 6000, DV: 1000, CASH: 3000 };
+  const cfg = { mensal: 1000, ra: 0, rd: 0, rc: 0, fase1: true, alvoDef: 0.25, split: { a: 0.6, d: 0.25, c: 0.15 } };
+  const p = projM(C, cfg, 2);
+  assert.equal(p[1].D, 2000); // all of it to the defensive class
+  assert.equal(p[1].A, 6000);
+  const q = projM(C, { ...cfg, fase1: false }, 1);
+  assert.equal(q[1].A, 6600); // split by the targets
+  assert.equal(q[1].D, 1250);
+  assert.equal(q[1].C, 3150);
+});
+
+test('the plan counts what went to the defensive ETF since it started, and equity outside the plan', () => {
+  const M = {
+    ref: '2026-03-20', precos: {}, nomes: {},
+    tx: [
+      { d: '2026-01-05', t: 'B', isin: D, un: 5, amt: 700 }, { d: '2026-02-05', t: 'B', isin: D, un: 5, amt: 700 },
+      { d: '2026-03-05', t: 'B', isin: 'IE00B5BMR087', un: 1, amt: 600 },
+    ],
+    mov: [{ d: '2026-01-02', t: 'DEP', v: 2500 }],
+  };
+  const r = planExec(calc(M, inst), M, { inicio: '2026-01-01', mensal: 700, defIsin: D, acoesIsin: A, fase1: true }, inst);
+  assert.equal(r.nMes, 3);
+  assert.equal(r.def, 1400);
+  assert.equal(r.prev, 2100);
+  assert.deepEqual(r.fora, ['SXR8']);
+  assert.equal(r.ok, false);
+  assert.match(r.txt, /fora do ETF de reforço \(VWCE\)/);
+});
+
+test('the demo portfolio adds up to the totals in its description, whatever the day', () => {
+  for (const day of ['2026-12-14', '2027-03-01', '2028-07-31']) {
+    const { model, settings } = demoModel(new Date(day + 'T12:00:00'));
+    const C = calc(model, makeInst(settings.instrumentos));
+    assert.equal(C.T, 39867, day);
+    assert.equal(C.AC, 24801, day);
+    assert.equal(C.DV, 8766, day);
+    assert.equal(C.CASH, 6300, day);
+    assert.equal(C.jur, 400, day);
+    assert.ok(model.mov.every((m) => m.d <= model.ref) && model.tx.every((t) => t.d <= model.ref), day);
+    assert.deepEqual(check(settings), [], day);
+  }
+});
+
+test('the settings check names what is wrong, in words for the user', () => {
+  assert.deepEqual(check({}), []);
+  const s = structuredClone(DEMO);
+  s.perfil.acoes.alvo = 70;
+  assert.match(check(s).join(' '), /alvo de Ações tem de estar dentro da banda/);
+  s.perfil.acoes = { alvo: 50, min: 40, max: 60 };
+  assert.match(check(s).join(' '), /somam 95%/);
+  assert.match(check({ plano: { mensal: 0 } }).join(' '), /data de início/);
+});
+
+test('without settings the Resumo still shows the figures and says what is missing', () => {
+  const { model } = demoModel(new Date('2026-12-14T12:00:00'));
+  const vm = resumoVM(calc(model, inst), model, {}, inst, '2026-12-14');
+  assert.equal(vm.patrimonio, '39.867,00');
+  assert.equal(vm.bands, null);
+  const notes = Object.fromEntries(vm.notes.map(([k, v]) => [k, v]));
+  assert.match(notes.Plano, /Ainda sem plano/);
+  assert.match(notes['Fundo de emergência'], /Ainda sem fundo/);
+  assert.match(vm.tiles[3].sub, /por definir/);
+});

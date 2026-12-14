@@ -59,11 +59,12 @@
   <header class="top">
     <div>
       <h1 class="d">Carteira</h1>
-      <div class="meta"><span class="pill ghost">Trade Republic</span></div>
+      <div class="meta"><span class="pill" id="age" hidden></span><span class="pill ghost">Trade Republic</span></div>
     </div>
     <div class="worth">
       <div class="lab">Património total</div>
       <div class="fig d n" id="total">–</div>
+      <button class="btn" id="csvBtn" type="button">Atualizar com o CSV</button>
     </div>
   </header>
 
@@ -81,7 +82,7 @@
       <button class="tab" type="button" role="tab" id="tab-recomendacoes" aria-controls="recomendacoes" aria-selected="false" tabindex="-1" style="--c: #12A150"><i aria-hidden="true"></i>Recomendações</button>
       <button class="tab" type="button" role="tab" id="tab-dados" aria-controls="dados" aria-selected="false" tabindex="-1" style="--c: #15131A"><i aria-hidden="true"></i>Dados</button>
     </div>
-    <section class="pane" id="resumo" role="tabpanel" aria-labelledby="tab-resumo" hidden><h2 class="d">Resumo</h2><p class="todo">Por construir.</p></section>
+    <section class="pane" id="resumo" role="tabpanel" aria-labelledby="tab-resumo" hidden><h2 class="d">Resumo</h2></section>
     <section class="pane" id="posicoes" role="tabpanel" aria-labelledby="tab-posicoes" hidden><h2 class="d">Posições</h2><p class="todo">Por construir.</p></section>
     <section class="pane" id="risco" role="tabpanel" aria-labelledby="tab-risco" hidden><h2 class="d">Risco</h2><p class="todo">Por construir.</p></section>
     <section class="pane" id="historico" role="tabpanel" aria-labelledby="tab-historico" hidden><h2 class="d">Histórico</h2><p class="todo">Por construir.</p></section>

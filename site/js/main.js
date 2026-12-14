@@ -1,6 +1,13 @@
-// The page behind the splash: the header and the 11 tabs. The tabs are still empty; each one gets the artifact's
-// content and calculations in its own step.
+// The page behind the splash: the header and the 11 tabs. Who comes in through the demo sees the invented portfolio;
+// who comes in with the login sees what they imported, with their own settings, both from this browser.
 import { enter, leave } from './gate.js';
+import { calc, fmt, isoToday } from './engine.js';
+import { makeInst } from './inst.js';
+import { demoModel } from './demo.js';
+import { load as loadSettings } from './settings.js';
+import { loadData } from './store.js';
+import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
+import { tips } from './tip.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -33,9 +40,44 @@ function tabs() {
   show(fromHash());
 }
 
+// The total counts up once the splash is gone (tabular figures keep its width still), unless motion is reduced.
+function total(T, gone) {
+  const fig = $('#total');
+  const put = (v) => { fig.innerHTML = `${fmt(v, 2)}<small>€</small>`; };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { put(T); return; }
+  put(0);
+  gone.then(() => {
+    const t0 = performance.now(), ms = 900;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      put(T * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function show(gone, demo) {
+  let M, S;
+  if (demo) ({ model: M, settings: S } = demoModel());
+  else { M = loadData(); S = loadSettings() || {}; }
+  if (!M) { renderEmpty($('#resumo')); return; }
+  const inst = makeInst(S.instrumentos);
+  const vm = resumoVM(calc(M, inst), M, S, inst, isoToday());
+  renderResumo($('#resumo'), vm);
+  const age = $('#age');
+  age.textContent = vm.idadeLab;
+  age.className = 'pill ' + vm.idadeTone;
+  age.hidden = false;
+  total(vm.total, gone);
+}
+
 enter((gone, demo) => {
   document.body.classList.toggle('demo', demo);
   $('#demoNote').hidden = !demo;
   tabs();
+  tips();
+  show(gone, demo);
   $('#leaveBtn').addEventListener('click', leave);
+  $('#csvBtn').addEventListener('click', () => { location.hash = '#dados'; });
 });

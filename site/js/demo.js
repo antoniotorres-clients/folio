@@ -1,0 +1,49 @@
+// The demo: an invented portfolio of a person who does not exist, in the same shape as a CSV import (engine.js).
+// Dates count back from today, so the demo never looks out of date: about two years of buys, deposits and interest,
+// and a savings plan that started two months before the last movement. At today's invented prices the total is
+// 39.867,00 €: shares 24.801,00 €, defensive 8.766,00 €, account 6.300,00 €.
+import { DEMO } from './settings.js';
+import { addM, addY, isoToday } from './engine.js';
+
+const SXR8 = 'IE00B5BMR087', VWCE = 'IE00BK5BQT80', IWDA = 'IE00B4L5Y983', XEON = 'LU0290358497';
+const SRC = 'preço inventado da demonstração';
+
+export function demoModel(now = new Date()) {
+  const today = isoToday(now);
+  const ref = addY(today, 0, -2);
+  const back = (n) => addM(today, -n);
+  const firstOf = (iso, m) => addM(iso.slice(0, 8) + '01', m);
+  const tx = [], mov = [];
+  const buy = (d, isin, un, amt) => tx.push({ d, t: 'B', isin, un, amt, fee: 1, tax: 0 });
+  const dep = (d, v) => mov.push({ d, t: v < 0 ? 'LEV' : 'DEP', v });
+
+  // [months back, deposit, ISIN, units, total cost with the order's cost]
+  [
+    [26, 6000, SXR8, 5, 2400], [24, 3000, VWCE, 20, 2400], [22, 3000, IWDA, 30, 2800], [20, 3000, SXR8, 4, 2200],
+    [18, 4000, XEON, 21.505025, 3050], [16, 3000, IWDA, 25, 2500], [14, 3000, SXR8, 3.5, 2400], [12, 3000, VWCE, 20, 2700],
+    [10, 1000], [9, 2000, IWDA, 15, 1700], [8, 3500, XEON, 22, 3150], [6, -3400], [4, 3000, VWCE, 20, 2900],
+  ].forEach(([n, v, isin, un, amt]) => { const d = back(n); dep(d, v); if (isin) buy(d, isin, un, amt); });
+
+  // The plan: 800 € a month into the defensive ETF, from the first day of each of the last three months.
+  const inicio = firstOf(ref, -2);
+  [[0, 5.517241], [1, 5.498282], [2, 5.479452]].forEach(([k, un]) => { const d = firstOf(ref, k - 2); dep(d, 800); buy(d, XEON, un, 800); });
+
+  // Interest, paid on the first of each month: 400,00 € in all.
+  let total = 0;
+  for (let i = 0; i < 23; i++) {
+    const v = i < 22 ? Math.round((10 + 0.6 * i) * 100) / 100 : Math.round((400 - total) * 100) / 100;
+    total += v;
+    mov.push({ d: firstOf(today, -(23 - i)), t: 'JUR', v });
+  }
+
+  const precos = {
+    [SXR8]: { p: 640.2, d: today, src: SRC },
+    [VWCE]: { p: 148.9, d: today, src: SRC },
+    [IWDA]: { p: 112.35, d: today, src: SRC },
+    [XEON]: { p: 146.1, d: today, src: SRC },
+  };
+  const model = { v: 1, fonte: 'demo', ref, nomes: {}, precos, tx, mov };
+  const settings = structuredClone(DEMO);
+  settings.plano.inicio = inicio;
+  return { model, settings };
+}

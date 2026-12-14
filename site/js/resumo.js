@@ -1,0 +1,193 @@
+// The Resumo tab and the header: the total, the age of the data, four tiles, the allocation against the user's
+// profile, and five notes. resumoVM is pure (numbers and sentences, as in the "Carteira TR" tool); renderResumo draws
+// it. Every personal value comes from the settings S; a part the user has not set yet is named, never invented.
+import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
+import { CLASSES } from './settings.js';
+
+const COLORS = { acoes: '#FF4F8B', defensivo: '#18C6B4', liquidez: '#FFC93C' };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+// The monthly projection of the base scenario, when the plan, the profile and the scenario are all set.
+function baseScenario(C, S) {
+  if (!S.plano || !S.perfil || !S.cenario) return null;
+  const p = S.perfil;
+  return projM(C, {
+    mensal: S.plano.mensal, ra: S.cenario.acoes / 100, rd: S.cenario.defensivo / 100, rc: S.cenario.conta / 100,
+    fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 },
+  }, 120);
+}
+
+export function resumoVM(C, M, S, inst, today) {
+  const f = fmt, T = C.T, AC = C.AC, DV = C.DV, CASH = C.CASH, REF = C.ref, AV = C.av;
+
+  // Age of the movements and of the prices (the CSV has no quotes, so the movements say nothing about the prices).
+  const idade = Math.max(0, days(REF, today));
+  let pxD = null;
+  C.pos.forEach((p) => { if (pxD === null || p.pd < pxD) pxD = p.pd; });
+  const pxIdade = Math.max(0, days(pxD || REF, today));
+  const pxVelho = !!pxD && (pxIdade > 7 || pxD < REF);
+  const dias = (n) => plural(n, 'dia', 'dias');
+  const idadeLab = 'Movimentos até ' + dt(REF) + ' · preços de ' + dt(pxD || REF) + (pxIdade ? ' (há ' + dias(pxIdade) + ')' : ' (hoje)') +
+    (idade > 90 ? ' · desatualizados' : idade > 35 ? ' · atualizar' : pxVelho ? ' · atualizar preços' : '');
+  const idadeTone = idade > 90 ? 'bad' : (idade > 35 || pxVelho) ? 'warn' : 'ok';
+  const velho = [];
+  if (idade > 35) velho.push(idade > 90
+    ? 'Movimentos com ' + dias(idade) + ' (mais de 90): potencialmente desatualizados. Não decidas com estes números sem atualizar a carteira: importa o CSV no separador Dados.'
+    : 'Movimentos com ' + dias(idade) + ' (mais de 35): faz a atualização mensal, importando o CSV no separador Dados.');
+  if (pxVelho) velho.push('Há preços de ' + dt(pxD) + (pxD < REF ? ', anteriores ao último movimento (' + dt(REF) + ')' : ', com mais de 7 dias') +
+    ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Atualiza os preços no separador Dados.');
+
+  const w = { acoes: T ? AC / T * 100 : 0, defensivo: T ? DV / T * 100 : 0, liquidez: T ? CASH / T * 100 : 0 };
+  const valor = { acoes: AC, defensivo: DV, liquidez: CASH };
+  const eqs = C.pos.filter((p) => p.classe === 'Ações');
+  const defs = C.pos.filter((p) => p.classe !== 'Ações');
+  const tkOf = (isin) => (isin ? inst(isin).tk : '');
+  const fe = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+
+  // Tiles.
+  const tiles = [
+    { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados', bg: '#FFC93C' },
+    { lab: 'Retorno total', fig: sg(T - C.depLiq), sub: (T - C.depLiq >= 0 ? '+' : '') + pct(C.depLiq ? (T - C.depLiq) / C.depLiq * 100 : 0) + ' sobre depósitos líquidos', bg: '#18C6B4' },
+    { lab: 'Mais-valia latente (ações)', fig: sg(C.eqGain), sub: (C.eqGain >= 0 ? '+' : '') + pct(C.eqCost ? C.eqGain / C.eqCost * 100 : 0) + ' sobre custo; não realizada', bg: '#FF4F8B' },
+    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados', bg: '#B6F23C' },
+  ];
+
+  // Projection of the base scenario: the month the defensive class reaches its target, the month shares come back
+  // under their maximum, and the month their weight is lowest.
+  const mb = baseScenario(C, S);
+  let tm = -1, mMax = -1, mMin = 0;
+  if (mb) {
+    const pf = S.perfil;
+    for (let i = 0; i < mb.length; i++) {
+      if (tm < 0 && mb[i].D / mb[i].T >= pf.defensivo.alvo / 100) tm = i;
+      if (mMax < 0 && mb[i].A / mb[i].T <= pf.acoes.max / 100 + 1e-9) mMax = i;
+      if (mb[i].A / mb[i].T < mb[mMin].A / mb[mMin].T) mMin = i;
+    }
+  }
+
+  // Allocation against the profile: one band per class, on a scale of 0 to 80%.
+  let bands = null, resumoBanda = '';
+  if (S.perfil) {
+    const pf = S.perfil;
+    const tip = (key, nome, membros, extra) => {
+      const c = pf[key], v = valor[key], wv = w[key], dA = v - c.alvo / 100 * T;
+      const lines = [['Valor', f(v, 2) + ' €'], ['Peso no património', pct(wv)], ['Alvo de ' + c.alvo + '%', f(c.alvo / 100 * T, 2) + ' €'],
+        [dA >= 0 ? 'Acima do alvo' : 'Abaixo do alvo', f(Math.abs(dA), 2) + ' €', Math.abs(dA) < 0.005 ? '' : dA > 0 ? 'warn' : 'bad'],
+        ['Banda de ' + c.min + ' a ' + c.max + '%', f(c.min / 100 * T) + ' a ' + f(c.max / 100 * T) + ' €']];
+      if (wv > c.max + 1e-9) lines.push(['Excesso face ao máximo', f(v - c.max / 100 * T, 2) + ' €', 'bad']);
+      else if (wv < c.min - 1e-9) lines.push(['Falta para o mínimo', f(c.min / 100 * T - v, 2) + ' €', 'warn']);
+      else lines.push(['Estado', 'dentro da banda', 'ok']);
+      const n = membros.length ? 'Nesta classe: ' + membros.map((p) => p.tk + ' ' + pct(v ? p.valor / v * 100 : 0)).join(', ') + '.' : '';
+      return { title: nome, lines, note: (n + ' ' + (extra || '')).trim() };
+    };
+    const extra = {
+      acoes: S.plano ? 'Os reforços de ações vão para ' + tkOf(S.plano.acoesIsin) + '.' : '',
+      defensivo: '',
+      liquidez: fe !== null ? 'Fundo de emergência: ' + f(fe) + ' € (' + plural(S.fundo.meses, 'mês', 'meses') + ' de despesas fixas de ' + f(S.fundo.despesas) + ' €); a conta cobre ' + f(S.fundo.despesas ? CASH / S.fundo.despesas : 0, 1) + ' meses.' : '',
+    };
+    const membros = { acoes: eqs, defensivo: defs, liquidez: [] };
+    bands = CLASSES.map(([key, nome]) => {
+      const c = pf[key], wv = w[key];
+      const chip = wv > c.max + 1e-9 ? 'Acima da banda' : wv < c.min - 1e-9 ? 'Abaixo da banda' : 'Dentro da banda';
+      return {
+        key, nome, color: COLORS[key], valor: f(valor[key], 2), peso: pct(wv), alvo: c.alvo + '%', banda: c.min + ' a ' + c.max + '%', funcao: c.funcao || '', chip,
+        tone: chip === 'Dentro da banda' ? 'ok' : chip === 'Acima da banda' ? 'bad' : 'warn',
+        bandL: c.min / 80 * 100, bandW: (c.max - c.min) / 80 * 100, alvoL: c.alvo / 80 * 100, mk: Math.min(100, wv / 80 * 100),
+        tip: tip(key, key === 'liquidez' ? 'Liquidez (conta)' : nome, membros[key], extra[key]),
+      };
+    });
+    const a = pf.acoes, tkEq = S.plano ? tkOf(S.plano.acoesIsin) : '';
+    if (w.acoes > a.max + 1e-9) {
+      resumoBanda = !mb ? 'As ações estão acima da banda (máx. ' + a.max + '%). Define o plano e o cenário base em Dados para ver quando voltam à banda só com os reforços.'
+        : mMax > 0 ? 'As ações descem para a banda (máx. ' + a.max + '%) só com os reforços, por volta de ' + mLab(REF, mMax) + ' (cenário base). Sem vendas.'
+        : 'As ações não descem para a banda (máx. ' + a.max + '%) em 10 anos só com os reforços do plano atual (mínimo de ' + pct(mb[mMin].A / mb[mMin].T * 100) + ' em ' + mLab(REF, mMin) + ', cenário base): rever o plano. Sem vendas.';
+    } else if (w.acoes < a.min - 1e-9) {
+      resumoBanda = 'As ações estão abaixo da banda (mín. ' + a.min + '%)' + (tkEq ? ': os reforços de ações vão para ' + tkEq + '.' : '.');
+    } else resumoBanda = 'As ações estão dentro da banda (' + a.min + ' a ' + a.max + '%): manter o plano.';
+  }
+
+  // Notes.
+  const big = eqs.slice().sort((x, y) => y.valor - x.valor)[0] || null;
+  const rConc = big ? big.tk + ' representa ' + pct(AC ? big.valor / AC * 100 : 0) + ' das ações e ' + pct(big.valor / T * 100) + ' do património.' : 'Sem posições em ações.';
+  const rEua = pct(T ? C.usac / T * 100 : 0) + ' do património, ' + pct(AC ? C.usac / AC * 100 : 0) + ' das ações.';
+
+  let rPlano = 'Ainda sem plano: define-o em Dados (valor mensal, ETF defensivo, ETF de reforço das ações).';
+  if (S.plano && S.perfil) {
+    const pf = S.perfil, m = S.plano.mensal, tkD = tkOf(S.plano.defIsin), tkA = tkOf(S.plano.acoesIsin);
+    const split = f(m * pf.acoes.alvo / 100) + ' € ' + tkA + ', ' + f(m * pf.defensivo.alvo / 100) + ' € ' + tkD + ', ' + f(m * pf.liquidez.alvo / 100) + ' € conta';
+    let planoTxt;
+    if (!S.plano.fase1) planoTxt = 'Por mês: ' + split + '.';
+    else if (!mb) planoTxt = f(m) + ' €/mês em ' + tkD + ' até o defensivo chegar a ' + pf.defensivo.alvo + '%; depois ' + split + '. Define o cenário base em Dados para ver quando.';
+    else if (tm > 0) planoTxt = f(m) + ' €/mês em ' + tkD + ' até ' + mLab(REF, tm) + ' (estimativa); depois ' + split + '.';
+    else if (tm === 0) planoTxt = 'Defensivo no alvo: ' + split + '.';
+    else planoTxt = f(m) + ' €/mês em ' + tkD + ': o defensivo não chega a ' + pf.defensivo.alvo + '% em 10 anos (cenário base); depois ' + split + '.';
+    const PX = planExec(C, M, S.plano, inst);
+    rPlano = planoTxt + (PX.txt ? ' Execução: ' + PX.txt.charAt(0).toLowerCase() + PX.txt.slice(1) : '');
+  }
+
+  const lots2 = C.openLots.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
+  const n2 = C.openLots.filter((l) => excl(l.d, AV) > 0).length;
+  const rFisc = 'sem imposto até à venda (ETF de acumulação). ' + (n2 ? 'Já há lotes com mais de 2 anos.' : lots2.length ? 'Primeiros lotes com mais de 2 anos a ' + dt(lots2[0]) + '.' : '');
+
+  let rFundo = 'Ainda sem fundo de emergência definido: indica em Dados as despesas fixas por mês e quantos meses queres cobrir.', fundoOk = true;
+  if (fe !== null) {
+    const fundoTxt = f(fe) + ' € (' + plural(S.fundo.meses, 'mês', 'meses') + ' de despesas fixas de ' + f(S.fundo.despesas) + ' €)';
+    fundoOk = CASH >= fe;
+    rFundo = fundoOk ? 'a conta (' + f(CASH, 2) + ' €) cobre os ' + fundoTxt + '.'
+      : 'a conta tem ' + f(CASH, 2) + ' € para ' + fundoTxt + ': cobre ' + f(S.fundo.despesas ? CASH / S.fundo.despesas : 0, 1) + ' meses e faltam ' + f(fe - CASH, 2) + ' €.' +
+        (S.plano && S.plano.fase1 ? ' Enquanto o reforço vai todo para o defensivo, a conta não se repõe sozinha.' : '');
+  }
+
+  return {
+    total: T, patrimonio: f(T, 2), idadeLab, idadeTone, velho,
+    tiles,
+    donut: CLASSES.map(([key, nome]) => ({ key, nome, color: COLORS[key], w: w[key] })),
+    donutAria: 'Alocação: ações ' + pct(w.acoes) + ', defensivo ' + pct(w.defensivo) + ', liquidez ' + pct(w.liquidez),
+    bands, resumoBanda,
+    notes: [['Concentração', rConc], ['Exposição aos EUA', rEua, 'estimativa'], ['Plano', rPlano], ['Fiscalidade', rFisc], ['Fundo de emergência', rFundo, '', !fundoOk]],
+  };
+}
+
+// ---------- drawing ----------
+
+const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
+
+function donut(vm) {
+  let at = 0;
+  const rings = vm.donut.map((s) => {
+    const ring = `<circle class="seg" cx="60" cy="60" r="46" stroke="${s.color}" pathLength="100" stroke-dasharray="${s.w.toFixed(3)} ${(100 - s.w).toFixed(3)}" stroke-dashoffset="${(-at).toFixed(3)}" transform="rotate(-90 60 60)"><title>${esc(s.nome)}: ${esc(pct(s.w))}</title></circle>`;
+    at += s.w;
+    return ring;
+  }).join('');
+  return `<svg class="donut" viewBox="0 0 120 120" role="img" aria-label="${esc(vm.donutAria)}"><circle cx="60" cy="60" r="46" class="seg0"/>${rings}` +
+    '<text x="60" y="57" class="dl">alocação</text><text x="60" y="72" class="dn">3 classes</text></svg>';
+}
+
+function band(b) {
+  return `<div class="band">
+  <div class="row1"><div class="name"><span class="sw" style="background:${b.color}"></span><span class="nm">${esc(b.nome)}</span><span class="val n">${b.valor} € · <b>${b.peso}</b></span></div><span class="state ${b.tone}">${b.chip}</span></div>
+  <div class="track"${tipAttr(b.tip)} aria-label="${esc(b.nome)}: ${esc(b.peso)}, alvo ${esc(b.alvo)}, banda ${esc(b.banda)}"><div class="zone" style="left:${b.bandL}%;width:${b.bandW}%;background:${b.color}"></div><div class="tgt" style="left:${b.alvoL}%"></div><div class="dot" style="left:${b.mk}%;background:${b.color}"></div></div>
+  <div class="foot">Alvo <b>${b.alvo}</b> · banda <b>${b.banda}</b>${b.funcao ? ' · ' + esc(b.funcao) : ''}</div>
+</div>`;
+}
+
+export function renderResumo(el, vm) {
+  const velho = vm.velho.length ? `<div class="velho" role="status">${vm.velho.map(esc).join(' ')}</div>` : '';
+  const tiles = vm.tiles.map((t) => `<div class="tile" style="background:${t.bg}"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
+  const alloc = vm.bands
+    ? `<div class="bands"><h3>Alocação face ao perfil</h3>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a 80%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
+    : '<div class="bands"><h3>Alocação face ao perfil</h3><p class="missing">Ainda sem perfil: define em Dados o alvo e a banda de cada classe (ações, defensivo, liquidez).</p></div>';
+  const verdict = vm.resumoBanda ? `<p class="verdict">${esc(vm.resumoBanda)}</p>` : '';
+  const notes = vm.notes.map(([k, v, tag, warn]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div>`).join('');
+  el.innerHTML = `<h2 class="d">Resumo</h2>${velho}
+<div class="tiles">${tiles}</div>
+<div class="alloc">${donut(vm)}${alloc}</div>
+${verdict}
+<div class="notes">${notes}</div>`;
+}
+
+// The page with no data yet (who came in with the login and has not imported a CSV).
+export function renderEmpty(el) {
+  el.innerHTML = '<h2 class="d">Resumo</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) e define as tuas preferências no separador Dados. Tudo fica só neste navegador.</p></div>';
+}

@@ -1,0 +1,77 @@
+// The user's own choices. None of them is in the code: the user enters them in Dados and they stay in this browser,
+// next to the imported CSV. The demo uses DEMO, invented for a person who does not exist.
+//
+// Settings, version 1 (every part may be missing until the user fills it in):
+//   perfil:  { acoes, defensivo, liquidez: { alvo, min, max (% of the total), funcao (free text) } }
+//   fundo:   { despesas (fixed monthly expenses, €), meses }
+//   plano:   { inicio (YYYY-MM-DD), mensal (€), defIsin, acoesIsin, fase1 (all to the defensive ETF until its target) }
+//   cenario: { acoes, defensivo, conta (yearly returns of the base scenario, %) }
+//   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional) }
+//   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
+
+const KEY = 'money.settings.v1';
+export const CLASSES = [
+  ['acoes', 'Ações'],
+  ['defensivo', 'Defensivo'],
+  ['liquidez', 'Liquidez'],
+];
+
+export const DEMO = {
+  v: 1,
+  perfil: {
+    acoes: { alvo: 55, min: 45, max: 60, funcao: 'crescer a longo prazo' },
+    defensivo: { alvo: 30, min: 20, max: 40, funcao: 'amortecer quedas' },
+    liquidez: { alvo: 15, min: 10, max: 20, funcao: 'fundo de emergência' },
+  },
+  fundo: { despesas: 900, meses: 6 },
+  plano: { inicio: null, mensal: 800, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: true }, // inicio: set by demo.js
+  cenario: { acoes: 7, defensivo: 2.3, conta: 1.8 },
+  conta: { bruta: 2, desde: null },
+  instrumentos: {},
+};
+
+const num = (v) => typeof v === 'number' && isFinite(v);
+const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+// Problems with the settings, in words for the user. An empty list means they can be used. A missing part is not a
+// problem: the tabs that need it say so.
+export function check(s) {
+  const out = [];
+  if (!s || typeof s !== 'object') return ['As definições não são válidas.'];
+  if (s.perfil) {
+    let soma = 0;
+    for (const [k, nome] of CLASSES) {
+      const c = s.perfil[k];
+      if (!c || !num(c.alvo) || !num(c.min) || !num(c.max)) { out.push(`Perfil: falta o alvo ou a banda de ${nome}.`); continue; }
+      if (!(c.min <= c.alvo && c.alvo <= c.max)) out.push(`Perfil: o alvo de ${nome} tem de estar dentro da banda.`);
+      if (c.min < 0 || c.max > 100) out.push(`Perfil: a banda de ${nome} tem de ficar entre 0 e 100%.`);
+      soma += c.alvo;
+    }
+    if (Math.abs(soma - 100) > 1e-9 && out.length === 0) out.push(`Perfil: os alvos somam ${soma}%, e têm de somar 100%.`);
+  }
+  if (s.fundo && (!num(s.fundo.despesas) || !num(s.fundo.meses) || s.fundo.despesas < 0 || s.fundo.meses < 0)) out.push('Fundo de emergência: indica as despesas fixas por mês e o número de meses.');
+  if (s.plano) {
+    const p = s.plano;
+    if (!iso(p.inicio)) out.push('Plano: falta a data de início.');
+    if (!num(p.mensal) || p.mensal <= 0) out.push('Plano: o valor mensal tem de ser maior do que zero.');
+    if (!p.defIsin || !p.acoesIsin) out.push('Plano: escolhe o ETF defensivo e o ETF de reforço das ações.');
+    if (!s.perfil) out.push('Plano: precisa do perfil, que diz como se divide o reforço.');
+  }
+  if (s.cenario && !['acoes', 'defensivo', 'conta'].every((k) => num(s.cenario[k]))) out.push('Cenário base: indica o retorno anual de cada classe.');
+  if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
+  return out;
+}
+
+export function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    return s && s.v === 1 ? s : null;
+  } catch { return null; }
+}
+
+export function save(s) {
+  const problems = check(s);
+  if (problems.length) return problems;
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, v: 1 })); } catch { return ['Este navegador não deixou guardar as definições.']; }
+  return [];
+}
