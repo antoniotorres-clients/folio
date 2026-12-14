@@ -1,8 +1,8 @@
 # Folio
 
 A portfolio viewer for Trade Republic exports, published at `https://antoniotorres.eu/folio/`, next to
-Field Viewer, Bici Viewer and Eco Viewer. It rebuilds the owner's "Carteira TR" tool with a calmer, more professional
-UI: the same 11 tabs and calculations, the same strong colours.
+Field Viewer, Bici Viewer and Eco Viewer. It rebuilds the owner's "Carteira TR" tool with a calmer, more readable UI:
+the same 11 pages and calculations, in the visual language of banknotes and cheques.
 
 The page ships an invented portfolio for the demo. Real numbers enter only through the Trade Republic CSV import and
 stay in the visitor's browser (local storage); they never reach this repository or any server.
@@ -10,38 +10,40 @@ stay in the visitor's browser (local storage); they never reach this repository 
 Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
-Status: the splash and login, the header, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade, Calendário, Recomendações and Dados (the CSV import, today's prices, the balance check and
-the user's preferences) work; the other tabs are still empty.
+Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
+Calendário, Recomendações and Dados (the CSV import, today's prices, the balance check and the user's preferences)
+work.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `site/index.html` | The page: splash and login, then the header and the 11 tabs (pt-PT) |
-| `site/js/main.js` | Tabs (click, arrow keys, `#address`), the header, and the start after the login |
+| `site/index.html` | The page: splash and login, then the menu and the 11 pages, each with its title and one sentence of context (pt-PT) |
+| `site/js/main.js` | The menu (links with their own `#address`, so the back button works; a sheet on a phone), the total, and the start after the login |
+| `site/js/words.js` | The total in words, as on a cheque (pt-PT) |
 | `site/js/engine.js` | The calculations of the "Carteira TR" tool (FIFO lots, values, cash, gains, tax, projection, plan), pure and tested |
 | `site/js/settings.js` | The user's settings (profile, emergency fund, plan, scenario, account rate) and the demo's invented ones |
 | `site/js/inst.js`, `instruments.js` | What each instrument is: public ETF facts (justETF), the user's corrections, a guess by the name |
 | `site/js/demo.js` | The invented demo portfolio, dated back from today |
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
-| `site/js/dados.js` | The Dados tab: import, prices, balance check, the user's preferences, the data in use |
-| `site/js/resumo.js` | The Resumo tab and the header figures |
-| `site/js/risco.js` | The Risco tab: the drop simulator, against the drop the user accepts |
-| `site/js/evolucao.js` | The Evolução tab: deposits and securities at cost month by month, today at market value, the interest |
-| `site/js/plano.js` | The Plano tab: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
-| `site/js/projecao.js` | The Projeção tab: ten years in three scenarios, the sale tax, the notes from Histórico |
-| `site/js/recomendacoes.js` | The Recomendações tab: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or pasted JSON), filtered by the user's filters and scored by the page's method |
-| `site/js/calendario.js` | The Calendário tab: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm |
-| `site/js/fiscalidade.js` | The Fiscalidade tab: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations |
-| `site/js/historico.js` | The Histórico tab: the portfolio in the crises since 1999, from monthly index returns |
+| `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
+| `site/js/resumo.js` | The Resumo page and the figures beside the menu |
+| `site/js/risco.js` | The Risco page: the drop simulator, against the drop the user accepts |
+| `site/js/evolucao.js` | The Evolução page: deposits and securities at cost month by month, today at market value, the interest |
+| `site/js/plano.js` | The Plano page: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
+| `site/js/projecao.js` | The Projeção page: ten years in three scenarios, the sale tax, the notes from Histórico |
+| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or pasted JSON), filtered by the user's filters and scored by the page's method |
+| `site/js/calendario.js` | The Calendário page: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm |
+| `site/js/fiscalidade.js` | The Fiscalidade page: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations |
+| `site/js/historico.js` | The Histórico page: the portfolio in the crises since 1999, from monthly index returns |
 | `site/data/historico.js` | The index series of Histórico (Curvo Backtest, Eurostat). Not in git: third-party data, kept local |
 | `site/data/reco.js` | The ETF base of Recomendações (justETF profile pages). Not in git: third-party data, kept local |
-| `site/js/posicoes.js` | The Posições tab: the compact table (cards on a phone), the distribution, concentration and US exposure |
+| `site/js/posicoes.js` | The Posições page: the compact table (cards on a phone), the distribution, concentration and US exposure |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
 | `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen; only a salted hash of the login is committed |
-| `site/css/app.css` | Option B, Swiss: Instrument Sans, the artifact's strong colours, the antoniotorres.eu brand layer |
-| `site/vendor/instrument-sans/` | Instrument Sans v4 (variable: weight 400 to 700, width 75% to 100%), unmodified files under the SIL OFL, so the page contacts no third party |
+| `site/css/app.css` | Direction "Nota": banknote paper and green ink, Source Serif 4 for titles and amounts, Source Sans 3 for the rest; the splash as security paper. Every colour is a token at the top |
+| `site/vendor/` | Source Serif 4 and Source Sans 3 (variable, from Fontsource 5.3.2), unmodified files under the SIL OFL, so the page contacts no third party |
 | `tools/login-hash.mjs` | Prints a new login hash |
 | `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
 | `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio` and moves the old address `/money-viewer` on to it |
@@ -75,7 +77,7 @@ As in Eco Viewer:
    `worker/site.js`, deploy. Then add four routes to it: `antoniotorres.eu/folio` and `antoniotorres.eu/folio/*`, and
    for the page's first address `antoniotorres.eu/money-viewer` and `antoniotorres.eu/money-viewer/*` (they answer
    with a permanent redirect to the same path under `/folio`).
-3. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the tabs; and "Vê a demonstração". Check that
+3. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the pages; and "Vê a demonstração". Check that
    `https://antoniotorres.eu/money-viewer/` moves on to it.
 
 The GitHub Pages address moves visitors on to `antoniotorres.eu/folio/` (script `address` in `index.html`), so
@@ -91,4 +93,4 @@ Histórico and Recomendações need third-party data: the index series (Curvo Ba
 (justETF). It is never in git nor on the server, where a file would be open to anyone who knows its address, login or
 not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored). Elsewhere, import the file
 `folio-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the browser, like
-the portfolio. Without it, the two tabs say what is missing and the others work as before.
+the portfolio. Without it, the two pages say what is missing and the others work as before.

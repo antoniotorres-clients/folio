@@ -188,7 +188,7 @@ export function renderCal(el, vm) {
   const mark = { feito: '✓', seguinte: '!' };
   const rows = vm.cal.map((c) => `<li class="cv ${c.st || 'plain'}"><span class="dot" aria-hidden="true">${mark[c.st] || ''}</span><div><div class="cd n">${esc(c.data)}${c.estado ? `<span class="ce">${esc(c.estado)}</span>` : ''}</div><div class="ct">${esc(c.texto)}</div></div></li>`).join('');
   const tones = ['c1', 'c2', 'c3'];
-  el.innerHTML = `<h2 class="d">Calendário</h2>
+  el.innerHTML = `
 ${vm.falta ? `<p class="hmsg">${esc(vm.falta)}</p>` : ''}
 <ol class="cal">${rows}</ol>
 ${vm.cons.length ? `<section class="hcard"><div class="hh"><h3>Conselhos</h3></div><div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div></section>` : ''}
@@ -196,5 +196,5 @@ ${vm.conf.length ? `<section class="hcard"><div class="hh"><h3>A confirmar</h3><
 }
 
 export function renderCalEmpty(el) {
-  el.innerHTML = '<h2 class="d">Calendário</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

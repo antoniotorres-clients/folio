@@ -257,7 +257,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   }
 
   const vm = { antes, msgs: ui.msgs, json: ui.json, upd: ui.upd, showPrompt: ui.prompt, copy: ui.copy, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
-  if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência no separador Dados, ou cola em baixo o JSON com os dados do justETF.', upd: true };
+  if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência na página Dados, ou cola em baixo o JSON com os dados do justETF.', upd: true };
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · recolhidos a ' : 'recolhidos a ') + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
   vm.dataLab = 'Dados do ' + (ds.fonte || 'justETF') + ': ' + whenLab + (ui.ds ? ' (colados)' : '') + ' · ' + (age === null ? 'idade desconhecida' : (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias'))) + ' · não é tempo real';
@@ -336,7 +336,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   const degPer = an.picks[2].best ? an.picks[2].best.per : 5;
   const doms = F.domicilios && F.domicilios.length ? F.domicilios : null;
   vm.metodo = [
-    'Os teus filtros (separador Dados): UCITS' + (doms ? ', domicílio ' + doms.map((c) => domName(c, 1)).join(' ou ') : '') + (F.acumulacao ? ', acumulação' : '') + ', TER até ' + f(F.terMax, 2) + '%, mais de ' + f(F.aumMin) + ' M€ e ' + f(F.anosMin) + ' anos de histórico.' + (exclTk.length ? ' ' + joinE(exclTk) + (exclTk.length > 1 ? ' ficam' : ' fica') + ' de fora: já ' + (exclTk.length > 1 ? 'estão' : 'está') + ' na carteira e o plano reforça as ações em ' + tkA + '.' : '') + ' ETF de réplica sintética (swap) entram e são pontuados como os físicos: ficam assinalados na coluna Réplica e no cartão.',
+    'Os teus filtros (página Dados): UCITS' + (doms ? ', domicílio ' + doms.map((c) => domName(c, 1)).join(' ou ') : '') + (F.acumulacao ? ', acumulação' : '') + ', TER até ' + f(F.terMax, 2) + '%, mais de ' + f(F.aumMin) + ' M€ e ' + f(F.anosMin) + ' anos de histórico.' + (exclTk.length ? ' ' + joinE(exclTk) + (exclTk.length > 1 ? ' ficam' : ' fica') + ' de fora: já ' + (exclTk.length > 1 ? 'estão' : 'está') + ' na carteira e o plano reforça as ações em ' + tkA + '.' : '') + ' ETF de réplica sintética (swap) entram e são pontuados como os físicos: ficam assinalados na coluna Réplica e no cartão.',
     'Base global (ações): ' + wl('nucleo') + '.',
     'Diversificar: ' + wl('diversificar') + '.',
     'Diversificar com mais risco: ' + wl('degrau') + '. Limite: volatilidade do ' + R0.tk + ' mais 4 pontos e queda máxima do ' + R0.tk + ' menos 5 pontos, no período usado: a 5 anos, ' + f(r1(an.limV), 1) + '% e ' + f(r1(an.limM), 1) + '%; a 3 anos, ' + (lim3V === null ? 'n/d' : f(r1(lim3V), 1) + '% e ' + f(r1(lim3M), 1) + '%') + '. Período em uso nesta categoria: ' + degPer + ' anos.',
@@ -418,12 +418,12 @@ ${vm.prompt ? `<textarea class="in mono" readonly aria-label="Prompt para o Clau
 <label class="fld wide"><span>JSON devolvido pelo Claude in Chrome</span><textarea class="in mono" id="rcJson" rows="6" placeholder="Cola aqui o JSON">${esc(vm.json)}</textarea></label>
 <div class="rbtns"><button type="button" class="btn" id="rcApply">Aplicar dados</button>${vm.hasBase && vm.pasted ? '<button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button>' : ''}</div>` : ''}
 ${msgs}</section>`;
-  const intro = `<div class="rhead"><div><b>Os 3 melhores ETF para a tua carteira</b><p>Filtra os ETF pelos teus filtros (separador Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. Os dados não são em tempo real: para os renovar, usa a caixa "Atualizar os dados do justETF".</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div></div>`;
+  const intro = `<div class="rhead"><div><b>Os 3 melhores ETF para a tua carteira</b><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. Os dados não são em tempo real: para os renovar, usa a caixa "Atualizar os dados do justETF".</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div></div>`;
   if (vm.falta) {
-    el.innerHTML = `<h2 class="d">Recomendações <span class="state none">indicativo, não é aconselhamento financeiro</span></h2>${intro}<p class="hmsg warn">${esc(vm.falta)}</p>${upd}`;
+    el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)}</p>${upd}`;
     return;
   }
-  el.innerHTML = `<h2 class="d">Recomendações <span class="state none">indicativo, não é aconselhamento financeiro</span></h2>
+  el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>
 ${intro}
 ${vm.antes ? `<p class="hmsg bad">${esc(vm.antes)}</p>` : ''}
 <div class="rmeta"><p class="fine n">${esc(vm.meta)}</p><label class="fld"><span>Montante a simular (€)</span><input class="in n" id="rcAmt" inputmode="decimal" value="${vm.amount}"></label></div>
@@ -439,5 +439,5 @@ ${upd}
 }
 
 export function renderRecoEmpty(el) {
-  el.innerHTML = '<h2 class="d">Recomendações</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

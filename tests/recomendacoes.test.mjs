@@ -70,7 +70,7 @@ test('the view on the demo: three cards, the plan\'s amount, the plan named, not
   assert.equal(v.amount, 800);
   assert.match(v.antes, /O plano reforça as ações em VWCE/);
   assert.ok(v.rest.some((r) => r.tk === 'IWDA' && /fora do plano/.test(r.why)));
-  assert.match(v.metodo[0], /^Os teus filtros \(separador Dados\): UCITS, domicílio na Irlanda ou no Luxemburgo, acumulação, TER até 0,25%/);
+  assert.match(v.metodo[0], /^Os teus filtros \(página Dados\): UCITS, domicílio na Irlanda ou no Luxemburgo, acumulação, TER até 0,25%/);
   const all = JSON.stringify(v);
   assert.doesNotMatch(all, /KB \d|regra 2|Regra 2|Investimentos TR/);
   assert.equal(v.terToggle.on, false);

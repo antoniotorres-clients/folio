@@ -8,7 +8,7 @@ import { resumoVM, baseScenario } from './resumo.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
 const tip = (title, lines, note) => ({ title, lines: lines.map((q) => q.filter((v) => v !== null && v !== undefined)), note: note || '' });
-const COLORS = { acoes: '#FF4F8B', defensivo: '#18C6B4', liquidez: '#FFC93C' };
+const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 
 export function planoVM(C, M, S, inst, today, mes = 0) {
   const f = fmt, T = C.T, DV = C.DV, REF = C.ref;
@@ -110,11 +110,11 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
 <p class="fase-msg"><span class="state ${P.tone}">${esc(P.tag)}</span> ${esc(P.msg)}</p></section>`;
   const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
     : `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
-  el.innerHTML = `<h2 class="d">Plano de investimento</h2>
+  el.innerHTML = `
 ${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)}</p>` : ''}
 ${cls}${fases}${ex}${prog}${regras}`;
 }
 
 export function renderPlanoEmpty(el) {
-  el.innerHTML = '<h2 class="d">Plano de investimento</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

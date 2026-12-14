@@ -53,7 +53,7 @@ export function riscoVM(C, S, crash) {
 
 export function mountRisco(el, getVM, getHist) {
   let crash = CRASH0;
-  el.innerHTML = `<h2 class="d">Risco: simulador de queda</h2>
+  el.innerHTML = `
 <div class="crash">
   <label class="slide"><span>Queda aplicada às ações: <b class="n" id="rkCrash"></b></span>
     <input type="range" id="rkIn" min="0" max="50" step="1" value="${crash}" aria-label="Queda das ações em percentagem"></label>
@@ -68,7 +68,7 @@ export function mountRisco(el, getVM, getHist) {
   <p class="cover" id="rkCover"></p>
 </div>
 <div class="card2"><b>Fonte do risco.</b> <span id="rkFonte"></span></div>
-<div class="card2" id="rkHist" hidden><b>Comparação histórica.</b> <span id="rkHistT"></span> <button type="button" class="textbtn" id="rkGo">Ver o separador Histórico</button></div>`;
+<div class="card2" id="rkHist" hidden><b>Comparação histórica.</b> <span id="rkHistT"></span> <button type="button" class="textbtn" id="rkGo">Ver a página Histórico</button></div>`;
   const $ = (id) => el.querySelector('#' + id);
   const paint = () => {
     const v = getVM(crash);
@@ -96,12 +96,12 @@ export function mountRisco(el, getVM, getHist) {
   };
   const moved = [];
   $('rkIn').addEventListener('input', (e) => { crash = Number(e.target.value); paint(); moved.forEach((fn) => fn()); });
-  $('rkGo').addEventListener('click', () => document.getElementById('tab-historico').click());
+  $('rkGo').addEventListener('click', () => { location.hash = '#historico'; });
   paint();
   // crash: where the slider is; onMove: other tabs that quote the simulator (Histórico) follow it.
   return { refresh: paint, crash: () => crash, onMove: (fn) => moved.push(fn) };
 }
 
 export function renderRiscoEmpty(el) {
-  el.innerHTML = '<h2 class="d">Risco: simulador de queda</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

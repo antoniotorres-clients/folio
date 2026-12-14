@@ -116,7 +116,7 @@ export function evoVM(M, C, inst) {
   // Today, at market value: on top of everything.
   const depNow = depAt(REF), g = C.T - depNow;
   const hoje = tip(dt(REF), [['Património total', f(C.T, 2) + ' €'], ['ETF / títulos', f(C.AC + C.DV, 2) + ' €'], ['Dinheiro', f(C.CASH, 2) + ' €'], ['Depósitos líquidos até à data', f(depNow, 2) + ' €'], ['Ganho face aos depósitos', sg(g) + ' € (' + sgp(g, depNow) + ')', tone(g)]],
-    'Valor de mercado aos preços em uso (separador Dados).');
+    'Valor de mercado aos preços em uso (página Dados).');
   const now = { x: tx(REF), y: ty(C.T), lab: f(C.T) + ' €' };
   hot.push(hp(now.x, now.y, 26, hoje));
 
@@ -151,7 +151,7 @@ export function renderEvo(el, vm) {
   const lx = Math.min(vm.now.x, X1 - 4);
   const row = (r, cls = '') => `<tr class="${cls}"${tipAttr(r.tip)}><td data-l="Mês">${esc(r.lab)}</td><td class="r" data-l="Depósitos líquidos">${eur(r.dep)}</td><td class="r" data-l="${cls ? 'Títulos, a valor de mercado' : 'Títulos, a custo'}">${eur(r.tit)}</td><td class="r" data-l="Dinheiro">${eur(r.din)}</td><td class="r" data-l="${cls ? 'Património' : 'Total a custo'}"><b>${eur(r.tot)}</b></td></tr>`;
   const bars = vm.juros.map((j) => `<div class="jb"${tipAttr(j.tip)} aria-label="${esc(j.lab)}"><i class="${j.alt ? 'alt' : ''}" style="height:${j.h.toFixed(1)}%"></i></div>`).join('');
-  el.innerHTML = `<h2 class="d">Evolução até hoje</h2>
+  el.innerHTML = `
 <p class="lede">${esc(vm.resumo)}</p>
 <section class="hcard first"><div class="hh"><h3>Depósitos e títulos ao custo, mês a mês</h3></div>
 <div class="evo">
@@ -178,5 +178,5 @@ ${vm.juros.length ? `<section class="hcard"><div class="hh"><h3>Juros mensais cr
 }
 
 export function renderEvoEmpty(el) {
-  el.innerHTML = '<h2 class="d">Evolução até hoje</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
 }

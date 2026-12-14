@@ -10,7 +10,7 @@ import { readRef, MAX_REF } from './refdata.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MAX_FILE = 5000000;
-const CLASS_COLOR = { acoes: '#FF4F8B', defensivo: '#18C6B4', liquidez: '#FFC93C' };
+const CLASS_COLOR = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 const SHOWN = 40;
 
 const msgs = (list, live = true) => `<div class="msgs"${live ? ' role="status"' : ''}>${(list || []).map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}</div>`;
@@ -22,8 +22,8 @@ const numVal = (v) => (typeof v === 'number' && isFinite(v) ? String(v).replace(
 // app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings() }
 export function mountDados(el, app) {
   const ui = { refMsgs: [], imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
-  el.innerHTML = `<h2 class="d">Dados</h2>
-    <p class="lede">Carrega o Transaction export (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todos os separadores passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
+  el.innerHTML = `
+    <p class="lede">Carrega o Transaction export (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
     <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dSaldo"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
   const part = (id) => el.querySelector('#' + id);
   const inst = () => makeInst((app.S || {}).instrumentos);
@@ -146,7 +146,7 @@ export function mountDados(el, app) {
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
     part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
-      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e os separadores que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
+      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
           <div class="pgrid"><span class="e"></span><span class="ph">Alvo</span><span class="ph">Mínimo</span><span class="ph">Máximo</span><span class="ph fnh">Para que serve</span>

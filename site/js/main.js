@@ -1,5 +1,6 @@
-// The page behind the splash: the header and the 11 tabs. Who comes in through the demo sees the invented portfolio;
-// who comes in with the login sees what they imported, with their own settings, both from this browser.
+// The page behind the splash: the rail with the total and the menu, and the 11 pages. Who comes in through the demo
+// sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
+// this browser.
 import { enter, leave } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
@@ -20,44 +21,54 @@ import { calVM, renderCal, renderCalEmpty } from './calendario.js';
 import { loadRef, saveRef, clearRef } from './refdata.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, applyPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
+import { inWords } from './words.js';
 
 const $ = (s) => document.querySelector(s);
 
-// Tabs: one panel at a time, chosen by click, by the arrow keys (WAI-ARIA tabs pattern) or by the address (#posicoes),
-// so a reload or a shared link keeps the tab.
-function tabs() {
-  const list = [...document.querySelectorAll('[role="tab"]')];
-  const show = (tab, focus = false) => {
-    for (const t of list) {
-      const on = t === tab;
-      t.setAttribute('aria-selected', on);
-      t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-    }
-    if (focus) tab.focus();
-    const id = tab.getAttribute('aria-controls');
-    if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
+// Navigation: one page at a time, each with its own address (#posicoes). The menu holds plain links, so the back
+// button, a reload and a shared link all land on the same page. On a wide screen the menu is the rail on the left; on
+// a phone it opens as a sheet from the bar on top. Every page ends with the previous and the next one.
+function nav() {
+  const links = [...document.querySelectorAll('.nl')];
+  const ids = links.map((a) => a.hash.slice(1));
+  const name = (id) => links[ids.indexOf(id)].textContent;
+  const menu = (open) => {
+    document.body.classList.toggle('menu', open);
+    $('#navBtn').setAttribute('aria-expanded', open);
+    if (open) $('#rail .nl[aria-current]').focus();
   };
-  const fromHash = () => list.find((t) => t.getAttribute('aria-controls') === location.hash.slice(1)) ?? list[0];
-  for (const t of list) t.addEventListener('click', () => show(t));
-  $('[role="tablist"]').addEventListener('keydown', (e) => {
-    const at = list.indexOf(document.activeElement);
-    if (at < 0) return;
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    show(list[(to + list.length) % list.length], true);
-  });
-  addEventListener('hashchange', () => show(fromHash()));
-  show(fromHash());
+  const show = (moved) => {
+    const id = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0];
+    for (const a of links) { if (a.hash === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== id;
+    const at = ids.indexOf(id);
+    for (const [el, to] of [[$('#pgPrev'), ids[at - 1]], [$('#pgNext'), ids[at + 1]]]) {
+      el.hidden = !to;
+      if (to) { el.href = '#' + to; el.querySelector('.t').textContent = name(to); }
+    }
+    $('#mNow').textContent = name(id);
+    document.title = name(id) + ' · Folio';
+    if (document.body.classList.contains('menu')) menu(false);
+    if (moved) { scrollTo(0, 0); document.getElementById(id).focus({ preventScroll: true }); } // the reader starts at the title
+  };
+  $('#navBtn').addEventListener('click', () => menu(!document.body.classList.contains('menu')));
+  $('#navClose').addEventListener('click', () => { menu(false); $('#navBtn').focus(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu')) { menu(false); $('#navBtn').focus(); } });
+  addEventListener('hashchange', () => show(true));
+  // A link to the page already open changes no address: it still closes the sheet and goes back to the title.
+  document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) show(true); });
+  show(false);
 }
 
 // The total counts up the first time, once the splash is gone (tabular figures keep its width still), unless motion
-// is reduced. After a change in Dados it is simply written.
+// is reduced. After a change in Dados it is simply written. Under it, the same amount in words, as on a cheque.
 let counted = false;
 function total(T, gone) {
   const fig = $('#total');
-  const put = (v) => { fig.innerHTML = T === null ? '–' : `${fmt(v, 2)}<small>€</small>`; };
+  const said = T === null ? '' : inWords(T);
+  $('#totalWords').textContent = said;
+  $('#mWords').textContent = said; // on a phone the rail is a sheet: Resumo shows the total too
+  const put = (v) => { fig.innerHTML = $('#mTotal').innerHTML = T === null ? '–' : `${fmt(v, 2)}<small>€</small>`; };
   if (counted || T === null || matchMedia('(prefers-reduced-motion: reduce)').matches) { put(T); return; }
   counted = true;
   put(0);
@@ -101,41 +112,41 @@ function start(gone, demo) {
     return histVM(C, withRates(app.S, PUI), inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0 });
   };
   const paintHist = () => {
-    const el = $('#historico');
-    if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) no separador Dados.'); return; }
-    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Importa o ficheiro de dados de referência no separador Dados: fica guardado neste navegador.'); return; }
+    const el = $('#historico .pb');
+    if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.'); return; }
+    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Importa o ficheiro de dados de referência na página Dados: fica guardado neste navegador.'); return; }
     const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
     renderHist(el, hist());
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
   };
-  $('#historico').addEventListener('click', (e) => {
+  $('#historico .pb').addEventListener('click', (e) => {
     const b = e.target.closest('[data-prof],[data-def]');
     if (!b) return;
     if (b.dataset.prof) HUI.prof = b.dataset.prof; else HUI.def = b.dataset.def;
     paintHist();
   });
-  $('#historico').addEventListener('input', (e) => { if (e.target.id === 'hEq') { HUI.eq = Number(e.target.value); paintHist(); } });
+  $('#historico .pb').addEventListener('input', (e) => { if (e.target.id === 'hEq') { HUI.eq = Number(e.target.value); paintHist(); } });
   // Plano: the month of the slider stays while the data change; the slider keeps the focus as the tab redraws.
   let plMes = 0;
   const paintPlano = () => {
     if (!app.M || !C) return;
-    const el = $('#plano'), had = document.activeElement && document.activeElement.id === 'plMes';
+    const el = $('#plano .pb'), had = document.activeElement && document.activeElement.id === 'plMes';
     renderPlano(el, planoVM(C, app.M, app.S, makeInst(app.S.instrumentos), isoToday(), plMes));
     if (had && $('#plMes')) $('#plMes').focus();
   };
-  $('#plano').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } });
+  $('#plano .pb').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } });
   // Projeção: the controls change the view for this visit only (projecao.js UI); the focus stays on the control.
   const paintProj = () => {
     if (!app.M || !C) return;
-    const el = $('#projecao'), id = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
+    const el = $('#projecao .pb'), id = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
     renderProj(el, projVM(C, app.S, PUI, hist()));
     if (id && document.getElementById(id)) document.getElementById(id).focus();
   };
-  $('#projecao').addEventListener('input', (e) => {
+  $('#projecao .pb').addEventListener('input', (e) => {
     if (e.target.id === 'pjRef') { PUI.reforco = Number(e.target.value); paintProj(); }
     if (e.target.id === 'pjAno') { PUI.ano = Number(e.target.value); paintProj(); }
   });
-  $('#projecao').addEventListener('change', (e) => {
+  $('#projecao .pb').addEventListener('change', (e) => {
     const key = { pjRP: 'rP', pjRB: 'rB', pjRF: 'rF' }[e.target.id];
     if (!key) return;
     const v = typedNum(e.target.value);
@@ -143,22 +154,22 @@ function start(gone, demo) {
     paintProj();
     paintHist();
   });
-  $('#projecao').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
+  $('#projecao .pb').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
   // Fiscalidade: the moment of the simulated sale is kept for the visit; the pressed button keeps the focus.
   const paintFisc = () => {
     if (!app.M || !C) return;
-    const el = $('#fiscalidade'), a = document.activeElement, k = a && el.contains(a) && a.dataset.tax !== undefined ? a.dataset.tax : null;
+    const el = $('#fiscalidade .pb'), a = document.activeElement, k = a && el.contains(a) && a.dataset.tax !== undefined ? a.dataset.tax : null;
     renderFisc(el, fiscVM(C, app.M, app.S, FUI));
     if (k !== null && el.querySelector(`[data-tax="${k}"]`)) el.querySelector(`[data-tax="${k}"]`).focus();
   };
-  $('#fiscalidade').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
+  $('#fiscalidade .pb').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
   const paintReco = () => {
     if (!app.M || !C) return;
-    const el = $('#recomendacoes'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
+    const el = $('#recomendacoes .pb'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
     renderReco(el, recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday()));
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
   };
-  $('#recomendacoes').addEventListener('click', (e) => {
+  $('#recomendacoes .pb').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'rcUpd') RUI.upd = !RUI.upd;
@@ -175,8 +186,8 @@ function start(gone, demo) {
     } else return;
     paintReco();
   });
-  $('#recomendacoes').addEventListener('input', (e) => { if (e.target.id === 'rcJson') RUI.json = e.target.value; });
-  $('#recomendacoes').addEventListener('change', (e) => {
+  $('#recomendacoes .pb').addEventListener('input', (e) => { if (e.target.id === 'rcJson') RUI.json = e.target.value; });
+  $('#recomendacoes .pb').addEventListener('change', (e) => {
     if (e.target.id !== 'rcAmt') return;
     const v = typedNum(e.target.value);
     if (v !== null && v >= 0 && v <= 1000000) RUI.amount = v;
@@ -184,22 +195,22 @@ function start(gone, demo) {
   });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo')); renderPosEmpty($('#posicoes')); renderRiscoEmpty($('#risco')); risco = null; renderEvoEmpty($('#evolucao')); renderPlanoEmpty($('#plano')); renderProjEmpty($('#projecao')); renderFiscEmpty($('#fiscalidade')); renderCalEmpty($('#calendario')); renderRecoEmpty($('#recomendacoes')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
-    renderResumo($('#resumo'), vm);
-    renderPos($('#posicoes'), posVM(C, app.M, app.S, inst));
-    if (risco) risco.refresh(); else { risco = mountRisco($('#risco'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
-    renderEvo($('#evolucao'), evoVM(app.M, C, inst));
+    renderResumo($('#resumo .pb'), vm);
+    renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst));
+    if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
+    renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst));
     paintPlano();
     paintHist();
     paintProj();
     paintFisc();
-    renderCal($('#calendario'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos)));
+    renderCal($('#calendario .pb'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos)));
     paintReco();
     age.textContent = vm.idadeLab;
-    age.className = 'pill ' + vm.idadeTone;
+    age.className = 'age ' + vm.idadeTone;
     age.hidden = false;
     total(vm.total, gone);
   };
@@ -233,15 +244,22 @@ function start(gone, demo) {
     },
   });
   paint();
-  mountDados($('#dados'), app);
+  mountDados($('#dados .pb'), app);
 }
 
 enter((gone, demo) => {
   document.body.classList.toggle('demo', demo);
   $('#demoNote').hidden = !demo;
-  tabs();
+  nav();
   tips();
   start(gone, demo);
   $('#leaveBtn').addEventListener('click', leave);
-  $('#csvBtn').addEventListener('click', () => { $('#tab-dados').click(); $('#dados [data-act="pick"]').focus(); });
+  // The CSV button opens Dados and puts the focus on its file button. The page shows on the hashchange, in nav(),
+  // whose listener comes first.
+  $('#csvBtn').addEventListener('click', () => {
+    const pick = () => $('#dados [data-act="pick"]').focus();
+    if (location.hash === '#dados') { pick(); return; }
+    addEventListener('hashchange', pick, { once: true });
+    location.hash = '#dados';
+  });
 });

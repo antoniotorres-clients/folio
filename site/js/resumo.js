@@ -4,7 +4,7 @@
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
 import { CLASSES } from './settings.js';
 
-const COLORS = { acoes: '#FF4F8B', defensivo: '#18C6B4', liquidez: '#FFC93C' };
+const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
@@ -33,10 +33,10 @@ export function resumoVM(C, M, S, inst, today) {
   const idadeTone = idade > 90 ? 'bad' : (idade > 35 || pxVelho) ? 'warn' : 'ok';
   const velho = [];
   if (idade > 35) velho.push(idade > 90
-    ? 'Movimentos com ' + dias(idade) + ' (mais de 90): potencialmente desatualizados. Não decidas com estes números sem atualizar a carteira: importa o CSV no separador Dados.'
-    : 'Movimentos com ' + dias(idade) + ' (mais de 35): faz a atualização mensal, importando o CSV no separador Dados.');
+    ? 'Movimentos com ' + dias(idade) + ' (mais de 90): potencialmente desatualizados. Não decidas com estes números sem atualizar a carteira: importa o CSV na página Dados.'
+    : 'Movimentos com ' + dias(idade) + ' (mais de 35): faz a atualização mensal, importando o CSV na página Dados.');
   if (pxVelho) velho.push('Há preços de ' + dt(pxD) + (pxD < REF ? ', anteriores ao último movimento (' + dt(REF) + ')' : ', com mais de 7 dias') +
-    ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Atualiza os preços no separador Dados.');
+    ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Atualiza os preços na página Dados.');
 
   const w = { acoes: T ? AC / T * 100 : 0, defensivo: T ? DV / T * 100 : 0, liquidez: T ? CASH / T * 100 : 0 };
   const valor = { acoes: AC, defensivo: DV, liquidez: CASH };
@@ -47,10 +47,10 @@ export function resumoVM(C, M, S, inst, today) {
 
   // Tiles.
   const tiles = [
-    { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados', bg: '#FFC93C' },
-    { lab: 'Retorno total', fig: sg(T - C.depLiq), sub: (T - C.depLiq >= 0 ? '+' : '') + pct(C.depLiq ? (T - C.depLiq) / C.depLiq * 100 : 0) + ' sobre depósitos líquidos', bg: '#18C6B4' },
-    { lab: 'Mais-valia latente (ações)', fig: sg(C.eqGain), sub: (C.eqGain >= 0 ? '+' : '') + pct(C.eqCost ? C.eqGain / C.eqCost * 100 : 0) + ' sobre custo; não realizada', bg: '#FF4F8B' },
-    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados', bg: '#B6F23C' },
+    { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados' },
+    { lab: 'Retorno total', fig: sg(T - C.depLiq), sub: (T - C.depLiq >= 0 ? '+' : '') + pct(C.depLiq ? (T - C.depLiq) / C.depLiq * 100 : 0) + ' sobre depósitos líquidos' },
+    { lab: 'Mais-valia latente (ações)', fig: sg(C.eqGain), sub: (C.eqGain >= 0 ? '+' : '') + pct(C.eqCost ? C.eqGain / C.eqCost * 100 : 0) + ' sobre custo; não realizada' },
+    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados' },
   ];
 
   // Projection of the base scenario: the month the defensive class reaches its target, the month shares come back
@@ -156,7 +156,7 @@ const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"`
 function donut(vm) {
   let at = 0;
   const rings = vm.donut.map((s) => {
-    const ring = `<circle class="seg" cx="60" cy="60" r="46" stroke="${s.color}" pathLength="100" stroke-dasharray="${s.w.toFixed(3)} ${(100 - s.w).toFixed(3)}" stroke-dashoffset="${(-at).toFixed(3)}" transform="rotate(-90 60 60)"><title>${esc(s.nome)}: ${esc(pct(s.w))}</title></circle>`;
+    const ring = `<circle class="seg" cx="60" cy="60" r="46" style="stroke:${s.color}" pathLength="100" stroke-dasharray="${s.w.toFixed(3)} ${(100 - s.w).toFixed(3)}" stroke-dashoffset="${(-at).toFixed(3)}" transform="rotate(-90 60 60)"><title>${esc(s.nome)}: ${esc(pct(s.w))}</title></circle>`;
     at += s.w;
     return ring;
   }).join('');
@@ -174,13 +174,13 @@ function band(b) {
 
 export function renderResumo(el, vm) {
   const velho = vm.velho.length ? `<div class="velho" role="status">${vm.velho.map(esc).join(' ')}</div>` : '';
-  const tiles = vm.tiles.map((t) => `<div class="tile" style="background:${t.bg}"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
+  const tiles = vm.tiles.map((t) => `<div class="tile"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
   const alloc = vm.bands
     ? `<div class="bands"><h3>Alocação face ao perfil</h3>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a 80%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
     : '<div class="bands"><h3>Alocação face ao perfil</h3><p class="missing">Ainda sem perfil: define em Dados o alvo e a banda de cada classe (ações, defensivo, liquidez).</p></div>';
   const verdict = vm.resumoBanda ? `<p class="verdict">${esc(vm.resumoBanda)}</p>` : '';
   const notes = vm.notes.map(([k, v, tag, warn]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div>`).join('');
-  el.innerHTML = `<h2 class="d">Resumo</h2>${velho}
+  el.innerHTML = `${velho}
 <div class="tiles">${tiles}</div>
 <div class="alloc">${donut(vm)}${alloc}</div>
 ${verdict}
@@ -189,5 +189,5 @@ ${verdict}
 
 // The page with no data yet (who came in with the login and has not imported a CSV).
 export function renderEmpty(el) {
-  el.innerHTML = '<h2 class="d">Resumo</h2><div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) e define as tuas preferências no separador Dados. Tudo fica só neste navegador.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) e define as tuas preferências na página Dados. Tudo fica só neste navegador.</p></div>';
 }
