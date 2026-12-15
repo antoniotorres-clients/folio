@@ -127,7 +127,7 @@ test('the report: prices with venue and time, what was left out and why, the ECB
   assert.equal(bce.st, 'diferente');
   assert.match(bce.html, /<b>2,50%<\/b> a 15\/12\/2026 .*A taxa da tua conta em Dados é 2,00%\./);
   assert.match(mov.html, /CSV até 12\/12\/2026 \(há 3 dias\)/);
-  assert.match(reco.html, /Base de ETF de 26\/11\/2026\. O justETF não permite pedidos automáticos/);
+  assert.match(reco.html, /Base de ETF de 26\/11\/2026\. Não se renova com este botão: refaz-se uma vez por mês/);
   assert.equal(vm.tone, 'warn');
   assert.equal(vm.chip, '2 avisos');
 });

@@ -4,8 +4,8 @@
 // address only, and sends ISINs and tickers, never units or amounts. What comes back stays in this browser: the
 // prices in the portfolio (store.js); the tickers, the monthly closes, the ECB rate and the time of the last refresh
 // in MKT_KEY (in the backup, so the history of closes grows past the free plan's year); the refresh code apart, in TOKEN_KEY (never in the backup, like the login). The movements (CSV) and the ETF
-// base of Recomendações are not refreshed: Trade Republic has no API for them, and justETF's terms forbid automated
-// requests. Pure functions, the request, and the drawing of the report.
+// base of Recomendações are not refreshed: Trade Republic has no API for the movements, and the ETF base is built
+// apart, once a month, by tools/etf-base.mjs. Pure functions, the request, and the drawing of the report.
 import { dt, fmt, days, addM } from './engine.js';
 import { unitsAt } from './evolucao.js';
 
@@ -215,7 +215,7 @@ export function reportVM(ctx) {
 
   const n = iso(ref) ? days(ref, today) : null;
   rows.push({ k: 'Movimentos', st: 'manual', tone: 'none', html: (iso(ref) ? `CSV até ${esc(dt(ref))} (${n === 0 ? 'de hoje' : 'há ' + n + (n === 1 ? ' dia' : ' dias')}). ` : '') + 'Os movimentos só entram importando o CSV em <a href="#dados">Dados</a>: a Trade Republic não tem uma API para isto.' });
-  rows.push({ k: 'Recomendações', st: 'manual', tone: 'none', html: (iso(reco) ? `Base de ETF de ${esc(dt(reco))}. ` : 'Sem base de ETF neste navegador. ') + 'O justETF não permite pedidos automáticos: renova-se pelo prompt em <a href="#recomendacoes">Recomendações</a>.' });
+  rows.push({ k: 'Recomendações', st: 'manual', tone: 'none', html: (iso(reco) ? `Base de ETF de ${esc(dt(reco))}. ` : 'Sem base de ETF neste navegador. ') + 'Não se renova com este botão: refaz-se uma vez por mês, depois do fecho do mês, e chega no ficheiro de dados de referência, que se importa em <a href="#dados">Dados</a>.' });
 
   const avisos = rows.filter((r) => r.tone === 'warn' || r.tone === 'bad').length;
   return {
