@@ -714,7 +714,17 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
   .tbl td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--ink3); }
 }
 @container page (min-width: 700px) and (max-width: 900px) { .tiles, .hks { grid-template-columns: 1fr 1fr; } .tile:nth-child(3), .hk:nth-child(3) { padding-left: 0; border-left: 0; } .tile:nth-child(n+3), .hk:nth-child(n+3) { border-top: 1px solid var(--line); } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Reduced motion: nothing moves (no entrance, no slide, no turn), but what only appears or disappears keeps a short
+   fade, and a refresh in progress still shows, so no state change is lost. */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+  .gate { transition: opacity .3s ease !important; }
+  .gate.ask .gatelogin { transition: opacity .25s ease !important; }
+  .rail { transform: none !important; transition: opacity .2s ease, visibility 0s .2s !important; }
+  body.menu .rail { transition: opacity .2s ease !important; }
+  [aria-busy="true"] > svg { animation: busy 1s ease-in-out infinite alternate !important; }
+}
+@keyframes busy { to { opacity: .35; } }
 
 /* ---------- Definições (definicoes.js) ---------- */
 .sset { max-width: 720px; }
@@ -776,7 +786,6 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .rupd svg { width: 18px; height: 18px; }
 [aria-busy="true"] > svg { animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { [aria-busy="true"] > svg { animation: none; } }
 .btn svg { margin-right: 7px; vertical-align: -3px; }
 .mupd { display: none; }
 @media (max-width: 1199px) {
