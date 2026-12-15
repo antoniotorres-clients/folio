@@ -189,7 +189,7 @@ export function calVM(C, M, S, inst) {
   const feitos = conf.filter(([k]) => done[k]).map(([key, t]) => ({ key, t, d: dt(done[key]) }));
 
   const falta = [!pl && 'o plano', !pf && 'o perfil', !S.cenario && 'o cenário base', !rv && 'as revisões'].filter(Boolean);
-  return { cal, cons, conf: aberto, feitos, falta: falta.length ? 'Para completar o calendário, define em Dados ' + joinE(falta) + '.' : '' };
+  return { cal, cons, conf: aberto, feitos, falta: falta.length ? 'Para completar o calendário, falta definir ' + joinE(falta) + '.' : '' };
 }
 
 export function renderCal(el, vm) {
@@ -197,7 +197,7 @@ export function renderCal(el, vm) {
   const rows = vm.cal.map((c) => `<li class="cv ${c.st || 'plain'}"><span class="dot" aria-hidden="true">${mark[c.st] || ''}</span><div><div class="cd n">${esc(c.data)}${c.estado ? `<span class="ce">${esc(c.estado)}</span>` : ''}</div><div class="ct">${esc(c.texto)}</div></div></li>`).join('');
   const tones = ['c1', 'c2', 'c3'];
   el.innerHTML = `
-${vm.falta ? `<p class="hmsg">${esc(vm.falta)}</p>` : ''}
+${vm.falta ? `<p class="hmsg">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>` : ''}
 <ol class="cal">${rows}</ol>
 ${vm.cons.length ? `<section class="hcard"><div class="hh"><h2>Conselhos</h2></div><div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div></section>` : ''}
 ${vm.conf.length || vm.feitos.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h2>A confirmar</h2><span class="state ${vm.conf.length ? 'warn' : 'ok'}">${vm.conf.length ? vm.conf.length + ' por confirmar' : 'tudo confirmado'}</span></div>

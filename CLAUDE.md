@@ -85,6 +85,19 @@ and commands. This repository is public and holds code only.
   with the top bracket of the year. The points of "A confirmar" in Calendário (migration dates, the tax column, the
   German account after the move) each get a "Confirmado" button, kept with the date in `confirmados`; confirming
   changes no calculation (the tax column stays an acquisition cost until the owner says otherwise).
+- Setup and Perfil (owner decision of 2026-12-15, profile-setup): on the first login with nothing kept in this browser
+  (no portfolio, no settings, no `money.setup.v1`), a setup in seven steps builds the profile: Carteira (the CSV, with
+  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos, Ligações (the refresh code and `folio-dados.json`).
+  Answers come from lists, amounts with "Outro valor"; each step is saved when the user goes on, can be left for later
+  (the page says what is missing and where to set it) and starts from what is kept, then from what the CSV says; it
+  never erases. Beside the questions, the profile in words, whose blanks fill in. Perfil is a 13th page, first in
+  "Plano e futuro", with the count of parts in the menu while some are missing; the "missing" notes of Plano, Projeção,
+  Calendário and Recomendações link to it. The suggestion (`site/js/sugestao.js`) is the more careful of the horizon
+  and the drop accepted, a goal with a date one level lower, among five model profiles approved by the owner and shown
+  as indicative, not advice; the objective and the horizon (setting `sobre`) feed only the suggestion. A reserve kept
+  in the Trade Republic account above the account's target raises it and takes the difference from the defensive class
+  (a profile of one's own only gets a warning). The EODHD key stays a Worker secret: the setup asks only for the
+  refresh code. The demo never opens the setup by itself and keeps nothing.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

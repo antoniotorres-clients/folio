@@ -82,5 +82,5 @@ test('restore: when the browser refuses halfway, what it had is back', () => {
 });
 
 test('"Apagar tudo" removes every key of the page', () => {
-  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.mkt.v1', 'money.login', 'money.seen', 'money.token.v1']);
+  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.mkt.v1', 'money.login', 'money.seen', 'money.token.v1', 'money.setup.v1']);
 });

@@ -1,4 +1,4 @@
-// The page behind the splash: the rail with the total and the menu, and the 12 pages. Who comes in through the demo
+// The page behind the splash: the rail with the total and the menu, and the 13 pages. Who comes in through the demo
 // sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
 import { enter, leave, moveLogin, watchIdle } from './gate.js';
@@ -25,6 +25,7 @@ import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
+import { mountSetup } from './setup.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, histAsk, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
@@ -35,7 +36,7 @@ const $ = (s) => document.querySelector(s);
 function nav() {
   const links = [...document.querySelectorAll('.nl')];
   const ids = links.map((a) => a.hash.slice(1));
-  const name = (id) => links[ids.indexOf(id)].textContent;
+  const name = (id) => links[ids.indexOf(id)].firstChild.textContent;
   const menu = (open) => {
     document.body.classList.toggle('menu', open);
     $('#navBtn').setAttribute('aria-expanded', open);
@@ -213,7 +214,12 @@ function start(gone, demo) {
     if (v !== null && v >= 0 && v <= 1000000) RUI.amount = v;
     paintReco();
   });
+  let setup = null;
   const paint = () => {
+    paint0();
+    if (setup) setup.changed();
+  };
+  const paint0 = () => {
     const age = $('#age');
     if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
     const inst = makeInst(app.S.instrumentos);
@@ -262,10 +268,10 @@ function start(gone, demo) {
     }
   }
   const showRep = (vm) => { rep.innerHTML = renderReport(vm); rep.hidden = false; placeRep(); };
-  async function doRefresh() {
-    if (demo || busy || !app.M) return;
+  async function doRefresh(e, quiet = false) {
+    if (demo || busy || !app.M) return null;
     const h = lisbon(Date.now() / 1000).h;
-    if (!token) { showRep(failVM({ noToken: true }, h)); return; }
+    if (!token) { showRep(failVM({ noToken: true }, h)); return null; }
     const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst), isins = C0.pos.map((p) => p.isin);
     // The monthly closes Evolução still needs, about a year back: asked in the same call.
     const hist = histAsk(C0.tx, mkt, isoToday());
@@ -273,15 +279,16 @@ function start(gone, demo) {
     updState();
     const r = await ask(askBody(isins, mkt, hist), token);
     busy = false;
-    if (!r.ok) { updState(); showRep(failVM(r, h)); return; }
+    if (!r.ok) { updState(); if (!quiet) showRep(failVM(r, h)); return r; }
     const out = applyQuotes(app.M, r.ans, isins);
     mkt = nextMkt(mkt, r.ans, new Date().toISOString(), isoToday());
     saveMkt(mkt, localStorage);
     if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else paint();
     const co = app.S.conta || {};
-    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: RB.base ? RB.base.data : null, today: isoToday(), h, hist }));
+    if (!quiet) showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: RB.base ? RB.base.data : null, today: isoToday(), h, hist }));
     dados.refresh();
     defs.paint();
+    return r;
   }
   for (const b of [$('#updBtn'), $('#mUpd')]) b.addEventListener('click', doRefresh);
 
@@ -348,6 +355,11 @@ function start(gone, demo) {
   };
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code });
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
+  app.code = code; app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);
+  // The setup tries the refresh code at once: with a portfolio, the refresh itself, quietly; without one, a request
+  // that only brings the ECB rate.
+  app.ligar = () => (app.M ? doRefresh(null, true) : ask(askBody([], mkt, {}), token));
+  setup = mountSetup($('#setup'), $('#perfil .pb'), app);
   hide();
   if (!demo) watchIdle(() => A);
 }

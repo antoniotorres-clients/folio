@@ -90,7 +90,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
   if (!pf) falta.push('o perfil');
   if (!pl) falta.push('o plano de reforço');
   if (!ce) falta.push('o cenário base');
-  return { classes, fases, exec, poup: reforcoVM(S), prog, regras: S.regras || [], falta: falta.length ? 'Por definir em Dados: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
+  return { classes, fases, exec, poup: reforcoVM(S), prog, regras: S.regras || [], falta: falta.length ? 'Por definir: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
 }
 
 export function renderPlano(el, vm) {
@@ -114,7 +114,7 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
   const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
     : `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
   el.innerHTML = `
-${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)}</p>` : ''}
+${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>` : ''}
 ${cls}${fases}${po}${ex}${prog}${regras}`;
 }
 
