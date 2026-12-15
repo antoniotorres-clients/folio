@@ -186,7 +186,7 @@ export function renderFisc(el, vm) {
   el.innerHTML = `
 <div class="ftiles">
 <div class="ft"><div class="fig d n ok">0 €</div><b>Sem imposto até à venda</b><p>ETF de acumulação: os dividendos são reinvestidos no fundo. Não há rendimento a declarar enquanto não houver venda.</p></div>
-<div class="ft"><div class="fig d n bad">28%</div><b>Mais-valias na venda</b><p>Taxa autónoma sobre o ganho (valor de venda menos custo de aquisição), reduzida pela antiguidade do lote.</p></div>
+<div class="ft"><div class="fig d n">28%</div><b>Mais-valias na venda</b><p>Taxa autónoma sobre o ganho (valor de venda menos custo de aquisição), reduzida pela antiguidade do lote.</p></div>
 <div class="ft"><div class="fig d n vi">FIFO</div><b>Ordem de venda</b><p>As primeiras unidades compradas são as primeiras vendidas. Cada compra é um lote com data própria.</p></div>
 </div>
 <section class="hcard" data-nomask><div class="hh"><h2>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h2></div>
