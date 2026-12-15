@@ -119,5 +119,5 @@ ${cls}${fases}${po}${ex}${prog}${regras}`;
 }
 
 export function renderPlanoEmpty(el) {
-  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.</p></div>';
 }

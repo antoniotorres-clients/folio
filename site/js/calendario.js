@@ -207,5 +207,5 @@ ${vm.feitos.length ? `<h3 class="cfh">Confirmados</h3><ul class="cfd">${vm.feito
 }
 
 export function renderCalEmpty(el) {
-  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.</p></div>';
 }

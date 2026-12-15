@@ -239,5 +239,5 @@ ${vm.juros.length ? `<section class="hcard"><div class="hh"><h2>Juros mensais cr
 }
 
 export function renderEvoEmpty(el) {
-  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.</p></div>';
 }

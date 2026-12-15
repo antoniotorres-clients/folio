@@ -134,7 +134,7 @@ function start(gone, demo) {
   };
   const paintHist = () => {
     const el = $('#historico .pb');
-    if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) na página Dados.'); return; }
+    if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.'); return; }
     if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Importa o ficheiro de dados de referência na página Dados: fica guardado neste navegador.'); return; }
     const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
     renderHist(el, hist());
