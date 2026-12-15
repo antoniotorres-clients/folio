@@ -1,5 +1,5 @@
 // Reference data from third parties: the index series of Histórico (Curvo Backtest, Eurostat) and the ETF base of
-// Recomendações (justETF). They are never in git nor on the server, where a file would be open to anyone who knows
+// Recomendações (Xetra list, EODHD closes, issuers' fichas; justETF before 2026-12-15). They are never in git nor on the server, where a file would be open to anyone who knows
 // its address, login or not. Locally the page reads them from site/data/; elsewhere the user imports one JSON file in
 // Dados and the page keeps it in this browser, next to the portfolio. The file is only parsed, never run.
 import { norm } from './recomendacoes.js';
