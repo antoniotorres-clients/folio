@@ -40,7 +40,7 @@ for (const file of scripts) {
 }
 
 const config = readFileSync(join('site', 'js', 'config.js'), 'utf8');
-if (!/salt: '[0-9a-f]{32}'/.test(config) || !/hash: '[0-9a-f]{64}'/.test(config)) failures.push('site/js/config.js has no salted LOGIN hash');
+if (!/salt: '[0-9a-f]{32}'/.test(config) || !/hashes: \[\s*'[0-9a-f]{64}'/.test(config)) failures.push('site/js/config.js has no salted LOGIN hashes');
 if (/\b(user|password|pass)\s*:/i.test(config)) failures.push('site/js/config.js names a user or a password: only the hash belongs there');
 
 // Anything the browser would fetch from another address: src/href attributes, CSS url() and @import, fetch() and

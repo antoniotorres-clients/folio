@@ -16,10 +16,15 @@ function forget() {
   for (const s of [() => localStorage, () => sessionStorage]) try { s().removeItem(KEY); } catch { /* nothing kept */ }
   try { localStorage.removeItem(SEEN); } catch { /* nothing kept */ }
 }
-function keep(mode) {
+// The hash of who came in, wherever a mode kept it.
+function saved() {
+  for (const s of [() => sessionStorage, () => localStorage]) try { const h = s().getItem(KEY); if (h) return h; } catch { /* nothing kept */ }
+  return null;
+}
+function keep(mode, hash) {
   forget();
   try {
-    store(mode).setItem(KEY, LOGIN.hash);
+    store(mode).setItem(KEY, hash);
     if (mode === 'tempo') localStorage.setItem(SEEN, String(Date.now()));
   } catch { /* storage blocked: asks on every visit */ }
 }
@@ -54,9 +59,9 @@ export function enter(start) {
     return gone;
   };
   const A = loadApp();
-  let saved = null, seen = 0;
-  try { saved = store(A.login).getItem(KEY); seen = Number(localStorage.getItem(SEEN)); } catch { /* storage blocked: asks on every visit */ }
-  if (stillIn(A.login, A.minutos, saved, LOGIN.hash, seen, Date.now())) {
+  let kept = null, seen = 0;
+  try { kept = store(A.login).getItem(KEY); seen = Number(localStorage.getItem(SEEN)); } catch { /* storage blocked: asks on every visit */ }
+  if (stillIn(A.login, A.minutos, kept, LOGIN.hashes, seen, Date.now())) {
     const painted = performance.getEntriesByType('paint')[0]?.startTime ?? performance.now(); // a slow download counts as splash
     open(Math.max(0, painted + SPLASH - performance.now()));
     return;
@@ -71,9 +76,10 @@ export function enter(start) {
     button.disabled = true;
     error.hidden = true;
     try {
-      if (await digest($('#gateUser').value, $('#gatePass').value, LOGIN.salt) === LOGIN.hash) {
+      const hash = await digest($('#gateUser').value, $('#gatePass').value, LOGIN.salt);
+      if (LOGIN.hashes.includes(hash)) {
         $('#gatePass').value = '';
-        keep(A.login);
+        keep(A.login, hash);
         open(0);
         return;
       }
@@ -102,7 +108,10 @@ export function leave() {
 }
 
 // A new mode chosen in Definições, by who is in: the login moves to where that mode keeps it.
-export function moveLogin(mode) { keep(mode); }
+export function moveLogin(mode) {
+  const hash = saved();
+  if (hash) keep(mode, hash);
+}
 
 // For the mode that locks after some minutes without use: every use is written down (in this browser, so a use in
 // another tab counts), and once the time is up the page goes back to the login. app() gives the current choice, so a
@@ -119,7 +128,7 @@ export function watchIdle(app) {
     if (a.login !== 'tempo') return;
     let seen = 0;
     try { seen = Number(localStorage.getItem(SEEN)); } catch { /* storage blocked */ }
-    if (!stillIn('tempo', a.minutos, LOGIN.hash, LOGIN.hash, seen, Date.now())) leave();
+    if (!stillIn('tempo', a.minutos, saved(), LOGIN.hashes, seen, Date.now())) leave();
   };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, used, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });

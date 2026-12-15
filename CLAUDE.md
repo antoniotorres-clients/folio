@@ -94,7 +94,7 @@ and commands. This repository is public and holds code only.
 - No real portfolio data in the repository: no Trade Republic CSV, ISIN lots, units, deposits or prices of the owner,
   and none of the owner's settings (profile, plan, emergency fund, expenses).
   Examples and the demo use the invented portfolio only.
-- No plain login credentials anywhere in the repository: only the salted hash in `site/js/config.js`.
+- No plain login credentials anywhere in the repository: only the salted hashes in `site/js/config.js`.
 - The browser contacts no third party: fonts and scripts are local, and the refresh button talks only to the
   page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`);
   the browser sends it ISINs and tickers, never units or amounts. No API key or refresh code in the repository: they

@@ -51,10 +51,10 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `site/data/reco.js` | The ETF base of Recomendações (justETF profile pages). Not in git: third-party data, kept local |
 | `site/js/posicoes.js` | The Posições page: the compact table (cards on a phone), the distribution, concentration and US exposure |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
-| `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen, kept by the mode chosen in Definições (this browser, this tab, or until some minutes without use); only a salted hash of the login is committed |
+| `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen, kept by the mode chosen in Definições (this browser, this tab, or until some minutes without use); only a salted hash of each login is committed |
 | `site/css/app.css` | Direction "Nota": banknote paper and green ink, Source Serif 4 for titles and amounts, Source Sans 3 for the rest; the splash as security paper. Every colour is a token at the top |
 | `site/vendor/` | Source Serif 4 and Source Sans 3 (variable, from Fontsource 5.3.2), unmodified files under the SIL OFL, so the page contacts no third party |
-| `tools/login-hash.mjs` | Prints a new login hash |
+| `tools/login-hash.mjs` | Prints new login hashes |
 | `tools/refresh-token.mjs` | Prints a new refresh code for the Worker's secret `FOLIO_TOKEN` |
 | `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
 | `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, and answers the refresh button at `/folio/api/atualizar` (EODHD quotes and monthly closes, and the ECB, with the key from its secrets) |
@@ -66,7 +66,7 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 |---|---|
 | `npm test` | Smoke test (page, every script parses, no plain login, no third-party request, no key or source address in the page), then the unit tests |
 | `python -m http.server 8766 --bind 127.0.0.1 -d site` | Serves the page at `http://127.0.0.1:8766/` |
-| `node tools/login-hash.mjs` | Asks for a user and a password and prints the `LOGIN` block for `site/js/config.js` |
+| `node tools/login-hash.mjs` | Asks for each user and password (an empty user ends) and prints the `LOGIN` block for `site/js/config.js` |
 | `node tools/refresh-token.mjs` | Prints a random refresh code (43 characters) for the Worker's secret `FOLIO_TOKEN` |
 
 No dependencies to install: Node 22 runs the tests. The page uses ES modules, so open it through the local server,
@@ -75,7 +75,7 @@ server.
 
 ## Login
 
-`site/js/config.js` holds only a salt and a PBKDF2 hash (a million rounds of SHA-256). The login keeps passers-by out
+`site/js/config.js` holds only a salt and one PBKDF2 hash per login (a million rounds of SHA-256). The login keeps passers-by out
 and nothing more: the code is public and runs in the browser. Who has no login can open the demo from the login screen
 ("Vê a demonstração"); nothing is remembered, so a reload asks again.
 
