@@ -58,7 +58,7 @@ export function calVM(C, M, S, inst) {
   const grp = {}, gOrd = [];
   C.openLots.forEach((l) => {
     const tk = C.posBy[l.isin].tk;
-    [['365', addY(l.d, 1)], ['2a', addY(l.d, 2, 1)]].forEach((k) => {
+    [['365', addY(l.d, 0, 365)], ['2a', addY(l.d, 2, 1)]].forEach((k) => {
       if (k[1] < AV) return;
       const q = k[0] + '|' + k[1].slice(0, 4) + 'T' + Math.floor((+k[1].slice(5, 7) - 1) / 3);
       if (!grp[q]) { grp[q] = { kind: k[0], dates: {} }; gOrd.push(q); }

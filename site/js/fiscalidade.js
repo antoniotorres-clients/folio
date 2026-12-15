@@ -59,7 +59,7 @@ export function fiscVM(C, M, S, ui) {
 
   // The year of a sale: lots held under 365 days, and the country of each fund for Anexo J.
   const g365 = {};
-  C.openLots.forEach((l) => { const e = addY(l.d, 1); if (e > AV) (g365[e] = g365[e] || []).push(l.n); });
+  C.openLots.forEach((l) => { const e = addY(l.d, 0, 365); if (e > AV) (g365[e] = g365[e] || []).push(l.n); });
   const l365 = Object.keys(g365).sort().map((e) => { const a = g365[e]; return (a.length > 1 ? 'os lotes ' + a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : 'o lote ' + a[0]) + ' até ' + dt(e); });
   const paisTk = {};
   C.pos.forEach((p) => { const pc = { IE: '372', LU: '442' }[p.isin.slice(0, 2)]; if (pc) (paisTk[pc] = paisTk[pc] || []).push(p.tk); });
