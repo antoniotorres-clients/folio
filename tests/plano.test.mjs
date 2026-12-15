@@ -41,6 +41,15 @@ test('without the plan or the scenario the tab names what is missing and invents
   assert.equal(w.prog.tag, 'Plano');
 });
 
+test('a phase 1 that does not reach the target in 10 years is not shown as done', () => {
+  const m = JSON.parse(JSON.stringify(M));
+  m.mov.push({ d: '2026-11-01', t: 'DEP', v: 190000 });
+  m.tx.push({ d: '2026-11-02', t: 'B', isin: 'IE00B5BMR087', un: 300, amt: 190001, fee: 1, tax: 0 });
+  const v = planoVM(calc(m, inst), m, { ...S, plano: { ...S.plano, mensal: 100 } }, inst, today, 0);
+  assert.equal(v.fases.f1Chip, 'não termina em 10 anos (estimativa)');
+  assert.equal(v.fases.f2Chip, 'depois de 10 anos (estimativa)');
+});
+
 test('rules: up to 8 short lines', () => {
   assert.deepEqual(check({ regras: ['a', 'b'] }), []);
   assert.equal(check({ regras: Array(9).fill('x') }).length, 1);

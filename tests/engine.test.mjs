@@ -14,6 +14,15 @@ test('numbers are written in pt-PT', () => {
   assert.equal(fmt(39867, 2), '39.867,00');
   assert.equal(fmt(-1234.5, 1), '-1.234,5');
   assert.equal(fmt(0.07, 2), '0,07');
+  // Half a cent goes up, as on paper, and a value that rounds to zero has no sign.
+  assert.equal(fmt(1.005, 2), '1,01');
+  assert.equal(fmt(2.675, 2), '2,68');
+  assert.equal(fmt(50.025, 2), '50,03');
+  assert.equal(fmt(1.45, 1), '1,5');
+  assert.equal(fmt(-2.675, 2), '-2,68');
+  assert.equal(fmt(-0.004, 2), '0,00');
+  assert.equal(fmt(-0.04, 1), '0,0');
+  assert.equal(fmt(1234567.891, 2), '1.234.567,89');
   assert.equal(mLab('2026-11-15', 2), 'jan. 2027');
 });
 
@@ -109,4 +118,16 @@ test('without settings the Resumo still shows the figures and says what is missi
   assert.match(notes.Plano, /Ainda sem plano/);
   assert.match(notes['Fundo de emergência'], /Ainda sem fundo/);
   assert.match(vm.tiles[3].sub, /por definir/);
+});
+
+test('the tax note of the Resumo follows the funds held and the dividends', () => {
+  const { model, settings } = demoModel(new Date('2026-12-14T12:00:00'));
+  const note = (m) => Object.fromEntries(resumoVM(calc(m, inst), m, settings, inst, '2026-12-14').notes.map(([k, v]) => [k, v])).Fiscalidade;
+  assert.match(note(model), /^sem imposto até à venda \(ETF de acumulação\)\. /);
+  const withDiv = { ...model, mov: model.mov.concat([{ d: '2026-06-01', t: 'DIV', v: 12 }]) };
+  assert.match(note(withDiv), /^os dividendos pagam IRS \(28%\) no ano em que são recebidos; as mais-valias, só na venda\. /);
+  const dist = { ...model, nomes: { ...model.nomes, IE00TEST0001: 'Invented World UCITS ETF (Dist)' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0001', un: 1, amt: 100, fee: 0, tax: 0 }]) };
+  assert.match(note(dist), /^os dividendos pagam IRS/);
+  const unknown = { ...model, nomes: { ...model.nomes, IE00TEST0002: 'Invented World UCITS ETF' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0002', un: 1, amt: 100, fee: 0, tax: 0 }]) };
+  assert.match(note(unknown), /confirma em Posições a política dos outros fundos/);
 });

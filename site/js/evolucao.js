@@ -37,7 +37,8 @@ export function evoVM(M, C, inst) {
   const f = fmt;
   const nm = M.nomes || {};
   const txs = C.tx; // already in FIFO order (calc)
-  const trf = M.mov.filter((m) => m.t === 'DEP' || m.t === 'LEV').map((m) => [m.d, m.v]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  // Money put in, as the Resumo counts it: every movement of the account except interest and dividends.
+  const trf = M.mov.filter((m) => m.t !== 'JUR' && m.t !== 'DIV').map((m) => [m.d, m.v]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const dates = M.mov.map((m) => m.d).concat(M.tx.map((t) => t.d)).sort();
   const REF = C.ref;
   const first = (dates[0] || REF).slice(0, 7);
@@ -50,12 +51,12 @@ export function evoVM(M, C, inst) {
     const end = ym === REF.slice(0, 7) ? REF : lastDay(ym);
     const dep = depAt(end), tit = costAt(txs, end), din = saldoAte(M, end), inM = (d) => d.slice(0, 7) === ym;
     let depM = 0, buyM = 0, sellM = 0, jurM = 0, outM = 0;
-    M.mov.forEach((m) => { if (!inM(m.d)) return; if (m.t === 'DEP' || m.t === 'LEV') depM += m.v; else if (m.t === 'JUR') jurM += m.v; else outM += m.v; });
+    M.mov.forEach((m) => { if (!inM(m.d)) return; if (m.t === 'JUR') jurM += m.v; else if (m.t === 'DIV') outM += m.v; else depM += m.v; });
     M.tx.forEach((t) => { if (!inM(t.d)) return; if (t.t === 'B') buyM += t.amt; else sellM += t.amt - (t.fee || 0); });
     const l = [['Depósitos líquidos no mês', sg(depM) + ' €', depM ? tone(depM) : null], ['Compras no mês', f(buyM, 2) + ' €']];
     if (sellM) l.push(['Vendas no mês (líquidas)', f(sellM, 2) + ' €']);
     if (jurM) l.push(['Juros no mês', f(jurM, 2) + ' €']);
-    if (outM) l.push(['Dividendos e outros no mês', sg(outM) + ' €']);
+    if (outM) l.push(['Dividendos no mês', sg(outM) + ' €']);
     l.push(['Total a custo face aos depósitos', sg(tit + din - dep) + ' €', tone(tit + din - dep)]);
     return { ym, end, lab: ym === REF.slice(0, 7) ? 'até ' + dt(REF) : mLab(ym + '-01'), dep, tit, din, tot: r2(tit + din),
       tip: tip(mLab(ym + '-01') + (ym === REF.slice(0, 7) ? ', até ' + dt(REF) : ''), l.map((q) => q.filter((v) => v !== null)), 'Títulos ao custo de compra, com custos de ordem; o CSV não tem preços de mercado de datas passadas.') };
@@ -127,7 +128,7 @@ export function evoVM(M, C, inst) {
   const juros = jm.map((j, i) => {
     jCum += j.v;
     return { lab: j.lab, h: jMax ? j.v / jMax * 100 : 0, alt: i % 2 === 1,
-      tip: tip('Juros creditados em ' + j.lab, [['Juro líquido', f(j.v, 2) + ' €'], ['Acumulado desde ' + jm[0].lab, f(jCum, 2) + ' €'], i ? ['Face ao mês anterior', sg(j.v - jm[i - 1].v) + ' €', tone(j.v - jm[i - 1].v)] : ['Face ao mês anterior', 'n/d']],
+      tip: tip('Juros creditados em ' + j.lab, [['Juro creditado', f(j.v, 2) + ' €'], ['Acumulado desde ' + jm[0].lab, f(jCum, 2) + ' €'], i ? ['Face ao mês anterior', sg(j.v - jm[i - 1].v) + ' €', tone(j.v - jm[i - 1].v)] : ['Face ao mês anterior', 'n/d']],
         j === jMin ? 'Mês com o juro mais baixo.' : j.v === jMax ? 'Mês com o juro mais alto.' : '') };
   });
   const jl = (j) => (j ? j.lab + ' (' + f(j.v, 2) + ' €)' : '');

@@ -49,6 +49,15 @@ test('series of each holding, and a mix with the liquidity of the profile', () =
   assert.equal(w.ca, 0.15);
 });
 
+test('shares and liquidity never pass 100%: no negative weight, the slider and the table stop there', () => {
+  assert.ok(Object.values(mix({ aw: 1 }, 80, 'ob', 0.25)).every((x) => x >= 0));
+  assert.equal(allocTable(D(), { aw: 1 }, 0.4, null).rows.map((r) => r.a).join(','), '40,45,50,55,60');
+  const S2 = { ...S, perfil: { ...S.perfil, liquidez: { ...S.perfil.liquidez, alvo: 25 } } };
+  const v = histVM(C, S2, inst, D(), { prof: 'pers', eq: 80, def: 'ob' }, ctx);
+  assert.equal(v.persMax, 75);
+  assert.equal(v.persEq, 75);
+});
+
 test('the share of shares that fits the limits, and no verdict without them', () => {
   const d = D();
   // The invented 2008 takes about 38,5% of the shares, all in one calendar year: 40% of shares lose 15,3%, 50% lose

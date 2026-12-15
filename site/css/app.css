@@ -441,6 +441,7 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .legend .k-area { width: 22px; height: 10px; background: var(--pj-area); }
 .pjt tr.sel td { background: var(--row-sel); font-weight: 600; }
 .pjt td.ok { color: var(--up); font-weight: 600; }
+.pjt td.bad { color: var(--down); font-weight: 600; }
 .pnotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 28px; font-size: 15px; }
 .pnotes p { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-m); }
 .pnotes p.warn { background: var(--warn-bg); border-color: transparent; }

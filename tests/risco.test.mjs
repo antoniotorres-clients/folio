@@ -28,6 +28,17 @@ test('without the accepted drop nothing is judged, and the cover sentence names 
   assert.doesNotMatch(v.cover, /fundo/);
 });
 
+test('the emergency fund does not count as cover for a loss', () => {
+  // Demo: defensive 8.766 € and account 6.300 €, fund 5.400 €: 9.666 € outside the fund, -39,0% of the shares.
+  const v = riscoVM(C, S, 50); // loses 12.401 €
+  assert.equal(v.coverOk, false);
+  assert.equal(v.cover, 'Esta perda (12.401 €) é maior do que o defensivo e a liquidez acima do fundo de emergência (9.666 €). Só chegaria usando o fundo de emergência (5.400 €), que não serve para compensar perdas.');
+  const w = riscoVM(C, S, 35);
+  assert.equal(w.coverOk, true);
+  assert.match(w.cover, /^Defensivo e liquidez acima do fundo de emergência \(9\.666 €\) chegam para esta perda: não é preciso vender ações nem usar o fundo\.$/);
+  assert.equal(w.tip.lines.find(([k]) => k === 'Cobrem quedas das ações até')[1], '-39,0%');
+});
+
 test('the ruler grows when the accepted drop needs it', () => {
   assert.equal(riscoVM(C, S, 10).max, 40);
   assert.equal(riscoVM(C, { risco: { min: 30, max: 45 } }, 10).max, 60);

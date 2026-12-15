@@ -4,6 +4,7 @@
 // is named, never invented.
 import { fmt, pct, mLab, dt, planExec } from './engine.js';
 import { resumoVM, baseScenario } from './resumo.js';
+import { contaLiq } from './settings.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -39,13 +40,13 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
     mb.forEach((o) => { const w = o.C / o.T * 100; if (w < cMin) cMin = w; if (w > cMax) cMax = w; });
   }
   const PX = pl ? planExec(C, M, pl, inst) : null;
-  const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(ce.conta, 1).replace(/,0$/, '') + '%), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
+  const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(contaLiq(S), 1).replace(/,0$/, '') + '% líquido), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
 
   // The phases.
   let fases = null;
   if (pl && pf) {
     const m = pl.mensal, parts = [['acoes', tkA + ' (ações)', tkA], ['defensivo', tkD + ' (defensivo)', tkD], ['liquidez', 'conta (liquidez)', 'conta']].map(([k, nome, curto]) => ({ k, v: m * pf[k].alvo / 100, w: pf[k].alvo, nome, curto }));
-    const f1Chip = !mb ? 'cenário base por definir' : tm > 0 ? mLab(REF, 1) + ' a ' + mLab(REF, tm) + ' (estimativa)' : 'concluída';
+    const f1Chip = !mb ? 'cenário base por definir' : tm > 0 ? mLab(REF, 1) + ' a ' + mLab(REF, tm) + ' (estimativa)' : tm === 0 ? 'concluída' : 'não termina em 10 anos (estimativa)';
     const f2Chip = !mb ? 'cenário base por definir' : tm >= 0 ? 'a partir de ' + mLab(REF, Math.max(tm, 0) + 1) + ' (estimativa)' : 'depois de 10 anos (estimativa)';
     const f2s = (p) => tip(f(p.v) + ' € por mês · ' + p.nome, [['Parte do reforço', f(p.w) + '%'], ['Por ano', f(p.v * 12) + ' €'], ['Alvo da classe', p.w + '%']], pl.fase1 ? 'Fase 2 ' + f2Chip + '.' : '');
     const split = pf.acoes.alvo + '/' + pf.defensivo.alvo + '/' + pf.liquidez.alvo;

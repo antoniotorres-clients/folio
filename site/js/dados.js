@@ -2,7 +2,7 @@
 // data in use. The import, the prices and the check are ported from the "Carteira TR" tool; the preferences are new,
 // because nothing personal is in the code: every choice of the user is entered here and stays in this browser.
 import { calc, fmt, dt, isoToday, days } from './engine.js';
-import { preview, typedNum, summary } from './csv.js';
+import { preview, typedNum, summary, oldReading, OLD_READING } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
 import { CLASSES } from './settings.js';
@@ -45,7 +45,7 @@ export function mountDados(el, app) {
   }
 
   function run(text, nome) {
-    ui.imp = null;
+    ui.imp = null; ui.novosOk = false;
     const r = preview(text, nome, base(), inst(), isoToday());
     ui.impMsgs = r.msgs;
     if (r.ok) ui.imp = r;
@@ -69,7 +69,8 @@ export function mountDados(el, app) {
       ${n ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Produto</th><th class="r">Unidades</th><th class="r">Efeito na conta</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td class="n">${esc(r.data)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tk)}</td><td class="r n"${r.un ? ' data-mask="•••"' : ''}>${esc(r.un)}</td><td class="r n">${esc(r.val)}</td></tr>`).join('')}
       </tbody></table></div>` : ''}
-      <div class="row"><button class="btn" type="button" data-act="apply"${I.block ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
+      ${I.tipos.length && !I.block ? `<label class="chk"><input type="checkbox" id="dNovos"${ui.novosOk ? ' checked' : ''}><span>Revi os tipos de linha novos e quero aplicar o ficheiro assim.</span></label>` : ''}
+      <div class="row"><button class="btn" type="button" data-act="apply"${I.block || (I.tipos.length && !ui.novosOk) ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
     </section>`;
     part('dPrev').querySelector('h3').tabIndex = -1;
   }
@@ -164,11 +165,14 @@ export function mountDados(el, app) {
           ${fld('ETF de reforço das ações', `<select class="in" name="pl.acoesIsin">${etfOptions(heldBy('Ações'), EQUITY, pl.acoesIsin)}</select>`, 'wide')}</div>
           <label class="chk"><input type="checkbox" name="pl.fase1"${pl.fase1 ? ' checked' : ''}><span>Fase 1: todo o reforço vai para o ETF defensivo até o defensivo chegar ao alvo; depois divide-se pelos alvos do perfil.</span></label></fieldset>
         <fieldset><legend>Cenários: retorno anual esperado, em %</legend><div class="frow">
-          ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}${fld('Conta', inp('c.conta', ce.conta, ''))}</div>
-          <p class="hint">Opcional, para a Projeção comparar três cenários (a conta rende o mesmo nos três):</p><div class="frow">
+          ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}</div>
+          <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de 28%. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
           ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>
         <fieldset><legend>Conta</legend><div class="frow">
-          ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}</div></fieldset>
+          ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}
+          ${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`)}</div>
+          <label class="chk"><input type="checkbox" name="k.alema"${S.sucursal === 'alema' ? ' checked' : ''}><span>A conta ainda está na entidade alemã (IBAN DE).</span></label>
+          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
         <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
@@ -223,13 +227,17 @@ export function mountDados(el, app) {
     if (any(fundo)) S.fundo = fundo;
     const plano = { inicio: get('pl.inicio') || null, mensal: N('pl.mensal'), defIsin: get('pl.defIsin'), acoesIsin: get('pl.acoesIsin') };
     if (plano.inicio || any({ m: plano.mensal, d: plano.defIsin, a: plano.acoesIsin })) S.plano = { ...plano, fase1: f.elements['pl.fase1'].checked };
-    const cenario = { acoes: N('c.acoes'), defensivo: N('c.defensivo'), conta: N('c.conta') };
+    // The account's net rate came from the base scenario before 2026-12-15; a value kept there stays as it was.
+    const cenario = { acoes: N('c.acoes'), defensivo: N('c.defensivo') };
+    if (!N('k.bruta') && (app.S || {}).cenario && (app.S.cenario.conta !== undefined)) cenario.conta = app.S.cenario.conta;
     const pru = { acoes: N('c.p.acoes'), defensivo: N('c.p.defensivo') }, fav = { acoes: N('c.f.acoes'), defensivo: N('c.f.defensivo') };
     if (any(pru)) cenario.prudente = pru;
     if (any(fav)) cenario.favoravel = fav;
     if (any(cenario)) S.cenario = cenario;
     const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
     if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    if (f.elements['k.alema'].checked) S.sucursal = 'alema';
+    else if (get('k.pt')) S.sucursal = get('k.pt');
     const regras = get('g.regras').split('\n').map((r) => r.trim()).filter(Boolean);
     if (regras.length) S.regras = regras;
     const freq = get('v.freq'), desde = get('v.desde');
@@ -293,6 +301,7 @@ export function mountDados(el, app) {
         ['Calculado', fmt(c.T, 2) + ' € de património · conta ' + fmt(c.CASH, 2) + ' €'],
       ];
       if (c.short.length) rows.push(['Atenção', 'vendas sem lotes suficientes: falta histórico de compras']);
+      if (oldReading(M)) rows.push(['Atenção', OLD_READING]);
       body = kv(rows) + `<div class="row"><button class="btn ghost" type="button" data-act="copy">Copiar o resumo em texto</button><span class="msg ${ui.copy === 'ko' ? 'bad' : 'ok'}" role="status">${ui.copy === 'ok' ? 'Resumo copiado.' : ui.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
         ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.invented))}</textarea>` : ''}`;
     }
@@ -325,7 +334,7 @@ export function mountDados(el, app) {
     else if (act === 'cancel') { ui.imp = null; ui.impMsgs = []; paintImp(); paintPrev(); el.querySelector('[data-act="pick"]').focus(); }
     else if (act === 'apply') {
       const I = ui.imp;
-      if (!I || I.block) return;
+      if (!I || I.block || (I.tipos.length && !ui.novosOk)) return;
       const saved = app.setData(I.M);
       ui.imp = null; ui.txt = ''; ui.draft = {}; ui.copy = '';
       ui.impMsgs = [{ t: 'Carteira atualizada com o CSV (dados até ' + dt(I.M.ref) + ').' + (app.demo ? ' Na demonstração não fica guardada.' : saved ? ' Guardada neste navegador.' : ' Não foi possível guardar neste navegador: ao reabrir, volta aos dados anteriores.'), tone: saved || app.demo ? 'ok' : 'warn' }];
@@ -380,6 +389,7 @@ export function mountDados(el, app) {
     const t = e.target;
     if (t.dataset.px) ui.draft[t.dataset.px] = t.value;
     else if (t.id === 'dTxt') ui.txt = t.value;
+    else if (t.id === 'dNovos') { ui.novosOk = t.checked; const b = el.querySelector('[data-act="apply"]'); if (b) b.disabled = !t.checked; }
     else if (t.id === 'dSaldoIn') { ui.saldo = t.value; el.querySelector('#dSaldoMsg').innerHTML = saldoMsg(); }
     else if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
   });

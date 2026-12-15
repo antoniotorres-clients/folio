@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { calc, fmt } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
-import { fiscVM } from '../site/js/fiscalidade.js';
+import { fiscVM, ptDesde } from '../site/js/fiscalidade.js';
+import { check } from '../site/js/settings.js';
 
 const { model: M, settings: S } = demoModel(new Date('2026-12-14T12:00:00Z'));
 const inst = makeInst({});
@@ -38,4 +39,28 @@ test('sales grouped by year, and the yearly obligations from the CSV', () => {
   assert.match(v.obrig, /no CSV: 2025, /);
   assert.match(v.obrig, /Remuneração da conta: 2,0% bruto, 1,4% líquido de 28%\./);
   assert.equal(v.prazo, 'Prazo do IRS de 2026: 30/06/2027');
+});
+
+test('the move to the Portuguese branch comes from Dados, else from the MIGRATION rows, else it is asked for', () => {
+  const o = (S2, M2 = M) => fiscVM(calc(M2, inst), M2, S2, { tax: 0 }).obrig;
+  // The demo's invented date, set in Dados: interest until the day before goes to Anexo J.
+  assert.match(o(S), /entidade alemã da Trade Republic \(até 31\/08\/2026\)/);
+  assert.match(o(S), /Desde 01\/09\/2026 \(indicado em Dados\) a sucursal portuguesa retém 28%/);
+  const all = M.mov.filter((m) => m.t === 'JUR' && m.d.startsWith('2026')).reduce((a, m) => a + m.v, 0);
+  const before = M.mov.filter((m) => m.t === 'JUR' && m.d.startsWith('2026') && m.d < '2026-09-01').reduce((a, m) => a + m.v, 0);
+  assert.ok(before < all);
+  assert.match(o(S), new RegExp('2026, ' + fmt(before, 2).replace('.', '\\.') + ' €'));
+  // No date anywhere: no split by year, and the page asks for it.
+  const none = { ...S, sucursal: undefined };
+  assert.equal(ptDesde(M, none), null);
+  assert.match(o(none), /Indica em Dados, em Conta, desde quando a tua conta está na sucursal portuguesa/);
+  assert.doesNotMatch(o(none), /no CSV: 20/);
+  // From the CSV: the first MIGRATION row.
+  const mig = { ...M, mig: [{ d: '2026-07-21', isin: 'IE00BK5BQT80', un: 1 }, { d: '2026-07-21', isin: 'IE00BK5BQT80', un: -1 }] };
+  assert.deepEqual(ptDesde(mig, none), { d: '2026-07-21', alema: false, src: 'CSV' });
+  assert.match(o(none, mig), /Desde 21\/07\/2026 \(migração registada no CSV\)/);
+  // Still in the German entity: every year's interest is declared.
+  assert.match(o({ ...S, sucursal: 'alema' }), new RegExp('2026, ' + fmt(all, 2).replace('.', '\\.') + ' €\\. A conta ainda está na entidade alemã'));
+  assert.deepEqual(check({ sucursal: '2026-02-30' }), ['Conta: indica a data em que passou para a sucursal portuguesa, ou que ainda está na entidade alemã.']);
+  assert.deepEqual(check({ sucursal: 'alema' }), []);
 });

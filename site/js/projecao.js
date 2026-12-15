@@ -4,6 +4,7 @@
 // profile come from the settings (S). The prudent and favourable scenarios are optional settings: without them only
 // the base is drawn.
 import { fmt, pct, sg, dt, mLab, addM, excl, IRS, projM } from './engine.js';
+import { contaLiq } from './settings.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -27,7 +28,7 @@ export function resetUI() { Object.assign(UI, { reforco: null, ano: 10, rP: null
 
 const cfgOf = (S, mensal, ra, rd) => {
   const p = S.perfil;
-  return { mensal, ra: ra / 100, rd: rd / 100, rc: S.cenario.conta / 100, fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 } };
+  return { mensal, ra: ra / 100, rd: rd / 100, rc: contaLiq(S) / 100, fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 } };
 };
 const yearly = (C, cfg) => projM(C, cfg, 120).filter((o, i) => i % 12 === 0);
 
@@ -111,7 +112,8 @@ export function projVM(C, S, ui, hist) {
     dots: [favT ? ['fav', Y(favT[ano])] : null, pruT ? ['pru', Y(pruT[ano])] : null, ['base', Y(basT[ano])]].filter(Boolean),
     cols: anoTT.map((t, i) => ({ l: Math.max(0, X(i) - 28.5) / 640 * 100, w: (Math.min(640, X(i) + 28.5) - Math.max(0, X(i) - 28.5)) / 640 * 100, tip: t, sel: i === ano })),
   };
-  const tabela = [1, 2, 5, 8, 10].map((y) => ({ ano: yrLab(y), inv: f(inv[y]), pru: pruT ? f(pruT[y]) : '', bas: f(basT[y]), fav: favT ? f(favT[y]) : '', ganho: f(basT[y] - inv[y]), sel: y === ano, tip: anoTT[y] }));
+  const sgn = (v) => (Math.round(v) > 0 ? '+' : '') + f(Math.round(v)); // the sign from the value: a negative return gives a loss
+  const tabela = [1, 2, 5, 8, 10].map((y) => ({ ano: yrLab(y), inv: f(inv[y]), pru: pruT ? f(pruT[y]) : '', bas: f(basT[y]), fav: favT ? f(favT[y]) : '', ganho: sgn(basT[y] - inv[y]), ganhoTone: Math.round(basT[y] - inv[y]) < 0 ? 'bad' : 'ok', sel: y === ano, tip: anoTT[y] }));
 
   const b = bas[ano], bt = b.A + b.D + b.C;
   const comp = { tot: f(bt), a: b.A / bt * 100, d: b.D / bt * 100, c: b.C / bt * 100, ae: f(b.A), de: f(b.D), cce: f(b.C),
@@ -122,7 +124,7 @@ export function projVM(C, S, ui, hist) {
   const b8 = yearly(C, cfgOf(S, pl.mensal, ce.acoes, ce.defensivo))[8];
   const r100 = (v) => Math.round(v / 100) * 100;
   const rates = (sel) => [pru0, ce, fav0].filter(Boolean).map((c) => f(sel(c), 1) + '%').join(' / ');
-  const intro = 'Sem alterações ao plano e com retornos médios constantes. Retorno do defensivo: ' + rates((c) => c.defensivo) + '; conta: ' + f(ce.conta, 1) + '% líquido' + (pru0 || fav0 ? ' nos ' + (1 + !!pru0 + !!fav0) + ' cenários' : '') + '. Valores antes de IRS e inflação. ' +
+  const intro = 'Sem alterações ao plano e com retornos médios constantes. Retorno do defensivo: ' + rates((c) => c.defensivo) + '; conta: ' + f(contaLiq(S), 1) + '% líquido' + (pru0 || fav0 ? ' nos ' + (1 + !!pru0 + !!fav0) + ' cenários' : '') + '. Valores antes de IRS e inflação. ' +
     (pl.fase1 ? 'Pressuposto do modelo: no mês em que o defensivo fica abaixo de ' + pf.defensivo.alvo + '%, o reforço vai todo para o defensivo.' : 'O reforço divide-se pelos alvos do perfil (' + pf.acoes.alvo + '/' + pf.defensivo.alvo + '/' + pf.liquidez.alvo + ').') +
     (pru0 && fav0 ? '' : ' Define os cenários prudente e favorável em Dados para os comparar com o base.');
   const tax = taxSim(C, S);
@@ -143,7 +145,7 @@ export function renderProj(el, vm) {
   const num = (id, lab, v, cls) => `<label class="fld pr ${cls}"><span>${lab}</span><input class="in n" type="text" inputmode="decimal" id="${id}" value="${v === null ? '' : esc(String(v).replace('.', ','))}"></label>`;
   const cols = c.cols.map((h) => `<button type="button" class="pcol${h.sel ? ' sel' : ''}" style="left:${h.l.toFixed(3)}%;width:${h.w.toFixed(3)}%" data-tip="${esc(JSON.stringify(h.tip))}" aria-label="${esc(h.tip.title + ': ' + h.tip.lines.map((q) => q[0] + ' ' + q[1]).join('; '))}"></button>`).join('');
   const th = ['Ano', 'Partida + reforços'].concat(vm.hasP ? ['Prudente'] : [], ['Base'], vm.hasF ? ['Favorável'] : [], ['Valorização (base)']);
-  const rows = vm.tabela.map((r) => `<tr class="${r.sel ? 'sel' : ''}"${tipAttr(r.tip)}><td>${esc(r.ano)}</td><td class="r">${r.inv} €</td>${vm.hasP ? `<td class="r">${r.pru} €</td>` : ''}<td class="r"><b>${r.bas} €</b></td>${vm.hasF ? `<td class="r">${r.fav} €</td>` : ''}<td class="r ok">+${r.ganho} €</td></tr>`).join('');
+  const rows = vm.tabela.map((r) => `<tr class="${r.sel ? 'sel' : ''}"${tipAttr(r.tip)}><td>${esc(r.ano)}</td><td class="r">${r.inv} €</td>${vm.hasP ? `<td class="r">${r.pru} €</td>` : ''}<td class="r"><b>${r.bas} €</b></td>${vm.hasF ? `<td class="r">${r.fav} €</td>` : ''}<td class="r ${r.ganhoTone}">${r.ganho} €</td></tr>`).join('');
   const cm = vm.comp;
   el.innerHTML = `<p class="hhead"><span class="state none">estimativa</span></p>
 <p class="lede">${esc(vm.intro)}</p>

@@ -7,6 +7,7 @@ import { demoModel } from '../site/js/demo.js';
 import { csvParse, merge } from '../site/js/csv.js';
 import { check } from '../site/js/settings.js';
 import { calVM, nextReviews } from '../site/js/calendario.js';
+import { fiscVM } from '../site/js/fiscalidade.js';
 
 const { model: M, settings: S } = demoModel(new Date('2026-12-14T12:00:00Z'));
 const inst = makeInst({});
@@ -20,7 +21,9 @@ test('the demo: plan operations done, one next step, reviews, reminders and the 
   assert.ok(v.cal.some((c) => c.texto === S.lembretes[0].t && c.data === '10/02/2027'));
   assert.deepEqual(v.cal.at(-1), { data: 'Sem data fixa', st: 'nota', texto: S.lembretes[1].t, estado: '' });
   assert.ok(v.cal.some((c) => /desce para cerca de 30% das ações \(cenário base/.test(c.texto)));
-  assert.ok(v.cal.some((c) => c.data === '30/06/2027' && /^Fim do prazo do IRS 2026/.test(c.texto)));
+  assert.ok(v.cal.some((c) => c.data === '30/06/2027' && c.texto === 'Fim do prazo do IRS 2026 (abr. a jun.): juros até 31/08/2026 no Anexo J, quadro 8A; conta no quadro 11.'));
+  const noDate = calVM(C, M, { ...S, sucursal: undefined }, inst).cal.find((c) => c.data === '30/06/2027').texto;
+  assert.match(noDate, /juros da entidade alemã no Anexo J, quadro 8A \(indica em Dados desde quando a conta está na sucursal portuguesa\)/);
   assert.equal(v.cons.length, 3);
   assert.equal(v.falta, '');
   assert.deepEqual(v.conf, []);
@@ -53,6 +56,16 @@ test('migrations in the CSV are kept and listed to confirm', () => {
   assert.deepEqual(m.mig, [{ d: '2025-07-28', isin: 'IE00BK5BQT80', px: 120.55 }]);
   const v = calVM(calc(m, inst), m, {}, inst);
   assert.match(v.conf[0], /^A 28\/07\/2025 o export regista a migração \(MIGRATION\) de VWCE ao custo médio \(120,5500 €\)\./);
+});
+
+test('365 days are counted in days, also across 29 February', () => {
+  const m = { v: 1, ref: '2027-06-01', nomes: {}, precos: { IE00BK5BQT80: { p: 140, d: '2027-06-01', src: 'teste' } },
+    tx: [{ d: '2027-03-01', t: 'B', isin: 'IE00BK5BQT80', un: 10, amt: 1301, fee: 1, tax: 0 }], mov: [{ d: '2027-03-01', t: 'DEP', v: 2000 }] };
+  const c = calc(m, inst);
+  assert.match(fiscVM(c, m, {}, { tax: 0 }).fisc365, /o lote 1 até 29\/02\/2028/);
+  const t = calVM(c, m, {}, inst).cal.filter((x) => /^Passa 365 dias/.test(x.texto)).map((x) => x.data + ' ' + x.texto).join(' ');
+  assert.match(t, /29\/02/);
+  assert.doesNotMatch(t, /01\/03/);
 });
 
 test('the new settings are checked', () => {

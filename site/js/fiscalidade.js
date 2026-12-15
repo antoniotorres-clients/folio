@@ -14,8 +14,17 @@ const tone = (v) => (v >= 0 ? 'ok' : 'bad');
 
 // The top bracket of the IRS (taxable income a year), for the rule on lots held under 365 days.
 const ESCALAO = '86.634 € em 2026; 89.995 € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
-// Trade Republic paid interest from its German entity until July 2026; since August 2026 its Portuguese branch withholds 28%.
-export const TR_PT = '2026-08-01';
+// Trade Republic paid interest from its German entity (IBAN DE, declared in Anexo J); its Portuguese branch (IBAN PT)
+// withholds 28%. When an account moved is the user's own fact: the setting in Dados, else the day of the MIGRATION
+// rows of the CSV. null: not known; { alema: true }: it has not moved.
+export function ptDesde(M, S) {
+  if (S && S.sucursal === 'alema') return { d: null, alema: true, src: 'Dados' };
+  if (S && S.sucursal) return { d: S.sucursal, alema: false, src: 'Dados' };
+  const mig = (M.mig || []).map((m) => m.d).sort()[0];
+  return mig ? { d: mig, alema: false, src: 'CSV' } : null;
+}
+// Paid by the German entity on that day: true, false, or null when the date of the move is not known.
+export const naAlema = (P, d) => (!P ? null : P.alema || d < P.d);
 const BANDS = [['Até 2 anos', '28%', 280], ['Mais de 2 anos', '25,2%', 252], ['5 a 8 anos', '22,4%', 224], ['8 anos ou mais', '19,6%', 196]];
 
 export const UI = { tax: 4 };
@@ -59,7 +68,7 @@ export function fiscVM(C, M, S, ui) {
 
   // The year of a sale: lots held under 365 days, and the country of each fund for Anexo J.
   const g365 = {};
-  C.openLots.forEach((l) => { const e = addY(l.d, 1); if (e > AV) (g365[e] = g365[e] || []).push(l.n); });
+  C.openLots.forEach((l) => { const e = addY(l.d, 0, 365); if (e > AV) (g365[e] = g365[e] || []).push(l.n); });
   const l365 = Object.keys(g365).sort().map((e) => { const a = g365[e]; return (a.length > 1 ? 'os lotes ' + a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : 'o lote ' + a[0]) + ' até ' + dt(e); });
   const paisTk = {};
   C.pos.forEach((p) => { const pc = { IE: '372', LU: '442' }[p.isin.slice(0, 2)]; if (pc) (paisTk[pc] = paisTk[pc] || []).push(p.tk); });
@@ -94,13 +103,18 @@ export function fiscVM(C, M, S, ui) {
   });
 
   // Yearly obligations: the years come from the CSV, the account's rate from the settings.
-  const jurDe = {};
-  M.mov.forEach((m) => { if (m.t === 'JUR' && m.d < TR_PT) jurDe[m.d.slice(0, 4)] = (jurDe[m.d.slice(0, 4)] || 0) + m.v; });
-  const anosConta = [...new Set(M.mov.map((m) => m.d).concat(M.tx.map((t) => t.d)).filter((d) => d < TR_PT).map((d) => d.slice(0, 4)))].sort();
+  const P = ptDesde(M, S), jurDe = {};
+  M.mov.forEach((m) => { if (m.t === 'JUR' && naAlema(P, m.d)) jurDe[m.d.slice(0, 4)] = (jurDe[m.d.slice(0, 4)] || 0) + m.v; });
+  const anosConta = [...new Set(M.mov.map((m) => m.d).concat(M.tx.map((t) => t.d)).filter((d) => naAlema(P, d)).map((d) => d.slice(0, 4)))].sort();
   const lst = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
   const jy = Object.keys(jurDe).sort();
-  let obrig = 'Juros pagos pela entidade alemã da Trade Republic (até jul. 2026): Anexo J, quadro 8A, código E21, país 276' + (jy.length ? '; no CSV: ' + jy.map((y) => y + ', ' + f(jurDe[y], 2) + ' €').join('; ') : '; o CSV não tem juros desse período') + '. Desde ago. 2026 a sucursal portuguesa retém 28% e esses juros não se declaram. ' +
-    'Conta na entidade alemã: Anexo J, quadro 11, em cada ano em que existiu' + (anosConta.length ? ' (pelo CSV: ' + lst(anosConta) + ')' : '') + '; depois de 2026, a confirmar com a Trade Republic.';
+  let obrig;
+  if (!P) obrig = 'Juros da Trade Republic: os pagos pela entidade alemã (IBAN DE) declaram-se no Anexo J, quadro 8A, código E21, país 276, e a conta nessa entidade no quadro 11; os da sucursal portuguesa (IBAN PT) têm retenção de 28% e não se declaram. Indica em Dados, em Conta, desde quando a tua conta está na sucursal portuguesa, para separar os anos.';
+  else {
+    obrig = 'Juros pagos pela entidade alemã da Trade Republic' + (P.alema ? '' : ' (até ' + dt(addY(P.d, 0, -1)) + ')') + ': Anexo J, quadro 8A, código E21, país 276' + (jy.length ? '; no CSV: ' + jy.map((y) => y + ', ' + f(jurDe[y], 2) + ' €').join('; ') : '; o CSV não tem juros desse período') + '. ' +
+      (P.alema ? 'A conta ainda está na entidade alemã (indicado em Dados). ' : 'Desde ' + dt(P.d) + ' (' + (P.src === 'CSV' ? 'migração registada no CSV' : 'indicado em Dados') + ') a sucursal portuguesa retém 28% e esses juros não se declaram. ') +
+      'Conta na entidade alemã: Anexo J, quadro 11, em cada ano em que existiu' + (anosConta.length ? ' (pelo CSV: ' + lst(anosConta) + ')' : '') + (P.alema ? '.' : '; depois da mudança, a confirmar com a Trade Republic.');
+  }
   if (S.conta) { const b = S.conta.bruta; obrig += ' Remuneração da conta: ' + f(b, 1) + '% bruto, ' + f(b * 0.72, 1) + '% líquido de 28%' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') + '.'; }
   const yIrs = +REF.slice(0, 4);
 

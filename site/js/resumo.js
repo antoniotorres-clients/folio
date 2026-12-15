@@ -2,7 +2,8 @@
 // profile, and five notes. resumoVM is pure (numbers and sentences, as in the "Carteira TR" tool); renderResumo draws
 // it. Every personal value comes from the settings S; a part the user has not set yet is named, never invented.
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
-import { CLASSES } from './settings.js';
+import { CLASSES, contaLiq } from './settings.js';
+import { oldReading, OLD_READING } from './csv.js';
 
 const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -13,7 +14,7 @@ export function baseScenario(C, S) {
   if (!S.plano || !S.perfil || !S.cenario) return null;
   const p = S.perfil;
   return projM(C, {
-    mensal: S.plano.mensal, ra: S.cenario.acoes / 100, rd: S.cenario.defensivo / 100, rc: S.cenario.conta / 100,
+    mensal: S.plano.mensal, ra: S.cenario.acoes / 100, rd: S.cenario.defensivo / 100, rc: contaLiq(S) / 100,
     fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 },
   }, 120);
 }
@@ -37,6 +38,7 @@ export function resumoVM(C, M, S, inst, today) {
     : 'Movimentos com ' + dias(idade) + ' (mais de 35): faz a atualização mensal, importando o CSV na página Dados.');
   if (pxVelho) velho.push('Há preços de ' + dt(pxD) + (pxD < REF ? ', anteriores ao último movimento (' + dt(REF) + ')' : ', com mais de 7 dias') +
     ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Atualiza os preços na página Dados.');
+  if (oldReading(M)) velho.push(OLD_READING);
 
   const w = { acoes: T ? AC / T * 100 : 0, defensivo: T ? DV / T * 100 : 0, liquidez: T ? CASH / T * 100 : 0 };
   const valor = { acoes: AC, defensivo: DV, liquidez: CASH };
@@ -47,7 +49,7 @@ export function resumoVM(C, M, S, inst, today) {
 
   // Tiles.
   const tiles = [
-    { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados' },
+    { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados' + (C.out ? ', ' + sg(C.out) + ' € de outros movimentos' : '') },
     { lab: 'Retorno total', fig: sg(T - C.depLiq), sub: (T - C.depLiq >= 0 ? '+' : '') + pct(C.depLiq ? (T - C.depLiq) / C.depLiq * 100 : 0) + ' sobre depósitos líquidos' },
     { lab: 'Mais-valia latente (ações)', fig: sg(C.eqGain), sub: (C.eqGain >= 0 ? '+' : '') + pct(C.eqCost ? C.eqGain / C.eqCost * 100 : 0) + ' sobre custo; não realizada' },
     { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados' },
@@ -128,7 +130,11 @@ export function resumoVM(C, M, S, inst, today) {
 
   const lots2 = C.openLots.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
   const n2 = C.openLots.filter((l) => excl(l.d, AV) > 0).length;
-  const rFisc = 'sem imposto até à venda (ETF de acumulação). ' + (n2 ? 'Já há lotes com mais de 2 anos.' : lots2.length ? 'Primeiros lotes com mais de 2 anos a ' + dt(lots2[0]) + '.' : '');
+  // Accumulating funds pay no tax until the sale; dividends pay it in the year they come in.
+  const pols = C.pos.map((p) => inst(p.isin, (M.nomes || {})[p.isin]).pol);
+  const rFisc = (C.div || pols.includes('distribuicao') ? 'os dividendos pagam IRS (28%) no ano em que são recebidos; as mais-valias, só na venda. '
+    : pols.every((x) => x === 'acumulacao') ? 'sem imposto até à venda (ETF de acumulação). '
+      : 'sem imposto até à venda nos ETF de acumulação; confirma em Posições a política dos outros fundos. ') + (n2 ? 'Já há lotes com mais de 2 anos.' : lots2.length ? 'Primeiros lotes com mais de 2 anos a ' + dt(lots2[0]) + '.' : '');
 
   let rFundo = 'Ainda sem fundo de emergência definido: indica em Dados as despesas fixas por mês e quantos meses queres cobrir.', fundoOk = true;
   if (fe !== null) {
