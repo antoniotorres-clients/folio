@@ -2,7 +2,7 @@
 // data in use. The import, the prices and the check are ported from the "Carteira TR" tool; the preferences are new,
 // because nothing personal is in the code: every choice of the user is entered here and stays in this browser.
 import { calc, fmt, dt, isoToday, days } from './engine.js';
-import { preview, typedNum, summary } from './csv.js';
+import { preview, typedNum, summary, oldReading, OLD_READING } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
 import { CLASSES } from './settings.js';
@@ -45,7 +45,7 @@ export function mountDados(el, app) {
   }
 
   function run(text, nome) {
-    ui.imp = null;
+    ui.imp = null; ui.novosOk = false;
     const r = preview(text, nome, base(), inst(), isoToday());
     ui.impMsgs = r.msgs;
     if (r.ok) ui.imp = r;
@@ -69,7 +69,8 @@ export function mountDados(el, app) {
       ${n ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Produto</th><th class="r">Unidades</th><th class="r">Efeito na conta</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td class="n">${esc(r.data)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tk)}</td><td class="r n"${r.un ? ' data-mask="•••"' : ''}>${esc(r.un)}</td><td class="r n">${esc(r.val)}</td></tr>`).join('')}
       </tbody></table></div>` : ''}
-      <div class="row"><button class="btn" type="button" data-act="apply"${I.block ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
+      ${I.tipos.length && !I.block ? `<label class="chk"><input type="checkbox" id="dNovos"${ui.novosOk ? ' checked' : ''}><span>Revi os tipos de linha novos e quero aplicar o ficheiro assim.</span></label>` : ''}
+      <div class="row"><button class="btn" type="button" data-act="apply"${I.block || (I.tipos.length && !ui.novosOk) ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
     </section>`;
     part('dPrev').querySelector('h3').tabIndex = -1;
   }
@@ -293,6 +294,7 @@ export function mountDados(el, app) {
         ['Calculado', fmt(c.T, 2) + ' € de património · conta ' + fmt(c.CASH, 2) + ' €'],
       ];
       if (c.short.length) rows.push(['Atenção', 'vendas sem lotes suficientes: falta histórico de compras']);
+      if (oldReading(M)) rows.push(['Atenção', OLD_READING]);
       body = kv(rows) + `<div class="row"><button class="btn ghost" type="button" data-act="copy">Copiar o resumo em texto</button><span class="msg ${ui.copy === 'ko' ? 'bad' : 'ok'}" role="status">${ui.copy === 'ok' ? 'Resumo copiado.' : ui.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
         ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.invented))}</textarea>` : ''}`;
     }
@@ -325,7 +327,7 @@ export function mountDados(el, app) {
     else if (act === 'cancel') { ui.imp = null; ui.impMsgs = []; paintImp(); paintPrev(); el.querySelector('[data-act="pick"]').focus(); }
     else if (act === 'apply') {
       const I = ui.imp;
-      if (!I || I.block) return;
+      if (!I || I.block || (I.tipos.length && !ui.novosOk)) return;
       const saved = app.setData(I.M);
       ui.imp = null; ui.txt = ''; ui.draft = {}; ui.copy = '';
       ui.impMsgs = [{ t: 'Carteira atualizada com o CSV (dados até ' + dt(I.M.ref) + ').' + (app.demo ? ' Na demonstração não fica guardada.' : saved ? ' Guardada neste navegador.' : ' Não foi possível guardar neste navegador: ao reabrir, volta aos dados anteriores.'), tone: saved || app.demo ? 'ok' : 'warn' }];
@@ -380,6 +382,7 @@ export function mountDados(el, app) {
     const t = e.target;
     if (t.dataset.px) ui.draft[t.dataset.px] = t.value;
     else if (t.id === 'dTxt') ui.txt = t.value;
+    else if (t.id === 'dNovos') { ui.novosOk = t.checked; const b = el.querySelector('[data-act="apply"]'); if (b) b.disabled = !t.checked; }
     else if (t.id === 'dSaldoIn') { ui.saldo = t.value; el.querySelector('#dSaldoMsg').innerHTML = saldoMsg(); }
     else if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
   });

@@ -7,6 +7,8 @@
 //   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, src } }, nomes: { ISIN: name },
 //     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax }],
 //     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros) }] }
+//   depLiq, the money put in: deposits less withdrawals, plus every other movement of the account (a card payment takes
+//   money out, a refund puts it back), so that only the investments and the interest make the return.
 
 export const IRS = 0.28; // autonomous rate on capital gains and interest
 
@@ -110,7 +112,7 @@ export function calc(M, inst) {
   const jurMes = Object.keys(jm).sort().map((k) => ({ k, lab: mLab(k + '-01', 0), v: r2(jm[k]) }));
   return {
     ref, av, pos: ps, posBy, lots, openLots, tx, realized, short,
-    AC, DV, CASH: cash, T, dep: r2(dep), lev: r2(lev), depLiq: r2(dep - lev), jur: r2(jur), div: r2(div), out: r2(out),
+    AC, DV, CASH: cash, T, dep: r2(dep), lev: r2(lev), depLiq: r2(dep - lev + out), jur: r2(jur), div: r2(div), out: r2(out),
     eqCost: r2(eqCost), dvCost: r2(dvCost), eqGain: r2(AC - eqCost), dvGain: r2(DV - dvCost), gain: r2(AC + DV - eqCost - dvCost),
     taxable, irs: Math.max(0, IRS * taxable), usac, usEst, jurMes,
   };

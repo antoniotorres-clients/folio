@@ -23,6 +23,15 @@ test('one row a month from the first movement, newest first, and the last month 
   assert.ok(v.rows.every((r, i) => i === 0 || r.ym < v.rows[i - 1].ym));
 });
 
+test('card payments and other movements of the account count as money taken out, not as a loss', () => {
+  const m = JSON.parse(JSON.stringify(M));
+  m.mov.push({ d: m.ref, t: 'OUT', v: -300, orig: 'CARD_TRANSACTION' });
+  const C = calc(m, inst), v = evoVM(m, C, inst);
+  assert.equal(C.depLiq, r2(calc(M, inst).depLiq - 300));
+  assert.equal(v.rows[0].dep, C.depLiq);
+  assert.equal(r2(C.T - C.depLiq), r2(calc(M, inst).T - calc(M, inst).depLiq)); // the return does not move
+});
+
 test('a sale takes the cost of its FIFO lots out of the securities at cost', () => {
   const m = JSON.parse(JSON.stringify(M));
   // SXR8: 5 units for 2.400 € first, then 4 for 2.200 €; selling 6 takes the first lot and one unit of the second.
