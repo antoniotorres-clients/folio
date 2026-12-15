@@ -128,7 +128,11 @@ export function resumoVM(C, M, S, inst, today) {
 
   const lots2 = C.openLots.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
   const n2 = C.openLots.filter((l) => excl(l.d, AV) > 0).length;
-  const rFisc = 'sem imposto até à venda (ETF de acumulação). ' + (n2 ? 'Já há lotes com mais de 2 anos.' : lots2.length ? 'Primeiros lotes com mais de 2 anos a ' + dt(lots2[0]) + '.' : '');
+  // Accumulating funds pay no tax until the sale; dividends pay it in the year they come in.
+  const pols = C.pos.map((p) => inst(p.isin, (M.nomes || {})[p.isin]).pol);
+  const rFisc = (C.div || pols.includes('distribuicao') ? 'os dividendos pagam IRS (28%) no ano em que são recebidos; as mais-valias, só na venda. '
+    : pols.every((x) => x === 'acumulacao') ? 'sem imposto até à venda (ETF de acumulação). '
+      : 'sem imposto até à venda nos ETF de acumulação; confirma em Posições a política dos outros fundos. ') + (n2 ? 'Já há lotes com mais de 2 anos.' : lots2.length ? 'Primeiros lotes com mais de 2 anos a ' + dt(lots2[0]) + '.' : '');
 
   let rFundo = 'Ainda sem fundo de emergência definido: indica em Dados as despesas fixas por mês e quantos meses queres cobrir.', fundoOk = true;
   if (fe !== null) {

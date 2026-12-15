@@ -110,3 +110,15 @@ test('without settings the Resumo still shows the figures and says what is missi
   assert.match(notes['Fundo de emergência'], /Ainda sem fundo/);
   assert.match(vm.tiles[3].sub, /por definir/);
 });
+
+test('the tax note of the Resumo follows the funds held and the dividends', () => {
+  const { model, settings } = demoModel(new Date('2026-12-14T12:00:00'));
+  const note = (m) => Object.fromEntries(resumoVM(calc(m, inst), m, settings, inst, '2026-12-14').notes.map(([k, v]) => [k, v])).Fiscalidade;
+  assert.match(note(model), /^sem imposto até à venda \(ETF de acumulação\)\. /);
+  const withDiv = { ...model, mov: model.mov.concat([{ d: '2026-06-01', t: 'DIV', v: 12 }]) };
+  assert.match(note(withDiv), /^os dividendos pagam IRS \(28%\) no ano em que são recebidos; as mais-valias, só na venda\. /);
+  const dist = { ...model, nomes: { ...model.nomes, IE00TEST0001: 'Invented World UCITS ETF (Dist)' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0001', un: 1, amt: 100, fee: 0, tax: 0 }]) };
+  assert.match(note(dist), /^os dividendos pagam IRS/);
+  const unknown = { ...model, nomes: { ...model.nomes, IE00TEST0002: 'Invented World UCITS ETF' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0002', un: 1, amt: 100, fee: 0, tax: 0 }]) };
+  assert.match(note(unknown), /confirma em Posições a política dos outros fundos/);
+});
