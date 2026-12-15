@@ -6,7 +6,7 @@ import { calc } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
 import { check } from '../site/js/settings.js';
-import { NIVEIS, QUEDAS, OBJETIVOS, PRAZOS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from '../site/js/sugestao.js';
+import { NIVEIS, QUEDAS, OBJETIVOS, PRAZOS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, mensalDe, estado, contagem, porExtenso } from '../site/js/sugestao.js';
 
 const today = '2026-12-14';
 const { model: M, settings: S } = demoModel(new Date(today + 'T12:00:00Z'));
@@ -90,6 +90,25 @@ test('the CSV answers the main ETF of each class, the usual monthly buy, the mov
   assert.equal(h.sucursal, M.mig.map((m) => m.d).sort()[0]);
   assert.ok(Math.abs(h.peso.acoes + h.peso.defensivo + h.peso.liquidez - 100) < 0.01);
   assert.deepEqual(doCsv(null, null, today), {});
+});
+
+test('the monthly contribution counts only buys that recur at about the same amount', () => {
+  const B = (d, isin, amt) => ({ d, t: 'B', isin, un: 1, amt, fee: 0, tax: 0 });
+  const S = (d, isin, amt) => ({ d, t: 'S', isin, un: 1, amt, fee: 1 });
+  // The demo's plan: 800 € a month in one ETF since October; the one-off buy of August stays out.
+  assert.equal(doCsv(C, M, today).mensal, 800);
+  // A portfolio built in a few months, with a switch from one ETF to another: nothing recurs, no suggestion.
+  const build = [B('2026-07-03', 'A', 20000), B('2026-08-05', 'A', 9000), B('2026-09-02', 'B', 6000), S('2026-10-01', 'A', 5000),
+    B('2026-10-01', 'C', 5000), B('2026-11-04', 'B', 500), B('2026-12-02', 'B', 500)];
+  assert.equal(mensalDe(build, today), null);
+  // The same build-up, then a plan of 500 € in B for three months: only the plan counts.
+  assert.equal(mensalDe(build.concat(B('2026-10-02', 'B', 501)), today), 500);
+  // Two plans add up; a top-up of the same ETF in another month leaves the usual amount as it was.
+  const two = ['2026-09', '2026-10', '2026-11', '2026-12'].flatMap((m) => [B(m + '-02', 'A', 300), B(m + '-02', 'D', 100)]);
+  assert.equal(mensalDe(two.concat(B('2026-08-20', 'A', 4000)), today), 400);
+  // Buys older than six months do not count.
+  assert.equal(mensalDe(['2026-01', '2026-02', '2026-03', '2026-04'].map((m) => B(m + '-02', 'A', 300)), today), null);
+  assert.equal(mensalDe([], today), null);
 });
 
 test('the seven parts: none done on a first visit, all done in the demo without the links', () => {

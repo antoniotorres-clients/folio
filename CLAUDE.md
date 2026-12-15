@@ -96,8 +96,9 @@ and commands. This repository is public and holds code only.
   and the drop accepted, a goal with a date one level lower, among five model profiles approved by the owner and shown
   as indicative, not advice; the objective and the horizon (setting `sobre`) feed only the suggestion. A reserve kept
   in the Trade Republic account above the account's target raises it and takes the difference from the defensive class
-  (a profile of one's own only gets a warning). The EODHD key stays a Worker secret: the setup asks only for the
-  refresh code. The demo never opens the setup by itself and keeps nothing.
+  (a profile of one's own only gets a warning). The monthly contribution suggested from the CSV counts only buys of
+  an ETF that recur at about the same amount in 3 of the last 6 months (`mensalDe`). The EODHD key stays a Worker
+  secret: the setup asks only for the refresh code. The demo never opens the setup by itself and keeps nothing.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 
