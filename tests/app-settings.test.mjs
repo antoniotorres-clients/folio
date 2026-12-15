@@ -6,8 +6,8 @@ import { APP_KEY, DEFAULT, checkApp, loadApp, saveApp, shownTheme } from '../sit
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
-test('the defaults keep the page as before: light, amounts shown, the login remembered', () => {
-  assert.deepEqual({ ...DEFAULT }, { tema: 'claro', esconder: false, login: 'sempre', minutos: 15, copia: null });
+test('the defaults: dark, amounts shown, the login remembered', () => {
+  assert.deepEqual({ ...DEFAULT }, { tema: 'escuro', esconder: false, login: 'sempre', minutos: 15, copia: null });
   assert.deepEqual(checkApp(DEFAULT), []);
 });
 
@@ -23,16 +23,16 @@ test('each field is checked, with a reason in words', () => {
 test('kept in the browser; nothing kept, a broken copy or an unknown version gives the defaults', () => {
   mem.clear();
   assert.deepEqual(loadApp(), { ...DEFAULT });
-  assert.ok(saveApp({ ...DEFAULT, tema: 'escuro', esconder: true }));
+  assert.ok(saveApp({ ...DEFAULT, tema: 'claro', esconder: true }));
   assert.equal(JSON.parse(mem.get(APP_KEY)).v, 1);
-  assert.deepEqual(loadApp(), { ...DEFAULT, tema: 'escuro', esconder: true });
+  assert.deepEqual(loadApp(), { ...DEFAULT, tema: 'claro', esconder: true });
   assert.equal(saveApp({ ...DEFAULT, tema: 'azul' }), false);
   mem.set(APP_KEY, '{nope');
   assert.deepEqual(loadApp(), { ...DEFAULT });
-  mem.set(APP_KEY, JSON.stringify({ v: 2, tema: 'escuro' }));
+  mem.set(APP_KEY, JSON.stringify({ v: 2, tema: 'claro' }));
   assert.deepEqual(loadApp(), { ...DEFAULT });
-  mem.set(APP_KEY, JSON.stringify({ v: 1, tema: 'escuro' })); // an older copy without the later fields
-  assert.equal(loadApp().tema, 'escuro');
+  mem.set(APP_KEY, JSON.stringify({ v: 1, tema: 'claro' })); // an older copy without the later fields
+  assert.equal(loadApp().tema, 'claro');
 });
 
 test('the theme that shows: "Do sistema" follows the device', () => {

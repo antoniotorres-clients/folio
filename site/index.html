@@ -19,11 +19,11 @@
   loc.replace('https://antoniotorres.eu' + loc.pathname + loc.search + loc.hash);
 })(location, sessionStorage);
 </script>
-<!-- The theme, before the page shows, so it never flashes light: the choice made in Definições (app-settings.js keeps
-     it under the same key), else light. "sistema" follows the device; main.js keeps it in step after that. -->
+<!-- The theme, before the page shows, so it never flashes: the choice made in Definições (app-settings.js keeps
+     it under the same key), else dark. "sistema" follows the device; main.js keeps it in step after that. -->
 <script id="theme">
 (function (root) {
-  var t = 'claro';
+  var t = 'escuro';
   try { var a = JSON.parse(localStorage.getItem('money.app.v1') || 'null'); if (a && a.v === 1 && a.tema) t = a.tema; } catch (e) {}
   var dark = t === 'escuro' || (t === 'sistema' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   root.setAttribute('data-theme', dark ? 'dark' : 'light');
@@ -42,7 +42,7 @@
   <div class="gatebox">
     <h1 class="gatename" id="gateName">Folio</h1>
     <span class="rule" aria-hidden="true"></span>
-    <p class="gatetag">Quanto é que o teu dinheiro vale?</p>
+    <p class="gatetag">Quanto vale o meu dinheiro?</p>
     <div class="gatelogin"><div>
       <form class="card" id="gateForm">
         <label class="f" for="gateUser">Utilizador</label>
