@@ -16,8 +16,8 @@ export const APP_KEY = 'money.app.v1';
 export const TEMAS = ['claro', 'escuro', 'sistema'];
 export const LOGINS = ['sempre', 'visita', 'tempo'];
 export const MINUTOS = [5, 15, 30, 60];
-// The defaults keep the page as it was before these settings existed: light, amounts shown, the login remembered.
-export const DEFAULT = Object.freeze({ tema: 'claro', esconder: false, login: 'sempre', minutos: 15, copia: null });
+// The defaults: dark, amounts shown, the login remembered.
+export const DEFAULT = Object.freeze({ tema: 'escuro', esconder: false, login: 'sempre', minutos: 15, copia: null });
 
 const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 

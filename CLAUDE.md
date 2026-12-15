@@ -34,7 +34,8 @@ and commands. This repository is public and holds code only.
 - Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
   (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
   kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login
-  are read before anyone is in; the defaults keep the page as before. Theme: light, dark or the device's; the dark one
+  are read before anyone is in; the defaults keep the page as before, except the theme, dark by default (owner
+  decision of 2026-12-15; a theme chosen in Definições is kept). Theme: light, dark or the device's; the dark one
   is the same tokens with other values (`html[data-theme="dark"]` in `app.css`), set by the head script of
   `index.html` before the page shows.
 - Hiding the amounts (owner decision of 2026-12-14): the eye next to the total, or Definições, turns the amounts in
