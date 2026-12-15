@@ -23,9 +23,10 @@ and commands. This repository is public and holds code only.
 - Layout: a rail on the left with the total in figures and in words (as on a cheque), the age of the data and the menu
   in four groups; under 1200 px a bar on top and the menu as a sheet. Each page has its own address (`#posicoes`), so
   the back button works, a title, one sentence of context, and links to the previous and the next page.
-- Splash and login on security paper: a faint wavy tint, the name in serif over a short hairline, the line "Os teus
-  investimentos, vistos com clareza."; no drawing, no frame, no microprint. The login card says that the numbers stay
-  in this browser; the address antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
+- Splash and login on security paper: a faint wavy tint, the name in serif over a short hairline, the line "Quanto é
+  que o teu dinheiro vale?" (owner's choice of 2026-12-15, replacing "Os teus investimentos, vistos com clareza."); no
+  drawing, no frame, no microprint. The login card says that the numbers stay in this browser; the address
+  antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
 - Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
   (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
   kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login
