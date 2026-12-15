@@ -418,7 +418,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
 // ---------- drawing ----------
 
 const th = (cols) => `<thead><tr>${cols.map((c, i) => `<th${i ? ' class="r"' : ''}>${c}</th>`).join('')}</tr></thead>`;
-const card = (title, inner, extra = '') => `<section class="hcard"><div class="hh"><h3>${title}</h3>${extra}</div>${inner}</section>`;
+const card = (title, inner, extra = '') => `<section class="hcard"><div class="hh"><h2>${title}</h2>${extra}</div>${inner}</section>`;
 const tbl = (cols, rows) => `<div class="htbl"><table class="n">${th(cols)}<tbody>${rows}</tbody></table></div>`;
 const msg = (t, tone = '') => (t ? `<p class="hmsg ${tone}">${esc(t)}</p>` : '');
 const note = (t) => (t ? `<p class="fine">${esc(t)}</p>` : '');

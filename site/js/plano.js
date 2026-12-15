@@ -103,16 +103,16 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
 <div class="pbar"><div class="pseg" style="width:100%;background:${COLORS.defensivo}"${tipAttr(F.f1Tip)}><span>${esc(F.mensal)} € → ${esc(F.tkD)}</span></div></div><p class="hint">${esc(F.f1Txt)}</p></div>` : ''}
 <div class="fase"><div class="fh"><b>${F.fase1 ? 'Fase 2 · Manutenção' : 'Reforço mensal'}</b><span class="state ok">${esc(F.fase1 ? F.f2Chip : F.mensal + ' € por mês')}</span></div>
 <div class="pbar split">${F.parts.filter((p) => p.w > 0).map(seg).join('')}</div><div class="plg">${F.parts.filter((p) => p.w > 0).map((p) => `<span><i style="background:${COLORS[p.k]}"></i>${esc(p.lab)}</span>`).join('')}</div><p class="hint">${esc(F.f2Txt)}</p></div></div>`;
-  const ex = !vm.exec ? '' : `<section class="hcard"><div class="hh"><h3>Execução do plano (a partir do CSV)</h3><span class="state ${vm.exec.tone}">${esc(vm.exec.chip)}</span></div><p class="hmsg">${esc(vm.exec.txt)}</p></section>`;
-  const po = !vm.poup ? '' : `<section class="hcard"><div class="hh"><h3>Reforço e poupança</h3><span class="state ${vm.poup.tone}">${esc(vm.poup.chip)}</span></div><p class="hmsg">${esc(vm.poup.txt)}</p></section>`;
+  const ex = !vm.exec ? '' : `<section class="hcard"><div class="hh"><h2>Execução do plano (a partir do CSV)</h2><span class="state ${vm.exec.tone}">${esc(vm.exec.chip)}</span></div><p class="hmsg">${esc(vm.exec.txt)}</p></section>`;
+  const po = !vm.poup ? '' : `<section class="hcard"><div class="hh"><h2>Reforço e poupança</h2><span class="state ${vm.poup.tone}">${esc(vm.poup.chip)}</span></div><p class="hmsg">${esc(vm.poup.txt)}</p></section>`;
   const P = vm.prog;
-  const prog = !P ? '' : `<section class="hcard"><div class="hh"><h3>Progresso do defensivo até ${P.alvoD}%</h3><span class="state none">cenário base, estimativa</span></div>
+  const prog = !P ? '' : `<section class="hcard"><div class="hh"><h2>Progresso do defensivo até ${P.alvoD}%</h2><span class="state none">cenário base, estimativa</span></div>
 <label class="slide"><span>Mês: <b class="n" id="plMesL">${esc(P.mesLabel)}</b></span><input type="range" id="plMes" min="0" max="12" step="1" value="${P.mes}" aria-label="Mês da projeção" aria-valuetext="${esc(P.mesLabel)}"></label>
 <div class="dbar"${tipAttr(P.tip)} aria-label="Defensivo ${esc(P.pct)}"><span class="n">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span><div class="df" style="width:${P.w.toFixed(2)}%"><span class="n" aria-hidden="true">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span></div><div class="dm" style="left:${P.mark.toFixed(2)}%"></div></div>
 <div class="jl"><span>0%</span><span>alvo ${P.alvoD}% (traço)</span><span>${P.top}%</span></div>
 <p class="fase-msg"><span class="state ${P.tone}">${esc(P.tag)}</span> ${esc(P.msg)}</p></section>`;
-  const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
-    : `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
+  const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
+    : `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
   el.innerHTML = `
 ${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)}</p>` : ''}
 ${cls}${fases}${po}${ex}${prog}${regras}`;

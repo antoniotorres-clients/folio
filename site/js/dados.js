@@ -16,7 +16,7 @@ const SHOWN = 40;
 
 const msgs = (list, live = true) => `<div class="msgs"${live ? ' role="status"' : ''}>${(list || []).map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}</div>`;
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>`;
-const head = (no, title, extra = '') => `<div class="sh">${no ? `<span class="no">${no}</span>` : ''}<h3>${esc(title)}</h3>${extra}</div>`;
+const head = (no, title, extra = '') => `<div class="sh">${no ? `<span class="no">${no}</span>` : ''}<h2>${esc(title)}</h2>${extra}</div>`;
 const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M13.2 1.9v3.4H9.8"/></svg>';
 // A number as a form shows it: 2,5 and not 2.5; nothing when unset.
 const numVal = (v) => (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : '');
@@ -73,7 +73,7 @@ export function mountDados(el, app) {
     ui.impMsgs = r.msgs;
     if (r.ok) ui.imp = r;
     paintImp(); paintPrev();
-    if (ui.imp) part('dPrev').querySelector('h3').focus();
+    if (ui.imp) part('dPrev').querySelector('h2').focus();
   }
 
   // ---------- Preview ----------
@@ -95,7 +95,7 @@ export function mountDados(el, app) {
       ${I.tipos.length && !I.block ? `<label class="chk"><input type="checkbox" id="dNovos"${ui.novosOk ? ' checked' : ''}><span>Revi os tipos de linha novos e quero aplicar o ficheiro assim.</span></label>` : ''}
       <div class="row"><button class="btn" type="button" data-act="apply"${I.block || (I.tipos.length && !ui.novosOk) ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
     </section>`;
-    part('dPrev').querySelector('h3').tabIndex = -1;
+    part('dPrev').querySelector('h2').tabIndex = -1;
   }
 
   // ---------- 2. Prices ----------

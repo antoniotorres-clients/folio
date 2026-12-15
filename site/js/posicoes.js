@@ -126,7 +126,7 @@ export function renderPos(el, vm) {
 </table></div>
 <p class="fine">${esc(vm.nota)}</p>
 <div class="dist">
-  <h3>Distribuição do património</h3>
+  <h2>Distribuição do património</h2>
   <div class="distbar" role="img" aria-label="${esc(vm.distAria)}">${bar}</div>
   <div class="stats">${stats}</div>
   ${vm.plano ? `<p class="fine">${esc(vm.plano)}</p>` : ''}

@@ -8,7 +8,7 @@ import { dt, isoToday } from './engine.js';
 const TEMA = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Do sistema']];
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>';
 
-const sec = (title, body) => `<section class="step sset"><div class="sh"><h3>${esc(title)}</h3></div>${body}</section>`;
+const sec = (title, body) => `<section class="step sset"><div class="sh"><h2>${esc(title)}</h2></div>${body}</section>`;
 const msg = (m) => (m ? `<p class="msg ${m.tone}" role="status">${esc(m.t)}</p>` : '');
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -64,7 +64,7 @@ export function mountDefinicoes(el, ctx) {
     if (ctx.demo) return sec('Cópia de segurança', '<p class="hint">Guarda num ficheiro tudo o que este navegador tem para a página, para mudar de computador ou recuperar depois de limpar o navegador. Na demonstração não há nada guardado neste navegador.</p>');
     const has = kept(get), a = ctx.app();
     const R = ui.restore;
-    const prev = R ? `<div class="step prev sprev">${'<div class="sh"><h3 tabindex="-1" id="sPrevH">Restaurar: ' + esc(R.nome) + '</h3><span class="state warn">ainda não restaurado</span></div>'}
+    const prev = R ? `<div class="step prev sprev">${'<div class="sh"><h2 tabindex="-1" id="sPrevH">Restaurar: ' + esc(R.nome) + '</h2><span class="state warn">ainda não restaurado</span></div>'}
         ${kv(R.resumo.concat(R.criado ? [['Cópia feita a', R.criado]] : []))}
         <p class="hint">Substitui tudo o que este navegador guarda para a página pelo que o ficheiro tem; o que o ficheiro não tiver é apagado daqui. O login fica como está.</p>
         <div class="row"><button class="btn" type="button" data-act="restore">Restaurar</button><button class="btn ghost" type="button" data-act="noRestore">Cancelar</button></div></div>` : '';

@@ -155,12 +155,16 @@ body.demo .rfoot .safe { display: none; }
 /* A new address scrolls the browser to its page, and focuses it, once the page shows. That page starts near the top
    of the document, so this margin turns the scroll into "back to the top", on every screen. */
 .pane { scroll-margin-top: 100vh; }
+/* "Saltar para o conteúdo": the first stop of the keyboard, shown only while it has the focus; it links to the page
+   open, whose title then takes the focus (main.js, nav). */
+.skip { position: fixed; top: 12px; left: 12px; z-index: 60; padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--surface); color: var(--link); font-weight: 600; transform: translateY(-200%); }
+.skip:focus { transform: none; }
 .phead { margin: 0 0 40px; }
-.phead h2 { margin: 0; font-family: var(--f-display); font-weight: var(--d-w); letter-spacing: var(--d-ls); font-size: clamp(32px, 3vw, 42px); line-height: 1.12; }
+.phead h1 { margin: 0; font-family: var(--f-display); font-weight: var(--d-w); letter-spacing: var(--d-ls); font-size: clamp(32px, 3vw, 42px); line-height: 1.12; }
 .intro { max-width: 60ch; margin: 12px 0 0; font-size: 18.5px; line-height: 1.5; color: var(--ink2); }
 .pb .lede { max-width: 76ch; margin: 0 0 12px; color: var(--ink2); }
 .hhead { margin: -24px 0 28px; } /* the page's status (estimativa, simulação), right under the head */
-.pane h3 { margin: 0; font-family: var(--f-display); font-size: 21px; font-weight: 600; letter-spacing: -.005em; line-height: 1.3; }
+.pane h2 { margin: 0; font-family: var(--f-display); font-size: 21px; font-weight: 600; letter-spacing: -.005em; line-height: 1.3; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--line); }
 .pg { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-l); color: var(--ink); text-decoration: none; background: var(--surface); }
 .pg:hover { border-color: var(--ink3); }
@@ -219,7 +223,7 @@ body.demo .rfoot .safe { display: none; }
 .donut .dl { font-size: 8.5px; fill: var(--ink3); text-anchor: middle; font-family: var(--f-text); }
 .donut .dn { font-size: 13px; font-weight: 600; fill: var(--ink); text-anchor: middle; font-family: var(--f-display); }
 .bands { display: flex; flex-direction: column; gap: 24px; }
-.bands h3 { margin-bottom: 0; }
+.bands h2 { margin-bottom: 0; }
 .band .row1 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
 .band .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .band .sw { align-self: center; width: 10px; height: 10px; border-radius: 2px; }
@@ -575,7 +579,7 @@ body:not(.demo) .demoonly { display: none; }
 .step.prev { margin: 0 -18px; padding: 22px 18px 24px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
 #dPrev:not(:empty) + #dPx .step { border-top: 0; }
 .sh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
-.sh h3:focus { outline: none; }
+.sh h2:focus { outline: none; }
 .sh:has(.no) { flex-wrap: nowrap; }
 .no { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--panel); color: var(--panel-ink); font-size: 14px; font-weight: 700; }
 .hint { max-width: 76ch; margin: 0 0 14px; font-size: 15.5px; color: var(--ink2); }
@@ -779,8 +783,8 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 }
 .rep { max-width: 900px; margin: 0 0 34px; padding: 14px 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
 .rep .sh { margin-bottom: 4px; }
-.rep .sh h3 { margin: 0; font-family: var(--f-display); font-weight: var(--d-w); font-size: 20px; }
-.rep .sh h3:focus { outline: none; }
+.rep .sh h2 { margin: 0; font-family: var(--f-display); font-weight: var(--d-w); font-size: 20px; }
+.rep .sh h2:focus { outline: none; }
 .rep .sh .textbtn { margin-left: auto; }
 .rep dl { display: grid; grid-template-columns: 190px 1fr; margin: 6px 0 0; }
 .rep dt, .rep dd { padding: 10px 0; border-top: 1px solid var(--line2); }

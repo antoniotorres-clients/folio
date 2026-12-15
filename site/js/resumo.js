@@ -195,11 +195,11 @@ export function renderResumo(el, vm) {
   const velho = vm.velho.length ? `<div class="velho" role="status">${vm.velho.map(esc).join(' ')}</div>` : '';
   const tiles = vm.tiles.map((t) => `<div class="tile"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
   const alloc = vm.bands
-    ? `<div class="bands"><h3>Alocação face ao perfil</h3>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a 80%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
-    : '<div class="bands"><h3>Alocação face ao perfil</h3><p class="missing">Ainda sem perfil: define em Dados o alvo e a banda de cada classe (ações, defensivo, liquidez).</p></div>';
+    ? `<div class="bands"><h2>Alocação face ao perfil</h2>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a 80%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
+    : '<div class="bands"><h2>Alocação face ao perfil</h2><p class="missing">Ainda sem perfil: define em Dados o alvo e a banda de cada classe (ações, defensivo, liquidez).</p></div>';
   const verdict = vm.resumoBanda ? `<p class="verdict">${esc(vm.resumoBanda)}</p>` : '';
   const P = vm.fora;
-  const fora = !P ? '' : `<section class="hcard ptot"><div class="hh"><h3>Património líquido</h3><span class="state none">com o que tens fora da Trade Republic</span></div>
+  const fora = !P ? '' : `<section class="hcard ptot"><div class="hh"><h2>Património líquido</h2><span class="state none">com o que tens fora da Trade Republic</span></div>
 <table class="ptt n"><tbody>${P.rows.map((r) => `<tr class="${r.cls || ''}"><th scope="row">${esc(r.k)}${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</th><td>${esc(r.v)}</td></tr>`).join('')}</tbody></table>
 <p class="hint">${esc(P.nota)} <a href="#dados">Alterar em Dados</a></p></section>`;
   const notes = vm.notes.map(([k, v, tag, warn]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div>`).join('');

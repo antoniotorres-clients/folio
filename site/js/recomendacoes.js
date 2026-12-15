@@ -411,7 +411,7 @@ ${p.tk ? `<div><div class="rtk d">${esc(p.tk)}</div><div class="rnm">${esc(p.nom
 <p class="rimp n"><b>Com ${p.amountFmt} € novos:</b> ${esc(p.impacto)}</p>
 <div class="rtags">${p.tags.map((g) => `<span class="state ${g.tone || 'none'}">${esc(g.t)}</span>`).join('')}</div>` : '<p>Nenhum ETF desta categoria passou os filtros com os dados atuais. Vê a tabela abaixo para os motivos.</p>'}</article>`;
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
-  const upd = `<section class="hcard"><div class="hh"><h3>Atualizar os dados do justETF (opcional)</h3><button type="button" class="btn ghost" id="rcUpd" aria-expanded="${vm.upd}">${vm.upd ? 'Fechar' : 'Abrir'}</button></div>
+  const upd = `<section class="hcard"><div class="hh"><h2>Atualizar os dados do justETF (opcional)</h2><button type="button" class="btn ghost" id="rcUpd" aria-expanded="${vm.upd}">${vm.upd ? 'Fechar' : 'Abrir'}</button></div>
 ${vm.upd ? `<p class="hint">O botão de atualizar, ao lado do total, não renova estes dados: os termos do justETF não permitem pedidos automáticos, por isso a página usa dados guardados. Para os renovar: 1) copia o prompt e cola-o no Claude in Chrome; 2) cola aqui o JSON que ele devolver e carrega em Aplicar.</p>
 <div class="rbtns"><button type="button" class="btn" id="rcCopy">Copiar prompt para o Claude in Chrome</button><button type="button" class="btn ghost" id="rcShowPrompt" aria-expanded="${!!vm.showPrompt}">${vm.showPrompt ? 'Esconder prompt' : 'Ver prompt'}</button><span role="status" class="rmsg ${vm.copy === 'ko' ? 'bad' : 'ok'}">${vm.copy === 'ok' ? 'Prompt copiado.' : vm.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
 ${vm.prompt ? `<textarea class="in mono" readonly aria-label="Prompt para o Claude in Chrome" rows="12">${esc(vm.prompt)}</textarea>` : ''}
@@ -428,12 +428,12 @@ ${intro}
 ${vm.antes ? `<p class="hmsg bad">${esc(vm.antes)}</p>` : ''}
 <div class="rmeta"><p class="fine n">${esc(vm.meta)}</p><label class="fld"><span>Montante a simular (€)</span><input class="in n" id="rcAmt" inputmode="decimal" value="${vm.amount}"></label></div>
 <div class="rcards">${vm.picks.map(card).join('')}</div>
-<section class="hcard"><div class="hh"><h3>Top 3 por categoria (${vm.rows.length} ETF)</h3>${vm.terToggle ? `<button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button>` : ''}</div>
+<section class="hcard"><div class="hh"><h2>Top 3 por categoria (${vm.rows.length} ETF)</h2>${vm.terToggle ? `<button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button>` : ''}</div>
 <div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rows.map(row).join('')}</tbody></table></div>
 <button type="button" class="btn ghost rrest" id="rcRest" aria-expanded="${vm.showRest}">${vm.showRest ? 'Esconder os restantes' : 'Ver os restantes ' + vm.rest.length + ' (referência, excluídos e abaixo do 3.º lugar)'}</button>
 ${vm.showRest ? `<div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rest.map(row).join('')}</tbody></table></div>` : ''}
 <p class="fine">Período: anos usados na nota (5, ou 3 quando algum elegível da categoria só tem 3; nesse caso toda a categoria é comparada a 3 anos, janela que não inclui a queda de 2022). Vol., queda máx. e ret. anual (média anual composta) são desse período. Réplica sintética (swap): antes de comprar, ler no KID o swap, a contraparte e o colateral. EUA: 0% nos índices que excluem os EUA por construção.${vm.terToggle ? ' A exceção de TER só se aplica a diversificar com mais risco.' : ''}</p></section>
-<section class="hcard"><div class="hh"><h3>Como a nota é calculada</h3></div>${vm.metodo.map((t) => `<p class="rmet">${esc(t)}</p>`).join('')}</section>
+<section class="hcard"><div class="hh"><h2>Como a nota é calculada</h2></div>${vm.metodo.map((t) => `<p class="rmet">${esc(t)}</p>`).join('')}</section>
 ${upd}
 <p class="fine">${vm.fonte ? esc(vm.fonte) + ' ' : ''}A nota é um critério de seleção, não uma previsão. Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>`;
 }
