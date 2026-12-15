@@ -411,9 +411,12 @@ body.demo .rfoot .safe { display: none; }
 .plg span { display: inline-flex; align-items: center; gap: 6px; }
 .plg i { width: 10px; height: 10px; border-radius: 2px; }
 .dbar { position: relative; height: 40px; margin-top: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); }
-.dbar .df { position: absolute; inset: 0 auto 0 0; background: var(--c-def); }
+.dbar .df { position: absolute; inset: 0 auto 0 0; overflow: hidden; background: var(--c-def); }
 .dbar .dm { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
-.dbar span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--seg-ink); }
+/* The label twice in the same place: in ink on the empty bar, and in the fill's ink inside the fill, clipped at its end,
+   so every part of it keeps its contrast however narrow the fill (in the dark theme the fill's ink is dark). */
+.dbar span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--ink); }
+.dbar .df span { color: var(--seg-ink); }
 .fase-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 16px; }
 .regras { max-width: 76ch; margin: 0; padding-left: 22px; font-size: 16px; }
 .regras li { padding: 7px 0; border-bottom: 1px solid var(--line2); }
