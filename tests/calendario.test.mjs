@@ -21,7 +21,9 @@ test('the demo: plan operations done, one next step, reviews, reminders and the 
   assert.ok(v.cal.some((c) => c.texto === S.lembretes[0].t && c.data === '10/02/2027'));
   assert.deepEqual(v.cal.at(-1), { data: 'Sem data fixa', st: 'nota', texto: S.lembretes[1].t, estado: '' });
   assert.ok(v.cal.some((c) => /desce para cerca de 30% das ações \(cenário base/.test(c.texto)));
-  assert.ok(v.cal.some((c) => c.data === '30/06/2027' && /^Fim do prazo do IRS 2026/.test(c.texto)));
+  assert.ok(v.cal.some((c) => c.data === '30/06/2027' && c.texto === 'Fim do prazo do IRS 2026 (abr. a jun.): juros até 31/08/2026 no Anexo J, quadro 8A; conta no quadro 11.'));
+  const noDate = calVM(C, M, { ...S, sucursal: undefined }, inst).cal.find((c) => c.data === '30/06/2027').texto;
+  assert.match(noDate, /juros da entidade alemã no Anexo J, quadro 8A \(indica em Dados desde quando a conta está na sucursal portuguesa\)/);
   assert.equal(v.cons.length, 3);
   assert.equal(v.falta, '');
   assert.deepEqual(v.conf, []);

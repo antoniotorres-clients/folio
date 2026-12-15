@@ -169,7 +169,10 @@ export function mountDados(el, app) {
           <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de 28%. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
           ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>
         <fieldset><legend>Conta</legend><div class="frow">
-          ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}</div></fieldset>
+          ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}
+          ${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`)}</div>
+          <label class="chk"><input type="checkbox" name="k.alema"${S.sucursal === 'alema' ? ' checked' : ''}><span>A conta ainda está na entidade alemã (IBAN DE).</span></label>
+          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
         <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
@@ -233,6 +236,8 @@ export function mountDados(el, app) {
     if (any(cenario)) S.cenario = cenario;
     const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
     if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    if (f.elements['k.alema'].checked) S.sucursal = 'alema';
+    else if (get('k.pt')) S.sucursal = get('k.pt');
     const regras = get('g.regras').split('\n').map((r) => r.trim()).filter(Boolean);
     if (regras.length) S.regras = regras;
     const freq = get('v.freq'), desde = get('v.desde');

@@ -4,7 +4,7 @@
 // tool; its owner's one-off notes are not here: each user writes their own as reminders in Dados.
 import { fmt, pct, dt, mLab, addM, addY, saldoAte, planExec } from './engine.js';
 import { baseScenario } from './resumo.js';
-import { TR_PT } from './fiscalidade.js';
+import { ptDesde, naAlema } from './fiscalidade.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -121,12 +121,14 @@ export function calVM(C, M, S, inst) {
   // The IRS deadline, with what the CSV says goes into Anexo J for that year.
   const irsY = REF <= REF.slice(0, 4) + '-06-30' ? +REF.slice(0, 4) : +REF.slice(0, 4) + 1, Y = String(irsY - 1);
   const datas = M.mov.map((m) => m.d).concat(M.tx.map((t) => t.d));
-  const jurY = M.mov.some((m) => m.t === 'JUR' && m.d < TR_PT && m.d.slice(0, 4) === Y);
-  const contaY = +Y <= 2026 && datas.some((d) => d < TR_PT && d.slice(0, 4) === Y);
+  // Interest and the account of the German entity, by the date of the move to the Portuguese branch (when known).
+  const P = ptDesde(M, S), deY = (d) => d.slice(0, 4) === Y && naAlema(P, d) !== false;
+  const jurY = M.mov.some((m) => m.t === 'JUR' && deY(m.d));
+  const contaY = datas.some(deY);
   const vendY = C.realized.some((r) => String(r.ano) === Y);
   const irsP = [];
-  if (jurY) irsP.push((Y === '2026' ? (datas.some((d) => d < '2026-01-01') ? 'juros de jan. a jul.' : 'juros até jul.') : 'juros') + ' no Anexo J, quadro 8A');
-  if (contaY) irsP.push('conta no quadro 11');
+  if (jurY) irsP.push(!P ? 'juros da entidade alemã no Anexo J, quadro 8A (indica em Dados desde quando a conta está na sucursal portuguesa)' : (!P.alema && P.d.slice(0, 4) === Y ? 'juros até ' + dt(addY(P.d, 0, -1)) : 'juros') + ' no Anexo J, quadro 8A');
+  if (contaY) irsP.push(P ? 'conta no quadro 11' : 'conta na entidade alemã no quadro 11');
   if (vendY) irsP.push('vendas no quadro 9.2A');
   items.push([irsY + '-06-30', '30/06/' + irsY, '', 'Fim do prazo do IRS ' + Y + ' (abr. a jun.)' + (irsP.length ? ': ' + irsP.join('; ') + '.' : '.')]);
 
