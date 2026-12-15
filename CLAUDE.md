@@ -87,10 +87,13 @@ and commands. This repository is public and holds code only.
   changes no calculation (the tax column stays an acquisition cost until the owner says otherwise).
 - Setup and Perfil (owner decision of 2026-12-15, profile-setup): on the first login with nothing kept in this browser
   (no portfolio, no settings, no `money.setup.v1`), a setup in seven steps builds the profile: Carteira (the CSV, with
-  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos, Ligações (the refresh code and `folio-dados.json`).
+  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos, Ligações (the refresh code; `folio-dados.json` is
+  imported in Dados and counts for no part).
   Answers come from lists, amounts with "Outro valor"; each step is saved when the user goes on, can be left for later
   (the page says what is missing and where to set it) and starts from what is kept, then from what the CSV says; it
-  never erases. Beside the questions, the profile in words, whose blanks fill in. Perfil is a 13th page, first in
+  never erases. No panel beside the questions (owner decision of 2026-12-15, setup-polish): the bar of steps and
+  "Passo n de 7" give the progress; the end, and the Perfil page, show the profile in words as a statement, one row a
+  part, with what is missing and a link to each. Perfil is a 13th page, first in
   "Plano e futuro", with the count of parts in the menu while some are missing; the "missing" notes of Plano, Projeção,
   Calendário and Recomendações link to it. The suggestion (`site/js/sugestao.js`) is the more careful of the horizon
   and the drop accepted, a goal with a date one level lower, among five model profiles approved by the owner and shown

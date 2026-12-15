@@ -113,21 +113,22 @@ test('the monthly contribution counts only buys that recur at about the same amo
 
 test('the seven parts: none done on a first visit, all done in the demo without the links', () => {
   assert.equal(PARTES.length, 7);
-  const vazio = estado({ S: {}, M: null, code: false, ref: false });
+  const vazio = estado({ S: {}, M: null, code: false });
   assert.deepEqual(vazio, [false, false, false, false, false, false, false]);
   assert.deepEqual(contagem(vazio), { feitas: 0, total: 7 });
-  const demo = estado({ S, M, code: false, ref: false, demo: true });
+  const demo = estado({ S, M, code: false, demo: true });
   assert.deepEqual(demo, [true, true, true, true, true, true, null]);
   assert.deepEqual(contagem(demo), { feitas: 6, total: 6 });
-  assert.deepEqual(contagem(estado({ S, M, code: true, ref: true })), { feitas: 7, total: 7 });
+  // The links are the refresh code only: the reference data file is imported in Dados and counts for no part.
+  assert.deepEqual(contagem(estado({ S, M, code: true })), { feitas: 7, total: 7 });
 });
 
 test('the profile in words leaves a blank for every answer missing, and none once all is given', () => {
   const blanks = (L) => L.flat().filter(([t]) => t === null).length;
-  const vazio = porExtenso({ S: {}, C: null, inst, code: false, ref: false });
+  const vazio = porExtenso({ S: {}, C: null, inst, code: false });
   assert.equal(vazio.length, 7);
-  assert.equal(blanks(vazio), 18);
-  const cheio = porExtenso({ S, C, inst, code: true, ref: true });
+  assert.equal(blanks(vazio), 17);
+  const cheio = porExtenso({ S, C, inst, code: true });
   assert.equal(blanks(cheio), 0);
   const txt = cheio.map((l) => l.map(([t]) => t).join(''));
   assert.match(txt[1], /^Invisto para a independência financeira, daqui a 10 a 20 anos, e aguento uma queda de até 22% sem vender\.$/);
@@ -135,6 +136,7 @@ test('the profile in words leaves a blank for every answer missing, and none onc
   assert.match(txt[3], /^Quero de lado 6 meses de despesas, 5\.400 €, noutro banco\.$/);
   assert.match(txt[4], /^Reforço 800 € por mês, em VWCE e XEON\.$/);
   assert.match(txt[5], /^Revejo tudo de três em três meses\. A conta rende-me 2% ao ano\.$/);
+  assert.match(txt[6], /^Os preços atualizam-se com um toque\.$/);
   assert.equal(porExtenso({ S, C, inst, demo: true })[6].length, 1); // the demo's prices are invented
 });
 

@@ -122,16 +122,17 @@ export const PARTES = [
   ['Reserva', 'Sem isto, o Resumo, o Risco e o Calendário não dizem se a reserva chega.'],
   ['Plano', 'Sem plano, a Projeção fica vazia e o Calendário perde as datas do reforço.'],
   ['Hábitos', 'Sem isto, faltam as revisões no Calendário e os filtros das Recomendações.'],
-  ['Ligações', 'Sem isto, os preços ficam parados e as Recomendações e o Histórico vazios.'],
+  ['Ligações', 'Sem isto, os preços ficam parados até importares outro extrato.'],
 ];
-// Which parts are done: true, false, or null for a part that does not apply (the links, in the demo).
-export function estado({ S, M, code, ref, demo }) {
-  return [!!M, !!S.risco, !!(S.perfil && S.cenario), !!S.fundo, !!S.plano, !!(S.revisao && S.filtros && S.conta), demo ? null : !!(code && ref)];
+// Which parts are done: true, false, or null for a part that does not apply (the links, in the demo). The reference
+// data file is not a part: Histórico and Recomendações say what they lack, and it is imported in Dados.
+export function estado({ S, M, code, demo }) {
+  return [!!M, !!S.risco, !!(S.perfil && S.cenario), !!S.fundo, !!S.plano, !!(S.revisao && S.filtros && S.conta), demo ? null : !!code];
 }
 export const contagem = (F) => ({ feitas: F.filter((x) => x === true).length, total: F.filter((x) => x !== null).length });
 
 // The profile in words: per part, a list of [text] (printed), [text, 1] (filled in) and [null, width] (a blank).
-export function porExtenso({ S, C, inst, code, ref, demo }) {
+export function porExtenso({ S, C, inst, code, demo }) {
   const f = fmt, so = S.sobre || {}, gap = (w) => [null, w], v = (t, w) => (t ? [t, 1] : gap(w));
   const o = OBJETIVOS.find((x) => x[0] === so.objetivo), p = PRAZOS.find((x) => x[0] === so.prazo);
   const pf = S.perfil, n = pf ? NIVEIS[nivelDe(pf)] : null, fu = S.fundo, pl = S.plano, rv = S.revisao, co = S.conta;
@@ -145,6 +146,6 @@ export function porExtenso({ S, C, inst, code, ref, demo }) {
     [['Reforço '], v(pl && f(pl.mensal) + ' €', 6), [' por mês, em '], v(pl && tk(pl.acoesIsin), 5), [' e '], v(pl && tk(pl.defIsin), 5), ['.']],
     [['Revejo tudo '], v(rv && FREQ[rv.freq], 12), ['. A conta rende-me '], v(co && f(co.bruta, 2).replace(/,?0+$/, '') + '%', 4), [' ao ano.']],
     demo ? [['Na demonstração, os preços são inventados e não se atualizam.']]
-      : [['Os preços '], v(code && 'atualizam-se com um toque', 12), [', e o passado vem '], v(ref && 'das séries desde 1999', 11), ['.']],
+      : [['Os preços '], v(code && 'atualizam-se com um toque', 12), ['.']],
   ];
 }

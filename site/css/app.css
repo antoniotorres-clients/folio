@@ -890,8 +890,9 @@ body.su { overflow: hidden; }
 .sbar2 button:hover, .sbar2 button[aria-current] { color: var(--ink); }
 .sbar2 button[aria-current] { font-weight: 650; }
 .sbar2 button[aria-current]::before { top: 3px; height: 4px; background: var(--ink); }
-.sg2 { display: grid; grid-template-columns: minmax(0, 640px) minmax(320px, 400px); justify-content: space-between; gap: 48px clamp(40px, 6vw, 96px); max-width: 1240px; margin: 0 auto; padding: 48px clamp(20px, 4vw, 56px) 72px; }
+.sg2 { display: grid; grid-template-columns: minmax(0, 680px); justify-content: center; max-width: 1240px; margin: 0 auto; padding: 48px clamp(20px, 4vw, 56px) 72px; }
 .sg2.open { align-items: center; min-height: calc(100vh - 80px); padding-top: 24px; }
+.setup .eb { margin: 0 0 10px; font-size: var(--fs-ui); color: var(--ink3); font-variant-numeric: tabular-nums lining-nums; }
 .setup .sm h1 { margin: 0 0 26px; font-family: var(--f-display); font-weight: var(--d-w); letter-spacing: var(--d-ls); font-size: clamp(32px, 3vw, 42px); line-height: 1.12; text-wrap: balance; }
 .setup .sm h1:focus { outline: none; }
 .setup .sm .lead { max-width: 56ch; margin: -10px 0 24px; font-size: var(--fs-lede); line-height: 1.5; color: var(--ink2); }
@@ -911,6 +912,9 @@ body.su { overflow: hidden; }
 .setup .op.own input { width: 84px; padding: 4px 0; border: 0; background: none; outline: none; text-align: right; }
 .setup .op.own:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .setup .q2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.setup .q2 .q { margin-bottom: 0; }
+.setup .qn.q2n { margin: 10px 0 28px; }
+.setup .row.fim { margin-top: 28px; }
 .setup .foot { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); }
 .setup .foot .row { margin: 0; gap: 10px 24px; }
 .setup .how { margin: 0 0 22px; padding: 0; list-style: none; counter-reset: h; border-bottom: 1px solid var(--line); }
@@ -946,34 +950,22 @@ body.su { overflow: hidden; }
 .setup .lig details { margin-top: 12px; font-size: var(--fs-text); }
 .setup .lig summary { width: fit-content; font-weight: 600; color: var(--link); cursor: pointer; }
 .setup .lig details p { margin: 8px 0 0; }
-/* The profile in words: what is printed is light, what is filled in is ink. */
-.setup .ext { position: sticky; top: 122px; align-self: start; isolation: isolate; padding: 30px 32px 22px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); overflow: hidden; }
-.sg2.open .ext { position: relative; top: 0; align-self: center; }
-.setup .ext::before { content: ""; position: absolute; inset: 0; z-index: -1; background-image: var(--tint); opacity: var(--p); transition: opacity .6s ease; -webkit-mask-image: linear-gradient(to top, #000, transparent 46%); mask-image: linear-gradient(to top, #000, transparent 46%); }
-.setup .et { margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); font-family: var(--f-display); font-style: italic; font-size: var(--fs-body); color: var(--ink2); }
-.setup .tx p, .prf .s { margin: 0 0 10px; font-family: var(--f-display); font-size: var(--fs-body); line-height: 1.6; color: var(--ink3); font-variant-numeric: lining-nums; }
-.setup .tx b, .prf b { font-weight: 600; color: var(--ink); }
-.setup .tx p.now .gap { border-bottom: 1px solid var(--ink); }
-.setup .gap, .prf .gap { display: inline-block; height: 1em; margin: 0 2px; border-bottom: 1px dotted var(--ink3); vertical-align: baseline; }
-@media (prefers-reduced-motion: no-preference) { .setup .tx p.new b { animation: ink .7s ease; } }
-@keyframes ink { from { color: var(--link); opacity: .15; } }
-.setup .ef { display: flex; justify-content: space-between; margin: 20px 0 0; padding-top: 10px; border-top: 1px solid var(--line-strong); font-size: var(--fs-cap); color: var(--ink2); font-variant-numeric: tabular-nums; }
-.setup .mis { margin: 0 0 8px; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
-.setup .mis li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 14px 0; border-top: 1px solid var(--line); font-size: var(--fs-text); color: var(--ink2); }
-.setup .mis b { display: block; color: var(--ink); }
 /* Perfil, in the menu and as a page. */
 .nl .cnt { float: right; font-size: var(--fs-cap); font-weight: 600; line-height: 1.55; color: var(--warn); }
 .prog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 28px; }
 .prog p { margin: 0; color: var(--ink2); }
 .prog b { color: var(--ink); }
 .prf { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
-.prf li { display: flex; justify-content: space-between; align-items: baseline; gap: 32px; padding: 18px 0; border-bottom: 1px solid var(--line); }
-.prf .s { margin: 0; font-size: var(--fs-h2); line-height: 1.5; text-wrap: pretty; }
-.prf .w { margin: 6px 0 0; font-size: var(--fs-text); color: var(--ink2); }
+/* The profile in words as a statement: the part, the sentence in the display face with the answers in ink, the link. */
+.prf li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 6px 28px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.prf .part { font-size: var(--fs-ui); font-weight: 600; color: var(--ink3); }
+.prf .s { margin: 0; font-family: var(--f-display); font-size: var(--fs-lede); line-height: 1.5; color: var(--ink2); text-wrap: pretty; font-variant-numeric: lining-nums; }
+.prf b { font-weight: 600; color: var(--ink); }
+.prf .gap { color: var(--ink3); }
+.prf .w { margin: 0; font-size: var(--fs-text); color: var(--ink2); }
 .prf .w::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--warn-dot); vertical-align: 1px; }
 @media (max-width: 1060px) {
   .sg2 { grid-template-columns: minmax(0, 1fr); padding-top: 30px; }
-  .setup .ext, .sg2.open .ext { position: relative; top: 0; }
   .sg2.open { min-height: 0; padding-top: 40px; }
 }
 @media (max-width: 760px) {
@@ -987,15 +979,15 @@ body.su { overflow: hidden; }
   .sg2 { padding: 26px 18px 48px; gap: 36px; }
   .setup .sm h1 { margin-bottom: 22px; font-size: 32px; }
   .setup .sm .lead { font-size: var(--fs-body); }
-  .setup .q2 { grid-template-columns: 1fr; }
+  .setup .q2 { grid-template-columns: 1fr; gap: 22px; }
   .setup .lv { gap: 4px; }
   .setup .lvb { font-size: var(--fs-cap); letter-spacing: -.02em; }
   .setup .lvb[aria-pressed="true"] .ln { font-weight: 600; }
   .setup .stk { height: 104px; }
-  .setup .ext { padding: 24px 22px 18px; }
   .setup .inl { flex-wrap: wrap; }
-  .prf li { flex-direction: column; gap: 8px; }
-  .prf .s { font-size: var(--fs-lede); }
+  .prf li { grid-template-columns: minmax(0, 1fr) auto; }
+  .prf li > div { grid-column: 1 / -1; grid-row: 2; }
+  .prf .s { font-size: var(--fs-body); }
 }
 /* Laptops of 768 to 860 pixels high: the menu has one more line, so every line gives up two pixels (24 px each). */
 @media (min-width: 1200px) and (max-height: 860px) {
