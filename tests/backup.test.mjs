@@ -13,23 +13,28 @@ const memory = (init = {}) => {
 const { model, settings } = demoModel();
 const REF = { v: 1, tipo: REF_TIPO, reco: { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte inventada.' } };
 const APP = { v: 1, tema: 'escuro', esconder: true, login: 'tempo', minutos: 30, copia: '2026-12-01' };
+const MKT = { v: 1, tickers: { IE00B4L5Y983: 'EUNL.XETRA' }, bce: { taxa: 2.5, data: '2026-12-15' }, ultima: '2026-12-15T10:08:26.000Z' };
+const CODE = 'codigo-inventado-0123456789';
 const full = () => memory({
   'money.data.v1': JSON.stringify({ ...model, v: 1 }),
   'money.settings.v1': JSON.stringify({ ...settings, v: 1 }),
   'money.ref.v1': JSON.stringify(REF),
   'money.reco.v1': '{"etfs":[]}',
   'money.app.v1': JSON.stringify(APP),
+  'money.mkt.v1': JSON.stringify(MKT),
   'money.login': 'hash-do-login',
   'money.seen': '123',
+  'money.token.v1': CODE,
 });
 
-test('a backup carries every part this browser keeps, and never the login', () => {
+test('a backup carries every part this browser keeps, and never the login nor the refresh code', () => {
   const s = full();
   const b = makeBackup(s.getItem, '2026-12-14T22:00:00.000Z');
   assert.equal(b.tipo, TIPO);
-  assert.deepEqual(Object.keys(b.partes), ['carteira', 'preferencias', 'referencia', 'colados', 'definicoes']);
+  assert.deepEqual(Object.keys(b.partes), ['carteira', 'preferencias', 'referencia', 'colados', 'definicoes', 'mercado']);
   assert.equal(b.partes.colados, '{"etfs":[]}', 'the pasted text stays text');
   assert.ok(!JSON.stringify(b).includes('hash-do-login'));
+  assert.ok(!JSON.stringify(b).includes(CODE));
   assert.deepEqual(kept(s.getItem), PARTS.map((p) => p[2]));
   assert.deepEqual(kept(memory().getItem), []);
 });
@@ -38,7 +43,7 @@ test('read back: what it has, in words, and the date it was made', () => {
   const r = readBackup(JSON.stringify(makeBackup(full().getItem, '2026-12-14T22:00:00.000Z')));
   assert.ok(r.ok);
   assert.equal(r.criado, '14/12/2026');
-  assert.deepEqual(r.resumo.map((x) => x[0]), ['Carteira', 'Preferências', 'Dados de referência', 'Recomendações', 'Definições']);
+  assert.deepEqual(r.resumo.map((x) => x[0]), ['Carteira', 'Preferências', 'Dados de referência', 'Recomendações', 'Definições', 'Última atualização']);
   assert.match(r.resumo[0][1], /compras e vendas/);
   assert.equal(r.resumo[2][1], 'Recomendações');
 });
@@ -54,15 +59,17 @@ test('anything the page could not use refuses the whole file', () => {
   assert.match(readBackup(with_('referencia', { v: 1, tipo: REF_TIPO })).msgs[0].t, /^Cópia: O ficheiro não tem dados/);
   assert.match(readBackup(with_('colados', '{nope')).msgs[0].t, /colados/);
   assert.match(readBackup(with_('definicoes', { ...APP, tema: 'azul' })).msgs[0].t, /definições não são válidas/);
+  assert.match(readBackup(with_('mercado', { ...MKT, tickers: { IE00B4L5Y983: 'not a ticker' } })).msgs[0].t, /tickers não são válidos/);
+  assert.match(readBackup(with_('mercado', { ...MKT, bce: { taxa: '2,5' } })).msgs[0].t, /taxa do BCE/);
   assert.match(readBackup('x'.repeat(10000001)).msgs[0].t, /grande demais/);
 });
 
-test('restore: replaces every part, removes what the file lacks, and leaves the login', () => {
+test('restore: replaces every part, removes what the file lacks, and leaves the login and the refresh code', () => {
   const from = memory({ 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
   const r = readBackup(JSON.stringify(makeBackup(from.getItem, '2026-12-14T22:00:00.000Z')));
   const to = full();
   assert.ok(applyBackup(r, to));
-  assert.deepEqual([...to.m.keys()].sort(), ['money.login', 'money.seen', 'money.settings.v1']);
+  assert.deepEqual([...to.m.keys()].sort(), ['money.login', 'money.seen', 'money.settings.v1', 'money.token.v1']);
 });
 
 test('restore: when the browser refuses halfway, what it had is back', () => {
@@ -75,5 +82,5 @@ test('restore: when the browser refuses halfway, what it had is back', () => {
 });
 
 test('"Apagar tudo" removes every key of the page', () => {
-  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.login', 'money.seen']);
+  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.mkt.v1', 'money.login', 'money.seen', 'money.token.v1']);
 });

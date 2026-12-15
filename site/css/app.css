@@ -738,3 +738,41 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .sprev .hint { margin-top: 10px; }
 .btn.danger-o { border: 1px solid var(--down); background: transparent; color: var(--down); }
 .btn.danger-o:hover { background: var(--bad-bg); }
+
+/* The refresh: the icon beside the eye (and in the phone bar), the report at the top of the page shown, the refresh
+   code in Definições, the ECB rate in Dados. Thin rules, colour only in the states. */
+.labrow .lab { flex: 1; }
+.rupd { display: inline-grid; place-items: center; flex: none; width: 34px; height: 30px; margin: -4px 0; padding: 0; border: 1px solid transparent; border-radius: var(--r-s); background: none; color: var(--rail-ink2); cursor: pointer; }
+.rupd:hover { border-color: var(--rail-line2); color: var(--rail-ink); }
+.rupd[disabled], .mupd[disabled] { opacity: .5; cursor: not-allowed; }
+.rupd[aria-busy="true"], .mupd[aria-busy="true"] { opacity: 1; cursor: progress; }
+.rupd svg, .mupd svg, .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rupd svg { width: 18px; height: 18px; }
+[aria-busy="true"] > svg { animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { [aria-busy="true"] > svg { animation: none; } }
+.btn svg { margin-right: 7px; vertical-align: -3px; }
+.mupd { display: none; }
+@media (max-width: 1199px) {
+  .mupd { display: inline-grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 1px solid var(--rail-line2); border-radius: var(--r-s); background: none; color: var(--rail-ink); cursor: pointer; }
+  .mupd svg { width: 18px; height: 18px; }
+}
+.rep { max-width: 900px; margin: 0 0 34px; padding: 14px 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
+.rep .sh { margin-bottom: 4px; }
+.rep .sh h3 { margin: 0; font-family: var(--f-display); font-weight: var(--d-w); font-size: 20px; }
+.rep .sh h3:focus { outline: none; }
+.rep .sh .textbtn { margin-left: auto; }
+.rep dl { display: grid; grid-template-columns: 190px 1fr; margin: 6px 0 0; }
+.rep dt, .rep dd { padding: 10px 0; border-top: 1px solid var(--line2); }
+.rep dt { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; font-weight: 650; }
+.rep dd { margin: 0; font-size: 15.5px; color: var(--ink2); }
+.rep dd b { color: var(--ink); }
+.rep .foot { margin: 10px 0 0; font-size: 13.5px; color: var(--ink3); }
+@media (max-width: 700px) {
+  .rep dl { grid-template-columns: 1fr; }
+  .rep dt { flex-direction: row; align-items: center; gap: 10px; padding-bottom: 2px; }
+  .rep dd { padding-top: 2px; border-top: 0; }
+}
+.ecb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 0; font-size: 15.5px; color: var(--ink2); }
+.ecb .btn { min-height: 38px; padding: 6px 14px; font-size: 15px; }
+.tokfld { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin-top: 12px; font-size: 15px; font-weight: 600; }

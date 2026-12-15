@@ -51,7 +51,7 @@
         <input class="in" id="gatePass" type="password" autocomplete="current-password" required>
         <button class="btn" id="gateBtn" type="submit">Entrar</button>
         <div class="error" id="gateError" role="alert" hidden></div>
-        <p class="local"><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>Os números da tua carteira ficam só neste navegador. Nada é enviado.</p>
+        <p class="local"><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>Os números da tua carteira ficam só neste navegador. Para atualizar os preços, a página só envia os ISIN.</p>
       </form>
       <p class="gatedemo">Ainda não tens conta? <button class="textbtn" type="button" id="gateDemo">Vê a demonstração</button></p>
     </div></div>
@@ -65,6 +65,7 @@
   <div class="mbar">
     <a class="brand" href="#resumo">Folio</a>
     <span class="mnow" id="mNow">Resumo</span>
+    <button class="mupd" id="mUpd" type="button" aria-label="Atualizar os preços" title="Atualizar os preços" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M13.2 1.9v3.4H9.8"/></svg></button>
     <button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button>
     <button class="navbtn" id="navBtn" type="button" aria-expanded="false" aria-controls="rail"><span class="bars" aria-hidden="true"></span>Menu</button>
   </div>
@@ -75,7 +76,7 @@
       <button class="navclose" id="navClose" type="button">Fechar</button>
     </div>
     <div class="worth">
-      <div class="labrow"><div class="lab">Património total</div><button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button></div>
+      <div class="labrow"><div class="lab">Património total</div><button class="rupd" id="updBtn" type="button" aria-label="Atualizar os preços" title="Atualizar os preços" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M13.2 1.9v3.4H9.8"/></svg></button><button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button></div>
       <div class="fig n" id="total">–</div>
       <div class="words" id="totalWords" data-mask="valores escondidos"></div>
       <div class="age" id="age" hidden></div>
@@ -102,7 +103,7 @@
     <div class="rfoot">
       <p class="demonote" id="demoNote" title="Os números desta página são inventados" hidden><span class="long">Demonstração com dados fictícios</span><span class="short">Dados fictícios</span></p>
       <p class="safe"><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>Os números ficam só neste navegador.</p>
-      <div class="racts"><button class="textbtn" id="csvBtn" type="button">Atualizar com o CSV</button><button class="textbtn" id="leaveBtn" type="button">Sair</button></div>
+      <div class="racts"><button class="textbtn" id="csvBtn" type="button">Importar o CSV</button><button class="textbtn" id="leaveBtn" type="button">Sair</button></div>
     </div>
   </aside>
 

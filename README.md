@@ -6,15 +6,16 @@ the same 11 pages and calculations, in the visual language of banknotes and cheq
 the page behaves in this browser.
 
 The page ships an invented portfolio for the demo. Real numbers enter only through the Trade Republic CSV import and
-stay in the visitor's browser (local storage); they never reach this repository or any server.
+stay in the visitor's browser (local storage); they never reach this repository or any server. The refresh button
+sends the page's own Worker the ISINs held, never units or amounts, and gets back today's prices and the ECB rate.
 
 Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
 page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
-Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences) and
-Definições (the theme, hiding the amounts, when the login is asked again, a backup file and clearing everything)
-work.
+Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences),
+Definições (the theme, hiding the amounts, when the login is asked again, the refresh code, a backup file and clearing
+everything) and the refresh button beside the total (today's prices and the ECB deposit rate) work.
 
 ## Layout
 
@@ -31,7 +32,8 @@ work.
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
 | `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again, the backup, clearing everything |
-| `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login), read back with the page's own checks and restored all or nothing |
+| `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login nor the refresh code), read back with the page's own checks and restored all or nothing |
+| `site/js/refresh.js` | The refresh button (beside the total, in the phone bar, "Atualizar agora" in Dados): asks the page's own Worker for today's prices and the ECB rate, applies them to the portfolio (leaving out a quote that jumps more than 30% from a recent price), keeps the tickers and the rate, and draws the report |
 | `site/js/mask.js` | Hiding the amounts in euros and the units (the eye next to the total): a pass over the drawn text that keeps the originals; the calculations are untouched |
 | `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding, login mode), kept apart from the investment preferences; read before the login |
 | `site/js/resumo.js` | The Resumo page and the figures beside the menu |
@@ -51,20 +53,23 @@ work.
 | `site/css/app.css` | Direction "Nota": banknote paper and green ink, Source Serif 4 for titles and amounts, Source Sans 3 for the rest; the splash as security paper. Every colour is a token at the top |
 | `site/vendor/` | Source Serif 4 and Source Sans 3 (variable, from Fontsource 5.3.2), unmodified files under the SIL OFL, so the page contacts no third party |
 | `tools/login-hash.mjs` | Prints a new login hash |
+| `tools/refresh-token.mjs` | Prints a new refresh code for the Worker's secret `FOLIO_TOKEN` |
 | `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
-| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio` and moves the old address `/money-viewer` on to it |
+| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, and answers the refresh button at `/folio/api/atualizar` (EODHD and the ECB, with the key from its secrets) |
 | `tests/` | Smoke test and unit tests (`node --test`) |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `npm test` | Smoke test (page, every script parses, no plain login, no third-party request), then the unit tests |
+| `npm test` | Smoke test (page, every script parses, no plain login, no third-party request, no key or source address in the page), then the unit tests |
 | `python -m http.server 8766 --bind 127.0.0.1 -d site` | Serves the page at `http://127.0.0.1:8766/` |
 | `node tools/login-hash.mjs` | Asks for a user and a password and prints the `LOGIN` block for `site/js/config.js` |
+| `node tools/refresh-token.mjs` | Prints a random refresh code (43 characters) for the Worker's secret `FOLIO_TOKEN` |
 
 No dependencies to install: Node 22 runs the tests. The page uses ES modules, so open it through the local server,
-not as a file.
+not as a file. The local server has no Worker, so there the refresh button says that this address has no refresh
+server.
 
 ## Login
 
@@ -83,8 +88,13 @@ As in Eco Viewer:
    `worker/site.js`, deploy. Then add four routes to it: `antoniotorres.eu/folio` and `antoniotorres.eu/folio/*`, and
    for the page's first address `antoniotorres.eu/money-viewer` and `antoniotorres.eu/money-viewer/*` (they answer
    with a permanent redirect to the same path under `/folio`).
-3. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the pages; and "Vê a demonstração". Check that
+3. In the same Worker, Settings, Variables and Secrets, add two secrets (type Secret, never Text): `EODHD_KEY`, the
+   API key of a free account at eodhd.com, and `FOLIO_TOKEN`, a code from `node tools/refresh-token.mjs`. Neither is
+   ever written in the repository. Deploy again.
+4. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the pages; and "Vê a demonstração". Check that
    `https://antoniotorres.eu/money-viewer/` moves on to it.
+5. In Definições, Atualização, type the code of `FOLIO_TOKEN` once in each browser; then use the refresh icon
+   beside the total.
 
 The GitHub Pages address moves visitors on to `antoniotorres.eu/folio/` (script `address` in `index.html`), so
 set up the Worker route right after the first deploy.
@@ -100,3 +110,20 @@ Histórico and Recomendações need third-party data: the index series (Curvo Ba
 not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored). Elsewhere, import the file
 `folio-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the browser, like
 the portfolio. Without it, the two pages say what is missing and the others work as before.
+
+## Refresh
+
+The refresh button (the icon beside the total and in the phone bar, or "Atualizar agora" in Dados) asks the page's own
+Worker (`POST /folio/api/atualizar`), never a third party: the browser talks to its own address only. The Worker
+checks the refresh code (`FOLIO_TOKEN`, sent as a bearer token; an empty or short secret refuses everything) and the
+origin, then asks two sources and nothing else:
+
+- EODHD (`eodhd.com`, free plan: 20 requests a day, quotes 15 to 20 minutes late): the listing of each ISIN in euros,
+  Xetra first (one search per ISIN, kept 30 days), then one live quote request for all of them (kept 15 minutes).
+  The Trade Republic app quotes LS Exchange, so prices can differ by cents. The free plan's terms are for private,
+  non-commercial use: the data is not shown to others.
+- The ECB data API (`data-api.ecb.europa.eu`, no key): the deposit facility rate (kept 6 hours).
+
+The movements are not refreshed (Trade Republic has no API for them: import the CSV), nor the ETF base of
+Recomendações (justETF's terms forbid automated requests: use the prompt on that page). The report after each refresh
+says so. The demo shows the button disabled: its prices are invented.

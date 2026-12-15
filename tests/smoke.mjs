@@ -1,7 +1,8 @@
 // Smoke test for the static site. No dependencies: runs on plain Node 22.
 // Checks that site/index.html exists and has a non-empty <title>, that every JavaScript file under site/ and tools/
-// parses (node --check), that no login credential sits next to its hash, and that the page asks no third party for
-// anything (fonts and scripts are local).
+// parses (node --check), that no login credential sits next to its hash, that the page asks no third party for
+// anything (fonts and scripts are local; prices come through the page's own Worker), and that no EODHD key or refresh
+// code is written in the repository.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,9 +60,21 @@ for (const file of files('site', /\.(html|css|m?js)$/)) {
   }
 }
 
+// The refresh: only the Worker talks to the sources, with the key and the code from its secrets. The page names no
+// source address and no key; nothing in the repository holds a literal key or code.
+for (const file of files('site', /\.(html|css|m?js)$/)) {
+  const text = readFileSync(file, 'utf8');
+  if (/eodhd\.com|api_token|data-api\.ecb/i.test(text)) failures.push(`${file} names a data source or its key: only the Worker may`);
+}
+for (const file of [...files('worker', /\.m?js$/), ...files('site', /\.(html|m?js)$/), ...files('tools', /\.m?js$/)]) {
+  const text = readFileSync(file, 'utf8');
+  if (/api_token=[A-Za-z0-9]{8,}/.test(text)) failures.push(`${file} holds an EODHD key`);
+  if (/(EODHD_KEY|FOLIO_TOKEN)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
+}
+
 if (failures.length) {
   console.error(`Smoke test failed (${failures.length}):`);
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
-console.log(`Smoke test passed: ${page} and ${scripts.length} script file(s) checked, no third-party request.`);
+console.log(`Smoke test passed: ${page} and ${scripts.length} script file(s) checked, no third-party request, no key.`);

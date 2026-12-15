@@ -6,6 +6,7 @@ import { check as checkSettings } from './settings.js';
 import { readRef } from './refdata.js';
 import { APP_KEY, DEFAULT, checkApp } from './app-settings.js';
 import { dt } from './engine.js';
+import { MKT_KEY, TOKEN_KEY, checkMkt } from './refresh.js';
 
 export const TIPO = 'folio-copia';
 export const MAX_FILE = 10000000;
@@ -17,9 +18,10 @@ export const PARTS = [
   ['referencia', 'money.ref.v1', 'os dados de referência'],
   ['colados', 'money.reco.v1', 'os dados colados em Recomendações'],
   ['definicoes', APP_KEY, 'estas definições'],
+  ['mercado', MKT_KEY, 'os dados da última atualização'],
 ];
-// Everything "Apagar tudo" removes: the parts, the login and its last use.
-export const ALL_KEYS = PARTS.map((p) => p[1]).concat(['money.login', 'money.seen']);
+// Everything "Apagar tudo" removes: the parts, the login and its last use, and the refresh code (never in a backup).
+export const ALL_KEYS = PARTS.map((p) => p[1]).concat(['money.login', 'money.seen', TOKEN_KEY]);
 
 const parse = (raw) => { try { return JSON.parse(raw); } catch { return undefined; } };
 
@@ -81,6 +83,12 @@ export function readBackup(text) {
     if (!m || checkApp(m).length) return bad('Cópia: as definições não são válidas.');
     write[APP_KEY] = JSON.stringify({ v: 1, ...m });
     resumo.push(['Definições', 'tema, valores escondidos e login']);
+  }
+  if (p.mercado !== undefined) {
+    const problems = checkMkt(p.mercado);
+    if (problems.length) return bad('Cópia: ' + problems[0]);
+    write[MKT_KEY] = JSON.stringify(p.mercado);
+    resumo.push(['Última atualização', 'tickers e taxa do BCE']);
   }
   if (!resumo.length) return bad('A cópia não tem nada para restaurar.');
   const criado = typeof o.criado === 'string' && /^\d{4}-\d{2}-\d{2}/.test(o.criado) ? o.criado.slice(0, 10) : null;

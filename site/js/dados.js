@@ -16,10 +16,12 @@ const SHOWN = 40;
 const msgs = (list, live = true) => `<div class="msgs"${live ? ' role="status"' : ''}>${(list || []).map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}</div>`;
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>`;
 const head = (no, title, extra = '') => `<div class="sh">${no ? `<span class="no">${no}</span>` : ''}<h3>${esc(title)}</h3>${extra}</div>`;
+const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M13.2 1.9v3.4H9.8"/></svg>';
 // A number as a form shows it: 2,5 and not 2.5; nothing when unset.
 const numVal = (v) => (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : '');
 
-// app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings() }
+// app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
+//   mkt() -> what the last refresh kept (refresh.js) }
 export function mountDados(el, app) {
   const ui = { refMsgs: [], imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
@@ -80,14 +82,14 @@ export function mountDados(el, app) {
     const c = C();
     if (!c || !c.pos.length) { part('dPx').innerHTML = ''; return; }
     const today = isoToday();
-    part('dPx').innerHTML = `<section class="step">${head(2, 'Preços do dia (opcional)')}
-      <p class="hint">O CSV só tem o preço de cada compra. Escreve o preço por unidade que a app mostra hoje; os campos vazios ficam como estão. Sem isto, as posições ficam valorizadas ao último preço conhecido.</p>
-      <table class="tbl px"><thead><tr><th>Produto</th><th>Preço em uso</th><th>Preço de hoje (€)</th></tr></thead><tbody>
+    part('dPx').innerHTML = `<section class="step">${head(2, 'Preços do dia')}
+      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são inventados e não se atualizam; podes escrever outros para ver o efeito.' : 'O botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD). Também podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
+      <table class="tbl px"><thead><tr><th>Produto</th><th>Preço em uso</th><th>Escrever à mão (€)</th></tr></thead><tbody>
       ${c.pos.map((p) => `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(p.nome)}</span></td>
-        <td data-l="Preço em uso"><span class="n">${esc(fmt(p.preco, 2))} €</span><span class="sub n">${esc(dt(p.pd))} · ${esc(p.psrc)}${days(p.pd, today) > 7 ? ' · <b class="old">há mais de 7 dias</b>' : ''}</span></td>
-        <td data-l="Preço de hoje (€)"><input class="in n" type="text" inputmode="decimal" autocomplete="off" data-px="${esc(p.isin)}" value="${esc(ui.draft[p.isin] ?? '')}" aria-label="Preço de hoje de ${esc(p.tk)}, em euros" placeholder="ex.: ${esc(fmt(p.preco, 2))}"></td></tr>`).join('')}
+        <td data-l="Preço em uso"><span class="n">${esc(fmt(p.preco, 2))} €</span><span class="sub n">${esc(dt(p.pd))}${p.ph ? ' ' + esc(p.ph) : ''} · ${esc(p.psrc)}${days(p.pd, today) > 7 ? ' · <b class="old">há mais de 7 dias</b>' : ''}</span></td>
+        <td data-l="Escrever à mão (€)"><input class="in n" type="text" inputmode="decimal" autocomplete="off" data-px="${esc(p.isin)}" value="${esc(ui.draft[p.isin] ?? '')}" aria-label="Preço de hoje de ${esc(p.tk)}, em euros" placeholder="ex.: ${esc(fmt(p.preco, 2))}"></td></tr>`).join('')}
       </tbody></table>
-      <div class="row"><button class="btn" type="button" data-act="prices">Guardar preços</button></div>
+      <div class="row"><button class="btn" type="button" data-act="refresh"${app.demo ? ' disabled' : ''}>${ICON}Atualizar agora</button><button class="btn ghost" type="button" data-act="prices">Guardar os preços escritos</button></div>
       ${msgs(ui.priceMsgs)}</section>`;
   }
 
@@ -172,7 +174,7 @@ export function mountDados(el, app) {
           ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}
           ${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`)}</div>
           <label class="chk"><input type="checkbox" name="k.alema"${S.sucursal === 'alema' ? ' checked' : ''}><span>A conta ainda está na entidade alemã (IBAN DE).</span></label>
-          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
+          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p><div class="ecbslot">${ecbLine()}</div></fieldset>
         <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
@@ -316,6 +318,13 @@ export function mountDados(el, app) {
       <p class="privacy"><b>Privacidade.</b> O ficheiro é lido só neste navegador e não sai daqui. A página guarda apenas datas, ISIN, unidades, valores, preços e nomes de produtos, e as tuas preferências, no armazenamento local deste navegador; IBAN, descrições e referências são descartados na leitura. Noutro dispositivo, volta a importar o CSV e a definir as preferências. Linhas MIGRATION, cripto e moedas diferentes do euro ficam de fora.</p></section>`;
   }
 
+  // The ECB deposit rate of the last refresh beside the account's rate. "Usar" only fills the field: the user saves.
+  function ecbLine() {
+    const r = app.mkt ? app.mkt().bce : null, k = (app.S && app.S.conta) || {};
+    if (!r) return '';
+    const has = typeof k.bruta === 'number', same = has && Math.abs(k.bruta - r.taxa) < 0.005, t = fmt(r.taxa, 2) + '%';
+    return `<p class="ecb"><span>Taxa de depósito do BCE: <b>${esc(t)}</b> a ${esc(dt(r.data))}${has ? '. A tua: ' + esc(fmt(k.bruta, 2)) + '%.' : '.'}</span>${same ? '' : `<button class="btn ghost" type="button" data-act="useEcb">Usar ${esc(t)}</button>`}</p>`;
+  }
   function paintAll(withPref) {
     paintImp(); paintPrev(); paintPx(); paintSaldo(); paintRef(); paintInfo();
     if (withPref || ui.held !== heldKey()) paintPref();
@@ -341,6 +350,14 @@ export function mountDados(el, app) {
       paintAll(false);
       el.querySelector('[data-act="pick"]').focus();
     } else if (act === 'prices') savePrices();
+    else if (act === 'refresh') app.refresh();
+    else if (act === 'useEcb') {
+      const r = app.mkt ? app.mkt().bce : null, f = el.querySelector('#dPrefForm');
+      if (!r || !f) return;
+      f.elements['k.bruta'].value = numVal(r.taxa);
+      b.outerHTML = '<span class="rmsg ok" role="status">Posta no campo: carrega em Guardar preferências para ficar.</span>';
+      f.elements['k.bruta'].focus();
+    }
     else if (act === 'copy') {
       const txt = summary(C(), app.M, app.invented);
       const done = (r) => { ui.copy = r; paintInfo(); };
@@ -396,5 +413,6 @@ export function mountDados(el, app) {
   el.addEventListener('submit', (e) => { e.preventDefault(); savePref(e.target); });
 
   paintAll(true);
-  return { refresh: () => paintAll(true) };
+  // After the Atualizar button: the prices and the ECB line, without repainting the preferences being edited.
+  return { refresh: () => { paintAll(false); const slot = el.querySelector('.ecbslot'); if (slot) slot.innerHTML = ecbLine(); } };
 }

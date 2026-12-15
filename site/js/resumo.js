@@ -26,10 +26,13 @@ export function resumoVM(C, M, S, inst, today) {
   const idade = Math.max(0, days(REF, today));
   let pxD = null;
   C.pos.forEach((p) => { if (pxD === null || p.pd < pxD) pxD = p.pd; });
+  // The time of the oldest quote of that day, when every price of that day came from the refresh.
+  const hs = C.pos.filter((p) => p.pd === pxD).map((p) => p.ph);
+  const pxH = hs.length && hs.every(Boolean) ? hs.sort()[0] : null;
   const pxIdade = Math.max(0, days(pxD || REF, today));
   const pxVelho = !!pxD && (pxIdade > 7 || pxD < REF);
   const dias = (n) => plural(n, 'dia', 'dias');
-  const idadeLab = 'Movimentos até ' + dt(REF) + ' · preços de ' + dt(pxD || REF) + (pxIdade ? ' (há ' + dias(pxIdade) + ')' : ' (hoje)') +
+  const idadeLab = 'Movimentos até ' + dt(REF) + ' · preços de ' + dt(pxD || REF) + (pxIdade ? ' (há ' + dias(pxIdade) + ')' : pxH ? ' (hoje às ' + pxH + ')' : ' (hoje)') +
     (idade > 90 ? ' · desatualizados' : idade > 35 ? ' · atualizar' : pxVelho ? ' · atualizar preços' : '');
   const idadeTone = idade > 90 ? 'bad' : (idade > 35 || pxVelho) ? 'warn' : 'ok';
   const velho = [];
@@ -37,7 +40,7 @@ export function resumoVM(C, M, S, inst, today) {
     ? 'Movimentos com ' + dias(idade) + ' (mais de 90): potencialmente desatualizados. Não decidas com estes números sem atualizar a carteira: importa o CSV na página Dados.'
     : 'Movimentos com ' + dias(idade) + ' (mais de 35): faz a atualização mensal, importando o CSV na página Dados.');
   if (pxVelho) velho.push('Há preços de ' + dt(pxD) + (pxD < REF ? ', anteriores ao último movimento (' + dt(REF) + ')' : ', com mais de 7 dias') +
-    ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Atualiza os preços na página Dados.');
+    ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Carrega no botão de atualizar, ao lado do total, ou escreve os preços na página Dados.');
   if (oldReading(M)) velho.push(OLD_READING);
 
   const w = { acoes: T ? AC / T * 100 : 0, defensivo: T ? DV / T * 100 : 0, liquidez: T ? CASH / T * 100 : 0 };
