@@ -24,6 +24,9 @@ and commands. This repository is public and holds code only.
   for titles and amounts, Source Sans 3 for the rest; running text of at least 16 px, WCAG AA, tabular figures in every
   column of numbers. Colour only where it means something: the three classes in muted greens, blue-grey and ochre,
   gains and losses, states. Thin rules instead of boxes; no shadow but the floating tip's.
+- Type scale (owner decision of 2026-12-15): seven sizes, the `--fs-*` tokens at the top of `app.css` (13, 15, 16, 17,
+  19, 21 and 30 px); every font size uses one of them, except the brand, the page titles and the labels inside the
+  charts. A state is a pill only on a row (a table, a band of the profile); elsewhere it is a word in its colour.
 - Layout: a rail on the left with the total in figures and in words (as on a cheque), the age of the data and the menu
   in four groups; under 1200 px a bar on top and the menu as a sheet. Each page has its own address (`#posicoes`), so
   the back button works, a title, one sentence of context, and links to the previous and the next page.
