@@ -82,7 +82,7 @@ export function mountSetup(el, pane, app) {
     1: () => {
       const C = app.C(), M = app.M, I = ui.imp, R = respostas();
       const antes = `<p class="lead">Basta um ficheiro da Trade Republic. É lido aqui e não sai deste navegador.</p>
-        <ol class="how"><li>Na app Trade Republic, toca no teu <b>perfil</b>.</li><li>Abre <b>Extratos de conta</b> e depois <b>Transaction export</b>.</li><li>Pede <b>todas as transações</b> e guarda o ficheiro CSV.</li></ol>`;
+        <ol class="how"><li>Na app Trade Republic, toca no teu <b>perfil</b>.</li><li>Abre <b>Extratos</b> e depois <b>Extratos de transações</b>.</li><li>Escolhe <b>Todas as transações</b>, toca em <b>Criar</b> e guarda o ficheiro CSV.</li></ol>`;
       const lido = !M ? '' : `<p class="lead">${app.invented ? 'A carteira inventada da demonstração' : 'Lido até ' + esc(dt(M.ref))}: ${M.tx.length} compras e vendas, ${C.pos.length} fundos.</p>
         ${R.length ? `<p class="ql">${app.invented ? 'Daqui já se sabe isto' : 'O ficheiro já respondeu a isto'}</p><dl class="got">${R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="qn">Confirmas ou mudas nos passos seguintes.</p>` : ''}`;
       const pend = !I ? '' : `${I.log.map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}${I.block ? '' : '<div class="row"><button type="button" class="btn ghost" data-do="aplicar">Usar o ficheiro assim</button></div>'}`;
