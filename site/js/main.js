@@ -25,6 +25,7 @@ import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
+import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -212,7 +213,7 @@ function start(gone, demo) {
   });
   const paint = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); return; }
+    if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
@@ -230,7 +231,56 @@ function start(gone, demo) {
     age.className = 'age ' + vm.idadeTone;
     age.hidden = false;
     total(vm.total, gone);
+    updState();
   };
+  // The refresh (refresh.js): the icon beside the eye and in the phone bar asks the page's own Worker for
+  // today's prices and the ECB rate; the report shows at the top of the page shown until it is closed. Not in the demo,
+  // whose prices are invented.
+  let mkt = demo ? { ...MKT0 } : loadMkt(localStorage);
+  let token = demo ? '' : loadToken(localStorage);
+  let busy = false;
+  const rep = document.createElement('section');
+  rep.className = 'rep';
+  rep.setAttribute('role', 'status');
+  rep.setAttribute('aria-label', 'Resultado da atualização');
+  rep.hidden = true;
+  const placeRep = () => { const p = $('.pane:not([hidden])'); if (p && rep.parentNode !== p) p.querySelector('.phead').after(rep); };
+  addEventListener('hashchange', placeRep);
+  const shownBtn = () => [$('#updBtn'), $('#mUpd')].find((b) => b.offsetParent) || $('#updBtn');
+  rep.addEventListener('click', (e) => { if (e.target.closest('[data-act="repClose"]')) { rep.hidden = true; shownBtn().focus(); } });
+  function updState() {
+    // No line under the total (the menu must fit a laptop): the state is in the button's name and tip.
+    const t = busy ? 'A atualizar os preços…' : 'Atualizar os preços. ' + whenLab({ demo, token, mkt, now: Date.now() });
+    for (const b of [$('#updBtn'), $('#mUpd')]) {
+      b.hidden = !app.M;
+      b.disabled = demo || busy;
+      b.setAttribute('aria-busy', String(busy));
+      b.title = t;
+      b.setAttribute('aria-label', t);
+    }
+  }
+  const showRep = (vm) => { rep.innerHTML = renderReport(vm); rep.hidden = false; placeRep(); };
+  async function doRefresh() {
+    if (demo || busy || !app.M) return;
+    const h = lisbon(Date.now() / 1000).h;
+    if (!token) { showRep(failVM({ noToken: true }, h)); return; }
+    const inst = makeInst(app.S.instrumentos), before = app.M, isins = calc(before, inst).pos.map((p) => p.isin);
+    busy = true;
+    updState();
+    const r = await ask(askBody(isins, mkt), token);
+    busy = false;
+    if (!r.ok) { updState(); showRep(failVM(r, h)); return; }
+    const out = applyQuotes(app.M, r.ans, isins);
+    mkt = nextMkt(mkt, r.ans, new Date().toISOString());
+    saveMkt(mkt, localStorage);
+    if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else paint();
+    const co = app.S.conta || {};
+    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: RB.base ? RB.base.data : null, today: isoToday(), h }));
+    dados.refresh();
+    defs.paint();
+  }
+  for (const b of [$('#updBtn'), $('#mUpd')]) b.addEventListener('click', doRefresh);
+
   // Once the visitor of the demo brings their own file or choices, the page no longer shows invented numbers only.
   const changed = () => { if (demo) { $('#demoNote').title = 'Na demonstração, o que mudas em Dados vale só para esta visita'; $('#demoNote .long').textContent = 'Demonstração: nada fica guardado'; $('#demoNote .short').textContent = 'Nada fica guardado'; } };
 
@@ -253,6 +303,8 @@ function start(gone, demo) {
       paint();
       return ok;
     },
+    refresh: doRefresh,
+    mkt: () => mkt,
     clearRef() {
       clearRef();
       if (ref.hist === 'navegador') { D = null; Dstate = 'missing'; ref.hist = null; }
@@ -261,7 +313,7 @@ function start(gone, demo) {
     },
   });
   paint();
-  mountDados($('#dados .pb'), app);
+  const dados = mountDados($('#dados .pb'), app);
   // Definições: every change applies at once and is kept in this browser; in the demo, for the visit only.
   const setApp = (patch) => {
     A = { ...A, ...patch };
@@ -272,7 +324,14 @@ function start(gone, demo) {
     if ('login' in patch) moveLogin(A.login);
     return ok;
   };
-  const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp });
+  // The refresh code in Definições: checked, kept in this browser (never in the backup), or removed.
+  const code = {
+    has: () => !!token,
+    save(t) { if (!tokenOk(t)) return 'bad'; token = t; updState(); return saveToken(t, localStorage) ? 'ok' : 'store'; },
+    clear() { clearToken(localStorage); token = ''; updState(); },
+    last() { if (!mkt.ultima) return 'nunca neste navegador'; const u = lisbon(Date.parse(mkt.ultima) / 1000); return whenTxt(u.d, u.h, isoToday()); },
+  };
+  const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code });
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
   hide();
   if (!demo) watchIdle(() => A);

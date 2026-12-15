@@ -47,10 +47,20 @@ and commands. This repository is public and holds code only.
   visit (the hash in sessionStorage), or locked after 5, 15, 30 or 60 minutes without use (`money.seen`, shared by
   the tabs). The page says the login only keeps passers-by out. The demo has no login: the choices show, disabled.
 - Backup and "Apagar tudo" (owner decision of 2026-12-14): one JSON file of type `folio-copia` with every `money.*`
-  part this browser keeps, never the login; not encrypted for now, and the page says so. A restore checks every part
+  part this browser keeps, never the login nor the refresh code; not encrypted for now, and the page says so. A restore checks every part
   with the page's own checks, shows what the file has, then replaces everything (all or nothing). "Apagar tudo" removes
   every `money.*` key and the login. Neither exists in the demo. A new browser key must be added to `PARTS` in
   `site/js/backup.js`, or the backup and "Apagar tudo" miss it.
+- Refresh (owner decision of 2026-12-15): a refresh icon beside the total, next to the eye (and in the phone bar),
+  brings today's prices and the ECB deposit rate, through the page's own Worker (`/folio/api/atualizar`), which holds
+  the EODHD key and answers only to the owner's refresh code (Worker secrets `EODHD_KEY` and `FOLIO_TOKEN`; the code
+  typed once in Definições, kept in `money.token.v1`, outside the backup). Sources: EODHD free plan (Xetra first,
+  quotes 15 to 20 min late) and the ECB data API; no Yahoo, no justETF scraping (its terms forbid automated requests).
+  The movements and the Recomendações base stay manual, and the report says so. A quote that jumps more than 30% from
+  a price of the last 30 days is left out. The ECB rate only fills the account rate field in Dados when the user asks;
+  the user saves. The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
+  choice of 2026-12-15, variant A), so the state is in the button's name and tip, and the age of the prices carries
+  the time. "Atualizar com o CSV" became "Importar o CSV".
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 
@@ -64,5 +74,8 @@ and commands. This repository is public and holds code only.
   and none of the owner's settings (profile, plan, emergency fund, expenses).
   Examples and the demo use the invented portfolio only.
 - No plain login credentials anywhere in the repository: only the salted hash in `site/js/config.js`.
-- The page contacts no third party: fonts and scripts are local; the smoke test checks it.
+- The browser contacts no third party: fonts and scripts are local, and the refresh button talks only to the
+  page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`);
+  the browser sends it ISINs and tickers, never units or amounts. No API key or refresh code in the repository: they
+  are Worker secrets. The smoke test and the Worker tests check this.
 - Global rules apply by ID. CLOSE-01 is the only closing block.

@@ -4,7 +4,7 @@
 // (28%, exclusion by holding period) and the instrument facts in instruments.js.
 //
 // The model M, as the CSV import and the demo build it:
-//   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, src } }, nomes: { ISIN: name },
+//   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, h? (HH:MM of a quote), src } }, nomes: { ISIN: name },
 //     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax }],
 //     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros) }] }
 //   depLiq, the money put in: deposits less withdrawals, plus every other movement of the account (a card payment takes
@@ -84,7 +84,7 @@ export function calc(M, inst) {
     if (!pr) tx.forEach((t) => { if (t.isin === isin && t.t === 'B') pr = { p: t.amt / t.un, d: t.d, src: 'compra (com custos)' }; });
     const valor = r2(p.un * pr.p);
     p.lots.forEach((L) => { L.valor = valor * L.un / p.un; });
-    return { isin, tk: I.tk, nome: I.nome, classe: I.classe, eua: I.eua, ter: I.ter, auto: I.auto || '', un: p.un, custo: r2(p.custo), preco: pr.p, pd: pr.d, psrc: pr.src, valor, lots: p.lots };
+    return { isin, tk: I.tk, nome: I.nome, classe: I.classe, eua: I.eua, ter: I.ter, auto: I.auto || '', un: p.un, custo: r2(p.custo), preco: pr.p, pd: pr.d, ph: pr.h || null, psrc: pr.src, valor, lots: p.lots };
   });
   ps.sort((a, b) => (a.classe === 'Ações' ? 0 : 1) - (b.classe === 'Ações' ? 0 : 1));
   const posBy = {};
