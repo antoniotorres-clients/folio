@@ -23,6 +23,16 @@ test('three scenarios from the settings, ordered prudent < base < favourable, wi
   assert.equal(v.projInfl, ''); // without the Histórico data
 });
 
+test('the gain of each year carries its own sign: a negative return shows a loss', () => {
+  const up = projVM(C, S, ui, null).tabela[4];
+  assert.match(up.ganho, /^\+\d/);
+  assert.equal(up.ganhoTone, 'ok');
+  const neg = { ...S, cenario: { ...S.cenario, acoes: -3, defensivo: -1, conta: 0, prudente: { acoes: -6, defensivo: -2 }, favoravel: { acoes: 1, defensivo: 0 } } };
+  const down = projVM(C, neg, ui, null).tabela[0];
+  assert.match(down.ganho, /^-\d/);
+  assert.equal(down.ganhoTone, 'bad');
+});
+
 test('only the base without the other two scenarios; nothing without plan, profile or scenario', () => {
   const b = projVM(C, { ...S, cenario: { acoes: 7, defensivo: 2.3, conta: 1.8 } }, ui, null);
   assert.equal(b.hasP || b.hasF, false);

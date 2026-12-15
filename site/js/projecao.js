@@ -111,7 +111,8 @@ export function projVM(C, S, ui, hist) {
     dots: [favT ? ['fav', Y(favT[ano])] : null, pruT ? ['pru', Y(pruT[ano])] : null, ['base', Y(basT[ano])]].filter(Boolean),
     cols: anoTT.map((t, i) => ({ l: Math.max(0, X(i) - 28.5) / 640 * 100, w: (Math.min(640, X(i) + 28.5) - Math.max(0, X(i) - 28.5)) / 640 * 100, tip: t, sel: i === ano })),
   };
-  const tabela = [1, 2, 5, 8, 10].map((y) => ({ ano: yrLab(y), inv: f(inv[y]), pru: pruT ? f(pruT[y]) : '', bas: f(basT[y]), fav: favT ? f(favT[y]) : '', ganho: f(basT[y] - inv[y]), sel: y === ano, tip: anoTT[y] }));
+  const sgn = (v) => (Math.round(v) > 0 ? '+' : '') + f(Math.round(v)); // the sign from the value: a negative return gives a loss
+  const tabela = [1, 2, 5, 8, 10].map((y) => ({ ano: yrLab(y), inv: f(inv[y]), pru: pruT ? f(pruT[y]) : '', bas: f(basT[y]), fav: favT ? f(favT[y]) : '', ganho: sgn(basT[y] - inv[y]), ganhoTone: Math.round(basT[y] - inv[y]) < 0 ? 'bad' : 'ok', sel: y === ano, tip: anoTT[y] }));
 
   const b = bas[ano], bt = b.A + b.D + b.C;
   const comp = { tot: f(bt), a: b.A / bt * 100, d: b.D / bt * 100, c: b.C / bt * 100, ae: f(b.A), de: f(b.D), cce: f(b.C),
@@ -143,7 +144,7 @@ export function renderProj(el, vm) {
   const num = (id, lab, v, cls) => `<label class="fld pr ${cls}"><span>${lab}</span><input class="in n" type="text" inputmode="decimal" id="${id}" value="${v === null ? '' : esc(String(v).replace('.', ','))}"></label>`;
   const cols = c.cols.map((h) => `<button type="button" class="pcol${h.sel ? ' sel' : ''}" style="left:${h.l.toFixed(3)}%;width:${h.w.toFixed(3)}%" data-tip="${esc(JSON.stringify(h.tip))}" aria-label="${esc(h.tip.title + ': ' + h.tip.lines.map((q) => q[0] + ' ' + q[1]).join('; '))}"></button>`).join('');
   const th = ['Ano', 'Partida + reforços'].concat(vm.hasP ? ['Prudente'] : [], ['Base'], vm.hasF ? ['Favorável'] : [], ['Valorização (base)']);
-  const rows = vm.tabela.map((r) => `<tr class="${r.sel ? 'sel' : ''}"${tipAttr(r.tip)}><td>${esc(r.ano)}</td><td class="r">${r.inv} €</td>${vm.hasP ? `<td class="r">${r.pru} €</td>` : ''}<td class="r"><b>${r.bas} €</b></td>${vm.hasF ? `<td class="r">${r.fav} €</td>` : ''}<td class="r ok">+${r.ganho} €</td></tr>`).join('');
+  const rows = vm.tabela.map((r) => `<tr class="${r.sel ? 'sel' : ''}"${tipAttr(r.tip)}><td>${esc(r.ano)}</td><td class="r">${r.inv} €</td>${vm.hasP ? `<td class="r">${r.pru} €</td>` : ''}<td class="r"><b>${r.bas} €</b></td>${vm.hasF ? `<td class="r">${r.fav} €</td>` : ''}<td class="r ${r.ganhoTone}">${r.ganho} €</td></tr>`).join('');
   const cm = vm.comp;
   el.innerHTML = `<p class="hhead"><span class="state none">estimativa</span></p>
 <p class="lede">${esc(vm.intro)}</p>
