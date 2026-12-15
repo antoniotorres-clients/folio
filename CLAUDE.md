@@ -61,6 +61,12 @@ and commands. This repository is public and holds code only.
   the user saves. The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
   choice of 2026-12-15, variant A), so the state is in the button's name and tip, and the age of the prices carries
   the time. "Atualizar com o CSV" became "Importar o CSV".
+- Evolução at market value (owner decision of 2026-12-15, evolucao-mercado): the refresh also asks the Worker for the
+  monthly closes Evolução lacks, per ETF held at the end of a whole month of the last 12 (EODHD's free plan), at most
+  10 ETFs a call and once a month per ETF; they are kept in `money.mkt.v1` (`fechos`, `pedidos`), so the history grows
+  past the year. A month is at market value only with the close of every ETF held (real close, not adjusted, times the
+  units of that day); otherwise the whole month stays at cost, marked. The table adds "Face aos depósitos"; with no
+  closes the page is as before. The demo has invented closes for the last 12 whole months.
 - Wealth outside Trade Republic (owner decision of 2026-12-15, data-gaps): lines written in Dados (name, type, value,
   date of the value; at most 12; debts as positive values) and the monthly saving, in the settings (`fora`, `poupanca`;
   `site/js/fora.js`). They never enter the profile, the bands or the projections, which measure the Trade Republic

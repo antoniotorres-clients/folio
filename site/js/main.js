@@ -25,7 +25,7 @@ import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
-import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
+import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, histAsk, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -105,7 +105,8 @@ function total(T, gone) {
 // every change in memory; with the login, both come from this browser and every change is saved there.
 function start(gone, demo) {
   const app = { demo, invented: demo, M: null, S: {}, hasSettings: false };
-  if (demo) ({ model: app.M, settings: app.S } = demoModel());
+  let demoFechos = null; // the demo's invented monthly closes, for Evolução
+  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoModel());
   else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
@@ -220,7 +221,7 @@ function start(gone, demo) {
     renderResumo($('#resumo .pb'), vm);
     renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst));
     if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
-    renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst));
+    renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos));
     paintPlano();
     paintHist();
     paintProj();
@@ -236,7 +237,7 @@ function start(gone, demo) {
   // The refresh (refresh.js): the icon beside the eye and in the phone bar asks the page's own Worker for
   // today's prices and the ECB rate; the report shows at the top of the page shown until it is closed. Not in the demo,
   // whose prices are invented.
-  let mkt = demo ? { ...MKT0 } : loadMkt(localStorage);
+  let mkt = demo ? { ...MKT0, fechos: demoFechos } : loadMkt(localStorage);
   let token = demo ? '' : loadToken(localStorage);
   let busy = false;
   const rep = document.createElement('section');
@@ -264,18 +265,20 @@ function start(gone, demo) {
     if (demo || busy || !app.M) return;
     const h = lisbon(Date.now() / 1000).h;
     if (!token) { showRep(failVM({ noToken: true }, h)); return; }
-    const inst = makeInst(app.S.instrumentos), before = app.M, isins = calc(before, inst).pos.map((p) => p.isin);
+    const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst), isins = C0.pos.map((p) => p.isin);
+    // The monthly closes Evolução still needs, about a year back: asked in the same call.
+    const hist = histAsk(C0.tx, mkt, isoToday());
     busy = true;
     updState();
-    const r = await ask(askBody(isins, mkt), token);
+    const r = await ask(askBody(isins, mkt, hist), token);
     busy = false;
     if (!r.ok) { updState(); showRep(failVM(r, h)); return; }
     const out = applyQuotes(app.M, r.ans, isins);
-    mkt = nextMkt(mkt, r.ans, new Date().toISOString());
+    mkt = nextMkt(mkt, r.ans, new Date().toISOString(), isoToday());
     saveMkt(mkt, localStorage);
     if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else paint();
     const co = app.S.conta || {};
-    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: RB.base ? RB.base.data : null, today: isoToday(), h }));
+    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: RB.base ? RB.base.data : null, today: isoToday(), h, hist }));
     dados.refresh();
     defs.paint();
   }

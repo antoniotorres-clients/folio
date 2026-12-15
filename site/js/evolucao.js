@@ -1,7 +1,9 @@
-// The Evolução tab: what went in and where it is, month by month, from the movements of the import only. The CSV
-// gives the account, the deposits and the cost of every buy and sale on any date, but no market price of the past, so
-// the past is shown at cost and only today at market value. (The "Carteira TR" tool drew its owner's statements of
-// past values here; those are personal and stay out.) The interest bars are the tool's, unchanged.
+// The Evolução tab: what went in and where it is, month by month. The CSV gives the account, the deposits and the
+// cost of every buy and sale on any date, but no market price of the past. The refresh brings the monthly closes of
+// each ETF (EODHD, about a year back on the free plan; refresh.js keeps them in this browser, so the history grows):
+// a month whose every ETF held has its close is shown at market value, the others at cost, marked. (The "Carteira TR"
+// tool drew its owner's statements of past values here; those are personal and stay out.) The interest bars are the
+// tool's, unchanged.
 import { fmt, sg, dt, mLab, saldoAte, r2 } from './engine.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -33,7 +35,28 @@ function costAt(txs, ate) {
   return r2(cost);
 }
 
-export function evoVM(M, C, inst) {
+// The units of each ETF held at the end of a date.
+export function unitsAt(txs, ate) {
+  const un = {};
+  txs.forEach((t) => { if (t.d <= ate) un[t.isin] = (un[t.isin] || 0) + (t.t === 'B' ? t.un : -t.un); });
+  return un;
+}
+
+// The securities at market value at the end of a whole month: units held times the month's close. Null when an ETF
+// held has no close for that month. F: { ISIN: { 'YYYY-MM': close } }.
+export function mktAt(txs, ym, F) {
+  const un = unitsAt(txs, lastDay(ym));
+  let v = 0;
+  for (const [isin, u] of Object.entries(un)) {
+    if (u <= 1e-9) continue;
+    const c = F && F[isin] ? F[isin][ym] : undefined;
+    if (!(c > 0)) return null;
+    v += u * c;
+  }
+  return r2(v);
+}
+
+export function evoVM(M, C, inst, F = null) {
   const f = fmt;
   const nm = M.nomes || {};
   const txs = C.tx; // already in FIFO order (calc)
@@ -49,7 +72,10 @@ export function evoVM(M, C, inst) {
   for (let ym = first; ym <= REF.slice(0, 7); ym = nextYm(ym)) months.push(ym);
   const rows = months.map((ym) => {
     const end = ym === REF.slice(0, 7) ? REF : lastDay(ym);
-    const dep = depAt(end), tit = costAt(txs, end), din = saldoAte(M, end), inM = (d) => d.slice(0, 7) === ym;
+    const dep = depAt(end), cost = costAt(txs, end), din = saldoAte(M, end), inM = (d) => d.slice(0, 7) === ym;
+    // Market value only for a whole month (the last row ends on the last movement) with a close for every ETF held.
+    const mk = end === lastDay(ym) && cost > 0.005 ? mktAt(txs, ym, F) : null;
+    const tit = mk === null ? cost : mk, base = mk === null ? (cost > 0.005 ? 'custo' : '') : 'mercado';
     let depM = 0, buyM = 0, sellM = 0, jurM = 0, outM = 0;
     M.mov.forEach((m) => { if (!inM(m.d)) return; if (m.t === 'JUR') jurM += m.v; else if (m.t === 'DIV') outM += m.v; else depM += m.v; });
     M.tx.forEach((t) => { if (!inM(t.d)) return; if (t.t === 'B') buyM += t.amt; else sellM += t.amt - (t.fee || 0); });
@@ -57,9 +83,14 @@ export function evoVM(M, C, inst) {
     if (sellM) l.push(['Vendas no mês (líquidas)', f(sellM, 2) + ' €']);
     if (jurM) l.push(['Juros no mês', f(jurM, 2) + ' €']);
     if (outM) l.push(['Dividendos no mês', sg(outM) + ' €']);
-    l.push(['Total a custo face aos depósitos', sg(tit + din - dep) + ' €', tone(tit + din - dep)]);
-    return { ym, end, lab: ym === REF.slice(0, 7) ? 'até ' + dt(REF) : mLab(ym + '-01'), dep, tit, din, tot: r2(tit + din),
-      tip: tip(mLab(ym + '-01') + (ym === REF.slice(0, 7) ? ', até ' + dt(REF) : ''), l.map((q) => q.filter((v) => v !== null)), 'Títulos ao custo de compra, com custos de ordem; o CSV não tem preços de mercado de datas passadas.') };
+    if (base === 'mercado') {
+      l.push(['Títulos ao custo', f(cost, 2) + ' €'], ['Títulos a valor de mercado', f(mk, 2) + ' €', tone(mk - cost)]);
+      l.push(['Total face aos depósitos', sg(tit + din - dep) + ' €', tone(tit + din - dep)]);
+    } else l.push(['Total a custo face aos depósitos', sg(tit + din - dep) + ' €', tone(tit + din - dep)]);
+    const note = base === 'mercado' ? 'Títulos ao fecho do mês de cada ETF (EODHD), com as unidades desse dia.'
+      : base === 'custo' ? (end === lastDay(ym) ? 'Títulos ao custo de compra, com custos de ordem: falta o fecho deste mês de algum ETF.' : 'Títulos ao custo de compra, com custos de ordem: o mês ainda não fechou.') : '';
+    return { ym, end, lab: ym === REF.slice(0, 7) ? 'até ' + dt(REF) : mLab(ym + '-01'), dep, tit, din, tot: r2(tit + din), base, g: r2(tit + din - dep),
+      tip: tip(mLab(ym + '-01') + (ym === REF.slice(0, 7) ? ', até ' + dt(REF) : ''), l.map((q) => q.filter((v) => v !== null)), note) };
   });
 
   // Axis: from the first month to the month after the reference date.
@@ -68,7 +99,7 @@ export function evoVM(M, C, inst) {
   const tx = (iso) => { const p = iso.split('-'); return X0 + (Date.UTC(+p[0], +p[1] - 1, +p[2]) - t0) / (t1 - t0) * (X1 - X0); };
   let hi = 0, cum = 0;
   trf.forEach((t) => { cum += t[1]; hi = Math.max(hi, cum); });
-  rows.forEach((r) => { hi = Math.max(hi, r.tit); });
+  rows.forEach((r) => { hi = Math.max(hi, r.tit, r.base === 'mercado' ? r.tot : 0); });
   hi = Math.max(hi, C.T);
   const step = hi <= 3000 ? 1000 : hi <= 15000 ? 5000 : hi <= 45000 ? 15000 : Math.ceil(hi / 3 / 15000) * 15000;
   const ymax = Math.max(step * 3, Math.ceil(hi / step) * step);
@@ -84,6 +115,20 @@ export function evoVM(M, C, inst) {
   let pCost = `M${X0} ${Y0}`;
   tDays.forEach((d) => { pCost += ` H${tx(d).toFixed(1)} V${ty(costAt(txs, d)).toFixed(1)}`; });
   pCost += ` H${tx(REF).toFixed(1)}`;
+  // Wealth at market value at the end of each month that has every close, then today: a line, broken where a month
+  // is missing.
+  const mrows = rows.filter((r) => r.base === 'mercado');
+  let pMkt = '', prev = null;
+  rows.forEach((r) => {
+    if (r.base !== 'mercado') { prev = null; return; }
+    const x = tx(r.end).toFixed(1), y = ty(r.tot).toFixed(1);
+    pMkt += (prev ? ` L${x} ${y}` : ` M${x} ${y}`);
+    prev = r;
+  });
+  // On to today's point when the last whole month is at market value.
+  const lastWhole = rows.filter((r) => r.end === lastDay(r.ym)).at(-1);
+  if (mrows.length && mrows.at(-1) === lastWhole) pMkt += ` L${tx(REF).toFixed(1)} ${ty(C.T).toFixed(1)}`;
+  const mDots = mrows.map((r) => ({ x: tx(r.end), y: ty(r.tot) }));
 
   // Month ticks: about six, on January and July when the span is long.
   const span = months.length;
@@ -119,6 +164,7 @@ export function evoVM(M, C, inst) {
   const hoje = tip(dt(REF), [['Património total', f(C.T, 2) + ' €'], ['ETF / títulos', f(C.AC + C.DV, 2) + ' €'], ['Dinheiro', f(C.CASH, 2) + ' €'], ['Depósitos líquidos até à data', f(depNow, 2) + ' €'], ['Ganho face aos depósitos', sg(g) + ' € (' + sgp(g, depNow) + ')', tone(g)]],
     'Valor de mercado aos preços em uso (página Dados).');
   const now = { x: tx(REF), y: ty(C.T), lab: f(C.T) + ' €' };
+  mrows.forEach((r) => hot.push(hp(tx(r.end), ty(r.tot), 14, tip('Fim de ' + mLab(r.ym + '-01'), [['Património a valor de mercado', f(r.tot, 2) + ' €'], ['Depósitos líquidos até à data', f(r.dep, 2) + ' €'], ['Ganho face aos depósitos', sg(r.g) + ' € (' + sgp(r.g, r.dep) + ')', tone(r.g)]], 'Títulos ao fecho do mês (EODHD).'))));
   hot.push(hp(now.x, now.y, 26, hoje));
 
   // Monthly interest.
@@ -133,9 +179,12 @@ export function evoVM(M, C, inst) {
   });
   const jl = (j) => (j ? j.lab + ' (' + f(j.v, 2) + ' €)' : '');
 
+  // Since when the months are at market value, and what is still at cost.
+  const custo = rows.filter((r) => r.base === 'custo' && r.end === lastDay(r.ym));
+  const mercado = mrows.length ? 'Os meses de ' + mLab(mrows[0].ym + '-01') + ' a ' + mLab(mrows.at(-1).ym + '-01') + ' aparecem a valor de mercado, ao fecho de cada mês (EODHD)' + (custo.length ? '; ' + (custo.length === 1 ? 'o outro aparece' : 'os outros ' + custo.length + ' aparecem') + ' ao custo de compra.' : '.') : '';
   return {
-    pDep, pCost, buys, now, hot, xt, yl: [1, 2, 3].map((i) => ({ y: ty(ymax * i / 3), lab: k(ymax * i / 3) })),
-    hojeRow: { dep: depNow, tit: r2(C.AC + C.DV), din: C.CASH, tot: C.T, tip: hoje },
+    pDep, pCost, pMkt: pMkt.trim(), mDots, mercado, buys, now, hot, xt, yl: [1, 2, 3].map((i) => ({ y: ty(ymax * i / 3), lab: k(ymax * i / 3) })),
+    hojeRow: { dep: depNow, tit: r2(C.AC + C.DV), din: C.CASH, tot: C.T, g: r2(g), base: 'mercado', tip: hoje },
     rows: rows.slice().reverse(),
     resumo: 'Depositaste ' + f(depNow, 2) + ' € (líquidos) desde ' + mLab(first + '-01') + '; hoje a carteira vale ' + f(C.T, 2) + ' €, ' + sg(g) + ' € (' + sgp(g, depNow) + ') face aos depósitos.',
     juros, jurTot: 'Total ' + f(C.jur, 2) + ' €', jurL1: jl(jm[0]), jurL2: jl(jMin), jurL3: jl(jm[jm.length - 1]),
@@ -150,28 +199,29 @@ export function renderEvo(el, vm) {
   const grid = vm.yl.map((g) => `<line x1="${X0}" y1="${g.y.toFixed(1)}" x2="${X1}" y2="${g.y.toFixed(1)}" class="g"/><text x="${X0 - 8}" y="${(g.y + 4).toFixed(1)}" text-anchor="end">${esc(g.lab)}</text>`).join('');
   const xt = vm.xt.map((t) => `<text x="${t.x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(t.lab)}</text>`).join('');
   const lx = Math.min(vm.now.x, X1 - 4);
-  const row = (r, cls = '') => `<tr class="${cls}"${tipAttr(r.tip)}><td data-l="Mês">${esc(r.lab)}</td><td class="r" data-l="Depósitos líquidos">${eur(r.dep)}</td><td class="r" data-l="${cls ? 'Títulos, a valor de mercado' : 'Títulos, a custo'}">${eur(r.tit)}</td><td class="r" data-l="Dinheiro">${eur(r.din)}</td><td class="r" data-l="${cls ? 'Património' : 'Total a custo'}"><b>${eur(r.tot)}</b></td></tr>`;
+  const mk = vm.mDots.length > 0;
+  const row = (r, cls = '') => `<tr class="${cls}"${tipAttr(r.tip)}><td data-l="Mês">${esc(r.lab)}</td><td class="r" data-l="Depósitos líquidos">${eur(r.dep)}</td><td class="r" data-l="${r.base === 'mercado' ? 'Títulos, a valor de mercado' : 'Títulos, a custo'}">${r.base === 'custo' && mk ? '<span class="acusto">a custo</span> ' : ''}${eur(r.tit)}</td><td class="r" data-l="Dinheiro">${eur(r.din)}</td><td class="r" data-l="${cls ? 'Património' : r.base === 'mercado' ? 'Total' : 'Total a custo'}"><b>${eur(r.tot)}</b></td>${mk ? `<td class="r ${r.base === 'custo' ? 'muted' : r.g >= 0 ? 'up' : 'down'}" data-l="${r.base === 'custo' ? 'Face aos depósitos, a custo' : 'Face aos depósitos'}">${sg(r.g)} €</td>` : ''}</tr>`;
   const bars = vm.juros.map((j) => `<div class="jb"${tipAttr(j.tip)} aria-label="${esc(j.lab)}"><i class="${j.alt ? 'alt' : ''}" style="height:${j.h.toFixed(1)}%"></i></div>`).join('');
   el.innerHTML = `
 <p class="lede">${esc(vm.resumo)}</p>
-<section class="hcard first"><div class="hh"><h3>Depósitos e títulos ao custo, mês a mês</h3></div>
+<section class="hcard first"><div class="hh"><h3>${mk ? 'Depósitos, custo e valor de mercado, mês a mês' : 'Depósitos e títulos ao custo, mês a mês'}</h3></div>
 <div class="evo">
 <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Depósitos acumulados e títulos ao custo em degraus, datas de compra e o património de hoje">
 ${grid}<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" class="ax"/>${xt}
-<path d="${vm.pDep}" class="l-dep"/><path d="${vm.pCost}" class="l-cost"/>
+<path d="${vm.pDep}" class="l-dep"/><path d="${vm.pCost}" class="l-cost"/>${vm.pMkt ? `<path d="${vm.pMkt}" class="l-mkt"/>` : ''}${vm.mDots.map((d) => `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="3.2" class="m-dot"/>`).join('')}
 ${buys}
 <circle cx="${vm.now.x.toFixed(1)}" cy="${vm.now.y.toFixed(1)}" r="8" class="now"/>
 <text x="${lx.toFixed(1)}" y="${(vm.now.y - 14).toFixed(1)}" text-anchor="end" class="nowl">${esc(vm.now.lab)}</text>
 </svg>
 <div class="hots">${hot}</div>
 </div>
-<div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span><span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
-<p class="fine">O CSV da Trade Republic tem o custo de cada compra e venda, mas não preços de mercado de datas passadas: o passado aparece ao custo e só hoje a valor de mercado.</p>
+<div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
+<p class="fine">${mk ? esc(vm.mercado) + ' O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.' : 'O CSV da Trade Republic tem o custo de cada compra e venda, mas não preços de mercado de datas passadas: o passado aparece ao custo e só hoje a valor de mercado. O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.'}</p>
 </section>
 <section class="hcard"><div class="hh"><h3>Mês a mês</h3></div>
-<div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th></tr></thead>
+<div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th>${mk ? '<th class="r">Face aos depósitos</th>' : ''}</tr></thead>
 <tbody>${row({ ...vm.hojeRow, lab: 'Hoje, a valor de mercado' }, 'today')}${vm.rows.map((r) => row(r)).join('')}</tbody></table></div>
-<p class="fine">Hoje: títulos a valor de mercado. Nos meses: títulos ao custo, no fim de cada mês; passa o rato ou o foco por uma linha para ver o que entrou e saiu.</p>
+<p class="fine">${mk ? 'Hoje: aos preços em uso. Nos meses: ao fecho de cada mês, ou ao custo onde está marcado; passa o rato ou o foco por uma linha para ver o que entrou e saiu.' : 'Hoje: títulos a valor de mercado. Nos meses: títulos ao custo, no fim de cada mês; passa o rato ou o foco por uma linha para ver o que entrou e saiu.'}</p>
 </section>
 ${vm.juros.length ? `<section class="hcard"><div class="hh"><h3>Juros mensais creditados na conta</h3><span class="state ok">${esc(vm.jurTot)}</span></div>
 <div class="jbars">${bars}</div>

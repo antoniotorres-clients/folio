@@ -7,8 +7,8 @@
 // permanent redirect to the same path under /folio, so links and bookmarks keep working. Same origin, so whatever the
 // page keeps in the browser is still there.
 //
-// The page's "Atualizar" button asks this Worker, at /folio/api/atualizar, for today's prices of the positions and
-// the ECB deposit rate. The Worker holds the EODHD key (secret EODHD_KEY) and answers only to the owner's refresh code
+// The page's "Atualizar" button asks this Worker, at /folio/api/atualizar, for today's prices of the positions, the
+// monthly closes the page still lacks (about a year back) and the ECB deposit rate. The Worker holds the EODHD key (secret EODHD_KEY) and answers only to the owner's refresh code
 // (secret FOLIO_TOKEN), so the browser talks to its own address only. It talks to nothing but GitHub Pages and the
 // SOURCES below, receives ISINs and tickers only (never units or amounts), and keeps quotes, tickers and the rate in
 // Cloudflare's cache for a while, so a second click does not spend the free plan's calls.
@@ -27,12 +27,17 @@ export const SOURCES = ['eodhd.com', 'data-api.ecb.europa.eu'];
 // Exchanges that quote UCITS ETFs in euros, in the order a listing is chosen (EODHD's codes).
 export const EXCHANGES = ['XETRA', 'F', 'AS', 'PA', 'MI', 'BE', 'STU', 'DU', 'MU', 'HM', 'HA', 'BR'];
 export const MAX_ISINS = 20;
+// Monthly closes: at most this many ETFs in one call (each costs one EODHD call), at most this many months back.
+export const MAX_HIST = 10, HIST_MONTHS = 12;
 const MAX_BODY = 4096;
 const MIN_TOKEN = 20;
 // Seconds in Cloudflare's cache: a quote is 15 to 20 min late anyway; a ticker barely changes; the rate is daily.
-const TTL = { quote: 900, ticker: 2592000, ecb: 21600 };
+const TTL = { quote: 900, ticker: 2592000, ecb: 21600, eod: 86400 };
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const TICKER = /^[A-Z0-9][A-Z0-9-]{0,11}\.[A-Z]{1,6}$/;
+const YM = /^\d{4}-(0[1-9]|1[0-2])$/;
+// The month (YYYY-MM) n months before a month.
+const monthsBack = (ym, n) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1 - n, 1)).toISOString().slice(0, 7); };
 
 // Request headers passed on, so that the browser cache keeps working. Nothing else (no cookies) is sent.
 const FORWARDED = ['Accept', 'If-None-Match', 'If-Modified-Since'];
@@ -121,18 +126,41 @@ async function toCache(deps, key, value, ttl) {
   try { await deps.cache.put(key, new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + ttl } })); } catch { /* no cache, no harm */ }
 }
 
-// The request: { isins: [ISIN], tickers: { ISIN: ticker } }, checked before anything is asked of a source.
+// The monthly closes in EODHD's monthly EOD rows: { 'YYYY-MM': close } for the months before `cur`. Each row is dated
+// on the month's first trading day and carries the month's last close (the current month: the latest one).
+export function readEod(rows, cur) {
+  if (!Array.isArray(rows)) return null;
+  const out = {};
+  for (const r of rows) {
+    const m = r && typeof r.date === 'string' ? r.date.slice(0, 7) : '', c = r ? Number(r.close) : NaN;
+    if (YM.test(m) && m < cur && c > 0 && isFinite(c)) out[m] = c;
+  }
+  return out;
+}
+
+// The request: { isins: [ISIN], tickers: { ISIN: ticker }, hist: { ISIN: 'YYYY-MM' } }, checked before anything is
+// asked of a source. hist names, per ETF, the oldest month whose close the page lacks; it may name an ETF no longer
+// held.
 export function readAsk(text) {
   let o;
   try { o = JSON.parse(text); } catch { return null; }
   if (!o || !Array.isArray(o.isins) || o.isins.length > MAX_ISINS) return null;
   const isins = [...new Set(o.isins)];
   if (!isins.every((x) => typeof x === 'string' && ISIN.test(x))) return null;
+  const hist = {};
+  if (o.hist !== undefined) {
+    if (!o.hist || typeof o.hist !== 'object' || Array.isArray(o.hist)) return null;
+    const e = Object.entries(o.hist);
+    if (e.length > MAX_HIST || !e.every(([i, m]) => ISIN.test(i) && typeof m === 'string' && YM.test(m))) return null;
+    e.forEach(([i, m]) => { hist[i] = m; });
+  }
+  const all = [...new Set([...isins, ...Object.keys(hist)])];
+  if (all.length > MAX_ISINS) return null;
   const tickers = {};
   for (const [isin, t] of Object.entries(o.tickers && typeof o.tickers === 'object' ? o.tickers : {})) {
-    if (isins.includes(isin) && typeof t === 'string' && TICKER.test(t)) tickers[isin] = t;
+    if (all.includes(isin) && typeof t === 'string' && TICKER.test(t)) tickers[isin] = t;
   }
-  return { isins, tickers };
+  return { isins, tickers, hist, all };
 }
 
 export async function refresh(request, env, deps) {
@@ -149,10 +177,12 @@ export async function refresh(request, env, deps) {
   if (!ask) return answer(400, { ok: false, erro: 'pedido' });
 
   const key = 'api_token=' + encodeURIComponent(env.EODHD_KEY) + '&fmt=json';
-  const out = { ok: true, em: new Date().toISOString(), tickers: {}, precos: {}, falhas: {}, bce: null, bceErro: null, cache: 0 };
+  const out = { ok: true, em: new Date().toISOString(), tickers: {}, precos: {}, falhas: {}, fechos: {}, fechosFalhas: {}, bce: null, bceErro: null, cache: 0 };
+  const now = deps.now ? deps.now() : new Date();
 
-  // 1. The ticker of each ISIN: the one the page already knows, else the cache, else one search.
-  for (const isin of ask.isins) {
+  // 1. The ticker of each ISIN (held, or with closes asked): the one the page already knows, else the cache, else one
+  // search.
+  for (const isin of ask.all) {
     if (ask.tickers[isin]) { out.tickers[isin] = ask.tickers[isin]; continue; }
     const k = cacheKey(url.origin, 'ticker', isin), hit = await fromCache(deps, k);
     if (hit && hit.t) { out.tickers[isin] = hit.t; out.cache++; continue; }
@@ -166,7 +196,7 @@ export async function refresh(request, env, deps) {
 
   // 2. The quotes: from the cache when recent, the rest in one call (EODHD counts one per ticker).
   const want = [];
-  for (const [isin, t] of Object.entries(out.tickers)) {
+  for (const [isin, t] of Object.entries(out.tickers).filter(([i]) => ask.isins.includes(i))) {
     const hit = await fromCache(deps, cacheKey(url.origin, 'quote', t));
     if (hit && hit.p) { out.precos[isin] = hit; out.cache++; } else want.push([isin, t]);
   }
@@ -184,7 +214,25 @@ export async function refresh(request, env, deps) {
     }
   }
 
-  // 3. The ECB deposit rate, which needs no key.
+  // 3. The monthly closes asked: one call per ETF, from the month asked (at most HIST_MONTHS back) to today; the
+  // current month, not over yet, is left out. Kept a day in the cache.
+  const cur = now.toISOString().slice(0, 7), oldest = monthsBack(cur, HIST_MONTHS), last = monthsBack(cur, 1);
+  for (const [isin, m] of Object.entries(ask.hist)) {
+    const t = out.tickers[isin];
+    if (!t) { out.fechosFalhas[isin] = out.falhas[isin] || 'sem cotação em euros'; if (!ask.isins.includes(isin)) delete out.falhas[isin]; continue; }
+    const from = m < oldest ? oldest : m;
+    if (from > last) continue;
+    const k = cacheKey(url.origin, 'eod', t + '|' + from + '|' + cur), hit = await fromCache(deps, k);
+    if (hit && hit.f) { out.fechos[isin] = hit.f; out.cache++; continue; }
+    const r = await source(deps, `${EODHD}/eod/${t}?period=m&from=${from}-01&to=${now.toISOString().slice(0, 10)}&${key}`);
+    if (r.erro) { out.fechosFalhas[isin] = r.erro; continue; }
+    const f = readEod(r.json, cur);
+    if (!f || !Object.keys(f).length) { out.fechosFalhas[isin] = 'sem fechos'; continue; }
+    out.fechos[isin] = f;
+    await toCache(deps, k, { f }, TTL.eod);
+  }
+
+  // 4. The ECB deposit rate, which needs no key.
   const ek = cacheKey(url.origin, 'ecb', 'dfr'), eh = await fromCache(deps, ek);
   if (eh && eh.taxa !== undefined) { out.bce = eh; out.cache++; } else {
     const r = await source(deps, ECB);

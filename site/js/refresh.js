@@ -1,29 +1,38 @@
-// The refresh button (the icon beside the total, "Atualizar agora" in Dados): today's price of each position and the ECB deposit rate, through the page's own Worker
+// The refresh button (the icon beside the total, "Atualizar agora" in Dados): today's price of each position, the
+// monthly closes Evolução still needs (about a year back) and the ECB deposit rate, through the page's own Worker
 // (worker/site.js), which holds the EODHD key and answers only to the refresh code. The browser talks to its own
 // address only, and sends ISINs and tickers, never units or amounts. What comes back stays in this browser: the
-// prices in the portfolio (store.js); the tickers, the ECB rate and the time of the last refresh in MKT_KEY (in the
-// backup); the refresh code apart, in TOKEN_KEY (never in the backup, like the login). The movements (CSV) and the ETF
+// prices in the portfolio (store.js); the tickers, the monthly closes, the ECB rate and the time of the last refresh
+// in MKT_KEY (in the backup, so the history of closes grows past the free plan's year); the refresh code apart, in TOKEN_KEY (never in the backup, like the login). The movements (CSV) and the ETF
 // base of Recomendações are not refreshed: Trade Republic has no API for them, and justETF's terms forbid automated
 // requests. Pure functions, the request, and the drawing of the report.
-import { dt, fmt, days } from './engine.js';
+import { dt, fmt, days, addM } from './engine.js';
+import { unitsAt } from './evolucao.js';
 
 export const MKT_KEY = 'money.mkt.v1';
 export const TOKEN_KEY = 'money.token.v1';
 export const API = './api/atualizar';
 // A quote that moves more than this from a price of the last 30 days is more likely a wrong listing than the market.
 export const JUMP = 0.3;
+// The monthly closes asked in one refresh: at most this many ETFs, the oldest month at most this many months back
+// (EODHD's free plan goes about a year back). The Worker holds the same limits.
+export const MAX_HIST = 10, HIST_MONTHS = 12;
 
 const VENUE = { XETRA: 'Xetra', F: 'Frankfurt', AS: 'Euronext Amesterdão', PA: 'Euronext Paris', MI: 'Borsa Italiana', BE: 'Berlim', STU: 'Estugarda', DU: 'Düsseldorf', MU: 'Munique', HM: 'Hamburgo', HA: 'Hanôver', BR: 'Euronext Bruxelas' };
 export const venue = (c) => VENUE[c] || String(c || '');
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const TICKER = /^[A-Z0-9][A-Z0-9-]{0,11}\.[A-Z]{1,6}$/;
 const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const YM = /^\d{4}-(0[1-9]|1[0-2])$/;
+const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
 const pct = (v) => fmt(v, 2) + '%';
 
 // ---------- What this browser keeps ----------
-export const EMPTY = { v: 1, tickers: {}, bce: null, ultima: null };
+// fechos: { ISIN: { 'YYYY-MM': close of the month } }; pedidos: { ISIN: 'YYYY-MM' }, the month in which its closes
+// last came, so that an ETF is asked at most once a month.
+export const EMPTY = { v: 1, tickers: {}, fechos: {}, pedidos: {}, bce: null, ultima: null };
 
 // The problems of a kept MKT_KEY part, in words; an empty list means it can be used (also for a restored backup).
 export function checkMkt(o) {
@@ -31,6 +40,10 @@ export function checkMkt(o) {
   const out = [];
   const t = o.tickers;
   if (t !== undefined && (!t || typeof t !== 'object' || !Object.entries(t).every(([k, v]) => ISIN.test(k) && typeof v === 'string' && TICKER.test(v)))) out.push('Dados de mercado: os tickers não são válidos.');
+  const f = o.fechos;
+  if (f !== undefined && (!f || typeof f !== 'object' || !Object.entries(f).every(([k, v]) => ISIN.test(k) && v && typeof v === 'object' && Object.entries(v).every(([m, c]) => YM.test(m) && typeof c === 'number' && isFinite(c) && c > 0)))) out.push('Dados de mercado: os fechos mensais não são válidos.');
+  const pd = o.pedidos;
+  if (pd !== undefined && (!pd || typeof pd !== 'object' || !Object.entries(pd).every(([k, v]) => ISIN.test(k) && typeof v === 'string' && YM.test(v)))) out.push('Dados de mercado: os meses pedidos não são válidos.');
   if (o.bce != null && !(typeof o.bce.taxa === 'number' && isFinite(o.bce.taxa) && iso(o.bce.data))) out.push('Dados de mercado: a taxa do BCE não é válida.');
   if (o.ultima != null && !(typeof o.ultima === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(o.ultima))) out.push('Dados de mercado: a hora da última atualização não é válida.');
   return out;
@@ -76,12 +89,31 @@ export function whenLab({ demo, token, mkt, now }) {
 }
 
 // ---------- The request ----------
-// What is sent: the ISINs held and the tickers already known. Nothing else.
-export function askBody(isins, mkt) {
+// The monthly closes Evolução still needs: for each ETF held at the end of a whole month of the last HIST_MONTHS
+// without its close, the oldest such month. An ETF whose closes already came this month is not asked again (a month
+// EODHD has no close for would otherwise be asked on every click). { ISIN: 'YYYY-MM' }, at most MAX_HIST.
+export function histAsk(txs, mkt, today) {
+  const cur = today.slice(0, 7), out = {};
+  const f = mkt.fechos || {}, pd = mkt.pedidos || {};
+  for (let k = HIST_MONTHS; k >= 1; k--) {
+    const ym = addM(cur + '-01', -k).slice(0, 7);
+    for (const [isin, u] of Object.entries(unitsAt(txs, lastDay(ym)))) {
+      if (u <= 1e-9 || !ISIN.test(isin) || out[isin] || pd[isin] === cur || (f[isin] && f[isin][ym] > 0)) continue;
+      if (Object.keys(out).length < MAX_HIST) out[isin] = ym;
+    }
+  }
+  return out;
+}
+
+// What is sent: the ISINs held, the tickers already known and, per ETF, the oldest month of close missing. Nothing
+// else.
+export function askBody(isins, mkt, hist = {}) {
   const list = [...new Set(isins)].filter((x) => ISIN.test(x));
+  const h = {};
+  Object.entries(hist).forEach(([i, m]) => { if (ISIN.test(i) && YM.test(m)) h[i] = m; });
   const tickers = {};
-  list.forEach((i) => { if (mkt.tickers && mkt.tickers[i]) tickers[i] = mkt.tickers[i]; });
-  return { isins: list, tickers };
+  [...list, ...Object.keys(h)].forEach((i) => { if (mkt.tickers && mkt.tickers[i]) tickers[i] = mkt.tickers[i]; });
+  return Object.keys(h).length ? { isins: list, tickers, hist: h } : { isins: list, tickers };
 }
 
 // { ok: true, ans } or { ok: false, status (0 without a connection), erro }.
@@ -116,9 +148,17 @@ export function applyQuotes(M, ans, isins) {
   return { M: { ...M, precos }, res };
 }
 
-// What is kept after an answer: the tickers found, the rate (or the one before), the time.
-export function nextMkt(mkt, ans, nowIso) {
-  return { ...mkt, v: 1, tickers: { ...(mkt.tickers || {}), ...(ans.tickers || {}) }, bce: ans.bce || mkt.bce || null, ultima: nowIso };
+// What is kept after an answer: the tickers found, the monthly closes merged with those kept (a close that came wins)
+// and the month they came in, the rate (or the one before), the time.
+export function nextMkt(mkt, ans, nowIso, today = nowIso.slice(0, 10)) {
+  const fechos = { ...(mkt.fechos || {}) }, pedidos = { ...(mkt.pedidos || {}) };
+  for (const [isin, ms] of Object.entries(ans.fechos || {})) {
+    if (!ISIN.test(isin) || !ms || typeof ms !== 'object') continue;
+    const ok = Object.entries(ms).filter(([m, c]) => YM.test(m) && typeof c === 'number' && isFinite(c) && c > 0);
+    fechos[isin] = { ...(fechos[isin] || {}), ...Object.fromEntries(ok) };
+    pedidos[isin] = today.slice(0, 7);
+  }
+  return { ...mkt, v: 1, tickers: { ...(mkt.tickers || {}), ...(ans.tickers || {}) }, fechos, pedidos, bce: ans.bce || mkt.bce || null, ultima: nowIso };
 }
 
 function whyTxt(r) {
@@ -127,6 +167,7 @@ function whyTxt(r) {
   if (w === 'mais antiga') return 'a cotação é mais antiga do que o preço em uso';
   if (w === 'sem cotação em euros') return 'sem cotação em euros numa bolsa conhecida';
   if (w === 'sem cotação') return 'sem cotação hoje';
+  if (w === 'sem fechos') return 'o EODHD não tem fechos mensais desses meses';
   const st = /EODHD respondeu (\d+)/.exec(w);
   if (st && st[1] === '401') return 'o EODHD recusou a chave do servidor';
   if (st && (st[1] === '402' || st[1] === '429')) return 'o EODHD recusou: o limite diário do plano gratuito pode ter acabado';
@@ -136,7 +177,7 @@ function whyTxt(r) {
 // The report after a refresh. ctx: { isins, res, ans, tk(isin), old(isin) -> { p, d } | undefined, conta (gross %, or
 // undefined), ref (last movement), reco (date of the ETF base, or null), today, h (time of the refresh) }.
 export function reportVM(ctx) {
-  const { isins, res, ans, tk, old, conta, ref, reco, today, h } = ctx;
+  const { isins, res, ans, tk, old, conta, ref, reco, today, h, hist = {} } = ctx;
   const rows = [];
   const ok = isins.filter((i) => res[i] && res[i].ok), bad = isins.filter((i) => !(res[i] && res[i].ok));
   let pt = '';
@@ -151,6 +192,16 @@ export function reportVM(ctx) {
   });
   if (ok.length) pt += ' A app da Trade Republic usa a LS Exchange: pode haver diferenças de cêntimos.';
   rows.push({ k: 'Preços', st: ok.length + ' de ' + isins.length, tone: !bad.length ? 'ok' : ok.length ? 'warn' : 'bad', html: pt.trim() });
+
+  // The monthly closes, when some were asked.
+  const hk = Object.keys(hist);
+  if (hk.length) {
+    const got = hk.filter((i) => ans.fechos && ans.fechos[i] && Object.keys(ans.fechos[i]).length);
+    const n = got.reduce((a, i) => a + Object.keys(ans.fechos[i]).length, 0);
+    let ht = got.length ? `<b>${n} ${n === 1 ? 'fecho' : 'fechos'}</b> de ${esc(joinE(got.map(tk)))}, pelo EODHD: a <a href="#evolucao">Evolução</a> mostra esses meses a valor de mercado.` : '';
+    hk.filter((i) => !got.includes(i)).forEach((i) => { ht += ` <b>${esc(tk(i))}</b>: ${esc(whyTxt({ why: (ans.fechosFalhas || {})[i] || 'sem fechos' }))}.`; });
+    rows.push({ k: 'Fechos mensais', st: got.length + ' de ' + hk.length, tone: got.length === hk.length ? 'ok' : got.length ? 'warn' : 'bad', html: ht.trim() });
+  }
 
   const b = ans.bce;
   if (b) {
@@ -169,7 +220,7 @@ export function reportVM(ctx) {
     tone: !ok.length ? 'bad' : avisos ? 'warn' : 'ok',
     chip: !ok.length ? 'nenhum preço novo' : avisos ? avisos + (avisos === 1 ? ' aviso' : ' avisos') : 'tudo o que dá para atualizar',
     rows,
-    foot: 'Um novo clique nos próximos 15 minutos não gasta pedidos ao EODHD (o plano gratuito dá 20 por dia).',
+    foot: 'Um novo clique nos próximos 15 minutos não gasta pedidos ao EODHD (o plano gratuito dá 20 por dia). Os fechos mensais pedem-se uma vez por mês e por ETF.',
   };
 }
 
