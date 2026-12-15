@@ -165,8 +165,8 @@ export function mountDados(el, app) {
           ${fld('ETF de reforço das ações', `<select class="in" name="pl.acoesIsin">${etfOptions(heldBy('Ações'), EQUITY, pl.acoesIsin)}</select>`, 'wide')}</div>
           <label class="chk"><input type="checkbox" name="pl.fase1"${pl.fase1 ? ' checked' : ''}><span>Fase 1: todo o reforço vai para o ETF defensivo até o defensivo chegar ao alvo; depois divide-se pelos alvos do perfil.</span></label></fieldset>
         <fieldset><legend>Cenários: retorno anual esperado, em %</legend><div class="frow">
-          ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}${fld('Conta', inp('c.conta', ce.conta, ''))}</div>
-          <p class="hint">Opcional, para a Projeção comparar três cenários (a conta rende o mesmo nos três):</p><div class="frow">
+          ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}</div>
+          <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de 28%. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
           ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>
         <fieldset><legend>Conta</legend><div class="frow">
           ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}</div></fieldset>
@@ -224,7 +224,9 @@ export function mountDados(el, app) {
     if (any(fundo)) S.fundo = fundo;
     const plano = { inicio: get('pl.inicio') || null, mensal: N('pl.mensal'), defIsin: get('pl.defIsin'), acoesIsin: get('pl.acoesIsin') };
     if (plano.inicio || any({ m: plano.mensal, d: plano.defIsin, a: plano.acoesIsin })) S.plano = { ...plano, fase1: f.elements['pl.fase1'].checked };
-    const cenario = { acoes: N('c.acoes'), defensivo: N('c.defensivo'), conta: N('c.conta') };
+    // The account's net rate came from the base scenario before 2026-12-15; a value kept there stays as it was.
+    const cenario = { acoes: N('c.acoes'), defensivo: N('c.defensivo') };
+    if (!N('k.bruta') && (app.S || {}).cenario && (app.S.cenario.conta !== undefined)) cenario.conta = app.S.cenario.conta;
     const pru = { acoes: N('c.p.acoes'), defensivo: N('c.p.defensivo') }, fav = { acoes: N('c.f.acoes'), defensivo: N('c.f.defensivo') };
     if (any(pru)) cenario.prudente = pru;
     if (any(fav)) cenario.favoravel = fav;

@@ -4,6 +4,7 @@
 // is named, never invented.
 import { fmt, pct, mLab, dt, planExec } from './engine.js';
 import { resumoVM, baseScenario } from './resumo.js';
+import { contaLiq } from './settings.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -39,7 +40,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
     mb.forEach((o) => { const w = o.C / o.T * 100; if (w < cMin) cMin = w; if (w > cMax) cMax = w; });
   }
   const PX = pl ? planExec(C, M, pl, inst) : null;
-  const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(ce.conta, 1).replace(/,0$/, '') + '%), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
+  const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(contaLiq(S), 1).replace(/,0$/, '') + '% líquido), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
 
   // The phases.
   let fases = null;

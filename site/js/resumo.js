@@ -2,7 +2,7 @@
 // profile, and five notes. resumoVM is pure (numbers and sentences, as in the "Carteira TR" tool); renderResumo draws
 // it. Every personal value comes from the settings S; a part the user has not set yet is named, never invented.
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
-import { CLASSES } from './settings.js';
+import { CLASSES, contaLiq } from './settings.js';
 import { oldReading, OLD_READING } from './csv.js';
 
 const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
@@ -14,7 +14,7 @@ export function baseScenario(C, S) {
   if (!S.plano || !S.perfil || !S.cenario) return null;
   const p = S.perfil;
   return projM(C, {
-    mensal: S.plano.mensal, ra: S.cenario.acoes / 100, rd: S.cenario.defensivo / 100, rc: S.cenario.conta / 100,
+    mensal: S.plano.mensal, ra: S.cenario.acoes / 100, rd: S.cenario.defensivo / 100, rc: contaLiq(S) / 100,
     fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 },
   }, 120);
 }

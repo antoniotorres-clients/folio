@@ -4,6 +4,7 @@
 // profile come from the settings (S). The prudent and favourable scenarios are optional settings: without them only
 // the base is drawn.
 import { fmt, pct, sg, dt, mLab, addM, excl, IRS, projM } from './engine.js';
+import { contaLiq } from './settings.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -27,7 +28,7 @@ export function resetUI() { Object.assign(UI, { reforco: null, ano: 10, rP: null
 
 const cfgOf = (S, mensal, ra, rd) => {
   const p = S.perfil;
-  return { mensal, ra: ra / 100, rd: rd / 100, rc: S.cenario.conta / 100, fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 } };
+  return { mensal, ra: ra / 100, rd: rd / 100, rc: contaLiq(S) / 100, fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 } };
 };
 const yearly = (C, cfg) => projM(C, cfg, 120).filter((o, i) => i % 12 === 0);
 
@@ -123,7 +124,7 @@ export function projVM(C, S, ui, hist) {
   const b8 = yearly(C, cfgOf(S, pl.mensal, ce.acoes, ce.defensivo))[8];
   const r100 = (v) => Math.round(v / 100) * 100;
   const rates = (sel) => [pru0, ce, fav0].filter(Boolean).map((c) => f(sel(c), 1) + '%').join(' / ');
-  const intro = 'Sem alterações ao plano e com retornos médios constantes. Retorno do defensivo: ' + rates((c) => c.defensivo) + '; conta: ' + f(ce.conta, 1) + '% líquido' + (pru0 || fav0 ? ' nos ' + (1 + !!pru0 + !!fav0) + ' cenários' : '') + '. Valores antes de IRS e inflação. ' +
+  const intro = 'Sem alterações ao plano e com retornos médios constantes. Retorno do defensivo: ' + rates((c) => c.defensivo) + '; conta: ' + f(contaLiq(S), 1) + '% líquido' + (pru0 || fav0 ? ' nos ' + (1 + !!pru0 + !!fav0) + ' cenários' : '') + '. Valores antes de IRS e inflação. ' +
     (pl.fase1 ? 'Pressuposto do modelo: no mês em que o defensivo fica abaixo de ' + pf.defensivo.alvo + '%, o reforço vai todo para o defensivo.' : 'O reforço divide-se pelos alvos do perfil (' + pf.acoes.alvo + '/' + pf.defensivo.alvo + '/' + pf.liquidez.alvo + ').') +
     (pru0 && fav0 ? '' : ' Define os cenários prudente e favorável em Dados para os comparar com o base.');
   const tax = taxSim(C, S);

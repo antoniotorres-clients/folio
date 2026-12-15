@@ -33,7 +33,7 @@ export const DEMO = {
   },
   fundo: { despesas: 900, meses: 6 },
   plano: { inicio: null, mensal: 800, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: true }, // inicio: set by demo.js
-  cenario: { acoes: 7, defensivo: 2.3, conta: 1.8, prudente: { acoes: 4.5, defensivo: 1.5 }, favoravel: { acoes: 9.5, defensivo: 3 } },
+  cenario: { acoes: 7, defensivo: 2.3, prudente: { acoes: 4.5, defensivo: 1.5 }, favoravel: { acoes: 9.5, defensivo: 3 } },
   conta: { bruta: 2, desde: null },
   risco: { min: 15, max: 22, ano: 12 },
   regras: ['Reforçar todos os meses, no mesmo dia.', 'Rever a carteira uma vez por mês, com o CSV.', 'Não usar o fundo de emergência para investir.'],
@@ -45,6 +45,13 @@ export const DEMO = {
 };
 
 const num = (v) => typeof v === 'number' && isFinite(v);
+
+// What the account earns a year, net of the 28% on interest, as the projections use it: the account's own gross rate
+// when it is set; settings saved before 2026-12-15 may still carry it in the base scenario.
+export function contaLiq(S) {
+  if (S.conta && num(S.conta.bruta)) return S.conta.bruta * 0.72;
+  return S.cenario && num(S.cenario.conta) ? S.cenario.conta : 0;
+}
 const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
 
 // Problems with the settings, in words for the user. An empty list means they can be used. A missing part is not a
@@ -71,7 +78,7 @@ export function check(s) {
     if (!p.defIsin || !p.acoesIsin) out.push('Plano: escolhe o ETF defensivo e o ETF de reforço das ações.');
     if (!s.perfil) out.push('Plano: precisa do perfil, que diz como se divide o reforço.');
   }
-  if (s.cenario && !['acoes', 'defensivo', 'conta'].every((k) => num(s.cenario[k]))) out.push('Cenário base: indica o retorno anual de cada classe.');
+  if (s.cenario && !['acoes', 'defensivo'].every((k) => num(s.cenario[k]))) out.push('Cenário base: indica o retorno anual das ações e do defensivo.');
   for (const [k, nome] of [['prudente', 'prudente'], ['favoravel', 'favorável']]) {
     const c = s.cenario && s.cenario[k];
     if (c !== undefined && c !== null && !(num(c.acoes) && num(c.defensivo))) out.push(`Cenário ${nome}: indica o retorno das ações e do defensivo.`);
