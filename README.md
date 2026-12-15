@@ -35,12 +35,12 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
 | `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again, the backup, clearing everything |
 | `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login nor the refresh code), read back with the page's own checks and restored all or nothing |
-| `site/js/refresh.js` | The refresh button (beside the total, in the phone bar, "Atualizar agora" in Dados): asks the page's own Worker for today's prices and the ECB rate, applies them to the portfolio (leaving out a quote that jumps more than 30% from a recent price), keeps the tickers and the rate, and draws the report |
+| `site/js/refresh.js` | The refresh button (beside the total, in the phone bar, "Atualizar agora" in Dados): asks the page's own Worker for today's prices, the monthly closes Evolução lacks (about a year back, once a month per ETF) and the ECB rate, applies the prices to the portfolio (leaving out a quote that jumps more than 30% from a recent price), keeps the tickers, the closes and the rate, and draws the report |
 | `site/js/mask.js` | Hiding the amounts in euros and the units (the eye next to the total): a pass over the drawn text that keeps the originals; the calculations are untouched |
 | `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding, login mode), kept apart from the investment preferences; read before the login |
 | `site/js/resumo.js` | The Resumo page and the figures beside the menu |
 | `site/js/risco.js` | The Risco page: the drop simulator, against the drop the user accepts |
-| `site/js/evolucao.js` | The Evolução page: deposits and securities at cost month by month, today at market value, the interest |
+| `site/js/evolucao.js` | The Evolução page: deposits, securities at cost and, for the months with every ETF's close, at market value, month by month; today at market value; the interest |
 | `site/js/plano.js` | The Plano page: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
 | `site/js/projecao.js` | The Projeção page: ten years in three scenarios, the sale tax, the notes from Histórico |
 | `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or pasted JSON), filtered by the user's filters and scored by the page's method |
@@ -57,7 +57,7 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `tools/login-hash.mjs` | Prints a new login hash |
 | `tools/refresh-token.mjs` | Prints a new refresh code for the Worker's secret `FOLIO_TOKEN` |
 | `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
-| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, and answers the refresh button at `/folio/api/atualizar` (EODHD and the ECB, with the key from its secrets) |
+| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, and answers the refresh button at `/folio/api/atualizar` (EODHD quotes and monthly closes, and the ECB, with the key from its secrets) |
 | `tests/` | Smoke test and unit tests (`node --test`) |
 
 ## Commands

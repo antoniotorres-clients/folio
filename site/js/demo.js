@@ -58,5 +58,17 @@ export function demoModel(now = new Date()) {
   settings.rendimento.ano = +today.slice(0, 4);
   // The move to the Portuguese branch, as the export records it (MIGRATION rows): Calendário asks to confirm it.
   model.mig = [SXR8, VWCE, IWDA, XEON].map((isin) => ({ d: settings.sucursal, isin, px: null }));
-  return { model, settings };
+  // Monthly closes of the last 12 whole months, as the refresh would bring them: invented, through a few anchor
+  // prices (months back: price) with a small wobble. Older months stay at cost.
+  const anchors = { [SXR8]: [[14, 685], [8, 598], [0, 640.2]], [VWCE]: [[12, 135], [4, 145], [0, 148.9]], [IWDA]: [[9, 113.3], [5, 104.6], [0, 112.35]], [XEON]: [[12, 142.6], [8, 143.2], [0, 146.1]] };
+  const at = (pts, k) => { for (let i = 0; i < pts.length - 1; i++) { const [k0, p0] = pts[i], [k1, p1] = pts[i + 1]; if (k <= k0 && k >= k1) return p0 + (p1 - p0) * (k0 - k) / (k0 - k1); } return pts[0][1]; };
+  const fechos = {};
+  Object.entries(anchors).forEach(([isin, pts], j) => {
+    fechos[isin] = {};
+    for (let k = 1; k <= 12; k++) {
+      const w = isin === XEON ? 0 : 0.018 * Math.sin(k * 1.7 + j);
+      fechos[isin][addM(today.slice(0, 8) + '01', -k).slice(0, 7)] = Math.round(at(pts, k) * (1 + w) * 100) / 100;
+    }
+  });
+  return { model, settings, fechos };
 }
