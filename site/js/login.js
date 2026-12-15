@@ -1,5 +1,5 @@
 // The check behind the login screen, kept apart from the DOM so that tools/login-hash.mjs and the tests can use it.
-// A salted PBKDF2 hash: only the hash and the salt are published (config.js), never the user or the password.
+// A salted PBKDF2 hash: only the hashes and the salt are published (config.js), never the users or the passwords.
 
 export const ROUNDS = 1_000_000; // slow on purpose: the result is public, and each guess should cost something
 
@@ -12,10 +12,10 @@ export async function digest(user, password, salt) {
 }
 
 // Whether who came in before is still in, by the mode chosen in Definições (app-settings.js): 'sempre' and 'visita'
-// only need the hash kept (in this browser, or in this tab); 'tempo' also needs the last use (ms) to be no older than
-// the minutes chosen.
-export function stillIn(mode, minutos, saved, hash, seen, now) {
-  if (!saved || saved !== hash) return false;
+// only need the hash kept (in this browser, or in this tab) to be one of the logins' hashes; 'tempo' also needs the
+// last use (ms) to be no older than the minutes chosen.
+export function stillIn(mode, minutos, saved, hashes, seen, now) {
+  if (!saved || !hashes.includes(saved)) return false;
   if (mode !== 'tempo') return true;
   return Number.isFinite(seen) && seen > 0 && now - seen <= minutos * 60000;
 }
