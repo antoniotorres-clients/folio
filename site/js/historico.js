@@ -186,7 +186,7 @@ export function profiles(C, S, inst) {
 // A profile with the given share of shares (in today's mix), the user's liquidity target in the account (none when
 // the profile is not set) and the rest in the chosen defensive series.
 export function mix(eqW, eqPct, def, liq) {
-  const a = eqPct / 100, d = 1 - a - liq, w = {};
+  const a = eqPct / 100, d = Math.max(0, 1 - a - liq), w = {};
   for (const k in eqW) w[k] = a * eqW[k];
   w.ca = (w.ca || 0) + liq + (def === 'ob' ? 0 : d);
   if (def === 'ob') w.ob = (w.ob || 0) + d;
@@ -198,7 +198,7 @@ export function mix(eqW, eqPct, def, liq) {
 // table, stays inside both. Without the limits nothing is judged.
 export function allocTable(D, eqW, liq, lim) {
   const rows = [], best = { ca: null, ob: null }, broke = { ca: false, ob: false };
-  [40, 45, 50, 55, 60, 65].forEach((a) => {
+  [40, 45, 50, 55, 60, 65].filter((a) => a / 100 + liq <= 1 + 1e-9).forEach((a) => {
     const r = { a };
     ['ca', 'ob'].forEach((def) => {
       const st = stats(D, mix(eqW, a, def, liq)), ys = st.years.filter((y) => !y.parcial);
@@ -226,7 +226,9 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const lim = R0 ? { min: R0.min / 100, max: R0.max / 100, ano: R0.ano !== undefined && R0.ano !== null ? R0.ano / 100 : null } : null;
   const liq = S.perfil ? S.perfil.liquidez.alvo / 100 : 0;
   const P = profiles(C, S, inst);
-  const eqPct = Math.min(80, Math.max(30, Math.round(Number(ui.eq) / 5) * 5)) || 50;
+  // Shares and the liquidity target never pass 100%: the slider stops where the defensive part would go below zero.
+  const eqMax = Math.max(30, Math.min(80, Math.floor((100 - liq * 100) / 5 + 1e-9) * 5));
+  const eqPct = Math.min(eqMax, Math.max(30, Math.round(Number(ui.eq) / 5) * 5)) || Math.min(50, eqMax);
   const def = ui.def === 'ob' ? 'ob' : 'ca';
   P.pers = mix(P.acoes, eqPct, def, liq);
   const ST = { atual: stats(D, P.atual), acoes: stats(D, P.acoes), pers: stats(D, P.pers) };
@@ -390,7 +392,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
     intro: 'Simulação com os retornos mensais dos índices que cada ETF acompanha, de ' + L(0) + ' a ' + L(N) + ', em euros, com o TER descontado e os dividendos reinvestidos (Curvo Backtest, dados pedidos a ' + dt(D.recolha) + '). Pesos de hoje, calculados a partir das posições, repostos uma vez por ano; o perfil personalizado escolhe a percentagem de ações e o defensivo. Inflação: HICP de Portugal (Eurostat). Antes de IRS e sem reforços, salvo no bloco dos reforços.',
     profs: ['atual', 'alvo', 'acoes', 'pers'].filter((k) => ST[k]).map((k) => ({ k, lab: labs[k], sel: k === sel })),
     sel, selLab: labs[sel], profDesc: labs[sel] + ': ' + wTxt(P[sel]) + '.' + semAcTxt, alvoLab: P.alvoLab,
-    isPers: sel === 'pers', persEq: eqPct, persDef: def,
+    isPers: sel === 'pers', persEq: eqPct, persMax: eqMax, persDef: def,
     persNota: 'Ações ' + eqPct + '% (na mistura de hoje) · ' + (def === 'ob' ? 'obrigações do Estado da zona euro ' : 'monetário ') + f(100 - eqPct - liq * 100, 0) + '% · liquidez ' + liqTxt + ' (conta' + (S.perfil ? ', o teu alvo' : ', alvo por definir') + '). Pesos repostos uma vez por ano.',
     flagMsg: P.flags.length ? 'Sem série histórica própria: ' + P.flags.join(', ') + '. Confirma a classificação na página Posições.' : '',
     kpis, crises, cmpMsg, cmpTone: lim ? (acima ? 'bad' : 'ok') : '',
@@ -425,7 +427,7 @@ const cell = (v, tone = '') => `<td class="r${tone ? ' ' + tone : ''}">${esc(v)}
 export function renderHist(el, vm) {
   const profs = vm.profs.map((p) => `<button type="button" class="seg" data-prof="${p.k}" aria-pressed="${p.sel}">${esc(p.lab)}</button>`).join('');
   const pers = vm.isPers ? `<div class="pers">
-    <label class="slide"><span>Ações no perfil personalizado: <b class="n">${vm.persEq}%</b></span><input type="range" id="hEq" min="30" max="80" step="5" value="${vm.persEq}" aria-label="Percentagem de ações no perfil personalizado"></label>
+    <label class="slide"><span>Ações no perfil personalizado: <b class="n">${vm.persEq}%</b></span><input type="range" id="hEq" min="30" max="${vm.persMax}" step="5" value="${vm.persEq}" aria-label="Percentagem de ações no perfil personalizado"></label>
     <div class="segs" role="group" aria-label="Defensivo do perfil personalizado"><span>Defensivo:</span>${[['ca', 'Monetário'], ['ob', 'Obrigações do Estado da zona euro']].map(([k, l]) => `<button type="button" class="seg" data-def="${k}" aria-pressed="${vm.persDef === k}">${l}</button>`).join('')}</div>
     ${note(vm.persNota)}</div>` : '';
   const kpis = vm.kpis.map((k) => `<div class="hk"${tipAttr(k.tip)}><div class="lab">${esc(k.t)}</div><div class="fig d n">${esc(k.v)}</div><div class="sub">${esc(k.s)}</div></div>`).join('');
