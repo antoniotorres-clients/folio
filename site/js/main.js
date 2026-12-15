@@ -1,7 +1,7 @@
-// The page behind the splash: the rail with the total and the menu, and the 11 pages. Who comes in through the demo
+// The page behind the splash: the rail with the total and the menu, and the 12 pages. Who comes in through the demo
 // sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
-import { enter, leave } from './gate.js';
+import { enter, leave, moveLogin, watchIdle } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
@@ -22,6 +22,9 @@ import { loadRef, saveRef, clearRef } from './refdata.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, applyPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 import { inWords } from './words.js';
+import { loadApp, saveApp, shownTheme } from './app-settings.js';
+import { mountDefinicoes } from './definicoes.js';
+import { createMask } from './mask.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -59,6 +62,20 @@ function nav() {
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) show(true); });
   show(false);
 }
+
+// How the page behaves in this browser (app-settings.js), changed in Definições. The theme is first set by the head
+// script of index.html; from here on it also follows the device when the choice is "Do sistema".
+let A = loadApp();
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const theme = () => document.documentElement.setAttribute('data-theme', shownTheme(A.tema, dark.matches));
+dark.addEventListener('change', theme);
+// Hiding the amounts and the units (mask.js), with the eye next to the total or in Definições.
+const mask = createMask();
+const hide = () => {
+  if (A.esconder) mask.on(); else mask.off();
+  const t = A.esconder ? 'Mostrar os valores' : 'Esconder os valores';
+  for (const b of document.querySelectorAll('.eye')) { b.setAttribute('aria-pressed', A.esconder); b.setAttribute('aria-label', t); b.title = t; }
+};
 
 // The total counts up the first time, once the splash is gone (tabular figures keep its width still), unless motion
 // is reduced. After a change in Dados it is simply written. Under it, the same amount in words, as on a cheque.
@@ -245,6 +262,20 @@ function start(gone, demo) {
   });
   paint();
   mountDados($('#dados .pb'), app);
+  // Definições: every change applies at once and is kept in this browser; in the demo, for the visit only.
+  const setApp = (patch) => {
+    A = { ...A, ...patch };
+    theme();
+    hide();
+    if (demo) return true;
+    const ok = saveApp(A);
+    if ('login' in patch) moveLogin(A.login);
+    return ok;
+  };
+  const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp });
+  for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
+  hide();
+  if (!demo) watchIdle(() => A);
 }
 
 enter((gone, demo) => {

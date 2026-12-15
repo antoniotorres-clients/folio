@@ -67,7 +67,7 @@ export function mountDados(el, app) {
       ${msgs(I.log, false)}
       <p class="hint">${esc(lab)}${n > SHOWN ? ' (os ' + SHOWN + ' mais recentes)' : ''}${n ? ':' : ''}</p>
       ${n ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Produto</th><th class="r">Unidades</th><th class="r">Efeito na conta</th></tr></thead><tbody>
-        ${rows.map((r) => `<tr><td class="n">${esc(r.data)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tk)}</td><td class="r n">${esc(r.un)}</td><td class="r n">${esc(r.val)}</td></tr>`).join('')}
+        ${rows.map((r) => `<tr><td class="n">${esc(r.data)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tk)}</td><td class="r n"${r.un ? ' data-mask="•••"' : ''}>${esc(r.un)}</td><td class="r n">${esc(r.val)}</td></tr>`).join('')}
       </tbody></table></div>` : ''}
       <div class="row"><button class="btn" type="button" data-act="apply"${I.block ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
     </section>`;

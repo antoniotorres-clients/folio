@@ -26,6 +26,25 @@ and commands. This repository is public and holds code only.
 - Splash and login on security paper: a faint wavy tint, the name in serif over a short hairline, the line "Os teus
   investimentos, vistos com clareza."; no drawing, no frame, no microprint. The login card says that the numbers stay
   in this browser; the address antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
+- Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
+  (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
+  kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login
+  are read before anyone is in; the defaults keep the page as before. Theme: light, dark or the device's; the dark one
+  is the same tokens with other values (`html[data-theme="dark"]` in `app.css`), set by the head script of
+  `index.html` before the page shows.
+- Hiding the amounts (owner decision of 2026-12-14): the eye next to the total, or Definições, turns the amounts in
+  euros and the units into •••; percentages stay. It is a pass over the drawn text (`site/js/mask.js`), not a change in
+  the formatting, so the calculations and the parity are untouched. Units in tables are marked `data-mask`; public
+  figures that are not the user's can be left visible with `data-nomask`. New text with an amount needs nothing as
+  long as the amount ends in €, "mil" or "un.".
+- Login modes (owner decision of 2026-12-14): remembered in this browser (the default, as before), asked on every
+  visit (the hash in sessionStorage), or locked after 5, 15, 30 or 60 minutes without use (`money.seen`, shared by
+  the tabs). The page says the login only keeps passers-by out. The demo has no login: the choices show, disabled.
+- Backup and "Apagar tudo" (owner decision of 2026-12-14): one JSON file of type `folio-copia` with every `money.*`
+  part this browser keeps, never the login; not encrypted for now, and the page says so. A restore checks every part
+  with the page's own checks, shows what the file has, then replaces everything (all or nothing). "Apagar tudo" removes
+  every `money.*` key and the login. Neither exists in the demo. A new browser key must be added to `PARTS` in
+  `site/js/backup.js`, or the backup and "Apagar tudo" miss it.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

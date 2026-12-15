@@ -111,7 +111,7 @@ function cellName(tk, color, nome, full, sub, t) {
 
 export function renderPos(el, vm) {
   const r = vm.rows.map((p) => `<tr>${cellName(p.tk, p.color, p.curto, p.nome, p.isin + ' · ' + p.classe, p.tip)}
-    <td class="r" data-l="Unidades">${p.unidades}</td><td class="r" data-l="Preço">${p.preco} €</td><td class="r" data-l="Valor"><b>${p.valor} €</b></td>
+    <td class="r" data-l="Unidades" data-mask="•••">${p.unidades}</td><td class="r" data-l="Preço">${p.preco} €</td><td class="r" data-l="Valor"><b>${p.valor} €</b></td>
     <td class="r" data-l="Custo">${p.custo} €</td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td>
     <td class="r" data-l="Peso">${p.peso}</td><td class="r" data-l="TER">${esc(p.ter)}</td><td class="r" data-l="EUA*">${esc(p.eua)}</td></tr>`).join('');
   const c = vm.conta, t = vm.total;

@@ -10,3 +10,12 @@ export async function digest(user, password, salt) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: ROUNDS }, key, 256);
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+// Whether who came in before is still in, by the mode chosen in Definições (app-settings.js): 'sempre' and 'visita'
+// only need the hash kept (in this browser, or in this tab); 'tempo' also needs the last use (ms) to be no older than
+// the minutes chosen.
+export function stillIn(mode, minutos, saved, hash, seen, now) {
+  if (!saved || saved !== hash) return false;
+  if (mode !== 'tempo') return true;
+  return Number.isFinite(seen) && seen > 0 && now - seen <= minutos * 60000;
+}

@@ -113,7 +113,7 @@ export function renderFisc(el, vm) {
   const blab = vm.bands.map((b, i) => `<div><b>${esc(b.nome.toLowerCase())}</b><br>${i * 10}% excluído<br>taxa ${b.tx}</div>`).join('');
   const seg = (a, b, c) => `<div class="ls ${c}" style="left:${a.toFixed(2)}%;width:${Math.max(0, b - a).toFixed(2)}%"></div>`;
   const tl = vm.lotes.map((l) => `<div class="lrow"${tipAttr(l.tip)}><span class="n">L${l.n} ${esc(l.tk)}</span><div class="lt">${seg(l.x0, l.x1, 'b28')}${seg(l.x1, l.x2, 'b25')}${seg(l.x2, l.x3, 'b22')}${seg(l.x3, 100, 'b19')}<div class="lh" style="left:${vm.hx.toFixed(2)}%"></div></div></div>`).join('');
-  const rows = vm.lotes.map((l) => `<tr${tipAttr(l.tip)}><td>${l.n}</td><td>${l.data}</td><td>${esc(l.tk)}</td><td class="r">${l.un}</td><td class="r">${l.custo} €</td><td>${l.d2}</td><td>${l.d5}</td><td>${l.d8}</td></tr>`).join('');
+  const rows = vm.lotes.map((l) => `<tr${tipAttr(l.tip)}><td>${l.n}</td><td>${l.data}</td><td>${esc(l.tk)}</td><td class="r" data-mask="•••">${l.un}</td><td class="r">${l.custo} €</td><td>${l.d2}</td><td>${l.d5}</td><td>${l.d8}</td></tr>`).join('');
   const s = vm.sim;
   const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h3>Vendas registadas no CSV (Anexo J, quadro 9.2A)</h3></div>
 <div class="htbl"><table class="n"><thead><tr><th>Ano</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a 28% (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
@@ -124,7 +124,7 @@ export function renderFisc(el, vm) {
 <div class="ft"><div class="fig d n bad">28%</div><b>Mais-valias na venda</b><p>Taxa autónoma sobre o ganho (valor de venda menos custo de aquisição), reduzida pela antiguidade do lote.</p></div>
 <div class="ft"><div class="fig d n vi">FIFO</div><b>Ordem de venda</b><p>As primeiras unidades compradas são as primeiras vendidas. Cada compra é um lote com data própria.</p></div>
 </div>
-<section class="hcard"><div class="hh"><h3>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h3></div>
+<section class="hcard" data-nomask><div class="hh"><h3>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h3></div>
 <div class="xbars">${bars}</div><div class="xlabs">${blab}</div></section>
 <section class="hcard"><div class="hh"><h3>Linha do tempo dos lotes FIFO</h3></div>
 ${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<span style="left:${i * 20}%">${y}</span>`).join('')}</div>${tl}</div>

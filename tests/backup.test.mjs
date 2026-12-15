@@ -1,0 +1,79 @@
+// The backup (site/js/backup.js): made from what the browser keeps, read back with the page's own checks, and restored
+// all or nothing. Invented data only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TIPO, PARTS, ALL_KEYS, kept, makeBackup, readBackup, applyBackup } from '../site/js/backup.js';
+import { demoModel } from '../site/js/demo.js';
+import { TIPO as REF_TIPO } from '../site/js/refdata.js';
+
+const memory = (init = {}) => {
+  const m = new Map(Object.entries(init));
+  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+};
+const { model, settings } = demoModel();
+const REF = { v: 1, tipo: REF_TIPO, reco: { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte inventada.' } };
+const APP = { v: 1, tema: 'escuro', esconder: true, login: 'tempo', minutos: 30, copia: '2026-12-01' };
+const full = () => memory({
+  'money.data.v1': JSON.stringify({ ...model, v: 1 }),
+  'money.settings.v1': JSON.stringify({ ...settings, v: 1 }),
+  'money.ref.v1': JSON.stringify(REF),
+  'money.reco.v1': '{"etfs":[]}',
+  'money.app.v1': JSON.stringify(APP),
+  'money.login': 'hash-do-login',
+  'money.seen': '123',
+});
+
+test('a backup carries every part this browser keeps, and never the login', () => {
+  const s = full();
+  const b = makeBackup(s.getItem, '2026-12-14T22:00:00.000Z');
+  assert.equal(b.tipo, TIPO);
+  assert.deepEqual(Object.keys(b.partes), ['carteira', 'preferencias', 'referencia', 'colados', 'definicoes']);
+  assert.equal(b.partes.colados, '{"etfs":[]}', 'the pasted text stays text');
+  assert.ok(!JSON.stringify(b).includes('hash-do-login'));
+  assert.deepEqual(kept(s.getItem), PARTS.map((p) => p[2]));
+  assert.deepEqual(kept(memory().getItem), []);
+});
+
+test('read back: what it has, in words, and the date it was made', () => {
+  const r = readBackup(JSON.stringify(makeBackup(full().getItem, '2026-12-14T22:00:00.000Z')));
+  assert.ok(r.ok);
+  assert.equal(r.criado, '14/12/2026');
+  assert.deepEqual(r.resumo.map((x) => x[0]), ['Carteira', 'Preferências', 'Dados de referência', 'Recomendações', 'Definições']);
+  assert.match(r.resumo[0][1], /compras e vendas/);
+  assert.equal(r.resumo[2][1], 'Recomendações');
+});
+
+test('anything the page could not use refuses the whole file', () => {
+  const b = () => makeBackup(full().getItem, '2026-12-14T22:00:00.000Z');
+  const with_ = (part, v) => { const x = b(); x.partes[part] = v; return JSON.stringify(x); };
+  assert.match(readBackup('nada').msgs[0].t, /não é JSON válido/);
+  assert.match(readBackup('{"v":1,"tipo":"money-viewer-referencia"}').msgs[0].t, /Não é uma cópia de segurança do Folio/);
+  assert.match(readBackup(JSON.stringify({ v: 1, tipo: TIPO, partes: {} })).msgs[0].t, /nada para restaurar/);
+  assert.match(readBackup(with_('carteira', { v: 1, tx: 'x' })).msgs[0].t, /carteira não é válida/);
+  assert.match(readBackup(with_('preferencias', { ...settings, v: 1, perfil: { ...settings.perfil, acoes: { alvo: 90, min: 10, max: 95 } } })).msgs[0].t, /^Cópia: Perfil/);
+  assert.match(readBackup(with_('referencia', { v: 1, tipo: REF_TIPO })).msgs[0].t, /^Cópia: O ficheiro não tem dados/);
+  assert.match(readBackup(with_('colados', '{nope')).msgs[0].t, /colados/);
+  assert.match(readBackup(with_('definicoes', { ...APP, tema: 'azul' })).msgs[0].t, /definições não são válidas/);
+  assert.match(readBackup('x'.repeat(10000001)).msgs[0].t, /grande demais/);
+});
+
+test('restore: replaces every part, removes what the file lacks, and leaves the login', () => {
+  const from = memory({ 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  const r = readBackup(JSON.stringify(makeBackup(from.getItem, '2026-12-14T22:00:00.000Z')));
+  const to = full();
+  assert.ok(applyBackup(r, to));
+  assert.deepEqual([...to.m.keys()].sort(), ['money.login', 'money.seen', 'money.settings.v1']);
+});
+
+test('restore: when the browser refuses halfway, what it had is back', () => {
+  const r = readBackup(JSON.stringify(makeBackup(full().getItem, '2026-12-14T22:00:00.000Z')));
+  const to = memory({ 'money.data.v1': 'antes', 'money.app.v1': 'antes-app' });
+  const set = to.setItem;
+  to.setItem = (k, v) => { if (k === 'money.reco.v1') throw new Error('QuotaExceededError'); set(k, v); };
+  assert.equal(applyBackup(r, to), false);
+  assert.deepEqual(Object.fromEntries(to.m), { 'money.data.v1': 'antes', 'money.app.v1': 'antes-app' });
+});
+
+test('"Apagar tudo" removes every key of the page', () => {
+  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.login', 'money.seen']);
+});

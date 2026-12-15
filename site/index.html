@@ -19,6 +19,16 @@
   loc.replace('https://antoniotorres.eu' + loc.pathname + loc.search + loc.hash);
 })(location, sessionStorage);
 </script>
+<!-- The theme, before the page shows, so it never flashes light: the choice made in Definições (app-settings.js keeps
+     it under the same key), else light. "sistema" follows the device; main.js keeps it in step after that. -->
+<script id="theme">
+(function (root) {
+  var t = 'claro';
+  try { var a = JSON.parse(localStorage.getItem('money.app.v1') || 'null'); if (a && a.v === 1 && a.tema) t = a.tema; } catch (e) {}
+  var dark = t === 'escuro' || (t === 'sistema' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  root.setAttribute('data-theme', dark ? 'dark' : 'light');
+})(document.documentElement);
+</script>
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -55,6 +65,7 @@
   <div class="mbar">
     <a class="brand" href="#resumo">Folio</a>
     <span class="mnow" id="mNow">Resumo</span>
+    <button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button>
     <button class="navbtn" id="navBtn" type="button" aria-expanded="false" aria-controls="rail"><span class="bars" aria-hidden="true"></span>Menu</button>
   </div>
 
@@ -64,9 +75,9 @@
       <button class="navclose" id="navClose" type="button">Fechar</button>
     </div>
     <div class="worth">
-      <div class="lab">Património total</div>
+      <div class="labrow"><div class="lab">Património total</div><button class="eye" type="button" aria-pressed="false" aria-label="Esconder os valores" title="Esconder os valores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/><path class="slash" d="M3 17 17 3"/></svg></button></div>
       <div class="fig n" id="total">–</div>
-      <div class="words" id="totalWords"></div>
+      <div class="words" id="totalWords" data-mask="valores escondidos"></div>
       <div class="age" id="age" hidden></div>
     </div>
     <nav class="nav" aria-label="Páginas">
@@ -85,7 +96,8 @@
       <div class="grp"><p class="gl" id="g4">Impostos</p><ul aria-labelledby="g4">
         <li><a class="nl" href="#fiscalidade">Fiscalidade</a></li></ul></div>
       <div class="grp tools"><ul>
-        <li><a class="nl" href="#dados">Dados</a></li></ul></div>
+        <li><a class="nl" href="#dados">Dados</a></li>
+        <li><a class="nl" href="#definicoes">Definições</a></li></ul></div>
     </nav>
     <div class="rfoot">
       <p class="demonote" id="demoNote" title="Os números desta página são inventados" hidden><span class="long">Demonstração com dados fictícios</span><span class="short">Dados fictícios</span></p>
@@ -95,7 +107,7 @@
   </aside>
 
   <main class="main" id="main">
-    <section class="pane" id="resumo" aria-labelledby="h-resumo" tabindex="-1" hidden><header class="phead"><h2 id="h-resumo">Resumo</h2><p class="intro">O essencial da carteira: quanto vale, quanto rendeu e se cada classe está dentro do teu perfil.</p><div class="mworth"><div class="lab">Património total</div><div class="fig n" id="mTotal">–</div><div class="words" id="mWords"></div></div></header><div class="pb"></div></section>
+    <section class="pane" id="resumo" aria-labelledby="h-resumo" tabindex="-1" hidden><header class="phead"><h2 id="h-resumo">Resumo</h2><p class="intro">O essencial da carteira: quanto vale, quanto rendeu e se cada classe está dentro do teu perfil.</p><div class="mworth"><div class="lab">Património total</div><div class="fig n" id="mTotal">–</div><div class="words" id="mWords" data-mask="valores escondidos"></div></div></header><div class="pb"></div></section>
     <section class="pane" id="posicoes" aria-labelledby="h-posicoes" tabindex="-1" hidden><header class="phead"><h2 id="h-posicoes">Posições</h2><p class="intro">Cada fundo que tens, quanto vale hoje e quanto ganhou desde que o compraste.</p></header><div class="pb"></div></section>
     <section class="pane" id="evolucao" aria-labelledby="h-evolucao" tabindex="-1" hidden><header class="phead"><h2 id="h-evolucao">Evolução</h2><p class="intro">Como o património cresceu mês a mês, entre o que depositaste e o que os títulos valem.</p></header><div class="pb"></div></section>
     <section class="pane" id="risco" aria-labelledby="h-risco" tabindex="-1" hidden><header class="phead"><h2 id="h-risco">Risco</h2><p class="intro">Quanto perderias numa queda forte do mercado, e se o fundo de emergência aguenta.</p></header><div class="pb"></div></section>
@@ -106,6 +118,7 @@
     <section class="pane" id="recomendacoes" aria-labelledby="h-recomendacoes" tabindex="-1" hidden><header class="phead"><h2 id="h-recomendacoes">Recomendações</h2><p class="intro">Os fundos que melhor cumprem os teus filtros, para o próximo reforço.</p></header><div class="pb"></div></section>
     <section class="pane" id="fiscalidade" aria-labelledby="h-fiscalidade" tabindex="-1" hidden><header class="phead"><h2 id="h-fiscalidade">Fiscalidade</h2><p class="intro">Quanto IRS pagarias se vendesses, e como a antiguidade de cada lote baixa a taxa.</p></header><div class="pb"></div></section>
     <section class="pane" id="dados" aria-labelledby="h-dados" tabindex="-1" hidden><header class="phead"><h2 id="h-dados">Dados</h2></header><div class="pb"></div></section>
+    <section class="pane" id="definicoes" aria-labelledby="h-definicoes" tabindex="-1" hidden><header class="phead"><h2 id="h-definicoes">Definições</h2><p class="intro">Como a página se comporta neste navegador. As tuas preferências de investimento estão em Dados.</p></header><div class="pb"></div></section>
     <nav class="pager" aria-label="Página anterior e seguinte">
       <a class="pg prev" id="pgPrev" href="#"><span class="k">Anterior</span><span class="t"></span></a>
       <a class="pg next" id="pgNext" href="#"><span class="k">Seguinte</span><span class="t"></span></a>
