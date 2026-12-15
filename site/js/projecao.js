@@ -5,6 +5,7 @@
 // the base is drawn.
 import { fmt, pct, sg, dt, mLab, addM, excl, IRS, projM } from './engine.js';
 import { contaLiq } from './settings.js';
+import { axLab } from './evolucao.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -156,14 +157,14 @@ export function renderProj(el, vm) {
 <div class="frow prr">${vm.hasP ? num('pjRP', 'Ações, prudente (%/ano)', vm.rP, 'k-p') : ''}${num('pjRB', 'Ações, base (%/ano)', vm.rB, 'k-b')}${vm.hasF ? num('pjRF', 'Ações, favorável (%/ano)', vm.rF, 'k-f') : ''}<button class="btn ghost" type="button" id="pjReset">Repor valores</button></div>
 <div class="evo pj">
 <svg viewBox="0 0 640 282" width="100%" role="img" aria-label="Projeção a 10 anos${vm.hasP && vm.hasF ? ' com três cenários' : ' no cenário base'}">
-${c.grid.map((g) => `<line x1="60" y1="${g.y.toFixed(1)}" x2="630" y2="${g.y.toFixed(1)}" class="g"/><text x="52" y="${(g.y + 4).toFixed(1)}" text-anchor="end">${esc(g.lab)}</text>`).join('')}
+${c.grid.map((g) => `<line x1="60" y1="${g.y.toFixed(1)}" x2="630" y2="${g.y.toFixed(1)}" class="g"/>`).join('')}
 <line x1="60" y1="250" x2="630" y2="250" class="ax"/>
-${c.xl.map((t) => `<text x="${t.x.toFixed(1)}" y="272" text-anchor="middle">${esc(t.lab)}</text>`).join('')}
 ${c.area ? `<path d="${c.area}" class="p-area"/>` : ''}
 <line x1="${c.mx}" y1="14" x2="${c.mx}" y2="250" class="p-mk"/>
 <path d="${c.pInv}" class="p-inv"/>${c.pPru ? `<path d="${c.pPru}" class="p-pru"/>` : ''}${c.pFav ? `<path d="${c.pFav}" class="p-fav"/>` : ''}<path d="${c.pBase}" class="p-base"/>
 ${c.dots.map(([k, y]) => `<circle cx="${c.mx}" cy="${y.toFixed(1)}" r="${k === 'base' ? 6 : 5}" class="d-${k}"/>`).join('')}
 </svg>
+<div class="axl" aria-hidden="true">${c.grid.map((g) => axLab(52, g.y, g.lab, 'r')).join('')}${c.xl.map((t, i) => axLab(t.x, 270, t.lab, 'c', i === c.xl.length - 2 ? 'opt' : t.x > 600 ? 'end' : '')).join('')}</div>
 <div class="hots">${cols}</div>
 </div>
 <div class="legend"><span><i class="k-inv"></i>${esc(vm.partidaLab)}</span>${vm.hasP ? '<span><i class="k-pru"></i>prudente</span>' : ''}<span><i class="k-base"></i>base</span>${vm.hasF ? '<span><i class="k-fav"></i>favorável</span>' : ''}${vm.hasP && vm.hasF ? '<span><i class="k-area"></i>intervalo prudente a favorável</span>' : ''}</div>
