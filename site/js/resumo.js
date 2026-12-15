@@ -161,8 +161,6 @@ export function resumoVM(C, M, S, inst, today) {
   return {
     total: T, patrimonio: f(T, 2), idadeLab, idadeTone, velho,
     tiles,
-    donut: CLASSES.map(([key, nome]) => ({ key, nome, color: COLORS[key], w: w[key] })),
-    donutAria: 'Alocação: ações ' + pct(w.acoes) + ', defensivo ' + pct(w.defensivo) + ', liquidez ' + pct(w.liquidez),
     bands, resumoBanda, fora: patrimonioVM(S, T),
     notes: [['Concentração', rConc], ['Exposição aos EUA', rEua, 'estimativa'], ['Plano', rPlano], ['Fiscalidade', rFisc], ['Fundo de emergência', rFundo, '', !fundoOk]],
   };
@@ -171,17 +169,6 @@ export function resumoVM(C, M, S, inst, today) {
 // ---------- drawing ----------
 
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
-
-function donut(vm) {
-  let at = 0;
-  const rings = vm.donut.map((s) => {
-    const ring = `<circle class="seg" cx="60" cy="60" r="46" style="stroke:${s.color}" pathLength="100" stroke-dasharray="${s.w.toFixed(3)} ${(100 - s.w).toFixed(3)}" stroke-dashoffset="${(-at).toFixed(3)}" transform="rotate(-90 60 60)"><title>${esc(s.nome)}: ${esc(pct(s.w))}</title></circle>`;
-    at += s.w;
-    return ring;
-  }).join('');
-  return `<svg class="donut" viewBox="0 0 120 120" role="img" aria-label="${esc(vm.donutAria)}"><circle cx="60" cy="60" r="46" class="seg0"/>${rings}` +
-    '<text x="60" y="57" class="dl">alocação</text><text x="60" y="72" class="dn">3 classes</text></svg>';
-}
 
 function band(b) {
   return `<div class="band">
@@ -205,7 +192,7 @@ export function renderResumo(el, vm) {
   const notes = vm.notes.map(([k, v, tag, warn]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div>`).join('');
   el.innerHTML = `${velho}
 <div class="tiles">${tiles}</div>
-<div class="alloc">${donut(vm)}${alloc}</div>
+<div class="alloc">${alloc}</div>
 ${verdict}
 ${fora}
 <div class="notes">${notes}</div>`;

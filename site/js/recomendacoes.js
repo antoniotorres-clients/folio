@@ -281,7 +281,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
       const nP = (AC + amount) / (T + amount) * 100, nU = (USAC + amount * (it.eua === null ? 1 : it.eua / 100)) / (AC + amount) * 100;
       l.push(['Com ' + f(amount) + ' € aqui: ações', f(basePct, 1) + '% para ' + f(nP, 1) + '%'], ['EUA nas ações', f(baseUS, 1) + '% para ' + f(nU, 1) + '%']);
     }
-    return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'Pontos: contribuição de cada fator para a nota. Montante a simular editável por cima dos cartões.');
+    return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'Pontos: contribuição de cada fator para a nota. Montante a simular editável por cima da comparação.');
   };
   const eqPx = 'ações a preços de ' + ([...new Set(C.pos.filter((p) => p.classe === 'Ações').map((p) => dt(p.pd)))].join(', ') || 'n/d');
   vm.picks = an.picks.map((pk, i) => {
@@ -345,7 +345,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     'Exposição atual aos EUA: a mesma estimativa do Resumo (' + f(baseUS, 1) + '% das ações, com os pesos dos EUA do justETF a 30/09/2026: ' + C.pos.filter((p) => p.classe === 'Ações').map((p) => (p.eua === null ? 'n/d' : (p.eua % 1 === 0 ? String(p.eua) : f(p.eua, 1)) + '%') + ' no ' + p.tk).join(', ') + (C.usEst ? '; produtos sem peso conhecido contam com 60%' : '') + '). Carteira de ' + dt(REF) + ', ' + eqPx + '.',
     'Retornos, volatilidade e quedas máximas são calculados pelo justETF com o fecho do dia útil anterior à recolha, em euros. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o lançamento de cada ETF.',
     'O justETF só mostra os 4 maiores países. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.',
-    'Notas próximas entre ETF de índices parecidos (por exemplo VWCE, SPYY e IUSQ) refletem sobretudo dimensão e custo, não exposições diferentes. O cartão diz qual o fator que mais pesou na diferença.',
+    'Notas próximas entre ETF de índices parecidos (por exemplo VWCE, SPYY e IUSQ) refletem sobretudo dimensão e custo, não exposições diferentes. O "porquê" de cada ETF diz qual o fator que mais pesou na diferença.',
   ];
   return vm;
 }
@@ -402,14 +402,23 @@ const statTone = { ok: 'ok', '': '', none: 'none', ref: 'ref' };
 export function renderReco(el, vm) {
   const row = (r) => `<tr class="rr"${tipAttr(r.tip)}><td class="nm"><b>${esc(r.tk)}</b><div class="sub">${esc(r.nome)}</div></td><td><span class="cat ${r.cat || ''}">${esc(r.catLab)}</span></td><td class="r">${r.ter}</td><td class="r">${r.aum}</td><td class="r">${r.anos}</td><td>${r.repl}</td><td class="r">${r.per}</td><td class="r">${r.v5}</td><td class="r">${r.m5}</td><td class="r">${r.cagr5}</td><td class="r">${r.eua}</td><td class="r"><b>${r.score}</b></td><td><span class="state ${statTone[r.stTone] || 'none'}">${esc(r.st)}</span></td></tr>${r.why ? `<tr class="rw"><td colspan="13">${esc(r.why)}</td></tr>` : ''}`;
   const head = '<thead><tr><th>ETF</th><th>Categoria</th><th class="r">TER</th><th class="r">M€</th><th class="r">Anos</th><th>Réplica</th><th class="r">Período</th><th class="r">Vol.</th><th class="r">Queda máx.</th><th class="r">Ret. anual</th><th class="r">EUA</th><th class="r">Nota</th><th>Estado</th></tr></thead>';
-  const card = (p) => `<article class="rcard ${p.cat}"><div class="rtop"><span class="cat ${p.cat}">${p.rank} · ${esc(p.catLab)}</span>${p.tk ? `<span class="score n">${p.score}/100</span>` : '<span class="score none">sem nota</span>'}</div>
-${p.tk ? `<div><div class="rtk d">${esc(p.tk)}</div><div class="rnm">${esc(p.nome)}</div><div class="sub n">${esc(p.isin)} · ${esc(p.foco)}</div></div>
-<div class="rbar"${tipAttr(p.tip)} aria-label="Nota ${p.score} em 100"><i class="${p.cat}" style="width:${p.score}%"></i></div>
-<dl class="rstats">${p.stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>
-<div class="rwhy"><b>Porquê</b><ul>${p.motivos.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>
-<p class="rwarn"><b>Atenção:</b> ${esc(p.atencao)}</p>
-<p class="rimp n"><b>Com ${p.amountFmt} € novos:</b> ${esc(p.impacto)}</p>
-<div class="rtags">${p.tags.map((g) => `<span class="state ${g.tone || 'none'}">${esc(g.t)}</span>`).join('')}</div>` : '<p>Nenhum ETF desta categoria passou os filtros com os dados atuais. Vê a tabela abaixo para os motivos.</p>'}</article>`;
+  // The three picks side by side: one ruled table (a row per figure, a column per ETF), then why each one, in text.
+  // Where a pick's figure covers another period than the first pick's (3 or 5 years, since launch), the cell says so.
+  const picks = vm.picks || []; // none while the base is missing or loading (vm.falta)
+  const named = picks.find((p) => p.tk);
+  const colHead = (p) => `<th scope="col"><span class="k">${p.rank} · ${esc(p.catLab)}</span>${p.tk ? `<span class="t d">${esc(p.tk)}</span><span class="nm">${esc(p.nome)}</span><span class="sub n">${esc(p.isin)}</span>` : '<span class="nm">Nenhum elegível</span>'}</th>`;
+  const scoreRow = `<tr class="nota"><th scope="row">Nota</th>${picks.map((p) => `<td${p.tk ? tipAttr(p.tip) : ''}>${p.tk ? p.score + '/100' : '<span class="nil">sem nota</span>'}</td>`).join('')}</tr>`;
+  const statRows = named ? named.stats.map(([k], i) => `<tr><th scope="row">${esc(k)}</th>${picks.map((p) => {
+    if (!p.tk) return '<td></td>';
+    const [pk, v] = p.stats[i];
+    return `<td>${esc(v)}${pk !== k ? `<small>${esc(pk.replace(/^.*?(\d+a|desde \S+|início)$/, '$1'))}</small>` : ''}</td>`;
+  }).join('')}</tr>`).join('') : '';
+  const why = (p) => `<section><h3>${p.tk ? esc(p.tk) + ': porquê' : esc(p.rank + ' · ' + p.catLab)}</h3>${p.tk ? `<ul>${p.motivos.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
+<p><b>Atenção:</b> ${esc(p.atencao)}</p>
+<p class="n"><b>Com ${p.amountFmt} € novos:</b> ${esc(p.impacto)}</p>
+<p class="rtags">${p.tags.map((g) => `<span class="state ${g.tone || 'none'}">${esc(g.t)}</span>`).join(' · ')}</p>` : '<p>Nenhum ETF desta categoria passou os filtros com os dados atuais. Vê a tabela abaixo para os motivos.</p>'}</section>`;
+  const compare = `<div class="rcmp"><table class="n"><thead><tr><th scope="col"><span class="vh">Indicador</span></th>${picks.map(colHead).join('')}</tr></thead><tbody>${scoreRow}${statRows}</tbody></table></div>
+<div class="rwhy">${picks.map(why).join('')}</div>`;
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
   const upd = `<section class="hcard"><div class="hh"><h2>Atualizar os dados do justETF (opcional)</h2><button type="button" class="btn ghost" id="rcUpd" aria-expanded="${vm.upd}">${vm.upd ? 'Fechar' : 'Abrir'}</button></div>
 ${vm.upd ? `<p class="hint">O botão de atualizar, ao lado do total, não renova estes dados: os termos do justETF não permitem pedidos automáticos, por isso a página usa dados guardados. Para os renovar: 1) copia o prompt e cola-o no Claude in Chrome; 2) cola aqui o JSON que ele devolver e carrega em Aplicar.</p>
@@ -418,7 +427,7 @@ ${vm.prompt ? `<textarea class="in mono" readonly aria-label="Prompt para o Clau
 <label class="fld wide"><span>JSON devolvido pelo Claude in Chrome</span><textarea class="in mono" id="rcJson" rows="6" placeholder="Cola aqui o JSON">${esc(vm.json)}</textarea></label>
 <div class="rbtns"><button type="button" class="btn" id="rcApply">Aplicar dados</button>${vm.hasBase && vm.pasted ? '<button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button>' : ''}</div>` : ''}
 ${msgs}</section>`;
-  const intro = `<div class="rhead"><div><b>Os 3 melhores ETF para a tua carteira</b><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. O botão de atualizar, ao lado do total, não renova estes dados: os termos do justETF não permitem pedidos automáticos. Para os renovar, usa a caixa "Atualizar os dados do justETF".</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div></div>`;
+  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. O botão de atualizar, ao lado do total, não renova estes dados: os termos do justETF não permitem pedidos automáticos. Para os renovar, usa a caixa "Atualizar os dados do justETF".</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
   if (vm.falta) {
     el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)}</p>${upd}`;
     return;
@@ -427,7 +436,7 @@ ${msgs}</section>`;
 ${intro}
 ${vm.antes ? `<p class="hmsg bad">${esc(vm.antes)}</p>` : ''}
 <div class="rmeta"><p class="fine n">${esc(vm.meta)}</p><label class="fld"><span>Montante a simular (€)</span><input class="in n" id="rcAmt" inputmode="decimal" value="${vm.amount}"></label></div>
-<div class="rcards">${vm.picks.map(card).join('')}</div>
+${compare}
 <section class="hcard"><div class="hh"><h2>Top 3 por categoria (${vm.rows.length} ETF)</h2>${vm.terToggle ? `<button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button>` : ''}</div>
 <div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rows.map(row).join('')}</tbody></table></div>
 <button type="button" class="btn ghost rrest" id="rcRest" aria-expanded="${vm.showRest}">${vm.showRest ? 'Esconder os restantes' : 'Ver os restantes ' + vm.rest.length + ' (referência, excluídos e abaixo do 3.º lugar)'}</button>

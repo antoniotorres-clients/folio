@@ -6,7 +6,7 @@ import { calc } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
 import { check } from '../site/js/settings.js';
-import { norm, parse, analyse, recoVM, recoNum } from '../site/js/recomendacoes.js';
+import { norm, parse, analyse, recoVM, recoNum, renderReco } from '../site/js/recomendacoes.js';
 
 const { model: M, settings: S } = demoModel(new Date('2026-12-14T12:00:00Z'));
 const inst = makeInst({});
@@ -63,7 +63,7 @@ test('the filters leave out what the user does not want, and the exception opens
   assert.ok(b.picks[0].best.score >= 0 && b.picks[0].best.score <= 100);
 });
 
-test('the view on the demo: three cards, the plan\'s amount, the plan named, nothing of the owner', () => {
+test('the view on the demo: three picks, the plan\'s amount, the plan named, nothing of the owner', () => {
   const v = recoVM(C, M, S, inst, RB, UI0, TODAY);
   assert.equal(v.falta, undefined);
   assert.equal(v.picks.length, 3);
@@ -81,6 +81,17 @@ test('what is missing is named: the base, the filters', () => {
   assert.match(recoVM(C, M, { ...S, filtros: undefined }, inst, RB, UI0, TODAY).falta, /define em Dados os teus filtros/);
   const pasted = recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, { ...UI0, ds: R.ds }, TODAY);
   assert.equal(pasted.picks.length, 3, 'a pasted base works without the embedded one');
+});
+
+test('the picks are drawn as one comparison table, and a missing base draws its message', () => {
+  const el = { innerHTML: '' };
+  renderReco(el, recoVM(C, M, S, inst, RB, UI0, TODAY));
+  assert.equal((el.innerHTML.match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
+  assert.match(el.innerHTML, /<tr class="nota">/);
+  assert.doesNotMatch(el.innerHTML, /rcard|rstats/);
+  const empty = { innerHTML: '' };
+  renderReco(empty, recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY));
+  assert.match(empty.innerHTML, /Sem base de ETF neste navegador/);
 });
 
 test('the filters are checked', () => {
