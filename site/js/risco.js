@@ -17,11 +17,14 @@ export function riscoVM(C, S, crash) {
   else if (lossR <= R.max) { tag = 'No limite do perfil'; tone = 'warn'; msg = 'Perda dentro do intervalo máximo aceite (' + faixa + ').'; }
   else { tag = 'Acima do perfil'; tone = 'bad'; msg = 'Perda superior ao máximo aceite pelo perfil (' + faixa + ').'; }
 
-  const cob = DV + CASH, coverOk = lossE <= cob + 1e-9;
+  // What can absorb the loss without selling shares: the defensive part and the account, less the emergency fund
+  // when it is set (the fund is not there to make up for losses).
   const FE = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+  const cob = DV + (FE !== null ? Math.max(0, CASH - FE) : CASH), coverOk = lossE <= cob + 1e-9;
+  const what = FE !== null ? 'Defensivo e liquidez acima do fundo de emergência' : 'Defensivo e liquidez';
   const cover = coverOk
-    ? 'Defensivo e liquidez (' + f(cob) + ' €) chegam para esta perda: não é preciso vender ações.' + (FE !== null && CASH < FE ? ' A conta (' + f(CASH) + ' €) está abaixo do fundo de emergência de ' + f(FE) + ' €, que não serve para compensar perdas.' : '')
-    : 'Esta perda (' + f(lossE) + ' €) é maior do que o defensivo e a liquidez juntos (' + f(cob) + ' €).' + (FE !== null ? ' O fundo de emergência não serve para compensar a perda.' : '');
+    ? what + ' (' + f(cob) + ' €) chegam para esta perda: não é preciso vender ações' + (FE !== null ? ' nem usar o fundo.' : '.') + (FE !== null && CASH < FE ? ' A conta (' + f(CASH) + ' €) está abaixo do fundo de emergência de ' + f(FE) + ' €.' : '')
+    : 'Esta perda (' + f(lossE) + ' €) é maior do que ' + (FE !== null ? 'o defensivo e a liquidez acima do fundo de emergência' : 'o defensivo e a liquidez juntos') + ' (' + f(cob) + ' €).' + (FE !== null ? (lossE <= DV + CASH + 1e-9 ? ' Só chegaria usando o fundo de emergência (' + f(FE) + ' €), que não serve para compensar perdas.' : ' O fundo de emergência não serve para compensar a perda.') : '');
 
   // The ruler: 0 to 40% of the total, longer only when the accepted drop needs it.
   const max = R && R.max > 35 ? Math.ceil((R.max + 10) / 10) * 10 : 40;
@@ -31,7 +34,7 @@ export function riscoVM(C, S, crash) {
     ['Património após a queda', f(T - lossE) + ' €'],
   ];
   if (R) lines.push(['Perda de ' + R.min + '% do património', 'ações a -' + f(qAc(R.min), 1) + '%'], ['Perda de ' + R.max + '% do património', 'ações a -' + f(qAc(R.max), 1) + '%']);
-  lines.push(['Defensivo e liquidez', f(cob) + ' €'], ['Cobrem quedas das ações até', '-' + f(AC ? cob / AC * 100 : 0, 1) + '%']);
+  lines.push([FE !== null ? 'Defensivo e liquidez fora do fundo' : 'Defensivo e liquidez', f(cob) + ' €'], ['Cobrem quedas das ações até', '-' + f(AC ? cob / AC * 100 : 0, 1) + '%']);
   const tip = {
     title: 'Queda de ' + crash + '% nas ações', lines,
     note: 'Régua de 0 a ' + max + '% do património' + (R ? '; riscado: ' + faixa + ', a queda temporária aceite pelo perfil.' : '.'),
