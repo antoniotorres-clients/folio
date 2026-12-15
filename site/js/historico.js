@@ -218,7 +218,7 @@ export const UI = { prof: 'atual', eq: 50, def: 'ca' };
 
 export function histVM(C, S, inst, D, ui, ctx) {
   const f = fmt, N = D.r.sp.length;
-  const pc = (v, d = 1) => (v > 0 ? '+' : '') + f(v * 100, d) + '%';
+  const pc = (v, d = 1) => { const t = f(v * 100, d); return (v > 0 && /[1-9]/.test(t) ? '+' : '') + t + '%'; };
   const L = (i) => lab(D, i);
   const tip = (title, lines, note) => ({ title, lines, note: note || '' });
   const R0 = S.risco || null;

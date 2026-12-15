@@ -14,6 +14,15 @@ test('numbers are written in pt-PT', () => {
   assert.equal(fmt(39867, 2), '39.867,00');
   assert.equal(fmt(-1234.5, 1), '-1.234,5');
   assert.equal(fmt(0.07, 2), '0,07');
+  // Half a cent goes up, as on paper, and a value that rounds to zero has no sign.
+  assert.equal(fmt(1.005, 2), '1,01');
+  assert.equal(fmt(2.675, 2), '2,68');
+  assert.equal(fmt(50.025, 2), '50,03');
+  assert.equal(fmt(1.45, 1), '1,5');
+  assert.equal(fmt(-2.675, 2), '-2,68');
+  assert.equal(fmt(-0.004, 2), '0,00');
+  assert.equal(fmt(-0.04, 1), '0,0');
+  assert.equal(fmt(1234567.891, 2), '1.234.567,89');
   assert.equal(mLab('2026-11-15', 2), 'jan. 2027');
 });
 

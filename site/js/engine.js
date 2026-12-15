@@ -10,12 +10,14 @@
 
 export const IRS = 0.28; // autonomous rate on capital gains and interest
 
-// Numbers in pt-PT: 1.234,56 (no grouping library, so every browser and Node give the same text).
+// Numbers in pt-PT: 1.234,56 (no grouping library, so every browser and Node give the same text). Rounded on the
+// decimal value, half away from zero (1,005 is 1,01, which toFixed alone writes 1,00), and a value that rounds to zero
+// has no sign.
 export function fmt(n, d = 0) {
-  const neg = n < 0;
-  const s = Math.abs(n).toFixed(d).split('.');
+  const k = 10 ** d, a = Math.round(Number((Math.abs(n) * k).toPrecision(15))) / k;
+  const s = a.toFixed(d).split('.');
   s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return (neg ? '-' : '') + s.join(',');
+  return (n < 0 && a !== 0 ? '-' : '') + s.join(',');
 }
 export const pct = (v, d = 1) => fmt(v, d) + '%';
 export const sg = (v) => (v >= 0 ? '+' : '') + fmt(v, 2);
