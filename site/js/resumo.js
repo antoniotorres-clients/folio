@@ -4,6 +4,7 @@
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
 import { CLASSES, contaLiq } from './settings.js';
 import { oldReading, OLD_READING } from './csv.js';
+import { fundoFora, patrimonioVM } from './fora.js';
 
 const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -49,6 +50,7 @@ export function resumoVM(C, M, S, inst, today) {
   const defs = C.pos.filter((p) => p.classe !== 'Ações');
   const tkOf = (isin) => (isin ? inst(isin).tk : '');
   const fe = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+  const ff = fe !== null ? fundoFora(S) : null; // an account outside Trade Republic marked as the fund
 
   // Tiles.
   const tiles = [
@@ -89,7 +91,8 @@ export function resumoVM(C, M, S, inst, today) {
     const extra = {
       acoes: S.plano ? 'Os reforços de ações vão para ' + tkOf(S.plano.acoesIsin) + '.' : '',
       defensivo: '',
-      liquidez: fe !== null ? 'Fundo de emergência: ' + f(fe) + ' € (' + plural(S.fundo.meses, 'mês', 'meses') + ' de despesas fixas de ' + f(S.fundo.despesas) + ' €); a conta cobre ' + f(S.fundo.despesas ? CASH / S.fundo.despesas : 0, 1) + ' meses.' : '',
+      liquidez: fe === null ? '' : 'Fundo de emergência: ' + f(fe) + ' € (' + plural(S.fundo.meses, 'mês', 'meses') + ' de despesas fixas de ' + f(S.fundo.despesas) + ' €); ' +
+        (ff ? (ff.v >= fe ? 'está fora da Trade Republic (' + ff.nomes + ').' : f(ff.v) + ' € estão fora da Trade Republic (' + ff.nomes + ').') : 'a conta cobre ' + f(S.fundo.despesas ? CASH / S.fundo.despesas : 0, 1) + ' meses.'),
     };
     const membros = { acoes: eqs, defensivo: defs, liquidez: [] };
     bands = CLASSES.map(([key, nome]) => {
@@ -142,10 +145,17 @@ export function resumoVM(C, M, S, inst, today) {
   let rFundo = 'Ainda sem fundo de emergência definido: indica em Dados as despesas fixas por mês e quantos meses queres cobrir.', fundoOk = true;
   if (fe !== null) {
     const fundoTxt = f(fe) + ' € (' + plural(S.fundo.meses, 'mês', 'meses') + ' de despesas fixas de ' + f(S.fundo.despesas) + ' €)';
+    if (ff) {
+      const resto = Math.max(0, fe - ff.v);
+      fundoOk = CASH >= resto;
+      rFundo = ff.v >= fe ? 'está fora da Trade Republic, em ' + ff.nomes + ' (' + f(ff.v) + ' €), que cobre os ' + fundoTxt + '. A conta da Trade Republic (' + f(CASH, 2) + ' €) fica toda fora do fundo.'
+        : ff.nomes + ' (fora da Trade Republic) tem ' + f(ff.v) + ' € para ' + fundoTxt + '. ' + (fundoOk ? 'A conta da Trade Republic (' + f(CASH, 2) + ' €) cobre os ' + f(resto, 2) + ' € que faltam.' : 'Com a conta da Trade Republic (' + f(CASH, 2) + ' €), faltam ' + f(resto - CASH, 2) + ' €.');
+    } else {
     fundoOk = CASH >= fe;
     rFundo = fundoOk ? 'a conta (' + f(CASH, 2) + ' €) cobre os ' + fundoTxt + '.'
       : 'a conta tem ' + f(CASH, 2) + ' € para ' + fundoTxt + ': cobre ' + f(S.fundo.despesas ? CASH / S.fundo.despesas : 0, 1) + ' meses e faltam ' + f(fe - CASH, 2) + ' €.' +
         (S.plano && S.plano.fase1 ? ' Enquanto o reforço vai todo para o defensivo, a conta não se repõe sozinha.' : '');
+    }
   }
 
   return {
@@ -153,7 +163,7 @@ export function resumoVM(C, M, S, inst, today) {
     tiles,
     donut: CLASSES.map(([key, nome]) => ({ key, nome, color: COLORS[key], w: w[key] })),
     donutAria: 'Alocação: ações ' + pct(w.acoes) + ', defensivo ' + pct(w.defensivo) + ', liquidez ' + pct(w.liquidez),
-    bands, resumoBanda,
+    bands, resumoBanda, fora: patrimonioVM(S, T),
     notes: [['Concentração', rConc], ['Exposição aos EUA', rEua, 'estimativa'], ['Plano', rPlano], ['Fiscalidade', rFisc], ['Fundo de emergência', rFundo, '', !fundoOk]],
   };
 }
@@ -188,11 +198,16 @@ export function renderResumo(el, vm) {
     ? `<div class="bands"><h3>Alocação face ao perfil</h3>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a 80%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
     : '<div class="bands"><h3>Alocação face ao perfil</h3><p class="missing">Ainda sem perfil: define em Dados o alvo e a banda de cada classe (ações, defensivo, liquidez).</p></div>';
   const verdict = vm.resumoBanda ? `<p class="verdict">${esc(vm.resumoBanda)}</p>` : '';
+  const P = vm.fora;
+  const fora = !P ? '' : `<section class="hcard ptot"><div class="hh"><h3>Património líquido</h3><span class="state none">com o que tens fora da Trade Republic</span></div>
+<table class="ptt n"><tbody>${P.rows.map((r) => `<tr class="${r.cls || ''}"><th scope="row">${esc(r.k)}${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</th><td>${esc(r.v)}</td></tr>`).join('')}</tbody></table>
+<p class="hint">${esc(P.nota)} <a href="#dados">Alterar em Dados</a></p></section>`;
   const notes = vm.notes.map(([k, v, tag, warn]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div>`).join('');
   el.innerHTML = `${velho}
 <div class="tiles">${tiles}</div>
 <div class="alloc">${donut(vm)}${alloc}</div>
 ${verdict}
+${fora}
 <div class="notes">${notes}</div>`;
 }
 

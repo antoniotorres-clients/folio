@@ -16,6 +16,11 @@
 //   filtros: { terMax, terRisco? (%, the second only for "diversify with more risk", shown as an exception),
 //              aumMin (M€), anosMin, acumulacao (bool), domicilios: [ country codes ] }  the ETF filters of Recomendações
 //   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
+//   fora:    [ { nome, tipo (fora.js TIPOS), v (€, debts positive), d? (YYYY-MM-DD, when the value was seen),
+//              fundo? (an account that holds the emergency fund) } ]  wealth outside Trade Republic (at most 12)
+//   poupanca: what is left each month, on average, after the expenses (€); Plano compares the plan with it
+
+import { TIPO_NOME, MAX_FORA } from './fora.js';
 
 const KEY = 'money.settings.v1';
 export const CLASSES = [
@@ -43,6 +48,15 @@ export const DEMO = {
   concentracao: { max: 30 },
   filtros: { terMax: 0.25, terRisco: 0.45, aumMin: 300, anosMin: 3, acumulacao: true, domicilios: ['IE', 'LU'] },
   instrumentos: {},
+  // Invented, like the rest; the dates are set by demo.js.
+  fora: [
+    { nome: 'Conta à ordem (outro banco)', tipo: 'conta', v: 6000, d: null, fundo: true },
+    { nome: 'Depósito a prazo', tipo: 'conta', v: 10000, d: null },
+    { nome: 'PPR', tipo: 'ppr', v: 8500, d: null },
+    { nome: 'Casa', tipo: 'imovel', v: 210000, d: null },
+    { nome: 'Crédito à habitação', tipo: 'credito', v: 132000, d: null },
+  ],
+  poupanca: 1200,
 };
 
 const num = (v) => typeof v === 'number' && isFinite(v);
@@ -53,7 +67,7 @@ export function contaLiq(S) {
   if (S.conta && num(S.conta.bruta)) return S.conta.bruta * 0.72;
   return S.cenario && num(S.cenario.conta) ? S.cenario.conta : 0;
 }
-const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+const iso = (v) => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const t = new Date(v + 'T00:00:00Z'); return !isNaN(t) && t.toISOString().slice(0, 10) === v; };
 
 // Problems with the settings, in words for the user. An empty list means they can be used. A missing part is not a
 // problem: the tabs that need it say so.
@@ -102,6 +116,19 @@ export function check(s) {
     if (!Array.isArray(x.domicilios) || !x.domicilios.every((c) => /^[A-Z]{2}$/.test(c))) out.push('Filtros dos ETF: os domicílios são códigos de país de 2 letras, separados por vírgulas (por exemplo IE, LU).');
   }
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
+  if (s.fora !== undefined) {
+    if (!Array.isArray(s.fora) || s.fora.length > MAX_FORA) out.push('Património fora da Trade Republic: até ' + MAX_FORA + ' linhas.');
+    else s.fora.forEach((x, i) => {
+      const nome = (x && typeof x.nome === 'string' && x.nome.trim()) || 'a linha ' + (i + 1);
+      if (!x || typeof x !== 'object') { out.push(`Património fora da Trade Republic: a linha ${i + 1} não é válida.`); return; }
+      if (typeof x.nome !== 'string' || !x.nome.trim() || x.nome.length > 60) out.push(`Património fora da Trade Republic: dá um nome à linha ${i + 1} (até 60 caracteres).`);
+      if (!TIPO_NOME[x.tipo]) out.push(`Património fora da Trade Republic: escolhe o tipo de ${nome}.`);
+      if (!num(x.v) || x.v < 0) out.push(`Património fora da Trade Republic: indica o valor de ${nome}, em euros e sem sinal (as dívidas também).`);
+      if (x.d !== undefined && x.d !== null && !iso(x.d)) out.push(`Património fora da Trade Republic: a data do valor de ${nome} não é válida.`);
+      if (x.fundo && x.tipo !== 'conta') out.push(`Património fora da Trade Republic: só uma conta ou depósito pode ser o fundo de emergência (${nome}).`);
+    });
+  }
+  if (s.poupanca !== undefined && s.poupanca !== null && !(num(s.poupanca) && s.poupanca >= 0)) out.push('Poupança mensal: indica um valor em euros, zero ou mais.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;
     if (!o || typeof o !== 'object') { out.push(`Instrumentos: a correção de ${nome} não é válida.`); continue; }

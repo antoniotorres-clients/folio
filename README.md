@@ -9,11 +9,12 @@ The page ships an invented portfolio for the demo. Real numbers enter only throu
 stay in the visitor's browser (local storage); they never reach this repository or any server. The refresh button
 sends the page's own Worker the ISINs held, never units or amounts, and gets back today's prices and the ECB rate.
 
-Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
-page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
+Nothing personal is in the code: the user's profile, plan, emergency fund, scenario and wealth outside Trade Republic
+are settings they enter in the page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
-Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences),
+Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences,
+wealth outside Trade Republic included),
 Definições (the theme, hiding the amounts, when the login is asked again, the refresh code, a backup file and clearing
 everything) and the refresh button beside the total (today's prices and the ECB deposit rate) work.
 
@@ -25,7 +26,8 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `site/js/main.js` | The menu (links with their own `#address`, so the back button works; a sheet on a phone), the total, and the start after the login |
 | `site/js/words.js` | The total in words, as on a cheque (pt-PT) |
 | `site/js/engine.js` | The calculations of the "Carteira TR" tool (FIFO lots, values, cash, gains, tax, projection, plan), pure and tested |
-| `site/js/settings.js` | The user's settings (profile, emergency fund, plan, scenario, account rate) and the demo's invented ones |
+| `site/js/settings.js` | The user's settings (profile, emergency fund, plan, scenario, account rate, wealth outside Trade Republic, monthly saving) and the demo's invented ones |
+| `site/js/fora.js` | Wealth outside Trade Republic: the net worth in Resumo, the loss against it in Risco, an outside account as the emergency fund, the plan against the monthly saving in Plano |
 | `site/js/inst.js`, `instruments.js` | What each instrument is: public ETF facts (justETF), the user's corrections, a guess by the name |
 | `site/js/demo.js` | The invented demo portfolio, dated back from today |
 | `site/js/store.js` | The imported portfolio, kept only in this browser |

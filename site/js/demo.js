@@ -47,5 +47,7 @@ export function demoModel(now = new Date()) {
   settings.plano.inicio = inicio;
   settings.revisao.desde = firstOf(ref, 1).slice(0, 8) + '15';
   settings.lembretes[0].d = firstOf(ref, 2).slice(0, 8) + '10';
+  // The values outside Trade Republic, seen 0 to 5 months ago.
+  [0, 1, 2, 5, 0].forEach((n, i) => { settings.fora[i].d = firstOf(today, -n); });
   return { model, settings };
 }

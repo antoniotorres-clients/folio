@@ -4,6 +4,7 @@
 // about 15% in a calendar year), its emergency fund and its "regra 1" were its owner's, so they come from the settings
 // or are left out. The tool's 2025 precedent held the owner's own figures: it is not here.
 import { fmt, pct } from './engine.js';
+import { fundoFora, fundoNaTR, perdaNoPatrimonio } from './fora.js';
 
 export const CRASH0 = 35; // where the slider starts
 
@@ -18,13 +19,17 @@ export function riscoVM(C, S, crash) {
   else { tag = 'Acima do perfil'; tone = 'bad'; msg = 'Perda superior ao máximo aceite pelo perfil (' + faixa + ').'; }
 
   // What can absorb the loss without selling shares: the defensive part and the account, less the emergency fund
-  // when it is set (the fund is not there to make up for losses).
-  const FE = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+  // when it is set (the fund is not there to make up for losses). An account outside Trade Republic marked as the
+  // fund takes it, or part of it, off the Trade Republic account.
+  const ff = S.fundo ? fundoFora(S) : null, naTR = fundoNaTR(S);
+  const FE = naTR === null || (ff && naTR === 0) ? null : naTR;
   const cob = DV + (FE !== null ? Math.max(0, CASH - FE) : CASH), coverOk = lossE <= cob + 1e-9;
   const what = FE !== null ? 'Defensivo e liquidez acima do fundo de emergência' : 'Defensivo e liquidez';
   const cover = coverOk
     ? what + ' (' + f(cob) + ' €) chegam para esta perda: não é preciso vender ações' + (FE !== null ? ' nem usar o fundo.' : '.') + (FE !== null && CASH < FE ? ' A conta (' + f(CASH) + ' €) está abaixo do fundo de emergência de ' + f(FE) + ' €.' : '')
     : 'Esta perda (' + f(lossE) + ' €) é maior do que ' + (FE !== null ? 'o defensivo e a liquidez acima do fundo de emergência' : 'o defensivo e a liquidez juntos') + ' (' + f(cob) + ' €).' + (FE !== null ? (lossE <= DV + CASH + 1e-9 ? ' Só chegaria usando o fundo de emergência (' + f(FE) + ' €), que não serve para compensar perdas.' : ' O fundo de emergência não serve para compensar a perda.') : '');
+  const foraTxt = !ff ? '' : FE === null ? ' O fundo de emergência está fora da Trade Republic (' + ff.nomes + ', ' + f(ff.v) + ' €) e não conta aqui.'
+    : ' Parte do fundo de emergência (' + f(ff.v) + ' €) está fora da Trade Republic (' + ff.nomes + '); aqui conta só o resto, ' + f(FE) + ' €.';
 
   // The ruler: 0 to 40% of the total, longer only when the accepted drop needs it.
   const max = R && R.max > 35 ? Math.ceil((R.max + 10) / 10) * 10 : 40;
@@ -46,7 +51,7 @@ export function riscoVM(C, S, crash) {
   return {
     crash, lossEur: '-' + f(lossE), lossPct: '-' + f(lossP, 1) + '%', depois: f(T - lossE),
     gaugeW: Math.min(100, lossP / max * 100), zone: R ? { l: Math.min(100, R.min / max * 100), w: Math.min(100, R.max / max * 100) - Math.min(100, R.min / max * 100) } : null,
-    max, legend, tag, tone, msg, cover, coverOk, tip,
+    max, legend, tag, tone, msg, cover: cover + foraTxt, coverOk, tip, liq: perdaNoPatrimonio(S, T, lossE),
     fonte: 'As ações valem ' + pct(wA) + ' do património e cerca de ' + pct(usA) + ' delas têm exposição aos EUA (estimativa). Uma queda do mercado americano afeta ' + (usA > 85 ? 'quase toda a parte acionista.' : 'a maior parte das ações.'),
   };
 }
@@ -70,6 +75,7 @@ export function mountRisco(el, getVM, getHist) {
   <p class="verdict2"><span class="state" id="rkTag"></span><span id="rkMsg"></span></p>
   <p class="cover" id="rkCover"></p>
 </div>
+<div class="card2" id="rkLiq" hidden><b>No património líquido.</b> <span id="rkLiqT"></span></div>
 <div class="card2"><b>Fonte do risco.</b> <span id="rkFonte"></span></div>
 <div class="card2" id="rkHist" hidden><b>Comparação histórica.</b> <span id="rkHistT"></span> <button type="button" class="textbtn" id="rkGo">Ver a página Histórico</button></div>`;
   const $ = (id) => el.querySelector('#' + id);
@@ -93,6 +99,8 @@ export function mountRisco(el, getVM, getHist) {
     $('rkCover').textContent = v.cover;
     $('rkCover').className = 'cover ' + (v.coverOk ? 'ok' : 'bad');
     $('rkFonte').textContent = v.fonte;
+    $('rkLiq').hidden = !v.liq;
+    $('rkLiqT').textContent = v.liq || '';
     const h = getHist ? getHist(v) : '';
     $('rkHist').hidden = !h;
     $('rkHistT').textContent = h;
