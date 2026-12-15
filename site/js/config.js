@@ -4,9 +4,9 @@
 // of what is hashed, so one salt serves every login and an attempt costs one hash. To change them, run
 // `node tools/login-hash.mjs` and paste its output here; every browser is then asked again.
 export const LOGIN = {
-  salt: '8ec9c05f73c5445f63f3e4ce098dd8a0',
+  salt: '11e414d0aab419abbc0b1f5d77c7c2e6',
   hashes: [
-    '5610568194f988be7510aa46f5c65b9a72df6fae5838c13927fa06834cc42353',
-    'fa0d26de436449a472294c97124e109a2d8d8374cca87c5110bb9250897fbfa5',
+    '03fb874b7de14d6842fe079d6fa624b295bc130db877600bab6e6d90273eb89a',
+    '9f94b8ebfe63074326d7123c490c7d86836601552847ede7c189249d31d89f3e',
   ],
 };
