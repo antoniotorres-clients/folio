@@ -364,7 +364,20 @@ body.demo .rfoot .safe { display: none; }
 
 /* ---------- Evolução ---------- */
 .hcard.first { margin-top: 8px; }
-.evo { position: relative; }
+.evo { position: relative; container: chart / inline-size; }
+/* The chart's words (evolucao.js, axLab): HTML over the SVG, at the size the SVG text had at 640 units (9.5 and 11)
+   scaled to the column, as before on a wide screen, but never under 12 and 13 px. */
+.axl { position: absolute; inset: 0; pointer-events: none; font-size: max(12px, calc(100cqi * 9.5 / 640)); line-height: 1; color: var(--ink3); font-variant-numeric: tabular-nums lining-nums; }
+.axl span { position: absolute; white-space: nowrap; }
+.axl .ly { transform: translateY(-50%); }
+.axl .lx { transform: translate(-50%, -50%); }
+.axl .nowl { transform: translateY(-100%); font-size: max(13px, calc(100cqi * 11 / 640)); font-weight: 600; color: var(--ink); }
+/* A narrow chart (a phone): fewer x labels (.opt), the last one kept inside the column, and no small points to
+   tap (they would overlap; the table under the chart has each month). */
+@container chart (max-width: 559px) {
+  .axl .lx.opt, .hot.sm { display: none; }
+  .axl .lx.end { transform: translate(-100%, -50%); }
+}
 .evo svg { display: block; overflow: visible; font-size: 9.5px; fill: var(--ink3); font-family: var(--f-text); }
 .evo .g { stroke: var(--line); }
 .evo .ax { stroke: var(--ink); stroke-width: 1.2; }
@@ -373,7 +386,6 @@ body.demo .rfoot .safe { display: none; }
 .evo .b-eq { fill: var(--ch-eq); }
 .evo .b-def { fill: var(--c-def); stroke: var(--ink); stroke-width: 1; }
 .evo .now { fill: var(--ch-now); stroke: var(--ink); stroke-width: 1.6; }
-.evo .nowl { font-size: 11px; font-weight: 600; fill: var(--ink); }
 .hots { position: absolute; inset: 0; pointer-events: none; }
 .hot { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; pointer-events: auto; }
 .hot:hover, .hot:focus-visible { background: var(--row-hover); }
@@ -411,9 +423,12 @@ body.demo .rfoot .safe { display: none; }
 .plg span { display: inline-flex; align-items: center; gap: 6px; }
 .plg i { width: 10px; height: 10px; border-radius: 2px; }
 .dbar { position: relative; height: 40px; margin-top: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); }
-.dbar .df { position: absolute; inset: 0 auto 0 0; background: var(--c-def); }
+.dbar .df { position: absolute; inset: 0 auto 0 0; overflow: hidden; background: var(--c-def); }
 .dbar .dm { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
-.dbar span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--seg-ink); }
+/* The label twice in the same place: in ink on the empty bar, and in the fill's ink inside the fill, clipped at its end,
+   so every part of it keeps its contrast however narrow the fill (in the dark theme the fill's ink is dark). */
+.dbar span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--ink); }
+.dbar .df span { color: var(--seg-ink); }
 .fase-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 16px; }
 .regras { max-width: 76ch; margin: 0; padding-left: 22px; font-size: 16px; }
 .regras li { padding: 7px 0; border-bottom: 1px solid var(--line2); }

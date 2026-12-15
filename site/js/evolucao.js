@@ -193,12 +193,22 @@ export function evoVM(M, C, inst, F = null) {
 
 const eur = (v) => fmt(v, 2) + ' €';
 
+// The chart's words in HTML over the SVG, placed in SVG units: the SVG scales with the column, so text inside it would
+// shrink with it (to about 5 px on a phone), while these keep a readable size (CSS, .axl). x: the anchor in SVG units;
+// at: 'r' ends the label there, 'c' centres it. A shared helper of Evolução and Projeção.
+export const axLab = (x, y, lab, at, cls = '') => `<span class="${at === 'r' ? 'ly' : 'lx'}${cls ? ' ' + cls : ''}" style="${at === 'r' ? `right:${((W - x) / W * 100).toFixed(3)}%` : `left:${(x / W * 100).toFixed(3)}%`};top:${(y / H * 100).toFixed(3)}%">${esc(lab)}</span>`;
+
 export function renderEvo(el, vm) {
-  const hot = vm.hot.map((h) => `<button type="button" class="hot" style="left:${h.l.toFixed(3)}%;top:${h.t.toFixed(3)}%;width:${h.s}px;height:${h.s}px" data-tip="${esc(JSON.stringify(h.tip))}" aria-label="${esc(h.tip.title + ': ' + h.tip.lines.map((q) => q[0] + ' ' + q[1]).join('; '))}"></button>`).join('');
+  // The small points (deposits, buys, month ends) are 14 to 16 px and close together: on a phone they overlap and
+  // cannot be told apart, so a narrow chart leaves them out (CSS, .hot.sm) and keeps today's; the table under it has
+  // each month.
+  const hot = vm.hot.map((h) => `<button type="button" class="hot${h.s < 20 ? ' sm' : ''}" style="left:${h.l.toFixed(3)}%;top:${h.t.toFixed(3)}%;width:${h.s}px;height:${h.s}px" data-tip="${esc(JSON.stringify(h.tip))}" aria-label="${esc(h.tip.title + ': ' + h.tip.lines.map((q) => q[0] + ' ' + q[1]).join('; '))}"></button>`).join('');
   const buys = vm.buys.map((b) => `<circle cx="${b.x.toFixed(1)}" cy="${Y0}" r="4.5" class="${b.eq ? 'b-eq' : 'b-def'}"/>`).join('');
-  const grid = vm.yl.map((g) => `<line x1="${X0}" y1="${g.y.toFixed(1)}" x2="${X1}" y2="${g.y.toFixed(1)}" class="g"/><text x="${X0 - 8}" y="${(g.y + 4).toFixed(1)}" text-anchor="end">${esc(g.lab)}</text>`).join('');
-  const xt = vm.xt.map((t) => `<text x="${t.x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(t.lab)}</text>`).join('');
+  const grid = vm.yl.map((g) => `<line x1="${X0}" y1="${g.y.toFixed(1)}" x2="${X1}" y2="${g.y.toFixed(1)}" class="g"/>`).join('');
   const lx = Math.min(vm.now.x, X1 - 4);
+  const labs = vm.yl.map((g) => axLab(X0 - 8, g.y, g.lab, 'r')).join('')
+    + vm.xt.map((t, i) => axLab(t.x, H - 12, t.lab, 'c', i % 2 ? 'opt' : '')).join('')
+    + axLab(lx, vm.now.y - 12, vm.now.lab, 'r', 'nowl');
   const mk = vm.mDots.length > 0;
   const row = (r, cls = '') => `<tr class="${cls}"${tipAttr(r.tip)}><td data-l="Mês">${esc(r.lab)}</td><td class="r" data-l="Depósitos líquidos">${eur(r.dep)}</td><td class="r" data-l="${r.base === 'mercado' ? 'Títulos, a valor de mercado' : 'Títulos, a custo'}">${r.base === 'custo' && mk ? '<span class="acusto">a custo</span> ' : ''}${eur(r.tit)}</td><td class="r" data-l="Dinheiro">${eur(r.din)}</td><td class="r" data-l="${cls ? 'Património' : r.base === 'mercado' ? 'Total' : 'Total a custo'}"><b>${eur(r.tot)}</b></td>${mk ? `<td class="r ${r.base === 'custo' ? 'muted' : r.g >= 0 ? 'up' : 'down'}" data-l="${r.base === 'custo' ? 'Face aos depósitos, a custo' : 'Face aos depósitos'}">${sg(r.g)} €</td>` : ''}</tr>`;
   const bars = vm.juros.map((j) => `<div class="jb"${tipAttr(j.tip)} aria-label="${esc(j.lab)}"><i class="${j.alt ? 'alt' : ''}" style="height:${j.h.toFixed(1)}%"></i></div>`).join('');
@@ -207,12 +217,12 @@ export function renderEvo(el, vm) {
 <section class="hcard first"><div class="hh"><h3>${mk ? 'Depósitos, custo e valor de mercado, mês a mês' : 'Depósitos e títulos ao custo, mês a mês'}</h3></div>
 <div class="evo">
 <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Depósitos acumulados e títulos ao custo em degraus, datas de compra e o património de hoje">
-${grid}<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" class="ax"/>${xt}
+${grid}<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" class="ax"/>
 <path d="${vm.pDep}" class="l-dep"/><path d="${vm.pCost}" class="l-cost"/>${vm.pMkt ? `<path d="${vm.pMkt}" class="l-mkt"/>` : ''}${vm.mDots.map((d) => `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="3.2" class="m-dot"/>`).join('')}
 ${buys}
 <circle cx="${vm.now.x.toFixed(1)}" cy="${vm.now.y.toFixed(1)}" r="8" class="now"/>
-<text x="${lx.toFixed(1)}" y="${(vm.now.y - 14).toFixed(1)}" text-anchor="end" class="nowl">${esc(vm.now.lab)}</text>
 </svg>
+<div class="axl" aria-hidden="true">${labs}</div>
 <div class="hots">${hot}</div>
 </div>
 <div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>

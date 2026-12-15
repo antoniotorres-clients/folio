@@ -108,7 +108,7 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
   const P = vm.prog;
   const prog = !P ? '' : `<section class="hcard"><div class="hh"><h3>Progresso do defensivo até ${P.alvoD}%</h3><span class="state none">cenário base, estimativa</span></div>
 <label class="slide"><span>Mês: <b class="n" id="plMesL">${esc(P.mesLabel)}</b></span><input type="range" id="plMes" min="0" max="12" step="1" value="${P.mes}" aria-label="Mês da projeção" aria-valuetext="${esc(P.mesLabel)}"></label>
-<div class="dbar"${tipAttr(P.tip)} aria-label="Defensivo ${esc(P.pct)}"><div class="df" style="width:${P.w.toFixed(2)}%"></div><div class="dm" style="left:${P.mark.toFixed(2)}%"></div><span class="n">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span></div>
+<div class="dbar"${tipAttr(P.tip)} aria-label="Defensivo ${esc(P.pct)}"><span class="n">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span><div class="df" style="width:${P.w.toFixed(2)}%"><span class="n" aria-hidden="true">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span></div><div class="dm" style="left:${P.mark.toFixed(2)}%"></div></div>
 <div class="jl"><span>0%</span><span>alvo ${P.alvoD}% (traço)</span><span>${P.top}%</span></div>
 <p class="fase-msg"><span class="state ${P.tone}">${esc(P.tag)}</span> ${esc(P.msg)}</p></section>`;
   const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
