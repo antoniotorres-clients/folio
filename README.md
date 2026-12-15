@@ -46,12 +46,13 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 | `site/js/evolucao.js` | The Evolução page: deposits, securities at cost and, for the months with every ETF's close, at market value, month by month; today at market value; the interest |
 | `site/js/plano.js` | The Plano page: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
 | `site/js/projecao.js` | The Projeção page: ten years in three scenarios, the sale tax, the notes from Histórico |
-| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or the reference data file imported in Dados), filtered by the user's filters and scored by the page's method |
+| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from an ETF base (`site/data/reco.js`, not in git, or the reference data file imported in Dados), filtered by the user's filters and scored by the page's method; each ETF's tip names the source and date of its figures |
 | `site/js/calendario.js` | The Calendário page: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm, with a "Confirmado" button per point |
 | `site/js/fiscalidade.js` | The Fiscalidade page: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations, the tax report against the CSV, the aggregation rule decided with the taxable income |
 | `site/js/historico.js` | The Histórico page: the portfolio in the crises since 1999, from monthly index returns |
 | `site/data/historico.js` | The index series of Histórico (Curvo Backtest, Eurostat). Not in git: third-party data, kept local |
-| `site/data/reco.js` | The ETF base of Recomendações (justETF profile pages). Not in git: third-party data, kept local |
+| `site/data/reco.js` | The ETF base of Recomendações, built by `tools/etf-base.mjs` (until 2026-12-15, from justETF profile pages). Not in git: third-party data, kept local |
+| `site/data/etf/` | The inputs and runs of `tools/etf-base.mjs`: the Xetra list, `fichas.json`, `fechos.json`, `run-*/`. Not in git |
 | `site/js/posicoes.js` | The Posições page: the compact table (cards on a phone), the distribution, concentration and US exposure |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
 | `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen, kept by the mode chosen in Definições (this browser, this tab, or until some minutes without use); only a salted hash of each login is committed |
@@ -59,6 +60,7 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 | `site/vendor/` | Source Serif 4 and Source Sans 3 (variable, from Fontsource 5.3.2), unmodified files under the SIL OFL, so the page contacts no third party |
 | `tools/login-hash.mjs` | Prints new login hashes |
 | `tools/refresh-token.mjs` | Prints a new refresh code for the Worker's secret `FOLIO_TOKEN` |
+| `tools/etf-base.mjs` | Builds the ETF base of Recomendações on the owner's machine (see [ETF base](#etf-base)); `etf-dados.mjs` and `etf-metricas.mjs` hold its pure functions, `xlsx.mjs` reads the Xetra list |
 | `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
 | `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, and answers the refresh button at `/folio/api/atualizar` (EODHD quotes and monthly closes, and the ECB, with the key from its secrets) |
 | `tests/` | Smoke test and unit tests (`node --test`) |
@@ -71,6 +73,7 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 | `python -m http.server 8766 --bind 127.0.0.1 -d site` | Serves the page at `http://127.0.0.1:8766/` |
 | `node tools/login-hash.mjs` | Asks for each user and password (an empty user ends) and prints the `LOGIN` block for `site/js/config.js` |
 | `node tools/refresh-token.mjs` | Prints a random refresh code (43 characters) for the Worker's secret `FOLIO_TOKEN` |
+| `node tools/etf-base.mjs fichas \| fechos \| base \| candidatos` | Builds the ETF base of Recomendações: see [ETF base](#etf-base) |
 
 No dependencies to install: Node 22 runs the tests. The page uses ES modules, so open it through the local server,
 not as a file. The local server has no Worker, so there the refresh button says that this address has no refresh
@@ -111,10 +114,41 @@ kept before the rename still loads.
 ## Reference data
 
 Histórico and Recomendações need third-party data: the index series (Curvo Backtest, Eurostat) and the ETF base
-(justETF). It is never in git nor on the server, where a file would be open to anyone who knows its address, login or
+(see below). It is never in git nor on the server, where a file would be open to anyone who knows its address, login or
 not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored). Elsewhere, import the file
 `folio-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the browser, like
 the portfolio. Without it, the two pages say what is missing and the others work as before.
+
+### ETF base
+
+`tools/etf-base.mjs` builds the base on the owner's machine, from sources whose terms allow it (justETF's forbid
+automated requests). Everything it reads and writes is in `site/data/etf/`, which git ignores.
+
+| Part | Source |
+|---|---|
+| TER, use of profits, replication, benchmark, Xetra symbol | The Xetra ETF list of Deutsche Börse ("List of tradable ETFs & ETPs", an xlsx downloaded by hand) |
+| Returns at 1, 3 and 5 years and in 2022, volatility, maximum drawdowns | Computed by Folio (`tools/etf-metricas.mjs`) from the daily Xetra closes in euros, adjusted for distributions, of EODHD |
+| Category, focus, fund size, launch, holdings, top 10, US weight | `fichas.json`, written by hand from each issuer's factsheet, with its source and date |
+
+The figures run to the last trading day of the last whole month. The return goes from the close on or before the same
+day 1, 3 or 5 years earlier; the volatility is the sample standard deviation of the daily returns times the square root
+of 252; the drawdown is the deepest fall from a previous high, over 3 or 5 years and since the first close. A period the
+closes do not cover gives no figure. Each ETF carries `fontes` (costs, returns and risk, ficha), shown in its tip.
+
+1. Once: `node tools/etf-base.mjs fichas` starts `fichas.json` from the base in `site/data/reco.js` (marked with its
+   source and date; replace each with the issuer's factsheet over time). A ficha may give `ter`, `politica`,
+   `replicacao` or `simbolo` (an EODHD symbol such as `X9I1.XETRA`) when the Xetra list lacks the ETF or is behind.
+2. Once a month, after the month closes: download the Xetra list into `site/data/etf/`, then
+   `node tools/etf-base.mjs fechos`. It asks EODHD for each ETF's closes since the last one kept (the key from
+   `EODHD_KEY`, or typed when asked, never written), at most 15 calls a run (`--max`): the free plan gives 20 a day,
+   shared with the refresh button, and one year of history. The five years of the first run need EODHD's paid EOD plan
+   for one month; later months add to `fechos.json`.
+3. `node tools/etf-base.mjs base` writes `reco.js`, `folio-dados.json` (with the Histórico series) and
+   `comparacao.tsv` (against the base the page has now) in a new `run-*` folder; `--instalar` also puts `reco.js` in
+   `site/data/`, keeping the old one in the run folder; `--ref YYYY-MM-DD` computes to another day. Import
+   `folio-dados.json` in Dados in each browser.
+4. `node tools/etf-base.mjs candidatos --ter 0.3 --indice "MSCI World"` lists accumulating IE and LU ETFs of the Xetra
+   list without a ficha; write a ficha to add one.
 
 ## Refresh
 
@@ -130,5 +164,5 @@ origin, then asks two sources and nothing else:
 - The ECB data API (`data-api.ecb.europa.eu`, no key): the deposit facility rate (kept 6 hours).
 
 The movements are not refreshed (Trade Republic has no API for them: import the CSV), nor the ETF base of
-Recomendações (justETF's terms forbid automated requests: it comes from the reference data file). The report after each refresh
+Recomendações (rebuilt once a month on the owner's machine, see [ETF base](#etf-base): it comes from the reference data file). The report after each refresh
 says so. The demo shows the button disabled: its prices are invented.

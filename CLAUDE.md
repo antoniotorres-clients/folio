@@ -104,6 +104,14 @@ and commands. This repository is public and holds code only.
   (a profile of one's own only gets a warning). The monthly contribution suggested from the CSV counts only buys of
   an ETF that recur at about the same amount in 3 of the last 6 months (`mensalDe`). The EODHD key stays a Worker
   secret: the setup asks only for the refresh code. The demo never opens the setup by itself and keeps nothing.
+- ETF base of Recomendações (owner decision of 2026-12-15, etf-base): built on the owner's machine by
+  `tools/etf-base.mjs`, never by the page nor the Worker. TER, use of profits and replication from the Xetra ETF list
+  (Deutsche Börse, downloaded by hand); returns, volatility and drawdowns computed by Folio from EODHD's daily
+  adjusted Xetra closes (one month of the paid EOD plan for the five years, then the free plan, a month at a time);
+  category, focus, size, launch, holdings, top 10 and US weight from fichas written by hand from the issuers'
+  factsheets, the first ones taken from the justETF base of 2026-11-26 and marked so. Each ETF carries the source and
+  date of its figures, shown in its tip. Inputs and runs in `site/data/etf/` (git-ignored); the base reaches the
+  browsers in `folio-dados.json`, rebuilt once a month. No justETF scraping.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 
@@ -119,6 +127,7 @@ and commands. This repository is public and holds code only.
 - No plain login credentials anywhere in the repository: only the salted hashes in `site/js/config.js`.
 - The browser contacts no third party: fonts and scripts are local, and the refresh button talks only to the
   page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`);
-  the browser sends it ISINs and tickers, never units or amounts. No API key or refresh code in the repository: they
-  are Worker secrets. The smoke test and the Worker tests check this.
+  the browser sends it ISINs and tickers, never units or amounts. The one exception is the owner's local data tool,
+  `tools/etf-base.mjs`, which asks EODHD for ETF closes by symbol, with the key from the environment or typed, never
+  written. No API key or refresh code in the repository: they are Worker secrets. The smoke test and the Worker tests check this.
 - Global rules apply by ID. CLOSE-01 is the only closing block.
