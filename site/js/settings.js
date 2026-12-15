@@ -19,6 +19,10 @@
 //   fora:    [ { nome, tipo (fora.js TIPOS), v (€, debts positive), d? (YYYY-MM-DD, when the value was seen),
 //              fundo? (an account that holds the emergency fund) } ]  wealth outside Trade Republic (at most 12)
 //   poupanca: what is left each month, on average, after the expenses (€); Plano compares the plan with it
+//   relatorio: [ { ano, juros?, rea?, aq? } ]  figures of the Trade Republic tax report, per year (€): interest of the
+//              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
+//   rendimento: { ano, v }  the year's taxable income (€), to decide the mandatory aggregation rule
+//   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
 
 import { TIPO_NOME, MAX_FORA } from './fora.js';
 
@@ -57,7 +61,10 @@ export const DEMO = {
     { nome: 'Crédito à habitação', tipo: 'credito', v: 132000, d: null },
   ],
   poupanca: 1200,
+  relatorio: [], // set by demo.js, from the demo's own interest
+  rendimento: { ano: null, v: 32000 }, // ano: set by demo.js
 };
+export const MAX_RELATORIO = 15;
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 
@@ -129,6 +136,24 @@ export function check(s) {
     });
   }
   if (s.poupanca !== undefined && s.poupanca !== null && !(num(s.poupanca) && s.poupanca >= 0)) out.push('Poupança mensal: indica um valor em euros, zero ou mais.');
+  if (s.relatorio !== undefined) {
+    const anos = {};
+    if (!Array.isArray(s.relatorio) || s.relatorio.length > MAX_RELATORIO) out.push('Relatório Fiscal: até ' + MAX_RELATORIO + ' anos.');
+    else s.relatorio.forEach((r, i) => {
+      if (!r || !Number.isInteger(r.ano) || r.ano < 2000 || r.ano > 2100) { out.push(`Relatório Fiscal: indica o ano da linha ${i + 1}.`); return; }
+      if (anos[r.ano]) out.push(`Relatório Fiscal: o ano ${r.ano} aparece duas vezes.`);
+      anos[r.ano] = 1;
+      for (const [k, nome] of [['juros', 'os juros'], ['rea', 'a realização'], ['aq', 'a aquisição e despesas']]) {
+        if (r[k] !== undefined && r[k] !== null && !(num(r[k]) && r[k] >= 0)) out.push(`Relatório Fiscal de ${r.ano}: ${nome} tem de ser um valor em euros, zero ou mais.`);
+      }
+      if ((r.rea === undefined || r.rea === null) !== (r.aq === undefined || r.aq === null)) out.push(`Relatório Fiscal de ${r.ano}: escreve a realização e a aquisição das vendas, ou nenhuma das duas.`);
+    });
+  }
+  if (s.rendimento !== undefined && s.rendimento !== null) {
+    const r = s.rendimento;
+    if (!r || !Number.isInteger(r.ano) || r.ano < 2000 || r.ano > 2100 || !num(r.v) || r.v < 0) out.push('Rendimento coletável: indica o ano e o valor em euros, zero ou mais.');
+  }
+  if (s.confirmados !== undefined && !(s.confirmados && typeof s.confirmados === 'object' && !Array.isArray(s.confirmados) && Object.values(s.confirmados).every(iso))) out.push('Pontos confirmados: as datas não são válidas.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;
     if (!o || typeof o !== 'object') { out.push(`Instrumentos: a correção de ${nome} não é válida.`); continue; }

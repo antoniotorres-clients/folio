@@ -167,23 +167,29 @@ export function calVM(C, M, S, inst) {
   }
   if (FE !== null) cons.push('Fundo de emergência = ' + f(S.fundo.meses) + ' vezes as despesas fixas (hoje ' + f(FE) + ' €).');
 
-  // What is left to confirm: migrations and the tax column, both from the CSV.
+  // What is left to confirm: migrations and the tax column, both from the CSV, and the German account after the move.
+  // Each point has a key; the user confirms it here, and the settings keep when (confirmados).
   const conf = [];
   const mig = {};
   (M.mig || []).forEach((m) => { (mig[m.d] = mig[m.d] || []).push(m); });
   Object.keys(mig).sort().forEach((d) => {
     const L = mig[d];
-    conf.push('A ' + dt(d) + ' o export regista a migração (MIGRATION) de ' + joinE(L.map((m) => tkOf(m.isin))) + (L.every((m) => m.px) ? ' ao custo médio (' + L.map((m) => f(m.px, 4) + ' €').join(', ') + ')' : '') + '. Confirmar com a Trade Republic que as datas de compra originais se mantêm para a contagem dos 2, 5 e 8 anos.');
+    conf.push(['mig:' + d, 'A ' + dt(d) + ' o export regista a migração (MIGRATION) de ' + joinE(L.map((m) => tkOf(m.isin))) + (L.every((m) => m.px) ? ' ao custo médio (' + L.map((m) => f(m.px, 4) + ' €').join(', ') + ')' : '') + '. Confirmar com a Trade Republic que as datas de compra originais se mantêm para a contagem dos 2, 5 e 8 anos.']);
   });
   const taxBy = {}, taxOrd = [], taxVals = {};
   C.tx.forEach((t) => { if (t.t === 'B' && t.tax > 0) { const tk = tkOf(t.isin); if (!taxBy[tk]) { taxBy[tk] = []; taxOrd.push(tk); } taxBy[tk].push(dt(t.d)); taxVals[f(t.tax, 2)] = 1; } });
   if (taxOrd.length) {
     const taxLab = Object.keys(taxVals).length === 1 ? Object.keys(taxVals)[0] + ' €' : 'valores';
-    conf.push('As compras de ' + taxOrd.map((k) => k + ' (' + joinE(taxBy[k]) + ')').join(' e de ') + ' têm ' + taxLab + ' na coluna tax do CSV, além do custo de ordem. Natureza por confirmar no settlement; tratados como encargo de aquisição.');
+    conf.push(['tax', 'As compras de ' + taxOrd.map((k) => k + ' (' + joinE(taxBy[k]) + ')').join(' e de ') + ' têm ' + taxLab + ' na coluna tax do CSV, além do custo de ordem. Natureza por confirmar no settlement; tratados como encargo de aquisição.']);
   }
+  const PT = ptDesde(M, S);
+  if (PT && !PT.alema && PT.d) conf.push(['contaDE', 'A conta na entidade alemã depois da mudança para a sucursal portuguesa (' + dt(PT.d) + '): confirmar com a Trade Republic se continua a declarar-se no Anexo J, quadro 11.']);
+  const done = S.confirmados || {};
+  const aberto = conf.filter(([k]) => !done[k]).map(([key, t]) => ({ key, t }));
+  const feitos = conf.filter(([k]) => done[k]).map(([key, t]) => ({ key, t, d: dt(done[key]) }));
 
   const falta = [!pl && 'o plano', !pf && 'o perfil', !S.cenario && 'o cenário base', !rv && 'as revisões'].filter(Boolean);
-  return { cal, cons, conf, falta: falta.length ? 'Para completar o calendário, define em Dados ' + joinE(falta) + '.' : '' };
+  return { cal, cons, conf: aberto, feitos, falta: falta.length ? 'Para completar o calendário, define em Dados ' + joinE(falta) + '.' : '' };
 }
 
 export function renderCal(el, vm) {
@@ -194,7 +200,10 @@ export function renderCal(el, vm) {
 ${vm.falta ? `<p class="hmsg">${esc(vm.falta)}</p>` : ''}
 <ol class="cal">${rows}</ol>
 ${vm.cons.length ? `<section class="hcard"><div class="hh"><h3>Conselhos</h3></div><div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div></section>` : ''}
-${vm.conf.length ? `<section class="hcard"><div class="hh"><h3>A confirmar</h3></div><div class="conf">${vm.conf.map((t) => `<p>${esc(t)}</p>`).join('')}</div></section>` : ''}`;
+${vm.conf.length || vm.feitos.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h3>A confirmar</h3><span class="state ${vm.conf.length ? 'warn' : 'ok'}">${vm.conf.length ? vm.conf.length + ' por confirmar' : 'tudo confirmado'}</span></div>
+${vm.conf.length ? `<div class="conf">${vm.conf.map((c) => `<div class="cfi"><p>${esc(c.t)}</p><button type="button" class="btn ghost" data-conf="${esc(c.key)}">Confirmado</button></div>`).join('')}</div>` : ''}
+${vm.feitos.length ? `<h4 class="cfh">Confirmados</h4><ul class="cfd">${vm.feitos.map((c) => `<li><span class="state ok">confirmado a ${esc(c.d)}</span> ${esc(c.t)} <button type="button" class="textbtn" data-unconf="${esc(c.key)}">Desfazer</button></li>`).join('')}</ul>` : ''}
+<p class="fine">Confirmas depois de ver na app ou com a Trade Republic. Fica neste navegador, com as preferências.</p></section>` : ''}`;
 }
 
 export function renderCalEmpty(el) {

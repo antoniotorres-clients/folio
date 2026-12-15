@@ -51,10 +51,10 @@ test('the move to the Portuguese branch comes from Dados, else from the MIGRATIO
   assert.ok(before < all);
   assert.match(o(S), new RegExp('2026, ' + fmt(before, 2).replace('.', '\\.') + ' €'));
   // No date anywhere: no split by year, and the page asks for it.
-  const none = { ...S, sucursal: undefined };
-  assert.equal(ptDesde(M, none), null);
-  assert.match(o(none), /Indica em Dados, em Conta, desde quando a tua conta está na sucursal portuguesa/);
-  assert.doesNotMatch(o(none), /no CSV: 20/);
+  const none = { ...S, sucursal: undefined }, M0 = { ...M, mig: [] }; // the demo has MIGRATION rows on the day of the move
+  assert.equal(ptDesde(M0, none), null);
+  assert.match(o(none, M0), /Indica em Dados, em Conta, desde quando a tua conta está na sucursal portuguesa/);
+  assert.doesNotMatch(o(none, M0), /no CSV: 20/);
   // From the CSV: the first MIGRATION row.
   const mig = { ...M, mig: [{ d: '2026-07-21', isin: 'IE00BK5BQT80', un: 1 }, { d: '2026-07-21', isin: 'IE00BK5BQT80', un: -1 }] };
   assert.deepEqual(ptDesde(mig, none), { d: '2026-07-21', alema: false, src: 'CSV' });

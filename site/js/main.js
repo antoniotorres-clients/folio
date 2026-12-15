@@ -284,6 +284,17 @@ function start(gone, demo) {
   // Once the visitor of the demo brings their own file or choices, the page no longer shows invented numbers only.
   const changed = () => { if (demo) { $('#demoNote').title = 'Na demonstração, o que mudas em Dados vale só para esta visita'; $('#demoNote .long').textContent = 'Demonstração: nada fica guardado'; $('#demoNote .short').textContent = 'Nada fica guardado'; } };
 
+  // Calendário: confirming a point (or undoing it) is a setting, kept with the others.
+  $('#calendario .pb').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-conf],[data-unconf]');
+    if (!b || !app.S) return;
+    const conf = { ...(app.S.confirmados || {}) };
+    if (b.dataset.conf) conf[b.dataset.conf] = isoToday(); else delete conf[b.dataset.unconf];
+    const S = { ...app.S, confirmados: conf };
+    if (!Object.keys(conf).length) delete S.confirmados;
+    if (!app.setSettings(S).length) { const h = $('#cConf'); if (h) h.focus(); }
+  });
+
   Object.assign(app, {
     setData(M) { app.M = M; app.invented = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
     setSettings(S) {

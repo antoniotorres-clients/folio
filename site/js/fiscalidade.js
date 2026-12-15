@@ -14,6 +14,9 @@ const tone = (v) => (v >= 0 ? 'ok' : 'bad');
 
 // The top bracket of the IRS (taxable income a year), for the rule on lots held under 365 days.
 const ESCALAO = '86.634 € em 2026; 89.995 € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
+const TOPO = { 2026: 86634, 2027: 89995 }; // the same, as numbers
+const num = (v) => typeof v === 'number' && isFinite(v);
+const TOL = 0.05; // a figure of the tax report matches the CSV within 5 cents
 // Trade Republic paid interest from its German entity (IBAN DE, declared in Anexo J); its Portuguese branch (IBAN PT)
 // withholds 28%. When an account moved is the user's own fact: the setting in Dados, else the day of the MIGRATION
 // rows of the CSV. null: not known; { alema: true }: it has not moved.
@@ -113,12 +116,60 @@ export function fiscVM(C, M, S, ui) {
   else {
     obrig = 'Juros pagos pela entidade alemã da Trade Republic' + (P.alema ? '' : ' (até ' + dt(addY(P.d, 0, -1)) + ')') + ': Anexo J, quadro 8A, código E21, país 276' + (jy.length ? '; no CSV: ' + jy.map((y) => y + ', ' + f(jurDe[y], 2) + ' €').join('; ') : '; o CSV não tem juros desse período') + '. ' +
       (P.alema ? 'A conta ainda está na entidade alemã (indicado em Dados). ' : 'Desde ' + dt(P.d) + ' (' + (P.src === 'CSV' ? 'migração registada no CSV' : 'indicado em Dados') + ') a sucursal portuguesa retém 28% e esses juros não se declaram. ') +
-      'Conta na entidade alemã: Anexo J, quadro 11, em cada ano em que existiu' + (anosConta.length ? ' (pelo CSV: ' + lst(anosConta) + ')' : '') + (P.alema ? '.' : '; depois da mudança, a confirmar com a Trade Republic.');
+      'Conta na entidade alemã: Anexo J, quadro 11, em cada ano em que existiu' + (anosConta.length ? ' (pelo CSV: ' + lst(anosConta) + ')' : '') +
+      (P.alema ? '.' : (S.confirmados || {}).contaDE ? '; depois da mudança, confirmado por ti a ' + dt(S.confirmados.contaDE) + '.' : '; depois da mudança, a confirmar com a Trade Republic (ver Calendário).');
   }
   if (S.conta) { const b = S.conta.bruta; obrig += ' Remuneração da conta: ' + f(b, 1) + '% bruto, ' + f(b * 0.72, 1) + '% líquido de 28%' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') + '.'; }
   const yIrs = +REF.slice(0, 4);
 
-  return { bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
+  // The Trade Republic tax report, as typed in Dados, against the CSV: interest of the German entity, and the sales.
+  let rel = null;
+  const REL = Array.isArray(S.relatorio) ? [...S.relatorio].sort((a, b) => a.ano - b.ano) : [];
+  if (REL.length) {
+    const rows = [], cents = (v) => Math.round(v * 100) / 100;
+    const add = (ano, o, kind, v, csv) => {
+      if (!num(v)) return;
+      const d = csv === null ? null : cents(v - csv), same = d !== null && Math.abs(d) <= TOL + 1e-9;
+      rows.push({ ano: String(ano), o, kind, rel: f(v, 2) + ' €', csv: csv === null ? 'n/d' : f(csv, 2) + ' €',
+        dif: d === null ? '' : (d > 0 ? '+' : d < 0 ? '-' : '') + f(Math.abs(d), 2) + ' €',
+        st: d === null ? 'sem data da mudança' : same ? 'confere' : 'difere', tone: d === null ? 'none' : same ? 'ok' : 'warn' });
+    };
+    REL.forEach((r) => {
+      add(r.ano, 'Juros da entidade alemã (E21)', 'juros', r.juros, P ? cents(jurDe[r.ano] || 0) : null);
+      const va = vAno[r.ano] || { rea: 0, aq: 0 };
+      add(r.ano, 'Vendas: realização', 'vendas', r.rea, cents(va.rea));
+      add(r.ano, 'Vendas: aquisição e despesas', 'vendas', r.aq, cents(va.aq));
+    });
+    if (rows.length) {
+      const bad = rows.filter((x) => x.st === 'difere');
+      const semVendas = REL.filter((r) => vAno[r.ano] && !num(r.rea)).map((r) => r.ano);
+      let nota = 'Confere quando a diferença é de 5 cêntimos ou menos. Diferença: o Relatório Fiscal menos o CSV.';
+      if (bad.length) nota += ' Quando difere, prevalece o Relatório Fiscal.';
+      if (bad.some((x) => x.kind === 'juros')) nota += ' Nos juros, vê se a data da mudança para a sucursal portuguesa, em Dados, está certa e se o CSV tem todos os meses.';
+      if (bad.some((x) => x.kind === 'vendas')) nota += ' Nas vendas, vê se o CSV tem todas as vendas do ano e o custo de cada uma.';
+      if (!P && rows.some((x) => x.kind === 'juros')) nota += ' Sem a data da mudança para a sucursal portuguesa, não sei que juros são da entidade alemã: indica-a em Dados, em Conta.';
+      if (semVendas.length) nota += ' O CSV tem vendas em ' + lst(semVendas.map(String)) + ': escreve em Dados a realização e a aquisição do Relatório Fiscal para as comparar.';
+      else if (!rows.some((x) => x.kind === 'vendas') && !REL.some((r) => vAno[r.ano])) nota += ' Sem vendas nesses anos, não há mais-valias a comparar.';
+      rel = { rows, nota, chip: bad.length ? bad.length + (bad.length === 1 ? ' valor difere' : ' valores diferem') : 'tudo confere', tone: bad.length ? 'warn' : 'ok' };
+    }
+  }
+
+  // The mandatory aggregation rule, decided for a sale today of the lots held under 365 days, with the year's
+  // taxable income the user gave.
+  let engl = null;
+  const RD = S.rendimento, anoAV = +AV.slice(0, 4);
+  if (RD && num(RD.v)) {
+    const curtos = C.openLots.filter((l) => addY(l.d, 0, 365) > AV), g = curtos.reduce((a, l) => a + l.valor - l.custo, 0), top = TOPO[anoAV];
+    const quem = 'Com o rendimento coletável de ' + anoAV + ' que indicaste (' + f(RD.v) + ' €), ';
+    if (RD.ano !== anoAV) engl = { chip: 'rendimento de outro ano', tone: 'none', txt: 'O rendimento coletável que indicaste é de ' + RD.ano + '. Para decidir uma venda em ' + anoAV + ', indica em Dados o de ' + anoAV + '.' };
+    else if (!curtos.length) engl = { chip: 'sem englobamento obrigatório', tone: 'ok', txt: 'Nenhum lote tem menos de 365 dias: uma venda hoje não obriga ao englobamento, qualquer que seja o rendimento.' };
+    else if (g <= 0) engl = { chip: 'sem englobamento obrigatório', tone: 'ok', txt: 'Os lotes com menos de 365 dias não têm mais-valia hoje (' + sg(g) + ' €): uma venda hoje não obriga ao englobamento.' };
+    else if (!top) engl = { chip: 'escalão por confirmar', tone: 'none', txt: 'A página não tem o último escalão de ' + anoAV + ': confirma-o no Orçamento do Estado desse ano.' };
+    else if (RD.v + g < top) engl = { chip: 'sem englobamento obrigatório', tone: 'ok', txt: quem + 'vender hoje os lotes com menos de 365 dias (mais-valia de ' + f(g, 2) + ' €) não obriga ao englobamento: ficas ' + f(top - RD.v - g) + ' € abaixo do último escalão (' + f(top) + ' €).' };
+    else engl = { chip: 'englobamento obrigatório', tone: 'bad', txt: quem + 'vender hoje os lotes com menos de 365 dias (mais-valia de ' + f(g, 2) + ' €) obriga ao englobamento: com a mais-valia, chegas ao último escalão (' + f(top) + ' €). Esperar que esses lotes passem os 365 dias evita-o.' };
+  }
+
+  return { rel, engl, bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
 }
 
 export function renderFisc(el, vm) {
@@ -159,9 +210,12 @@ ${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<s
 <div class="pbar sbar"${tipAttr(s.tip)} aria-label="Capital investido, ganho líquido e IRS"><div class="pseg sb0" style="width:${s.bB.toFixed(2)}%"><span>capital investido</span></div><div class="pseg sb1" style="width:${s.bL.toFixed(2)}%"><span>ganho líquido</span></div><div class="pseg sb2" style="width:${s.bI.toFixed(2)}%"><span>IRS</span></div></div>
 <p class="fine">${esc(vm.fiscNota)}</p></section>
 ${vendas}
+${vm.rel ? `<section class="hcard"><div class="hh"><h3>Relatório Fiscal e CSV</h3><span class="state ${vm.rel.tone}">${esc(vm.rel.chip)}</span></div>
+<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Valor</th><th class="r">Relatório Fiscal</th><th class="r">CSV</th><th class="r">Diferença</th><th>Estado</th></tr></thead><tbody>${vm.rel.rows.map((r) => `<tr><td>${esc(r.ano)}</td><td>${esc(r.o)}</td><td class="r">${esc(r.rel)}</td><td class="r">${esc(r.csv)}</td><td class="r">${esc(r.dif)}</td><td><span class="state ${r.tone}">${esc(r.st)}</span></td></tr>`).join('')}</tbody></table></div>
+<p class="fine">${esc(vm.rel.nota)}</p></section>` : ''}
 <div class="pnotes">
 <div class="pn"><b>Obrigações anuais (IRS, abril a junho)</b><p>${esc(vm.obrig)}</p><span class="state warn">${esc(vm.prazo)}</span></div>
-<div class="pn"><b>No ano da venda</b><p>${esc(vm.fisc365)}</p></div>
+<div class="pn"><b>No ano da venda</b><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento.</p>'}</div>
 </div>`;
 }
 

@@ -808,3 +808,27 @@ fieldset.fora .frow { margin-top: 22px; }
   .tbl.fora td:nth-child(6) { align-self: end; }
   .fchk { padding: 4px 0; }
 }
+
+/* The tax check: confirmable points in Calendário, the tax report in Dados, the decision in Fiscalidade. */
+.cfi { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 8px 0; }
+.cfi + .cfi { border-top: 1px solid var(--warn-line); }
+.cfi p { margin: 6px 0; max-width: 72ch; }
+.cfi .btn { flex: none; }
+.cfh { margin: 22px 0 6px; font-size: 15px; color: var(--ink2); }
+.cfd { max-width: 860px; margin: 0; padding: 0; list-style: none; }
+.cfd li { padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 15px; color: var(--ink2); }
+.cfd .state { margin-right: 8px; }
+.pn .decide { margin-top: 10px; }
+.pn .decide .state { margin-right: 6px; }
+.tbl.irs { max-width: 860px; }
+.tbl.irs .in { width: 100%; box-sizing: border-box; }
+.tbl.irs td:first-child, .tbl.irs th:first-child { width: 100px; padding-left: 0; }
+.tbl.irs td:last-child { width: 70px; text-align: center; }
+fieldset.irs .frow { margin-top: 22px; }
+@media (max-width: 700px) {
+  .cfi { flex-direction: column; gap: 6px; padding-bottom: 12px; }
+  .tbl.irs thead { display: none; }
+  .tbl.irs tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .tbl.irs td, .tbl.irs td:first-child, .tbl.irs td:last-child { width: auto; padding: 0; border: 0; text-align: left; }
+  .tbl.irs td:last-child { align-self: end; }
+}

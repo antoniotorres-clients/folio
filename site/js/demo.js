@@ -49,5 +49,14 @@ export function demoModel(now = new Date()) {
   settings.lembretes[0].d = firstOf(ref, 2).slice(0, 8) + '10';
   // The values outside Trade Republic, seen 0 to 5 months ago.
   [0, 1, 2, 5, 0].forEach((n, i) => { settings.fora[i].d = firstOf(today, -n); });
+  // The tax report: the interest the German entity paid in the last two years before the move to the Portuguese
+  // branch, as the CSV has it; the later year typed 1,50 € short, so Fiscalidade shows a difference.
+  const jur = {};
+  mov.forEach((m) => { if (m.t === 'JUR' && m.d < settings.sucursal) jur[m.d.slice(0, 4)] = (jur[m.d.slice(0, 4)] || 0) + m.v; });
+  const anos = Object.keys(jur).sort().slice(-2);
+  settings.relatorio = anos.map((a, i) => ({ ano: +a, juros: Math.round((jur[a] - (i === anos.length - 1 && anos.length > 1 ? 1.5 : 0)) * 100) / 100 }));
+  settings.rendimento.ano = +today.slice(0, 4);
+  // The move to the Portuguese branch, as the export records it (MIGRATION rows): Calendário asks to confirm it.
+  model.mig = [SXR8, VWCE, IWDA, XEON].map((isin) => ({ d: settings.sucursal, isin, px: null }));
   return { model, settings };
 }
