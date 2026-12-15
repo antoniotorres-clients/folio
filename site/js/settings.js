@@ -23,8 +23,11 @@
 //              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
 //   rendimento: { ano, v }  the year's taxable income (€), to decide the mandatory aggregation rule
 //   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
+//   sobre:   { objetivo?, prazo? }  what the money is for and when it is needed (sugestao.js OBJETIVOS, PRAZOS): they
+//            only lead the setup to suggest a profile, and no calculation uses them
 
 import { TIPO_NOME, MAX_FORA } from './fora.js';
+import { OBJETIVOS, PRAZOS } from './sugestao.js';
 
 const KEY = 'money.settings.v1';
 export const CLASSES = [
@@ -44,6 +47,7 @@ export const DEMO = {
   plano: { inicio: null, mensal: 800, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: true }, // inicio: set by demo.js
   cenario: { acoes: 7, defensivo: 2.3, prudente: { acoes: 4.5, defensivo: 1.5 }, favoravel: { acoes: 9.5, defensivo: 3 } },
   conta: { bruta: 2, desde: null },
+  sobre: { objetivo: 'liberdade', prazo: 'p20' }, // invented, like the rest
   sucursal: '2026-09-01', // invented: the day the demo account moved to the Portuguese branch
   risco: { min: 15, max: 22, ano: 12 },
   regras: ['Reforçar todos os meses, no mesmo dia.', 'Rever a carteira uma vez por mês, com o CSV.', 'Não usar o fundo de emergência para investir.'],
@@ -154,6 +158,10 @@ export function check(s) {
     if (!r || !Number.isInteger(r.ano) || r.ano < 2000 || r.ano > 2100 || !num(r.v) || r.v < 0) out.push('Rendimento coletável: indica o ano e o valor em euros, zero ou mais.');
   }
   if (s.confirmados !== undefined && !(s.confirmados && typeof s.confirmados === 'object' && !Array.isArray(s.confirmados) && Object.values(s.confirmados).every(iso))) out.push('Pontos confirmados: as datas não são válidas.');
+  if (s.sobre !== undefined) {
+    const o = s.sobre;
+    if (!o || typeof o !== 'object' || (o.objetivo !== undefined && !OBJETIVOS.some((x) => x[0] === o.objetivo)) || (o.prazo !== undefined && !PRAZOS.some((x) => x[0] === o.prazo))) out.push('Objetivo: o objetivo ou o prazo não são válidos.');
+  }
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;
     if (!o || typeof o !== 'object') { out.push(`Instrumentos: a correção de ${nome} não é válida.`); continue; }

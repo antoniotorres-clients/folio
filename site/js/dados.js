@@ -298,6 +298,8 @@ export function mountDados(el, app) {
     const rv2 = N('ir.v'), ra = get('ir.ano');
     if (rv2 !== undefined) S.rendimento = { ano: /^\d{4}$/.test(ra) ? Number(ra) : null, v: rv2 };
     // The points confirmed in Calendário are not on this form: they stay as they were.
+    // Nor are the objective and the horizon of the setup (Perfil).
+    if ((app.S || {}).sobre) S.sobre = app.S.sobre;
     if ((app.S || {}).confirmados) S.confirmados = app.S.confirmados;
     if (f.elements['k.alema'].checked) S.sucursal = 'alema';
     else if (get('k.pt')) S.sucursal = get('k.pt');

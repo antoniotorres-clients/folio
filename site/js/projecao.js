@@ -65,7 +65,7 @@ export function projVM(C, S, ui, hist) {
   if (!S.perfil) falta.push('o perfil');
   if (!S.plano) falta.push('o plano de reforço');
   if (!S.cenario) falta.push('o cenário base');
-  if (falta.length) return { falta: 'Para projetar, define em Dados ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' };
+  if (falta.length) return { falta: 'Para projetar, falta ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' };
   const ce = S.cenario, pl = S.plano, pf = S.perfil;
   const pru0 = ce.prudente || null, fav0 = ce.favoravel || null;
   const ref = ui.reforco == null ? pl.mensal : ui.reforco;
@@ -141,7 +141,7 @@ export function projVM(C, S, ui, hist) {
 }
 
 export function renderProj(el, vm) {
-  if (vm.falta) { el.innerHTML = `<p class="hmsg warn">${esc(vm.falta)}</p>`; return; }
+  if (vm.falta) { el.innerHTML = `<p class="hmsg warn">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>`; return; }
   const c = vm.chart;
   const num = (id, lab, v, cls) => `<label class="fld pr ${cls}"><span>${lab}</span><input class="in n" type="text" inputmode="decimal" id="${id}" value="${v === null ? '' : esc(String(v).replace('.', ','))}"></label>`;
   const cols = c.cols.map((h) => `<button type="button" class="pcol${h.sel ? ' sel' : ''}" style="left:${h.l.toFixed(3)}%;width:${h.w.toFixed(3)}%" data-tip="${esc(JSON.stringify(h.tip))}" aria-label="${esc(h.tip.title + ': ' + h.tip.lines.map((q) => q[0] + ' ' + q[1]).join('; '))}"></button>`).join('');

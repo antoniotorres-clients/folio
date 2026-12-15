@@ -3,7 +3,7 @@
 A portfolio viewer for Trade Republic exports, published at `https://antoniotorres.eu/folio/`, next to
 Field Viewer, Bici Viewer and Eco Viewer. It rebuilds the owner's "Carteira TR" tool with a calmer, more readable UI:
 the same 11 pages and calculations, in the visual language of banknotes and cheques, plus a Definições page for how
-the page behaves in this browser.
+the page behaves in this browser and a Perfil page, with the setup that builds the investor profile from a few answers.
 
 The page ships an invented portfolio for the demo. Real numbers enter only through the Trade Republic CSV import and
 stay in the visitor's browser (local storage); they never reach this repository or any server. The refresh button
@@ -16,13 +16,14 @@ Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, E
 Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences,
 wealth outside Trade Republic and the tax report's figures included),
 Definições (the theme, hiding the amounts, when the login is asked again, the refresh code, a backup file and clearing
-everything) and the refresh button beside the total (today's prices and the ECB deposit rate) work.
+everything), the refresh button beside the total (today's prices and the ECB deposit rate) and the setup of the first
+login, with the Perfil page (the profile in words, and what is still missing) work.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `site/index.html` | The page: splash and login, then the menu and the 12 pages, each with its title and one sentence of context (pt-PT) |
+| `site/index.html` | The page: splash and login, then the menu and the 13 pages, each with its title and one sentence of context (pt-PT) |
 | `site/js/main.js` | The menu (links with their own `#address`, so the back button works; a sheet on a phone), the total, and the start after the login |
 | `site/js/words.js` | The total in words, as on a cheque (pt-PT) |
 | `site/js/engine.js` | The calculations of the "Carteira TR" tool (FIFO lots, values, cash, gains, tax, projection, plan), pure and tested |
@@ -33,6 +34,8 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
+| `site/js/setup.js` | The setup (seven steps answered from lists, opened by itself on the first login with nothing kept, and from Perfil) and the Perfil page with its count in the menu |
+| `site/js/sugestao.js` | The model profiles (measured on the index series of Histórico), the suggestion from the objective, the horizon and the drop accepted, what the CSV already answers, the seven parts and the profile in words |
 | `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again, the backup, clearing everything |
 | `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login nor the refresh code), read back with the page's own checks and restored all or nothing |
 | `site/js/refresh.js` | The refresh button (beside the total, in the phone bar, "Atualizar agora" in Dados): asks the page's own Worker for today's prices, the monthly closes Evolução lacks (about a year back, once a month per ETF) and the ECB rate, applies the prices to the portfolio (leaving out a quote that jumps more than 30% from a recent price), keeps the tickers, the closes and the rate, and draws the report |

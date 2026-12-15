@@ -47,7 +47,7 @@ test('only the base without the other two scenarios; nothing without plan, profi
   assert.equal(b.tabela[0].pru, '');
   assert.equal(b.chart.area, '');
   assert.match(b.intro, /Define os cenários prudente e favorável em Dados/);
-  assert.equal(projVM(C, { ...S, plano: undefined }, ui, null).falta, 'Para projetar, define em Dados o plano de reforço.');
+  assert.equal(projVM(C, { ...S, plano: undefined }, ui, null).falta, 'Para projetar, falta o plano de reforço.');
 });
 
 test('the page controls: amount, year and equity returns, for the visit and for Histórico', () => {

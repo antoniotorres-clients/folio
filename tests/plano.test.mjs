@@ -35,7 +35,7 @@ test('without the plan or the scenario the tab names what is missing and invents
   assert.equal(v.exec, null);
   assert.equal(v.prog, null);
   assert.deepEqual(v.regras, []);
-  assert.equal(v.falta, 'Por definir em Dados: o plano de reforço e o cenário base.');
+  assert.equal(v.falta, 'Por definir: o plano de reforço e o cenário base.');
   const w = planoVM(C, M, { ...S, plano: { ...S.plano, fase1: false } }, inst, today, 2);
   assert.equal(w.fases.fase1, false);
   assert.equal(w.prog.tag, 'Plano');
