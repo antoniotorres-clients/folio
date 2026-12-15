@@ -76,18 +76,36 @@ export function comReserva(perfil, fe, T) {
   return { perfil: novo, de: L.alvo, para: L.alvo + mais, defDe: D.alvo, defPara: D.alvo - mais, curto: L.alvo + mais < precisa };
 }
 
-// What the imported movements already say: the main ETF of each class, the usual monthly buy of the last six
-// months, the day of the move to the Portuguese branch, the weight of each class today.
+// The usual monthly contribution: per ETF, the buys that come back at about the same amount (within 10%) in at least
+// 3 months of the last six, a savings plan or the same buy made by hand, added across ETFs. One-off buys, the first
+// build-up of the portfolio and the money of a sale put into another ETF are left out. null when nothing recurs.
+export function mensalDe(tx, today) {
+  const de = addM(today, -6), by = {};
+  for (const t of tx || []) {
+    if (t.t !== 'B' || t.d < de) continue;
+    const o = by[t.isin] = by[t.isin] || {}, m = t.d.slice(0, 7);
+    o[m] = (o[m] || 0) + t.amt;
+  }
+  let soma = 0;
+  for (const meses of Object.values(by)) {
+    const v = Object.values(meses);
+    let igual = [];
+    for (const x of v) { const perto = v.filter((y) => Math.abs(y - x) <= 0.1 * x); if (perto.length > igual.length) igual = perto; }
+    if (igual.length >= 3) soma += igual.sort((a, b) => a - b)[Math.floor((igual.length - 1) / 2)];
+  }
+  return soma > 0 ? Math.round(soma / 10) * 10 : null;
+}
+
+// What the imported movements already say: the main ETF of each class, the usual monthly contribution (mensalDe),
+// the day of the move to the Portuguese branch, the weight of each class today.
 export function doCsv(C, M, today) {
   if (!C || !M) return {};
   const out = {}, big = (cl) => C.pos.filter((p) => p.classe === cl).sort((a, b) => b.valor - a.valor)[0];
   const eq = big('Ações'), df = big('Defensivo');
   if (eq) out.acoesIsin = eq.isin;
   if (df) out.defIsin = df.isin;
-  const by = {};
-  for (const t of C.tx) if (t.t === 'B' && t.d >= addM(today, -6)) by[t.d.slice(0, 7)] = (by[t.d.slice(0, 7)] || 0) + t.amt;
-  const v = Object.values(by).sort((a, b) => a - b);
-  if (v.length) out.mensal = Math.round(v[Math.floor((v.length - 1) / 2)] / 10) * 10;
+  const mensal = mensalDe(C.tx, today);
+  if (mensal) out.mensal = mensal;
   if (M.mig && M.mig.length) out.sucursal = M.mig.map((m) => m.d).sort()[0];
   const first = C.tx.map((t) => t.d).concat(M.mov.map((m) => m.d)).sort()[0];
   if (first) out.inicio = first;
@@ -104,16 +122,17 @@ export const PARTES = [
   ['Reserva', 'Sem isto, o Resumo, o Risco e o Calendário não dizem se a reserva chega.'],
   ['Plano', 'Sem plano, a Projeção fica vazia e o Calendário perde as datas do reforço.'],
   ['Hábitos', 'Sem isto, faltam as revisões no Calendário e os filtros das Recomendações.'],
-  ['Ligações', 'Sem isto, os preços ficam parados e as Recomendações e o Histórico vazios.'],
+  ['Ligações', 'Sem isto, os preços ficam parados até importares outro extrato.'],
 ];
-// Which parts are done: true, false, or null for a part that does not apply (the links, in the demo).
-export function estado({ S, M, code, ref, demo }) {
-  return [!!M, !!S.risco, !!(S.perfil && S.cenario), !!S.fundo, !!S.plano, !!(S.revisao && S.filtros && S.conta), demo ? null : !!(code && ref)];
+// Which parts are done: true, false, or null for a part that does not apply (the links, in the demo). The reference
+// data file is not a part: Histórico and Recomendações say what they lack, and it is imported in Dados.
+export function estado({ S, M, code, demo }) {
+  return [!!M, !!S.risco, !!(S.perfil && S.cenario), !!S.fundo, !!S.plano, !!(S.revisao && S.filtros && S.conta), demo ? null : !!code];
 }
 export const contagem = (F) => ({ feitas: F.filter((x) => x === true).length, total: F.filter((x) => x !== null).length });
 
 // The profile in words: per part, a list of [text] (printed), [text, 1] (filled in) and [null, width] (a blank).
-export function porExtenso({ S, C, inst, code, ref, demo }) {
+export function porExtenso({ S, C, inst, code, demo }) {
   const f = fmt, so = S.sobre || {}, gap = (w) => [null, w], v = (t, w) => (t ? [t, 1] : gap(w));
   const o = OBJETIVOS.find((x) => x[0] === so.objetivo), p = PRAZOS.find((x) => x[0] === so.prazo);
   const pf = S.perfil, n = pf ? NIVEIS[nivelDe(pf)] : null, fu = S.fundo, pl = S.plano, rv = S.revisao, co = S.conta;
@@ -127,6 +146,6 @@ export function porExtenso({ S, C, inst, code, ref, demo }) {
     [['Reforço '], v(pl && f(pl.mensal) + ' €', 6), [' por mês, em '], v(pl && tk(pl.acoesIsin), 5), [' e '], v(pl && tk(pl.defIsin), 5), ['.']],
     [['Revejo tudo '], v(rv && FREQ[rv.freq], 12), ['. A conta rende-me '], v(co && f(co.bruta, 2).replace(/,?0+$/, '') + '%', 4), [' ao ano.']],
     demo ? [['Na demonstração, os preços são inventados e não se atualizam.']]
-      : [['Os preços '], v(code && 'atualizam-se com um toque', 12), [', e o passado vem '], v(ref && 'das séries desde 1999', 11), ['.']],
+      : [['Os preços '], v(code && 'atualizam-se com um toque', 12), ['.']],
   ];
 }

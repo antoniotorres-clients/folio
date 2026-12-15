@@ -59,7 +59,9 @@ and commands. This repository is public and holds code only.
   the EODHD key and answers only to the owner's refresh code (Worker secrets `EODHD_KEY` and `FOLIO_TOKEN`; the code
   typed once in Definições, kept in `money.token.v1`, outside the backup). Sources: EODHD free plan (Xetra first,
   quotes 15 to 20 min late) and the ECB data API; no Yahoo, no justETF scraping (its terms forbid automated requests).
-  The movements and the Recomendações base stay manual, and the report says so. A quote that jumps more than 30% from
+  The movements and the Recomendações base stay manual, and the report says so. The box that had Claude in Chrome
+  collect justETF data left Recomendações (owner decision of 2026-12-15, setup-polish): justETF's terms forbid
+  programs that make automated price inquiries. A quote that jumps more than 30% from
   a price of the last 30 days is left out. The ECB rate only fills the account rate field in Dados when the user asks;
   the user saves. The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
   choice of 2026-12-15, variant A), so the state is in the button's name and tip, and the age of the prices carries
@@ -87,17 +89,21 @@ and commands. This repository is public and holds code only.
   changes no calculation (the tax column stays an acquisition cost until the owner says otherwise).
 - Setup and Perfil (owner decision of 2026-12-15, profile-setup): on the first login with nothing kept in this browser
   (no portfolio, no settings, no `money.setup.v1`), a setup in seven steps builds the profile: Carteira (the CSV, with
-  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos, Ligações (the refresh code and `folio-dados.json`).
+  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos, Ligações (the refresh code; `folio-dados.json` is
+  imported in Dados and counts for no part).
   Answers come from lists, amounts with "Outro valor"; each step is saved when the user goes on, can be left for later
   (the page says what is missing and where to set it) and starts from what is kept, then from what the CSV says; it
-  never erases. Beside the questions, the profile in words, whose blanks fill in. Perfil is a 13th page, first in
+  never erases. No panel beside the questions (owner decision of 2026-12-15, setup-polish): the bar of steps and
+  "Passo n de 7" give the progress; the end, and the Perfil page, show the profile in words as a statement, one row a
+  part, with what is missing and a link to each. Perfil is a 13th page, first in
   "Plano e futuro", with the count of parts in the menu while some are missing; the "missing" notes of Plano, Projeção,
   Calendário and Recomendações link to it. The suggestion (`site/js/sugestao.js`) is the more careful of the horizon
   and the drop accepted, a goal with a date one level lower, among five model profiles approved by the owner and shown
   as indicative, not advice; the objective and the horizon (setting `sobre`) feed only the suggestion. A reserve kept
   in the Trade Republic account above the account's target raises it and takes the difference from the defensive class
-  (a profile of one's own only gets a warning). The EODHD key stays a Worker secret: the setup asks only for the
-  refresh code. The demo never opens the setup by itself and keeps nothing.
+  (a profile of one's own only gets a warning). The monthly contribution suggested from the CSV counts only buys of
+  an ETF that recur at about the same amount in 3 of the last 6 months (`mensalDe`). The EODHD key stays a Worker
+  secret: the setup asks only for the refresh code. The demo never opens the setup by itself and keeps nothing.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

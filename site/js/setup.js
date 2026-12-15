@@ -1,15 +1,15 @@
 // The setup and the Perfil page. The setup opens by itself on the first login with nothing kept in this browser, and
-// from Perfil at any time: seven steps, answered from lists, each saved when the user goes on. Beside the questions,
-// the profile in words, whose blanks fill in as on a paper form. A step can be left for later: the page says what is
-// missing without it, and Perfil (in the menu, with its count) leads back to it. Nothing is erased: every step starts
-// from what is kept, then from what the imported CSV says (sugestao.js).
+// from Perfil at any time: seven steps, answered from lists, each saved when the user goes on. The bar of steps marks
+// what is done; at the end, the profile in words, one part a row, to review. A step can be left for later: the page
+// says what is missing without it, and Perfil (in the menu, with its count) leads back to it. Nothing is erased: every
+// step starts from what is kept, then from what the imported CSV says (sugestao.js).
 import { fmt, dt, isoToday, addM, mLab } from './engine.js';
 import { makeInst } from './inst.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { preview, typedNum } from './csv.js';
-import { readRef } from './refdata.js';
 import { readBackup, applyBackup } from './backup.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
+import { contaLiq } from './settings.js';
 
 export const SEEN = 'money.setup.v1'; // the setup was opened once in this browser: it no longer opens by itself
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,17 +17,22 @@ const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: '
 const N = PARTES.length, FIM = N + 1;
 const month1 = () => isoToday().slice(0, 8) + '01';
 
-// A sentence of the profile in words: the blanks as dotted rules, an amount never split from its €.
-const linha = (parts) => parts.map(([t, x]) => (t === null ? `<span class="gap" style="width:${x}ch"><span class="vh">por preencher</span></span>`
+// A sentence of the profile in words, with what was answered in ink; an amount never split from its €. A part can be
+// complete with a word still missing (settings written in Dados before the setup had no goal): an ellipsis.
+const linha = (parts) => parts.map(([t, x]) => (t === null ? '<span class="gap"><span aria-hidden="true">…</span><span class="vh">por preencher</span></span>'
   : x ? `<b>${esc(t).replace(/(\d) €/g, '$1\u00a0€')}</b>` : esc(t))).join('');
+// The profile in words as a statement, one row a part: its name, the sentence once the part is complete, otherwise
+// what is missing without it, and a link to change or fill it in (attr: data-ir in the setup, data-abre in Perfil).
+const ficha = (F, L, attr) => `<ul class="prf">${L.map((l, i) => `<li${F[i] === false ? ' class="off"' : ''}><span class="part">${PARTES[i][0]}</span>
+  <div>${F[i] === false ? `<p class="w">${PARTES[i][1]}</p>` : `<p class="s">${linha(l)}</p>`}</div>
+  ${F[i] === null ? '<span></span>' : `<button type="button" class="textbtn" data-${attr}="${i + 1}">${F[i] ? 'Alterar' : 'Preencher'}<span class="vh"> ${PARTES[i][0]}</span></button>`}</li>`).join('')}</ul>`;
 
 // el: the setup's own layer; pane: the body of the Perfil page; app: the page's state (main.js).
 export function mountSetup(el, pane, app) {
-  let at = 0, d = null, hints = {}, ui = {}, seen = [];
+  let at = 0, d = null, hints = {}, ui = {};
   const inst = () => makeInst((d || app.S || {}).instrumentos);
-  const temRef = () => { const r = app.refInfo(); return !!(r.hist && r.reco); };
-  const feito = () => estado({ S: app.S || {}, M: app.M, code: app.code.has(), ref: temRef(), demo: app.demo });
-  const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos), code: app.code.has(), ref: temRef(), demo: app.demo });
+  const feito = () => estado({ S: app.S || {}, M: app.M, code: app.code.has(), demo: app.demo });
+  const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos), code: app.code.has(), demo: app.demo });
 
   // ---------- the pieces ----------
   // One answer out of a list: opts [[value, label, note?]]; outro: the unit of an amount written by hand.
@@ -77,6 +82,16 @@ export function mountSetup(el, pane, app) {
     return `A reserva é ${pct}% do que tens. Para caber, a conta sobe de ${r.de} para ${r.para}% e o defensivo desce de ${r.defDe} para ${r.defPara}%.${r.curto ? ' Mesmo assim não chega: guardá-la noutro banco deixa o perfil como está.' : ''}`;
   };
 
+  // What the whole portfolio would earn a year at the profile's targets: shares at the return chosen, the defensive
+  // class at the scenario's rate, the account at its own rate less 28% (the ECB's, or 2%, until step 6 gives it).
+  function rende(ce) {
+    const nota = 'Uma hipótese para a Projeção, que mostra também 2 pontos abaixo e acima.';
+    if (!ce || !d.perfil) return nota;
+    const b = app.mkt().bce, c = d.conta && d.conta.bruta ? contaLiq(d) : (b ? b.taxa : 2) * 0.72, p = d.perfil, i = nivelDe(p);
+    const r = (a, df) => fmt((p.acoes.alvo * a + p.defensivo.alvo * df + p.liquidez.alvo * c) / 100, 1);
+    return `${i >= 0 ? 'Com o perfil ' + NIVEIS[i].nome : 'Com o teu perfil'}, a carteira toda rende cerca de <b>${r(ce.acoes, ce.defensivo)}% ao ano</b> (de ${r(ce.prudente.acoes, ce.prudente.defensivo)} a ${r(ce.favoravel.acoes, ce.favoravel.defensivo)}%). ${nota}`;
+  }
+
   // ---------- the steps: { titulo, corpo, ok (complete: can go on) } ----------
   const passos = {
     1: () => {
@@ -106,15 +121,15 @@ export function mountSetup(el, pane, app) {
       const mais = n && d.risco && n.queda > d.risco.max ? ` <b class="mais">É mais do que os ${fmt(d.risco.max)}% que aguentas.</b>` : '';
       const facto = n ? `<p class="qn facto">Desde 1999, uma carteira assim caiu no máximo ${n.queda}% (${n.ano}) e demorou até ${n.rec} a recuperar.${mais}${aj && aj.perfil ? ' A conta está mais alta para caber a tua reserva.' : ''}</p>` : '';
       return { titulo: n ? 'O teu perfil: ' + n.nome : d.perfil ? 'O teu perfil: à medida' : 'Escolhe o teu perfil', corpo: `<p class="lead">${s ? esc(s.porque) : d.perfil && i < 0 ? 'É o perfil que definiste em Dados. Escolher um destes substitui-o.' : 'Sem o passo Objetivo não há sugestão: escolhe tu, do mais calmo ao mais ousado.'}</p>${bars}${t}${facto}`
-        + pick('retorno', 'Quanto esperas que as ações rendam por ano', RETORNOS.map((r) => [r, r + '%']), ce ? ce.acoes : undefined, { nota: 'Uma hipótese para a Projeção, que mostra também 2 pontos abaixo e acima.' })
+        + pick('retorno', 'Quanto esperas que as ações rendam por ano', RETORNOS.map((r) => [r, r + '%']), ce ? ce.acoes : undefined, { nota: rende(ce) })
         + '<p class="qn">Indicativo, não é aconselhamento financeiro. Afinas cada número em Dados.</p>', ok: !!(d.perfil && ce) };
     },
     4: () => {
       const fu = d.fundo || {}, res = fe(), x = (d.fora || []).find((y) => y.fundo);
       return { titulo: 'A tua reserva para imprevistos', corpo: pick('despesas', 'Quanto gastas por mês, no essencial', [500, 750, 1000, 1500, 2000].map((v) => [v, fmt(v) + ' €']), fu.despesas, { outro: '€', nota: 'Casa, comida, contas e transportes.' })
         + pick('meses', 'Quantos meses queres ter de lado', [[3, '3 meses'], [6, '6 meses'], [9, '9 meses'], [12, '12 meses']], fu.meses, { nota: '6 com um rendimento estável, 12 com um que varia.' })
-        + pick('onde', 'Onde está esse dinheiro', [['tr', 'Na conta da Trade Republic'], ['fora', 'Noutro banco']], ui.onde, { nota: esc(ajusteTxt(ajuste())) })
-        + (ui.onde === 'fora' ? pick('quanto', 'Quanto tens lá', res ? [[res, 'A reserva toda', fmt(res) + ' €'], [Math.round(res / 2), 'Metade', fmt(res / 2) + ' €']] : [], x ? x.v : undefined, { outro: '€' }) : ''),
+        + pick('onde', 'Onde fica a reserva', [['tr', 'Na conta da Trade Republic'], ['fora', 'Noutro banco']], ui.onde, { nota: 'Onde a tens, ou onde a vais juntar.' + (ajuste() ? ' ' + esc(ajusteTxt(ajuste())) : '') })
+        + (ui.onde === 'fora' ? pick('quanto', 'Quanto já tens lá', (res ? [[res, 'A reserva toda', fmt(res) + ' €'], [Math.round(res / 2), 'Metade', fmt(res / 2) + ' €']] : []).concat([[0, 'Ainda nada']]), x ? x.v : undefined, { outro: '€' }) : ''),
         ok: !!(fu.despesas && fu.meses && ui.onde && (ui.onde === 'tr' || x)) };
     },
     5: () => {
@@ -125,9 +140,11 @@ export function mountSetup(el, pane, app) {
       if (pl.inicio && !meses.includes(pl.inicio)) meses.push(pl.inicio);
       const pf = d.perfil;
       return { titulo: 'O teu plano mensal', corpo: pick('mensal', 'Quanto investes por mês', vals.map((v) => [v, fmt(v) + ' €', v === hints.mensal ? 'do teu CSV' : '']), pl.mensal, { outro: '€' })
-        + `<div class="q2">${sel('acoesIsin', 'ETF de ações', etfs(EQUITY, 'Ações'), pl.acoesIsin, 'Escolhe um')}${sel('defIsin', 'ETF defensivo', etfs(DEFENSIVE, 'Defensivo'), pl.defIsin, 'Escolhe um')}</div>`
+        + `<div class="q2">${sel('acoesIsin', 'Que ETF de ações recebe o reforço', etfs(EQUITY, 'Ações'), pl.acoesIsin, 'Escolhe um')}${sel('defIsin', 'Que ETF defensivo recebe o reforço', etfs(DEFENSIVE, 'Defensivo'), pl.defIsin, 'Escolhe um')}</div>
+          <p class="qn q2n">Se tens vários, escolhe o do teu plano de poupança. Os outros continuam a contar para os alvos.</p>`
         + pick('fase1', 'Como divides cada reforço', [['1', 'Primeiro o defensivo', 'até chegar aos ' + fmt(pf.defensivo.alvo) + '%'], ['0', 'Sempre pelos alvos', `${fmt(pf.acoes.alvo)}, ${fmt(pf.defensivo.alvo)} e ${fmt(pf.liquidez.alvo)}%`]], pl.fase1 === undefined ? undefined : pl.fase1 ? '1' : '0', { nota: w ? `O defensivo está hoje em ${fmt(w.defensivo)}%.` : '' })
-        + `<div class="q2">${sel('inicio', 'Desde quando', meses.map((m, i) => [m, mLab(m) + (i === 0 ? ' (o próximo)' : i === 1 ? ' (este mês)' : '')]), pl.inicio)}</div>`,
+        + `<div class="q2">${sel('inicio', 'Primeiro reforço do plano', meses.map((m, i) => [m, mLab(m) + (i === 0 ? ' (o próximo)' : i === 1 ? ' (este mês)' : '')]), pl.inicio)}</div>
+          <p class="qn q2n">Se o plano já começou, escolhe o mês em que começou.</p>`,
         ok: !!(pl.mensal > 0 && pl.acoesIsin && pl.defIsin && pl.inicio && pl.fase1 !== undefined) };
     },
     6: () => {
@@ -141,32 +158,17 @@ export function mountSetup(el, pane, app) {
         ok: !!(d.revisao && d.filtros && d.conta && iban) };
     },
     7: () => {
-      if (app.demo) return { titulo: 'Liga os preços e o passado', corpo: '<p class="lead">Na demonstração, os preços são inventados e não se atualizam. Com o teu login, este passo liga os preços do dia e as séries desde 1999.</p>', ok: true };
-      const has = app.code.has(), ref = temRef();
-      return { titulo: 'Liga os preços e o passado', corpo: `<section class="lig"><h3>Preços do dia${has ? '<span class="state ok">ligado</span>' : ''}</h3>
+      if (app.demo) return { titulo: 'Liga os preços do dia', corpo: '<p class="lead">Na demonstração, os preços são inventados e não se atualizam. Com o teu login, este passo liga os preços do dia.</p>', ok: true };
+      const has = app.code.has();
+      return { titulo: 'Liga os preços do dia', corpo: `<section class="lig"><h3>Preços do dia${has ? '<span class="state ok">ligado</span>' : ''}</h3>
           <p>Um toque passa a trazer os preços de hoje e a taxa do BCE.</p>
           ${has && !ui.trocaCod ? '<button type="button" class="textbtn" data-do="trocaCod">Trocar o código</button>' : `<div class="inl"><input class="in" type="password" id="suCode" autocomplete="off" spellcheck="false" aria-label="Código de atualização" placeholder="Cola o código de atualização"><button type="button" class="btn ghost" data-do="code"${ui.aLigar ? ' disabled' : ''}>${ui.aLigar ? 'A ligar…' : 'Ligar'}</button></div>`}
           ${msg(ui.codMsg)}
-          <details><summary>Onde encontro o código?</summary><p>Quem te deu o login também tem o código. Se foste tu a configurar o servidor, é o valor de FOLIO_TOKEN, guardado no teu gestor de palavras-passe.</p></details></section>
-        <section class="lig"><h3>Séries históricas e base de ETF${ref ? '<span class="state ok">importado</span>' : ''}</h3>
-          <p>Mostram como a tua carteira passava pelas crises e quais os melhores ETF para ti.</p>
-          ${ref ? '' : '<div class="inl"><button type="button" class="btn ghost" data-do="ref">Escolher o folio-dados.json</button></div>'}<input type="file" data-file="ref" accept=".json,application/json" hidden>
-          ${msg(ui.refMsg)}
-          <details><summary>Onde encontro o ficheiro?</summary><p>Quem te deu o login tem-no. São dados de terceiros, por isso não vêm com a página. Importas uma vez por navegador.</p></details></section>`, ok: has && ref };
+          <details><summary>Onde encontro o código?</summary><p>Quem te deu o login também tem o código. Se foste tu a configurar o servidor, é o valor de FOLIO_TOKEN, guardado no teu gestor de palavras-passe.</p></details></section>`, ok: has };
     },
   };
 
   // ---------- drawing ----------
-  function nota(S) {
-    const { feitas, total } = contagem(feito());
-    const ps = texto(S).map((l, i) => {
-      const h = linha(l), novo = seen[i] !== undefined && seen[i] !== h;
-      seen[i] = h;
-      return `<p class="${at === i + 1 ? 'now' : ''}${novo ? ' new' : ''}">${h}</p>`;
-    }).join('');
-    return `<aside class="ext" style="--p:${feitas / total}" aria-label="O teu perfil, por extenso"><p class="et">O meu perfil, por extenso</p><div class="tx">${ps}</div>
-      <p class="ef"><span>${feitas === total ? 'Completo' : feitas + ' de ' + total + ' partes'}</span><span>${esc(dt(isoToday()))}</span></p></aside>`;
-  }
   function draw(foco) {
     const F = feito(), dentro = at > 0 && at < FIM;
     document.querySelector('.app').inert = true;
@@ -179,20 +181,20 @@ export function mountSetup(el, pane, app) {
         <div class="row"><button type="button" class="btn" data-ir="1">Começar</button><button type="button" class="btn ghost" data-do="copia">Restaurar uma cópia</button><input type="file" data-file="copia" accept=".json,application/json" hidden></div>${msg(ui.msg)}
         <p class="qn ini">Cada passo fica guardado, só neste navegador. Podes parar e voltar. <button type="button" class="textbtn" data-do="fechar">Agora não</button></p>`;
     } else if (at === FIM) {
-      const falta = PARTES.map((p, i) => [i + 1, ...p]).filter(([i]) => F[i - 1] === false);
-      main = `<h1 id="suH" tabindex="-1">${falta.length ? (falta.length === 1 ? 'Falta uma parte' : 'Faltam ' + falta.length + ' partes') : 'Está tudo pronto'}</h1>
-        <p class="lead">${falta.length ? 'O Folio já funciona com o que deste. Completa o resto quando quiseres, em Perfil, no menu.' : 'Todas as páginas têm o que precisam. Quando algo mudar na tua vida, muda-o em Perfil, no menu.'}</p>
-        ${falta.length ? `<ul class="mis">${falta.map(([i, nm, sem]) => `<li><span><b>${nm}</b>${sem}</span><button type="button" class="textbtn" data-ir="${i}">Preencher<span class="vh"> ${nm}</span></button></li>`).join('')}</ul>` : ''}
-        <div class="row"><button type="button" class="btn" data-do="plano">${app.M && F[4] ? 'Ver o meu plano' : 'Abrir o Folio'}</button></div>`;
+      const falta = F.filter((x) => x === false).length;
+      main = `<h1 id="suH" tabindex="-1">${falta ? (falta === 1 ? 'Falta uma parte' : 'Faltam ' + falta + ' partes') : 'O teu perfil está completo'}</h1>
+        <p class="lead">${falta ? 'O Folio já funciona com o que deste. Completa o resto agora ou quando quiseres, em Perfil, no menu.' : 'Revê o que respondeste. Fica guardado só neste navegador, e mudas cada parte em Perfil, no menu.'}</p>
+        ${ficha(F, texto(app.S || {}), 'ir')}
+        <div class="row fim"><button type="button" class="btn" data-do="plano">${app.M && F[4] ? 'Ver o meu plano' : 'Abrir o Folio'}</button></div>`;
     } else {
       const p = passos[at]();
-      main = `<h1 id="suH" tabindex="-1">${esc(p.titulo)}</h1><div class="sb">${p.corpo}</div>
+      main = `<p class="eb">Passo ${at} de ${N}</p><h1 id="suH" tabindex="-1">${esc(p.titulo)}</h1><div class="sb">${p.corpo}</div>
         <div class="foot"><div class="row"><button type="button" class="btn" data-do="seguinte"${p.ok ? '' : ' disabled'}>${at === N ? 'Terminar' : 'Continuar'}</button>${p.ok ? '' : '<button type="button" class="textbtn" data-do="saltar">Saltar por agora</button>'}</div>
         ${p.ok ? '' : `<p class="qn">${PARTES[at - 1][1]} Preenches depois em Perfil, no menu.</p>`}${msg(ui.erro)}</div>`;
     }
     const top = el.scrollTop;
     el.innerHTML = `<header class="sh2"><span class="brand">Folio</span>${bar}${dentro ? '<button type="button" class="textbtn" data-do="fechar">Continuar depois</button>' : ''}</header>
-      <div class="sg2${dentro ? '' : ' open'}"><div class="sm">${main}</div>${nota(d)}</div>`;
+      <div class="sg2${dentro ? '' : ' open'}"><div class="sm">${main}</div></div>`;
     el.hidden = false;
     if (foco === true) { el.scrollTop = 0; el.querySelector('#suH').focus({ preventScroll: true }); return; }
     el.scrollTop = top;
@@ -211,7 +213,7 @@ export function mountSetup(el, pane, app) {
     if (at === 5 && !d.plano && d.perfil) d.plano = { inicio: addM(month1(), 1), mensal: hints.mensal, acoesIsin: hints.acoesIsin || '', defIsin: hints.defIsin || '', fase1: hints.peso ? hints.peso.defensivo < d.perfil.defensivo.alvo : undefined };
     if (at === 6 && !d.sucursal && hints.sucursal) d.sucursal = hints.sucursal; // the CSV's move to the Portuguese branch
   }
-  function go(n) { at = n; ui = {}; load(); seen = []; draw(true); }
+  function go(n) { at = n; ui = {}; load(); draw(true); }
   function close() {
     el.hidden = true;
     document.querySelector('.app').inert = false;
@@ -257,7 +259,7 @@ export function mountSetup(el, pane, app) {
     if (D.k) { delete ui['o:' + D.k]; set(D.k, D.v); draw(`[data-k="${D.k}"][data-v="${CSS.escape(D.v)}"]`); return; }
     if (D.outro) { ui['o:' + D.outro] = true; draw(`[data-own="${D.outro}"]`); return; }
     if (D.nivel) { d.perfil = perfilDe(NIVEIS[Number(D.nivel)], d.perfil); aplica(); draw(`[data-nivel="${D.nivel}"]`); return; }
-    if (D.do === 'csv' || D.do === 'ref' || D.do === 'copia') el.querySelector(`[data-file="${D.do}"]`).click();
+    if (D.do === 'csv' || D.do === 'copia') el.querySelector(`[data-file="${D.do}"]`).click();
     else if (D.do === 'aplicar') { app.setData(ui.imp.M); go(1); }
     else if (D.do === 'seguinte') {
       const p = at > 1 && at < N ? app.setSettings(d) : [];
@@ -296,11 +298,6 @@ export function mountSetup(el, pane, app) {
       const r = preview(txt, f.name, app.invented ? null : app.M, inst(), isoToday());
       if (r.ok && !r.block && !r.tipos.length) { app.setData(r.M); go(1); return; }
       ui.imp = r.ok ? r : null; ui.msg = r.msgs[0]; draw();
-    } else if (t.dataset.file === 'ref') {
-      const r = readRef(txt);
-      if (r.ok) app.setRef(r.data);
-      ui.refMsg = r.ok ? { t: 'Importado. O Histórico e as Recomendações já o usam.', tone: 'ok' } : r.msgs[0];
-      draw();
     } else {
       const r = readBackup(txt);
       if (!r.ok) { ui.msg = r.msgs[0]; draw(); return; }
@@ -315,7 +312,7 @@ export function mountSetup(el, pane, app) {
     document.querySelector('.nl[href="#perfil"]').innerHTML = 'Perfil' + (feitas < total ? ` <span class="cnt" aria-label="${feitas} de ${total} partes preenchidas">${feitas} de ${total}</span>` : '');
     const falta = PARTES.filter((p, i) => F[i] === false).map((p) => p[0].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1');
     pane.innerHTML = `${feitas < total ? `<div class="prog"><p><b>${feitas} de ${total} partes preenchidas.</b> ${total - feitas > 1 ? 'Faltam' : 'Falta'}: ${esc(falta)}.</p><button type="button" class="btn" data-abre="${F.indexOf(false) + 1}">Completar o perfil</button></div>` : ''}
-      <ul class="prf">${L.map((l, i) => `<li><div><p class="s">${linha(l)}</p>${F[i] === false ? `<p class="w">${PARTES[i][1]}</p>` : ''}</div>${F[i] === null ? '' : `<button type="button" class="textbtn" data-abre="${i + 1}">${F[i] ? 'Alterar' : 'Preencher'}<span class="vh"> ${PARTES[i][0]}</span></button>`}</li>`).join('')}</ul>`;
+      ${ficha(F, L, 'abre')}`;
   }
   pane.addEventListener('click', (e) => { const b = e.target.closest('[data-abre]'); if (b) go(Number(b.dataset.abre)); });
   changed();
