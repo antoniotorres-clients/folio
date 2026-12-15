@@ -200,5 +200,5 @@ ${fora}
 
 // The page with no data yet (who came in with the login and has not imported a CSV).
 export function renderEmpty(el) {
-  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o Transaction export da Trade Republic (CSV) e define as tuas preferências na página Dados. Tudo fica só neste navegador.</p></div>';
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) e define as tuas preferências na página Dados. Tudo fica só neste navegador.</p></div>';
 }

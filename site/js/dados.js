@@ -46,7 +46,7 @@ function foraRow(x = {}) {
 export function mountDados(el, app) {
   const ui = { refMsgs: [], imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
-    <p class="lede">Carrega o Transaction export (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
+    <p class="lede">Carrega o extrato de transações (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
     <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dSaldo"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
   const part = (id) => el.querySelector('#' + id);
   const inst = () => makeInst((app.S || {}).instrumentos);
@@ -489,7 +489,7 @@ export function mountDados(el, app) {
     const fl = e.target.files && e.target.files[0];
     if (!fl) return;
     e.target.value = '';
-    if (fl.size > MAX_FILE) { ui.imp = null; ui.impMsgs = [{ t: 'Ficheiro com mais de 5 MB: não parece o Transaction export.', tone: 'bad' }]; paintImp(); paintPrev(); return; }
+    if (fl.size > MAX_FILE) { ui.imp = null; ui.impMsgs = [{ t: 'Ficheiro com mais de 5 MB: não parece o extrato de transações.', tone: 'bad' }]; paintImp(); paintPrev(); return; }
     const rd = new FileReader();
     rd.onload = () => run(String(rd.result || ''), fl.name);
     rd.onerror = () => { ui.impMsgs = [{ t: 'Não consegui ler o ficheiro. Usa a opção de colar o conteúdo.', tone: 'bad' }]; paintImp(); };

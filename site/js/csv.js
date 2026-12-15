@@ -80,7 +80,7 @@ export function csvParse(text) {
   const H = P.rows[0].map((h) => String(h).trim().toLowerCase());
   const ix = (nm) => H.indexOf(nm);
   const iD = ix('date'), iDT = ix('datetime'), iT = ix('type'), iA = ix('amount');
-  if ((iD < 0 && iDT < 0) || iT < 0 || iA < 0) return { ok: false, msgs: [{ t: 'Não parece o Transaction export da Trade Republic: faltam as colunas date, type ou amount.', tone: 'bad' }] };
+  if ((iD < 0 && iDT < 0) || iT < 0 || iA < 0) return { ok: false, msgs: [{ t: 'Não parece o extrato de transações da Trade Republic: faltam as colunas date, type ou amount.', tone: 'bad' }] };
   // The columns the calculations use: without one of them a number would be read as zero, so the file is refused.
   const miss = NEEDED.filter((c) => ix(c) < 0);
   if (miss.length) return { ok: false, msgs: [{ t: 'O formato do export mudou: faltam as colunas ' + miss.join(', ') + ', que as contas usam. Confirma o ficheiro antes de o usar.', tone: 'bad' }] };
