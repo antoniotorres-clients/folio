@@ -5,6 +5,7 @@
 import { fmt, pct, mLab, dt, planExec } from './engine.js';
 import { resumoVM, baseScenario } from './resumo.js';
 import { contaLiq } from './settings.js';
+import { reforcoVM } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -89,7 +90,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
   if (!pf) falta.push('o perfil');
   if (!pl) falta.push('o plano de reforço');
   if (!ce) falta.push('o cenário base');
-  return { classes, fases, exec, prog, regras: S.regras || [], falta: falta.length ? 'Por definir em Dados: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
+  return { classes, fases, exec, poup: reforcoVM(S), prog, regras: S.regras || [], falta: falta.length ? 'Por definir em Dados: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
 }
 
 export function renderPlano(el, vm) {
@@ -103,6 +104,7 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
 <div class="fase"><div class="fh"><b>${F.fase1 ? 'Fase 2 · Manutenção' : 'Reforço mensal'}</b><span class="state ok">${esc(F.fase1 ? F.f2Chip : F.mensal + ' € por mês')}</span></div>
 <div class="pbar split">${F.parts.filter((p) => p.w > 0).map(seg).join('')}</div><div class="plg">${F.parts.filter((p) => p.w > 0).map((p) => `<span><i style="background:${COLORS[p.k]}"></i>${esc(p.lab)}</span>`).join('')}</div><p class="hint">${esc(F.f2Txt)}</p></div></div>`;
   const ex = !vm.exec ? '' : `<section class="hcard"><div class="hh"><h3>Execução do plano (a partir do CSV)</h3><span class="state ${vm.exec.tone}">${esc(vm.exec.chip)}</span></div><p class="hmsg">${esc(vm.exec.txt)}</p></section>`;
+  const po = !vm.poup ? '' : `<section class="hcard"><div class="hh"><h3>Reforço e poupança</h3><span class="state ${vm.poup.tone}">${esc(vm.poup.chip)}</span></div><p class="hmsg">${esc(vm.poup.txt)}</p></section>`;
   const P = vm.prog;
   const prog = !P ? '' : `<section class="hcard"><div class="hh"><h3>Progresso do defensivo até ${P.alvoD}%</h3><span class="state none">cenário base, estimativa</span></div>
 <label class="slide"><span>Mês: <b class="n" id="plMesL">${esc(P.mesLabel)}</b></span><input type="range" id="plMes" min="0" max="12" step="1" value="${P.mes}" aria-label="Mês da projeção" aria-valuetext="${esc(P.mesLabel)}"></label>
@@ -113,7 +115,7 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
     : `<section class="hcard"><div class="hh"><h3>As tuas regras</h3></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
   el.innerHTML = `
 ${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)}</p>` : ''}
-${cls}${fases}${ex}${prog}${regras}`;
+${cls}${fases}${po}${ex}${prog}${regras}`;
 }
 
 export function renderPlanoEmpty(el) {

@@ -61,6 +61,21 @@ and commands. This repository is public and holds code only.
   the user saves. The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
   choice of 2026-12-15, variant A), so the state is in the button's name and tip, and the age of the prices carries
   the time. "Atualizar com o CSV" became "Importar o CSV".
+- Wealth outside Trade Republic (owner decision of 2026-12-15, data-gaps): lines written in Dados (name, type, value,
+  date of the value; at most 12; debts as positive values) and the monthly saving, in the settings (`fora`, `poupanca`;
+  `site/js/fora.js`). They never enter the profile, the bands or the projections, which measure the Trade Republic
+  portfolio only. Resumo shows the net worth ("Património líquido", since "Património total" names the Trade Republic
+  total), with and without the house and the mortgage; an account marked as the emergency fund takes the fund off the
+  Trade Republic account in Resumo and Risco; Risco gives the loss against the net worth (the fall applies to the
+  Trade Republic shares only); Plano compares the monthly plan with the saving. With no line written, every page gives
+  what it gave before (the parity harness compares the demo without them).
+- Tax check (owner decision of 2026-12-15, data-gaps): in Dados, the figures of the Trade Republic tax report per year
+  (interest of the German entity, code E21; the sales' realisation and acquisition with costs) and the year's taxable
+  income (settings `relatorio`, `rendimento`). Fiscalidade compares each figure with the CSV (it matches within 5
+  cents; the report prevails) and decides the mandatory aggregation rule for a sale today of the lots under 365 days,
+  with the top bracket of the year. The points of "A confirmar" in Calendário (migration dates, the tax column, the
+  German account after the move) each get a "Confirmado" button, kept with the date in `confirmados`; confirming
+  changes no calculation (the tax column stays an acquisition cost until the owner says otherwise).
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

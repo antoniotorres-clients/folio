@@ -22,11 +22,13 @@ test('the demo: plan operations done, one next step, reviews, reminders and the 
   assert.deepEqual(v.cal.at(-1), { data: 'Sem data fixa', st: 'nota', texto: S.lembretes[1].t, estado: '' });
   assert.ok(v.cal.some((c) => /desce para cerca de 30% das ações \(cenário base/.test(c.texto)));
   assert.ok(v.cal.some((c) => c.data === '30/06/2027' && c.texto === 'Fim do prazo do IRS 2026 (abr. a jun.): juros até 31/08/2026 no Anexo J, quadro 8A; conta no quadro 11.'));
-  const noDate = calVM(C, M, { ...S, sucursal: undefined }, inst).cal.find((c) => c.data === '30/06/2027').texto;
+  const noDate = calVM(C, { ...M, mig: [] }, { ...S, sucursal: undefined }, inst).cal.find((c) => c.data === '30/06/2027').texto;
   assert.match(noDate, /juros da entidade alemã no Anexo J, quadro 8A \(indica em Dados desde quando a conta está na sucursal portuguesa\)/);
   assert.equal(v.cons.length, 3);
   assert.equal(v.falta, '');
-  assert.deepEqual(v.conf, []);
+  // The demo's move to the Portuguese branch, as MIGRATION rows, and the German account after it.
+  assert.deepEqual(v.conf.map((c) => c.key), ['mig:2026-09-01', 'contaDE']);
+  assert.deepEqual(v.feitos, []);
 });
 
 test('reviews every n months from one date, and the next two on or after a day', () => {
@@ -55,7 +57,7 @@ test('migrations in the CSV are kept and listed to confirm', () => {
   const m = merge(null, P, 'a.csv', '2025-08-01');
   assert.deepEqual(m.mig, [{ d: '2025-07-28', isin: 'IE00BK5BQT80', px: 120.55 }]);
   const v = calVM(calc(m, inst), m, {}, inst);
-  assert.match(v.conf[0], /^A 28\/07\/2025 o export regista a migração \(MIGRATION\) de VWCE ao custo médio \(120,5500 €\)\./);
+  assert.match(v.conf[0].t, /^A 28\/07\/2025 o export regista a migração \(MIGRATION\) de VWCE ao custo médio \(120,5500 €\)\./);
 });
 
 test('365 days are counted in days, also across 29 February', () => {

@@ -9,11 +9,12 @@ The page ships an invented portfolio for the demo. Real numbers enter only throu
 stay in the visitor's browser (local storage); they never reach this repository or any server. The refresh button
 sends the page's own Worker the ISINs held, never units or amounts, and gets back today's prices and the ECB rate.
 
-Nothing personal is in the code: the user's profile, plan, emergency fund and scenario are settings they enter in the
-page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
+Nothing personal is in the code: the user's profile, plan, emergency fund, scenario and wealth outside Trade Republic
+are settings they enter in the page, kept in their browser with the imported data. The demo uses invented settings for a person who does not exist.
 
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
-Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences),
+Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences,
+wealth outside Trade Republic and the tax report's figures included),
 Definições (the theme, hiding the amounts, when the login is asked again, the refresh code, a backup file and clearing
 everything) and the refresh button beside the total (today's prices and the ECB deposit rate) work.
 
@@ -25,7 +26,8 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `site/js/main.js` | The menu (links with their own `#address`, so the back button works; a sheet on a phone), the total, and the start after the login |
 | `site/js/words.js` | The total in words, as on a cheque (pt-PT) |
 | `site/js/engine.js` | The calculations of the "Carteira TR" tool (FIFO lots, values, cash, gains, tax, projection, plan), pure and tested |
-| `site/js/settings.js` | The user's settings (profile, emergency fund, plan, scenario, account rate) and the demo's invented ones |
+| `site/js/settings.js` | The user's settings (profile, emergency fund, plan, scenario, account rate, wealth outside Trade Republic, monthly saving) and the demo's invented ones |
+| `site/js/fora.js` | Wealth outside Trade Republic: the net worth in Resumo, the loss against it in Risco, an outside account as the emergency fund, the plan against the monthly saving in Plano |
 | `site/js/inst.js`, `instruments.js` | What each instrument is: public ETF facts (justETF), the user's corrections, a guess by the name |
 | `site/js/demo.js` | The invented demo portfolio, dated back from today |
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
@@ -42,8 +44,8 @@ everything) and the refresh button beside the total (today's prices and the ECB 
 | `site/js/plano.js` | The Plano page: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
 | `site/js/projecao.js` | The Projeção page: ten years in three scenarios, the sale tax, the notes from Histórico |
 | `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or pasted JSON), filtered by the user's filters and scored by the page's method |
-| `site/js/calendario.js` | The Calendário page: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm |
-| `site/js/fiscalidade.js` | The Fiscalidade page: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations |
+| `site/js/calendario.js` | The Calendário page: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm, with a "Confirmado" button per point |
+| `site/js/fiscalidade.js` | The Fiscalidade page: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations, the tax report against the CSV, the aggregation rule decided with the taxable income |
 | `site/js/historico.js` | The Histórico page: the portfolio in the crises since 1999, from monthly index returns |
 | `site/data/historico.js` | The index series of Histórico (Curvo Backtest, Eurostat). Not in git: third-party data, kept local |
 | `site/data/reco.js` | The ETF base of Recomendações (justETF profile pages). Not in git: third-party data, kept local |

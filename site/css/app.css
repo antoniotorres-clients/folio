@@ -776,3 +776,59 @@ form legend { margin-bottom: 10px; padding: 0; font-size: 16px; font-weight: 650
 .ecb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 0; font-size: 15.5px; color: var(--ink2); }
 .ecb .btn { min-height: 38px; padding: 6px 14px; font-size: 15px; }
 .tokfld { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin-top: 12px; font-size: 15px; font-weight: 600; }
+
+/* Wealth outside Trade Republic: the net worth in Resumo and the lines in Dados. */
+.ptot { margin: 8px 0 28px; }
+.ptt { width: 100%; max-width: 620px; border-collapse: collapse; font-size: 16px; }
+.ptt th { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line2); font-weight: 400; text-align: left; color: var(--ink); }
+.ptt th .sub { display: block; font-size: 14px; color: var(--ink3); }
+.ptt td { padding: 9px 0; border-bottom: 1px solid var(--line2); text-align: right; white-space: nowrap; }
+.ptt tr.neg td { color: var(--down); }
+.ptt tr.tot th, .ptt tr.tot td { padding-top: 12px; border-top: 1px solid var(--line-strong); border-bottom: 0; font-family: var(--f-display); font-size: 21px; font-weight: var(--d-w); }
+.ptt tr.alt th, .ptt tr.alt td { border-bottom: 0; color: var(--ink2); }
+.ptot .hint { margin: 12px 0 0; }
+.tbl.fora { max-width: 980px; }
+.tbl.fora .in { width: 100%; box-sizing: border-box; }
+.tbl.fora td:first-child, .tbl.fora th:first-child { padding-left: 0; }
+.tbl.fora td:nth-child(2) { width: 200px; }
+.tbl.fora td:nth-child(3) { width: 120px; }
+.tbl.fora td:nth-child(4) { width: 170px; }
+.tbl.fora td:nth-child(5) { width: 110px; }
+.tbl.fora td:nth-child(6) { width: 70px; }
+.tbl.fora .c { text-align: center; }
+.fchk { display: inline-flex; padding: 8px; cursor: pointer; }
+.fchk input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.fchk input:disabled { opacity: .35; cursor: default; }
+fieldset.fora .frow { margin-top: 22px; }
+@media (max-width: 700px) {
+  .tbl.fora thead { display: none; }
+  .tbl.fora tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .tbl.fora td, .tbl.fora td.c { width: auto !important; padding: 0; border: 0; text-align: left; }
+  .tbl.fora td:first-child, .tbl.fora td:nth-child(2) { grid-column: 1 / -1; }
+  .tbl.fora td:nth-child(6) { align-self: end; }
+  .fchk { padding: 4px 0; }
+}
+
+/* The tax check: confirmable points in Calendário, the tax report in Dados, the decision in Fiscalidade. */
+.cfi { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 8px 0; }
+.cfi + .cfi { border-top: 1px solid var(--warn-line); }
+.cfi p { margin: 6px 0; max-width: 72ch; }
+.cfi .btn { flex: none; }
+.cfh { margin: 22px 0 6px; font-size: 15px; color: var(--ink2); }
+.cfd { max-width: 860px; margin: 0; padding: 0; list-style: none; }
+.cfd li { padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 15px; color: var(--ink2); }
+.cfd .state { margin-right: 8px; }
+.pn .decide { margin-top: 10px; }
+.pn .decide .state { margin-right: 6px; }
+.tbl.irs { max-width: 860px; }
+.tbl.irs .in { width: 100%; box-sizing: border-box; }
+.tbl.irs td:first-child, .tbl.irs th:first-child { width: 100px; padding-left: 0; }
+.tbl.irs td:last-child { width: 70px; text-align: center; }
+fieldset.irs .frow { margin-top: 22px; }
+@media (max-width: 700px) {
+  .cfi { flex-direction: column; gap: 6px; padding-bottom: 12px; }
+  .tbl.irs thead { display: none; }
+  .tbl.irs tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .tbl.irs td, .tbl.irs td:first-child, .tbl.irs td:last-child { width: auto; padding: 0; border: 0; text-align: left; }
+  .tbl.irs td:last-child { align-self: end; }
+}

@@ -16,6 +16,15 @@
 //   filtros: { terMax, terRisco? (%, the second only for "diversify with more risk", shown as an exception),
 //              aumMin (M€), anosMin, acumulacao (bool), domicilios: [ country codes ] }  the ETF filters of Recomendações
 //   instrumentos: { ISIN: { classe?, eua?, ter?, tk? } }  corrections to the public facts
+//   fora:    [ { nome, tipo (fora.js TIPOS), v (€, debts positive), d? (YYYY-MM-DD, when the value was seen),
+//              fundo? (an account that holds the emergency fund) } ]  wealth outside Trade Republic (at most 12)
+//   poupanca: what is left each month, on average, after the expenses (€); Plano compares the plan with it
+//   relatorio: [ { ano, juros?, rea?, aq? } ]  figures of the Trade Republic tax report, per year (€): interest of the
+//              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
+//   rendimento: { ano, v }  the year's taxable income (€), to decide the mandatory aggregation rule
+//   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
+
+import { TIPO_NOME, MAX_FORA } from './fora.js';
 
 const KEY = 'money.settings.v1';
 export const CLASSES = [
@@ -43,7 +52,19 @@ export const DEMO = {
   concentracao: { max: 30 },
   filtros: { terMax: 0.25, terRisco: 0.45, aumMin: 300, anosMin: 3, acumulacao: true, domicilios: ['IE', 'LU'] },
   instrumentos: {},
+  // Invented, like the rest; the dates are set by demo.js.
+  fora: [
+    { nome: 'Conta à ordem (outro banco)', tipo: 'conta', v: 6000, d: null, fundo: true },
+    { nome: 'Depósito a prazo', tipo: 'conta', v: 10000, d: null },
+    { nome: 'PPR', tipo: 'ppr', v: 8500, d: null },
+    { nome: 'Casa', tipo: 'imovel', v: 210000, d: null },
+    { nome: 'Crédito à habitação', tipo: 'credito', v: 132000, d: null },
+  ],
+  poupanca: 1200,
+  relatorio: [], // set by demo.js, from the demo's own interest
+  rendimento: { ano: null, v: 32000 }, // ano: set by demo.js
 };
+export const MAX_RELATORIO = 15;
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 
@@ -53,7 +74,7 @@ export function contaLiq(S) {
   if (S.conta && num(S.conta.bruta)) return S.conta.bruta * 0.72;
   return S.cenario && num(S.cenario.conta) ? S.cenario.conta : 0;
 }
-const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+const iso = (v) => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const t = new Date(v + 'T00:00:00Z'); return !isNaN(t) && t.toISOString().slice(0, 10) === v; };
 
 // Problems with the settings, in words for the user. An empty list means they can be used. A missing part is not a
 // problem: the tabs that need it say so.
@@ -102,6 +123,37 @@ export function check(s) {
     if (!Array.isArray(x.domicilios) || !x.domicilios.every((c) => /^[A-Z]{2}$/.test(c))) out.push('Filtros dos ETF: os domicílios são códigos de país de 2 letras, separados por vírgulas (por exemplo IE, LU).');
   }
   if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
+  if (s.fora !== undefined) {
+    if (!Array.isArray(s.fora) || s.fora.length > MAX_FORA) out.push('Património fora da Trade Republic: até ' + MAX_FORA + ' linhas.');
+    else s.fora.forEach((x, i) => {
+      const nome = (x && typeof x.nome === 'string' && x.nome.trim()) || 'a linha ' + (i + 1);
+      if (!x || typeof x !== 'object') { out.push(`Património fora da Trade Republic: a linha ${i + 1} não é válida.`); return; }
+      if (typeof x.nome !== 'string' || !x.nome.trim() || x.nome.length > 60) out.push(`Património fora da Trade Republic: dá um nome à linha ${i + 1} (até 60 caracteres).`);
+      if (!TIPO_NOME[x.tipo]) out.push(`Património fora da Trade Republic: escolhe o tipo de ${nome}.`);
+      if (!num(x.v) || x.v < 0) out.push(`Património fora da Trade Republic: indica o valor de ${nome}, em euros e sem sinal (as dívidas também).`);
+      if (x.d !== undefined && x.d !== null && !iso(x.d)) out.push(`Património fora da Trade Republic: a data do valor de ${nome} não é válida.`);
+      if (x.fundo && x.tipo !== 'conta') out.push(`Património fora da Trade Republic: só uma conta ou depósito pode ser o fundo de emergência (${nome}).`);
+    });
+  }
+  if (s.poupanca !== undefined && s.poupanca !== null && !(num(s.poupanca) && s.poupanca >= 0)) out.push('Poupança mensal: indica um valor em euros, zero ou mais.');
+  if (s.relatorio !== undefined) {
+    const anos = {};
+    if (!Array.isArray(s.relatorio) || s.relatorio.length > MAX_RELATORIO) out.push('Relatório Fiscal: até ' + MAX_RELATORIO + ' anos.');
+    else s.relatorio.forEach((r, i) => {
+      if (!r || !Number.isInteger(r.ano) || r.ano < 2000 || r.ano > 2100) { out.push(`Relatório Fiscal: indica o ano da linha ${i + 1}.`); return; }
+      if (anos[r.ano]) out.push(`Relatório Fiscal: o ano ${r.ano} aparece duas vezes.`);
+      anos[r.ano] = 1;
+      for (const [k, nome] of [['juros', 'os juros'], ['rea', 'a realização'], ['aq', 'a aquisição e despesas']]) {
+        if (r[k] !== undefined && r[k] !== null && !(num(r[k]) && r[k] >= 0)) out.push(`Relatório Fiscal de ${r.ano}: ${nome} tem de ser um valor em euros, zero ou mais.`);
+      }
+      if ((r.rea === undefined || r.rea === null) !== (r.aq === undefined || r.aq === null)) out.push(`Relatório Fiscal de ${r.ano}: escreve a realização e a aquisição das vendas, ou nenhuma das duas.`);
+    });
+  }
+  if (s.rendimento !== undefined && s.rendimento !== null) {
+    const r = s.rendimento;
+    if (!r || !Number.isInteger(r.ano) || r.ano < 2000 || r.ano > 2100 || !num(r.v) || r.v < 0) out.push('Rendimento coletável: indica o ano e o valor em euros, zero ou mais.');
+  }
+  if (s.confirmados !== undefined && !(s.confirmados && typeof s.confirmados === 'object' && !Array.isArray(s.confirmados) && Object.values(s.confirmados).every(iso))) out.push('Pontos confirmados: as datas não são válidas.');
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;
     if (!o || typeof o !== 'object') { out.push(`Instrumentos: a correção de ${nome} não é válida.`); continue; }

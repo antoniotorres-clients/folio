@@ -5,8 +5,9 @@ import { calc, fmt, dt, isoToday, days } from './engine.js';
 import { preview, typedNum, summary, oldReading, OLD_READING } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
-import { CLASSES } from './settings.js';
+import { CLASSES, MAX_RELATORIO } from './settings.js';
 import { readRef, MAX_REF } from './refdata.js';
+import { TIPOS, MAX_FORA } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MAX_FILE = 5000000;
@@ -19,6 +20,26 @@ const head = (no, title, extra = '') => `<div class="sh">${no ? `<span class="no
 const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M13.2 1.9v3.4H9.8"/></svg>';
 // A number as a form shows it: 2,5 and not 2.5; nothing when unset.
 const numVal = (v) => (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : '');
+// One year of the Trade Republic tax report in the form.
+function relRow(r = {}) {
+  const n = (k, label) => `<input class="in n" type="text" inputmode="decimal" autocomplete="off" data-r="${k}" value="${esc(numVal(r[k]))}" aria-label="${label}">`;
+  return `<tr data-rel><td data-l="Ano"><input class="in n" type="text" inputmode="numeric" autocomplete="off" maxlength="4" data-r="ano" value="${esc(r.ano || '')}" aria-label="Ano"></td>
+    <td data-l="Juros da entidade alemã (E21, €)">${n('juros', 'Juros da entidade alemã, código E21, em euros')}</td>
+    <td data-l="Vendas: realização (€)">${n('rea', 'Vendas: realização, em euros')}</td>
+    <td data-l="Vendas: aquisição e despesas (€)">${n('aq', 'Vendas: aquisição e despesas, em euros')}</td>
+    <td class="c"><button type="button" class="textbtn" data-act="relDel">Apagar</button></td></tr>`;
+}
+// One line of wealth outside Trade Republic in the form; only an account can be the emergency fund.
+let foraSeq = 0;
+function foraRow(x = {}) {
+  const i = ++foraSeq, tipo = x.tipo || 'conta';
+  return `<tr data-fora><td data-l="Nome"><input class="in" type="text" maxlength="60" autocomplete="off" data-f="nome" value="${esc(x.nome || '')}" aria-label="Nome da linha" placeholder="por exemplo, Depósito a prazo"></td>
+    <td data-l="Tipo"><select class="in" data-f="tipo" aria-label="Tipo">${TIPOS.map(([k, t]) => `<option value="${k}"${k === tipo ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+    <td data-l="Valor (€)"><input class="in n" type="text" inputmode="decimal" autocomplete="off" data-f="v" value="${esc(numVal(x.v))}" aria-label="Valor em euros"></td>
+    <td data-l="Data do valor"><input class="in n" type="date" data-f="d" value="${esc(x.d || '')}" aria-label="Data do valor"></td>
+    <td data-l="Fundo de emergência" class="c"><label class="fchk" for="fo${i}"><input type="checkbox" id="fo${i}" data-f="fundo"${x.fundo && tipo === 'conta' ? ' checked' : ''}${tipo === 'conta' ? '' : ' disabled'}><span class="vh">É o fundo de emergência</span></label></td>
+    <td class="c"><button type="button" class="textbtn" data-act="foraDel">Apagar</button></td></tr>`;
+}
 
 // app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
 //   mkt() -> what the last refresh kept (refresh.js) }
@@ -149,7 +170,7 @@ export function mountDados(el, app) {
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
     part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
-      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
+      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o que tens fora da Trade Republic, os valores do Relatório Fiscal, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
           <div class="pgrid"><span class="e"></span><span class="ph">Alvo</span><span class="ph">Mínimo</span><span class="ph">Máximo</span><span class="ph fnh">Para que serve</span>
@@ -160,7 +181,22 @@ export function mountDados(el, app) {
         <fieldset><legend>Risco: a queda que aceitas, em % do património</legend><div class="frow">
           ${fld('Queda temporária mínima', inp('r.min', ri.min, ''))}${fld('Queda temporária máxima', inp('r.max', ri.max, ''))}${fld('Perda num ano civil (opcional)', inp('r.ano', ri.ano, ''))}${fld('Peso máximo de um ETF nas ações (opcional)', inp('x.max', cx.max, ''))}</div></fieldset>
         <fieldset><legend>Fundo de emergência</legend><div class="frow">
-          ${fld('Despesas fixas por mês (€)', inp('f.despesas', fu.despesas, ''))}${fld('Meses de despesas', inp('f.meses', fu.meses, ''))}</div></fieldset>
+          ${fld('Despesas fixas por mês (€)', inp('f.despesas', fu.despesas, ''))}${fld('Meses de despesas', inp('f.meses', fu.meses, ''))}</div>
+          <p class="hint">Se o fundo está noutro banco, marca essa conta em Património fora da Trade Republic. Sem marca, conta a liquidez da Trade Republic.</p></fieldset>
+        <fieldset class="fora"><legend>Património fora da Trade Republic</legend>
+          <p class="hint">O que tens noutros sítios, para o Resumo, o Risco e o Plano verem o quadro todo. Escreve o valor e a data em que o viste; atualiza quando mudar. Não entra no perfil nem nas bandas, que medem só a carteira da Trade Republic. As dívidas escrevem-se como valor positivo.</p>
+          <table class="tbl fora"><thead><tr><th>Nome</th><th>Tipo</th><th>Valor (€)</th><th>Data do valor</th><th class="c">Fundo de emergência</th><th><span class="vh">Apagar</span></th></tr></thead>
+          <tbody id="dFora">${(S.fora && S.fora.length ? S.fora : [{}]).map(foraRow).join('')}</tbody></table>
+          <div class="row"><button type="button" class="btn ghost" data-act="foraAdd"${(S.fora || []).length >= MAX_FORA ? ' disabled' : ''}>Acrescentar uma linha</button><span class="hint">até ${MAX_FORA} linhas; uma linha vazia não conta</span></div>
+          <div class="frow">${fld('Poupança mensal (€)', inp('po.mensal', S.poupanca, ''))}</div>
+          <p class="hint">O que sobra por mês, em média, depois das despesas. O Plano compara-a com o reforço mensal.</p></fieldset>
+        <fieldset class="irs"><legend>Impostos: Relatório Fiscal e rendimento</legend>
+          <p class="hint">Copia do Relatório Fiscal da Trade Republic os valores de cada ano. A Fiscalidade compara-os com o que o CSV dá. Sem vendas nesse ano, deixa a realização e a aquisição vazias.</p>
+          <table class="tbl irs"><thead><tr><th>Ano</th><th>Juros da entidade alemã (E21, €)</th><th>Vendas: realização (€)</th><th>Vendas: aquisição e despesas (€)</th><th><span class="vh">Apagar</span></th></tr></thead>
+          <tbody id="dRel">${(S.relatorio && S.relatorio.length ? S.relatorio : [{}]).map(relRow).join('')}</tbody></table>
+          <div class="row"><button type="button" class="btn ghost" data-act="relAdd"${(S.relatorio || []).length >= MAX_RELATORIO ? ' disabled' : ''}>Acrescentar um ano</button></div>
+          <div class="frow">${fld('Ano do rendimento', `<input class="in n" type="text" inputmode="numeric" maxlength="4" autocomplete="off" name="ir.ano" value="${esc((S.rendimento || {}).ano || new Date().getFullYear())}">`)}${fld('Rendimento coletável (€)', inp('ir.v', (S.rendimento || {}).v, ''))}</div>
+          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento.</p></fieldset>
         <fieldset><legend>Plano de reforço</legend><div class="frow">
           ${fld('Início', `<input class="in n" type="date" name="pl.inicio" value="${esc(pl.inicio || '')}">`)}${fld('Valor por mês (€)', inp('pl.mensal', pl.mensal, ''))}
           ${fld('ETF defensivo', `<select class="in" name="pl.defIsin">${etfOptions(DEFENSIVE, heldBy('Defensivo'), pl.defIsin)}</select>`, 'wide')}
@@ -238,6 +274,31 @@ export function mountDados(el, app) {
     if (any(cenario)) S.cenario = cenario;
     const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
     if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    const fora = [...f.querySelectorAll('tr[data-fora]')].map((tr) => {
+      const g = (k) => String((tr.querySelector(`[data-f="${k}"]`) || {}).value ?? '').trim();
+      const x = { nome: g('nome'), tipo: g('tipo'), v: g('v') === '' ? undefined : typedNum(g('v')), d: g('d') || null };
+      if (!x.nome && x.v === undefined && !x.d) return null; // an empty line does not count
+      if (x.v === undefined) x.v = null;
+      if (x.tipo === 'conta' && tr.querySelector('[data-f="fundo"]').checked) x.fundo = true;
+      return x;
+    }).filter(Boolean);
+    if (fora.length) S.fora = fora;
+    const po = N('po.mensal');
+    if (po !== undefined) S.poupanca = po;
+    const relatorio = [...f.querySelectorAll('tr[data-rel]')].map((tr) => {
+      const g = (k) => String((tr.querySelector(`[data-r="${k}"]`) || {}).value ?? '').trim();
+      const v = (k) => (g(k) === '' ? undefined : typedNum(g(k)));
+      const r = { ano: g('ano') === '' ? undefined : (/^\d{4}$/.test(g('ano')) ? Number(g('ano')) : null), juros: v('juros'), rea: v('rea'), aq: v('aq') };
+      if (Object.values(r).every((x) => x === undefined)) return null; // an empty line does not count
+      if (r.ano === undefined) r.ano = null;
+      for (const k of ['juros', 'rea', 'aq']) if (r[k] === undefined) delete r[k];
+      return r;
+    }).filter(Boolean);
+    if (relatorio.length) S.relatorio = relatorio;
+    const rv2 = N('ir.v'), ra = get('ir.ano');
+    if (rv2 !== undefined) S.rendimento = { ano: /^\d{4}$/.test(ra) ? Number(ra) : null, v: rv2 };
+    // The points confirmed in Calendário are not on this form: they stay as they were.
+    if ((app.S || {}).confirmados) S.confirmados = app.S.confirmados;
     if (f.elements['k.alema'].checked) S.sucursal = 'alema';
     else if (get('k.pt')) S.sucursal = get('k.pt');
     const regras = get('g.regras').split('\n').map((r) => r.trim()).filter(Boolean);
@@ -349,6 +410,30 @@ export function mountDados(el, app) {
       ui.impMsgs = [{ t: 'Carteira atualizada com o CSV (dados até ' + dt(I.M.ref) + ').' + (app.demo ? ' Na demonstração não fica guardada.' : saved ? ' Guardada neste navegador.' : ' Não foi possível guardar neste navegador: ao reabrir, volta aos dados anteriores.'), tone: saved || app.demo ? 'ok' : 'warn' }];
       paintAll(false);
       el.querySelector('[data-act="pick"]').focus();
+    } else if (act === 'foraAdd') {
+      const tb = el.querySelector('#dFora');
+      if (tb.children.length >= MAX_FORA) return;
+      tb.insertAdjacentHTML('beforeend', foraRow());
+      tb.lastElementChild.querySelector('[data-f="nome"]').focus();
+      b.disabled = tb.children.length >= MAX_FORA;
+    } else if (act === 'foraDel') {
+      const tr = b.closest('tr'), tb = tr.parentElement;
+      tr.remove();
+      if (!tb.children.length) tb.insertAdjacentHTML('beforeend', foraRow());
+      el.querySelector('[data-act="foraAdd"]').disabled = tb.children.length >= MAX_FORA;
+      el.querySelector('[data-act="foraAdd"]').focus();
+    } else if (act === 'relAdd') {
+      const tb = el.querySelector('#dRel');
+      if (tb.children.length >= MAX_RELATORIO) return;
+      tb.insertAdjacentHTML('beforeend', relRow());
+      tb.lastElementChild.querySelector('[data-r="ano"]').focus();
+      b.disabled = tb.children.length >= MAX_RELATORIO;
+    } else if (act === 'relDel') {
+      const tr = b.closest('tr'), tb = tr.parentElement;
+      tr.remove();
+      if (!tb.children.length) tb.insertAdjacentHTML('beforeend', relRow());
+      el.querySelector('[data-act="relAdd"]').disabled = tb.children.length >= MAX_RELATORIO;
+      el.querySelector('[data-act="relAdd"]').focus();
     } else if (act === 'prices') savePrices();
     else if (act === 'refresh') app.refresh();
     else if (act === 'useEcb') {
@@ -374,6 +459,12 @@ export function mountDados(el, app) {
     }
   });
   el.addEventListener('change', (e) => {
+    if (e.target.dataset && e.target.dataset.f === 'tipo') {
+      const c = e.target.closest('tr').querySelector('[data-f="fundo"]');
+      c.disabled = e.target.value !== 'conta';
+      if (c.disabled) c.checked = false;
+      return;
+    }
     if (e.target.id === 'dRefFile') {
       const fl = e.target.files && e.target.files[0];
       if (!fl) return;
