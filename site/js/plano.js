@@ -45,7 +45,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
   let fases = null;
   if (pl && pf) {
     const m = pl.mensal, parts = [['acoes', tkA + ' (ações)', tkA], ['defensivo', tkD + ' (defensivo)', tkD], ['liquidez', 'conta (liquidez)', 'conta']].map(([k, nome, curto]) => ({ k, v: m * pf[k].alvo / 100, w: pf[k].alvo, nome, curto }));
-    const f1Chip = !mb ? 'cenário base por definir' : tm > 0 ? mLab(REF, 1) + ' a ' + mLab(REF, tm) + ' (estimativa)' : 'concluída';
+    const f1Chip = !mb ? 'cenário base por definir' : tm > 0 ? mLab(REF, 1) + ' a ' + mLab(REF, tm) + ' (estimativa)' : tm === 0 ? 'concluída' : 'não termina em 10 anos (estimativa)';
     const f2Chip = !mb ? 'cenário base por definir' : tm >= 0 ? 'a partir de ' + mLab(REF, Math.max(tm, 0) + 1) + ' (estimativa)' : 'depois de 10 anos (estimativa)';
     const f2s = (p) => tip(f(p.v) + ' € por mês · ' + p.nome, [['Parte do reforço', f(p.w) + '%'], ['Por ano', f(p.v * 12) + ' €'], ['Alvo da classe', p.w + '%']], pl.fase1 ? 'Fase 2 ' + f2Chip + '.' : '');
     const split = pf.acoes.alvo + '/' + pf.defensivo.alvo + '/' + pf.liquidez.alvo;
