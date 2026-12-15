@@ -19,7 +19,7 @@ import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
 import { loadRef, saveRef, clearRef } from './refdata.js';
-import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, applyPasted, resetPasted } from './recomendacoes.js';
+import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
@@ -193,21 +193,12 @@ function start(gone, demo) {
   $('#recomendacoes .pb').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'rcUpd') RUI.upd = !RUI.upd;
-    else if (b.id === 'rcTer') RUI.ter = !RUI.ter;
+    if (b.id === 'rcTer') RUI.ter = !RUI.ter;
     else if (b.id === 'rcRest') RUI.rest = !RUI.rest;
-    else if (b.id === 'rcShowPrompt') RUI.prompt = !RUI.prompt;
-    else if (b.id === 'rcApply') applyPasted(RB.raw, !app.demo);
     else if (b.id === 'rcReset') resetPasted(RB.base);
-    else if (b.id === 'rcCopy') {
-      const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, { ...RUI, prompt: true }, isoToday());
-      const done = (ok) => { RUI.copy = ok ? 'ok' : 'ko'; paintReco(); };
-      try { navigator.clipboard.writeText(vm.prompt).then(() => done(true), () => done(false)); } catch { done(false); }
-      return;
-    } else return;
+    else return;
     paintReco();
   });
-  $('#recomendacoes .pb').addEventListener('input', (e) => { if (e.target.id === 'rcJson') RUI.json = e.target.value; });
   $('#recomendacoes .pb').addEventListener('change', (e) => {
     if (e.target.id !== 'rcAmt') return;
     const v = typedNum(e.target.value);

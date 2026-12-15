@@ -1,7 +1,8 @@
 // The Recomendações tab: the best ETF of three categories (global base, diversify, diversify with more risk) from a
 // base of ETF data collected on justETF, filtered by the user's own filters (Dados) and scored by the page's method.
 // The calculations are those of the "Carteira TR" tool. The base is third-party data and is not in git
-// (site/data/reco.js); the user can paste a newer one as JSON, kept in this browser.
+// (site/data/reco.js, or the reference data file imported in Dados). A base pasted as JSON before 2026-12-15, when the
+// box that pasted it (a prompt for Claude in Chrome, against justETF's terms) left the page, still loads.
 import { fmt, dt, days, mLab } from './engine.js';
 import { baseScenario } from './resumo.js';
 
@@ -23,7 +24,7 @@ const DOM = { IE: ['Irlanda', 'na Irlanda'], LU: ['Luxemburgo', 'no Luxemburgo']
 const domName = (c, i) => (DOM[c] ? DOM[c][i] : (i ? 'em ' : '') + c);
 
 // The state of the visit: the pasted base (or null), the amount to simulate and the open parts.
-export const UI = { ds: null, json: '', msgs: [], amount: null, ter: false, rest: false, upd: false, prompt: false, copy: '' };
+export const UI = { ds: null, msgs: [], amount: null, ter: false, rest: false };
 
 // ---------- Reading a base (the embedded one or pasted JSON) ----------
 export function recoNum(v) {
@@ -256,14 +257,13 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     }
   }
 
-  const vm = { antes, msgs: ui.msgs, json: ui.json, upd: ui.upd, showPrompt: ui.prompt, copy: ui.copy, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
-  if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência na página Dados, ou cola em baixo o JSON com os dados do justETF.', upd: true };
+  const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
+  if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência na página Dados.', faltaDados: true };
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · recolhidos a ' : 'recolhidos a ') + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
   vm.dataLab = 'Dados do ' + (ds.fonte || 'justETF') + ': ' + whenLab + (ui.ds ? ' (colados)' : '') + ' · ' + (age === null ? 'idade desconhecida' : (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias'))) + ' · não é tempo real';
   vm.dataTone = age === null || age > 90 ? 'bad' : age > 35 ? 'warn' : 'ok';
   vm.nEtf = ds.etfs.length;
-  vm.prompt = ui.prompt || ui.copy === 'ko' ? promptTxt(baseDs, ui.ds, F, today) : '';
   if (!F) return { ...vm, falta: 'Para escolher os ETF, define em Dados os teus filtros (TER máxima, dimensão mínima, anos de histórico, acumulação e domicílio).' };
 
   // Left out by the plan: equity ETF already held, other than the plan's equity ETF.
@@ -350,25 +350,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   return vm;
 }
 
-function promptTxt(baseDs, pasted, F, today) {
-  const all = baseDs ? baseDs.etfs.slice() : [], have = {};
-  all.forEach((e) => { have[e.isin] = 1; });
-  if (pasted) pasted.etfs.forEach((e) => { if (!have[e.isin]) { have[e.isin] = 1; all.push(e); } });
-  const crit = F ? 'UCITS' + (F.domicilios && F.domicilios.length ? '; domicílio ' + F.domicilios.map((c) => domName(c, 0)).join(' ou ') : '') + (F.acumulacao ? '; acumulação' : '') + '; TER até ' + fmt(Math.max(F.terMax, F.terRisco || 0), 2).replace(',', '.') + '%; mais de ' + F.aumMin + ' M€; lançados há mais de ' + F.anosMin + ' anos' : 'UCITS';
-  return [
-    'Tarefa: recolher dados atuais do justETF para uma análise de ETF. Não inventes valores.',
-    '',
-    '1. Para cada ISIN da lista no fim, abre https://www.justetf.com/en/etf-profile.html?isin=ISIN e lê os valores mostrados em EUR (dados de base, países, desempenho e risco).',
-    '2. No screener do justETF (https://www.justetf.com/en/find-etf.html) e nos guias de índices amplos do justETF (mundo, mundo desenvolvido, Europa, mundo sem EUA, emergentes, small caps), procura todos os ETF de ações que ainda não estejam na lista e que cumpram: ' + crit + '; índice amplo (mundo, Europa, mundo sem EUA, mercados emergentes ou small caps). Classifica cada um como "nucleo" (mundo inteiro), "diversificar" (sem EUA, risco parecido) ou "degrau" (emergentes ou small caps).' + (all.some((e) => e.cat === 'ref') ? '' : ' Junta também o iShares Core S&P 500 (IE00B5BMR087) com a categoria "ref": é a régua do risco.'),
-    '3. Se um valor não aparecer na página, usa null. Percentagens como número com ponto decimal (12.5 para 12,5%). Quedas máximas com sinal menos. Dimensão em milhões de euros, sem separador de milhares. Datas no formato AAAA-MM-DD. "data_ref" é a data indicada no gráfico do justETF ("date: DD/MM/AAAA"), ou seja, o fecho a que os retornos se referem. "eua" é o peso dos Estados Unidos na secção de países (0 se o ETF não tiver EUA).',
-    '4. Responde apenas com JSON válido, sem texto antes ou depois, neste formato:',
-    '{"fonte":"justETF","data":"' + today + '","hora":"HH:MM","data_ref":"AAAA-MM-DD","etfs":[{"isin":"","ticker":"","nome":"","categoria":"nucleo","foco":"","ter":0.0,"dimensao_meur":0,"lancamento":"AAAA-MM-DD","domicilio":"IE","politica":"acumulacao","replicacao":"","posicoes":0,"top10":0.0,"eua":0.0,"ret_1a":0.0,"ret_3a":0.0,"ret_5a":0.0,"ret_2022":0.0,"vol_1a":0.0,"vol_3a":0.0,"vol_5a":0.0,"mdd_3a":0.0,"mdd_5a":0.0,"mdd_max":0.0}]}',
-    '',
-    'Lista (ISIN, categoria, ticker):',
-  ].concat(all.map((e) => e.isin + ' ' + (e.cat || 'sem categoria') + ' (' + e.tk + ')')).join('\n');
-}
-
-// ---------- The pasted base, kept in this browser (not in the demo) ----------
+// ---------- A base pasted before, kept in this browser (not in the demo) ----------
 export function loadPasted(base, rawBase, keep) {
   if (!keep) return;
   try {
@@ -382,19 +364,12 @@ export function loadPasted(base, rawBase, keep) {
       UI.msgs = [{ t: 'Os dados colados antes (' + (colado ? dt(colado) : 'sem data') + ') eram mais antigos do que a base guardada (' + dt(embutido) + '): ficou a base.', tone: 'warn' }];
       return;
     }
-    Object.assign(UI, { ds: r.ds, json: raw, msgs: [{ t: 'Repostos os dados colados antes (' + (r.ds.data ? dt(r.ds.data) : 'sem data') + '). Para voltar à base guardada, usa Repor.', tone: 'ok' }] });
+    Object.assign(UI, { ds: r.ds, msgs: [{ t: 'Repostos os dados colados antes (' + (r.ds.data ? dt(r.ds.data) : 'sem data') + '). Para voltar à base guardada, usa Repor.', tone: 'ok' }] });
   } catch { /* nothing kept */ }
-}
-export function applyPasted(rawBase, keep) {
-  const r = parse(UI.json, rawBase);
-  if (!r.ok) { UI.msgs = r.msgs; return false; }
-  if (keep) try { localStorage.setItem(KEY, UI.json); } catch { /* the visit only */ }
-  Object.assign(UI, { ds: r.ds, msgs: [{ t: 'Dados aplicados: ' + r.ds.etfs.length + ' ETF de ' + (r.ds.data ? dt(r.ds.data) : 'data desconhecida') + '.', tone: 'ok' }].concat(r.msgs) });
-  return true;
 }
 export function resetPasted(base) {
   try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
-  Object.assign(UI, { ds: null, json: '', msgs: base ? [{ t: 'Base guardada reposta (justETF, ' + dt(base.data) + ').', tone: 'ok' }] : [] });
+  Object.assign(UI, { ds: null, msgs: base ? [{ t: 'Base guardada reposta (justETF, ' + dt(base.data) + ').', tone: 'ok' }] : [] });
 }
 
 // ---------- Rendering ----------
@@ -420,16 +395,11 @@ export function renderReco(el, vm) {
   const compare = `<div class="rcmp"><table class="n"><thead><tr><th scope="col"><span class="vh">Indicador</span></th>${picks.map(colHead).join('')}</tr></thead><tbody>${scoreRow}${statRows}</tbody></table></div>
 <div class="rwhy">${picks.map(why).join('')}</div>`;
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
-  const upd = `<section class="hcard"><div class="hh"><h2>Atualizar os dados do justETF (opcional)</h2><button type="button" class="btn ghost" id="rcUpd" aria-expanded="${vm.upd}">${vm.upd ? 'Fechar' : 'Abrir'}</button></div>
-${vm.upd ? `<p class="hint">O botão de atualizar, ao lado do total, não renova estes dados: os termos do justETF não permitem pedidos automáticos, por isso a página usa dados guardados. Para os renovar: 1) copia o prompt e cola-o no Claude in Chrome; 2) cola aqui o JSON que ele devolver e carrega em Aplicar.</p>
-<div class="rbtns"><button type="button" class="btn" id="rcCopy">Copiar prompt para o Claude in Chrome</button><button type="button" class="btn ghost" id="rcShowPrompt" aria-expanded="${!!vm.showPrompt}">${vm.showPrompt ? 'Esconder prompt' : 'Ver prompt'}</button><span role="status" class="rmsg ${vm.copy === 'ko' ? 'bad' : 'ok'}">${vm.copy === 'ok' ? 'Prompt copiado.' : vm.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
-${vm.prompt ? `<textarea class="in mono" readonly aria-label="Prompt para o Claude in Chrome" rows="12">${esc(vm.prompt)}</textarea>` : ''}
-<label class="fld wide"><span>JSON devolvido pelo Claude in Chrome</span><textarea class="in mono" id="rcJson" rows="6" placeholder="Cola aqui o JSON">${esc(vm.json)}</textarea></label>
-<div class="rbtns"><button type="button" class="btn" id="rcApply">Aplicar dados</button>${vm.hasBase && vm.pasted ? '<button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button>' : ''}</div>` : ''}
-${msgs}</section>`;
-  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. O botão de atualizar, ao lado do total, não renova estes dados: os termos do justETF não permitem pedidos automáticos. Para os renovar, usa a caixa "Atualizar os dados do justETF".</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
+  const colados = vm.hasBase && vm.pasted ? '<div class="rbtns"><button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button></div>' : '';
+  const upd = msgs || colados ? `<section class="hcard">${msgs}${colados}</section>` : '';
+  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. O botão de atualizar, ao lado do total, não renova estes dados: vêm do ficheiro de dados de referência, que se importa em Dados.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
   if (vm.falta) {
-    el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>${upd}`;
+    el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} ${vm.faltaDados ? '<a href="#dados">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>${upd}`;
     return;
   }
   el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>

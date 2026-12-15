@@ -59,7 +59,9 @@ and commands. This repository is public and holds code only.
   the EODHD key and answers only to the owner's refresh code (Worker secrets `EODHD_KEY` and `FOLIO_TOKEN`; the code
   typed once in Definições, kept in `money.token.v1`, outside the backup). Sources: EODHD free plan (Xetra first,
   quotes 15 to 20 min late) and the ECB data API; no Yahoo, no justETF scraping (its terms forbid automated requests).
-  The movements and the Recomendações base stay manual, and the report says so. A quote that jumps more than 30% from
+  The movements and the Recomendações base stay manual, and the report says so. The box that had Claude in Chrome
+  collect justETF data left Recomendações (owner decision of 2026-12-15, setup-polish): justETF's terms forbid
+  programs that make automated price inquiries. A quote that jumps more than 30% from
   a price of the last 30 days is left out. The ECB rate only fills the account rate field in Dados when the user asks;
   the user saves. The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
   choice of 2026-12-15, variant A), so the state is in the button's name and tip, and the age of the prices carries

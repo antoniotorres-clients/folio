@@ -46,7 +46,7 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 | `site/js/evolucao.js` | The Evolução page: deposits, securities at cost and, for the months with every ETF's close, at market value, month by month; today at market value; the interest |
 | `site/js/plano.js` | The Plano page: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
 | `site/js/projecao.js` | The Projeção page: ten years in three scenarios, the sale tax, the notes from Histórico |
-| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or pasted JSON), filtered by the user's filters and scored by the page's method |
+| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from a justETF base (`site/data/reco.js`, not in git, or the reference data file imported in Dados), filtered by the user's filters and scored by the page's method |
 | `site/js/calendario.js` | The Calendário page: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm, with a "Confirmado" button per point |
 | `site/js/fiscalidade.js` | The Fiscalidade page: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations, the tax report against the CSV, the aggregation rule decided with the taxable income |
 | `site/js/historico.js` | The Histórico page: the portfolio in the crises since 1999, from monthly index returns |
@@ -130,5 +130,5 @@ origin, then asks two sources and nothing else:
 - The ECB data API (`data-api.ecb.europa.eu`, no key): the deposit facility rate (kept 6 hours).
 
 The movements are not refreshed (Trade Republic has no API for them: import the CSV), nor the ETF base of
-Recomendações (justETF's terms forbid automated requests: use the prompt on that page). The report after each refresh
+Recomendações (justETF's terms forbid automated requests: it comes from the reference data file). The report after each refresh
 says so. The demo shows the button disabled: its prices are invented.
