@@ -169,7 +169,7 @@ ${c.dots.map(([k, y]) => `<circle cx="${c.mx}" cy="${y.toFixed(1)}" r="${k === '
 </div>
 <div class="legend"><span><i class="k-inv"></i>${esc(vm.partidaLab)}</span>${vm.hasP ? '<span><i class="k-pru"></i>prudente</span>' : ''}<span><i class="k-base"></i>base</span>${vm.hasF ? '<span><i class="k-fav"></i>favorável</span>' : ''}${vm.hasP && vm.hasF ? '<span><i class="k-area"></i>intervalo prudente a favorável</span>' : ''}</div>
 <section class="hcard"><div class="htbl"><table class="n pjt"><thead><tr>${th.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>
-<section class="hcard"><div class="hh"><h3>Composição no cenário base, ${esc(vm.anoLabel)}: ${cm.tot} €</h3></div>
+<section class="hcard"><div class="hh"><h2>Composição no cenário base, ${esc(vm.anoLabel)}: ${cm.tot} €</h2></div>
 <div class="pbar"${tipAttr(cm.tip)}><div class="pseg" style="width:${cm.a.toFixed(2)}%;background:var(--c-acoes)"><span>Ações ${esc(pct(cm.a))}</span></div><div class="pseg" style="width:${cm.d.toFixed(2)}%;background:var(--c-def)"><span>Defensivo ${esc(pct(cm.d))}</span></div><div class="pseg" style="width:${cm.c.toFixed(2)}%;background:var(--c-cash)"><span>Conta ${esc(pct(cm.c))}</span></div></div>
 <p class="fine n">Ações ${cm.ae} € · Defensivo ${cm.de} € · Conta ${cm.cce} €</p></section>
 <div class="pnotes">

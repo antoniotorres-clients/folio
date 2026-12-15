@@ -199,10 +199,10 @@ export function renderCal(el, vm) {
   el.innerHTML = `
 ${vm.falta ? `<p class="hmsg">${esc(vm.falta)}</p>` : ''}
 <ol class="cal">${rows}</ol>
-${vm.cons.length ? `<section class="hcard"><div class="hh"><h3>Conselhos</h3></div><div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div></section>` : ''}
-${vm.conf.length || vm.feitos.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h3>A confirmar</h3><span class="state ${vm.conf.length ? 'warn' : 'ok'}">${vm.conf.length ? vm.conf.length + ' por confirmar' : 'tudo confirmado'}</span></div>
+${vm.cons.length ? `<section class="hcard"><div class="hh"><h2>Conselhos</h2></div><div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div></section>` : ''}
+${vm.conf.length || vm.feitos.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h2>A confirmar</h2><span class="state ${vm.conf.length ? 'warn' : 'ok'}">${vm.conf.length ? vm.conf.length + ' por confirmar' : 'tudo confirmado'}</span></div>
 ${vm.conf.length ? `<div class="conf">${vm.conf.map((c) => `<div class="cfi"><p>${esc(c.t)}</p><button type="button" class="btn ghost" data-conf="${esc(c.key)}">Confirmado</button></div>`).join('')}</div>` : ''}
-${vm.feitos.length ? `<h4 class="cfh">Confirmados</h4><ul class="cfd">${vm.feitos.map((c) => `<li><span class="state ok">confirmado a ${esc(c.d)}</span> ${esc(c.t)} <button type="button" class="textbtn" data-unconf="${esc(c.key)}">Desfazer</button></li>`).join('')}</ul>` : ''}
+${vm.feitos.length ? `<h3 class="cfh">Confirmados</h3><ul class="cfd">${vm.feitos.map((c) => `<li><span class="state ok">confirmado a ${esc(c.d)}</span> ${esc(c.t)} <button type="button" class="textbtn" data-unconf="${esc(c.key)}">Desfazer</button></li>`).join('')}</ul>` : ''}
 <p class="fine">Confirmas depois de ver na app ou com a Trade Republic. Fica neste navegador, com as preferências.</p></section>` : ''}`;
 }
 

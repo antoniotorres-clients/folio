@@ -51,6 +51,7 @@ function nav() {
       if (to) { el.href = '#' + to; el.querySelector('.t').textContent = name(to); }
     }
     $('#mNow').textContent = name(id);
+    $('#skip').href = '#' + id; // past the menu to the page open: a link to it goes to its title (below)
     document.title = name(id) + ' · Folio';
     if (document.body.classList.contains('menu')) menu(false);
     if (moved) { scrollTo(0, 0); document.getElementById(id).focus({ preventScroll: true }); } // the reader starts at the title

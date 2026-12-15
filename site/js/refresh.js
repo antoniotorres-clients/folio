@@ -240,7 +240,7 @@ export function failVM(r, h) {
 }
 
 export function renderReport(vm) {
-  return `<div class="sh"><h3 tabindex="-1">${esc(vm.title)}</h3><span class="state ${vm.tone}">${esc(vm.chip)}</span><button class="textbtn" type="button" data-act="repClose">Fechar</button></div>
+  return `<div class="sh"><h2 tabindex="-1">${esc(vm.title)}</h2><span class="state ${vm.tone}">${esc(vm.chip)}</span><button class="textbtn" type="button" data-act="repClose">Fechar</button></div>
     <dl>${vm.rows.map((r) => `<dt>${esc(r.k)}<span class="state ${r.tone}">${esc(r.st)}</span></dt><dd>${r.html}</dd>`).join('')}</dl>
     ${vm.foot ? `<p class="foot">${esc(vm.foot)}</p>` : ''}`;
 }

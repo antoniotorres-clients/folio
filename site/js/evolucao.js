@@ -214,7 +214,7 @@ export function renderEvo(el, vm) {
   const bars = vm.juros.map((j) => `<div class="jb"${tipAttr(j.tip)} aria-label="${esc(j.lab)}"><i class="${j.alt ? 'alt' : ''}" style="height:${j.h.toFixed(1)}%"></i></div>`).join('');
   el.innerHTML = `
 <p class="lede">${esc(vm.resumo)}</p>
-<section class="hcard first"><div class="hh"><h3>${mk ? 'Depósitos, custo e valor de mercado, mês a mês' : 'Depósitos e títulos ao custo, mês a mês'}</h3></div>
+<section class="hcard first"><div class="hh"><h2>${mk ? 'Depósitos, custo e valor de mercado, mês a mês' : 'Depósitos e títulos ao custo, mês a mês'}</h2></div>
 <div class="evo">
 <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Depósitos acumulados e títulos ao custo em degraus, datas de compra e o património de hoje">
 ${grid}<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" class="ax"/>
@@ -228,12 +228,12 @@ ${buys}
 <div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
 <p class="fine">${mk ? esc(vm.mercado) + ' O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.' : 'O CSV da Trade Republic tem o custo de cada compra e venda, mas não preços de mercado de datas passadas: o passado aparece ao custo e só hoje a valor de mercado. O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.'}</p>
 </section>
-<section class="hcard"><div class="hh"><h3>Mês a mês</h3></div>
+<section class="hcard"><div class="hh"><h2>Mês a mês</h2></div>
 <div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th>${mk ? '<th class="r">Face aos depósitos</th>' : ''}</tr></thead>
 <tbody>${row({ ...vm.hojeRow, lab: 'Hoje, a valor de mercado' }, 'today')}${vm.rows.map((r) => row(r)).join('')}</tbody></table></div>
 <p class="fine">${mk ? 'Hoje: aos preços em uso. Nos meses: ao fecho de cada mês, ou ao custo onde está marcado; passa o rato ou o foco por uma linha para ver o que entrou e saiu.' : 'Hoje: títulos a valor de mercado. Nos meses: títulos ao custo, no fim de cada mês; passa o rato ou o foco por uma linha para ver o que entrou e saiu.'}</p>
 </section>
-${vm.juros.length ? `<section class="hcard"><div class="hh"><h3>Juros mensais creditados na conta</h3><span class="state ok">${esc(vm.jurTot)}</span></div>
+${vm.juros.length ? `<section class="hcard"><div class="hh"><h2>Juros mensais creditados na conta</h2><span class="state ok">${esc(vm.jurTot)}</span></div>
 <div class="jbars">${bars}</div>
 <div class="jl"><span>${esc(vm.jurL1)}</span><span>mín.: ${esc(vm.jurL2)}</span><span>${esc(vm.jurL3)}</span></div></section>` : ''}`;
 }

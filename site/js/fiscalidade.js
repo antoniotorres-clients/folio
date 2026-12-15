@@ -180,7 +180,7 @@ export function renderFisc(el, vm) {
   const tl = vm.lotes.map((l) => `<div class="lrow"${tipAttr(l.tip)}><span class="n">L${l.n} ${esc(l.tk)}</span><div class="lt">${seg(l.x0, l.x1, 'b28')}${seg(l.x1, l.x2, 'b25')}${seg(l.x2, l.x3, 'b22')}${seg(l.x3, 100, 'b19')}<div class="lh" style="left:${vm.hx.toFixed(2)}%"></div></div></div>`).join('');
   const rows = vm.lotes.map((l) => `<tr${tipAttr(l.tip)}><td>${l.n}</td><td>${l.data}</td><td>${esc(l.tk)}</td><td class="r" data-mask="•••">${l.un}</td><td class="r">${l.custo} €</td><td>${l.d2}</td><td>${l.d5}</td><td>${l.d8}</td></tr>`).join('');
   const s = vm.sim;
-  const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h3>Vendas registadas no CSV (Anexo J, quadro 9.2A)</h3></div>
+  const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h2>Vendas registadas no CSV (Anexo J, quadro 9.2A)</h2></div>
 <div class="htbl"><table class="n"><thead><tr><th>Ano</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a 28% (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
 <p class="fine">FIFO por ISIN, custo da ordem de venda repartido pelos lotes, exclusão de cada lote à data da venda. Confirmar com o Relatório Fiscal da Trade Republic, que prevalece.</p></section>` : '';
   el.innerHTML = `
@@ -189,15 +189,15 @@ export function renderFisc(el, vm) {
 <div class="ft"><div class="fig d n bad">28%</div><b>Mais-valias na venda</b><p>Taxa autónoma sobre o ganho (valor de venda menos custo de aquisição), reduzida pela antiguidade do lote.</p></div>
 <div class="ft"><div class="fig d n vi">FIFO</div><b>Ordem de venda</b><p>As primeiras unidades compradas são as primeiras vendidas. Cada compra é um lote com data própria.</p></div>
 </div>
-<section class="hcard" data-nomask><div class="hh"><h3>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h3></div>
+<section class="hcard" data-nomask><div class="hh"><h2>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h2></div>
 <div class="xbars">${bars}</div><div class="xlabs">${blab}</div></section>
-<section class="hcard"><div class="hh"><h3>Linha do tempo dos lotes FIFO</h3></div>
+<section class="hcard"><div class="hh"><h2>Linha do tempo dos lotes FIFO</h2></div>
 ${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<span style="left:${i * 20}%">${y}</span>`).join('')}</div>${tl}</div>
 <div class="legend"><span><i class="lk b28"></i>28% até 2 anos</span><span><i class="lk b25"></i>25,2% mais de 2 anos</span><span><i class="lk b22"></i>22,4% 5 a 8 anos</span><span><i class="lk b19"></i>19,6% 8 anos ou mais</span><span>${esc(vm.hojeLab)}</span></div>
 <p class="hmsg warn">${esc(vm.lotBox)}</p>
 <div class="htbl"><table class="n ltb"><thead><tr><th>Lote</th><th>Compra</th><th>Ticker</th><th class="r">Unidades</th><th class="r">Custo</th><th>Mais de 2 anos</th><th>5 anos</th><th>8 anos</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Sem lotes abertos.</p>'}
 </section>
-<section class="hcard"><div class="hh"><h3>Simulação: venda total</h3><span class="state none">${esc(vm.chip)}</span></div>
+<section class="hcard"><div class="hh"><h2>Simulação: venda total</h2><span class="state none">${esc(vm.chip)}</span></div>
 <div class="segs" role="group" aria-label="Momento da venda">${vm.pills.map((p) => `<button type="button" class="seg" data-tax="${p.i}" aria-pressed="${p.sel}">${esc(p.lab)}</button>`).join('')}</div>
 <div class="htbl sim"><table class="n"><tbody>
 <tr><td>Valor bruto da carteira</td><td class="r"><b>${s.valor} €</b></td></tr>
@@ -210,7 +210,7 @@ ${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<s
 <div class="pbar sbar"${tipAttr(s.tip)} aria-label="Capital investido, ganho líquido e IRS"><div class="pseg sb0" style="width:${s.bB.toFixed(2)}%"><span>capital investido</span></div><div class="pseg sb1" style="width:${s.bL.toFixed(2)}%"><span>ganho líquido</span></div><div class="pseg sb2" style="width:${s.bI.toFixed(2)}%"><span>IRS</span></div></div>
 <p class="fine">${esc(vm.fiscNota)}</p></section>
 ${vendas}
-${vm.rel ? `<section class="hcard"><div class="hh"><h3>Relatório Fiscal e CSV</h3><span class="state ${vm.rel.tone}">${esc(vm.rel.chip)}</span></div>
+${vm.rel ? `<section class="hcard"><div class="hh"><h2>Relatório Fiscal e CSV</h2><span class="state ${vm.rel.tone}">${esc(vm.rel.chip)}</span></div>
 <div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Valor</th><th class="r">Relatório Fiscal</th><th class="r">CSV</th><th class="r">Diferença</th><th>Estado</th></tr></thead><tbody>${vm.rel.rows.map((r) => `<tr><td>${esc(r.ano)}</td><td>${esc(r.o)}</td><td class="r">${esc(r.rel)}</td><td class="r">${esc(r.csv)}</td><td class="r">${esc(r.dif)}</td><td><span class="state ${r.tone}">${esc(r.st)}</span></td></tr>`).join('')}</tbody></table></div>
 <p class="fine">${esc(vm.rel.nota)}</p></section>` : ''}
 <div class="pnotes">
