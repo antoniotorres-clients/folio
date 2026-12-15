@@ -92,6 +92,12 @@ test('the report says how many closes came, of which ETFs, and why the others di
   assert.match(r.html, /^<b>2 fechos<\/b> de VWCE, pelo EODHD: a <a href="#evolucao">Evolução<\/a>/);
   assert.match(r.html, /<b>XEON<\/b>: o EODHD recusou: o limite diário do plano gratuito pode ter acabado\./);
   assert.equal(reportVM({ ...base, ans: { bce: null } }).rows.some((x) => x.k === 'Fechos mensais'), false);
+  // A Worker from before the closes answers without the field: the page says the Worker is missing, not EODHD.
+  const old = reportVM({ ...base, hist: { [VWCE]: '2025-12' }, ans: { bce: null } }).rows.find((x) => x.k === 'Fechos mensais');
+  assert.equal(old.st, 'sem fechos');
+  assert.equal(old.tone, 'bad');
+  assert.match(old.html, /^O servidor ainda não traz fechos mensais: falta colar o Worker novo/);
+  assert.doesNotMatch(old.html, /EODHD/);
 });
 
 // ---------- The Worker ----------

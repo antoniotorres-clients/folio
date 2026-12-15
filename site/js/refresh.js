@@ -195,7 +195,10 @@ export function reportVM(ctx) {
 
   // The monthly closes, when some were asked.
   const hk = Object.keys(hist);
-  if (hk.length) {
+  if (hk.length && !ans.fechos) {
+    // A Worker from before the monthly closes answers without them.
+    rows.push({ k: 'Fechos mensais', st: 'sem fechos', tone: 'bad', html: 'O servidor ainda não traz fechos mensais: falta colar o Worker novo (<code>worker/site.js</code>) no Cloudflare. A <a href="#evolucao">Evolução</a> fica ao custo até lá.' });
+  } else if (hk.length) {
     const got = hk.filter((i) => ans.fechos && ans.fechos[i] && Object.keys(ans.fechos[i]).length);
     const n = got.reduce((a, i) => a + Object.keys(ans.fechos[i]).length, 0);
     let ht = got.length ? `<b>${n} ${n === 1 ? 'fecho' : 'fechos'}</b> de ${esc(joinE(got.map(tk)))}, pelo EODHD: a <a href="#evolucao">Evolução</a> mostra esses meses a valor de mercado.` : '';
