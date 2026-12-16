@@ -1,7 +1,7 @@
 # Folio
 
 A portfolio viewer for Trade Republic exports, published at `https://antoniotorres.eu/folio/`, next to
-Field Viewer, Bici Viewer and Eco Viewer. It rebuilds the owner's "Carteira TR" tool with a calmer, more readable UI:
+Field, Bici and Eco. It rebuilds the owner's "Carteira TR" tool with a calmer, more readable UI:
 the same 11 pages and calculations, in the visual language of banknotes and cheques, plus a Definições page for how
 the page behaves in this browser and a Perfil page, with the setup that builds the investor profile from a few answers.
 
@@ -87,7 +87,7 @@ and nothing more: the code is public and runs in the browser. Who has no login c
 
 ## Deploy
 
-As in Eco Viewer:
+As in Eco:
 
 1. GitHub: repository `antoniotorres-clients/folio`, public (Pages on the Free plan needs it; the repository holds
    no data or secrets). Settings, Pages, Source: GitHub Actions. A push to `main` runs `deploy.yml`, which publishes
