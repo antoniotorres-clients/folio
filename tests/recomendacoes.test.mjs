@@ -84,8 +84,8 @@ test('what is missing is named: the base, the filters', () => {
 });
 
 test('a base built by Folio names its sources, its method and where each figure comes from', () => {
-  const fontes = { custos: 'Xetra, 16/12/2026', risco: 'Folio, fechos ajustados da EODHD até 30/11/2026', ficha: 'Emitente, 01/12/2026' };
-  const root = { ...ROOT, fonte: 'Folio', metodo: 'folio', data: '2026-12-15', hora: '09:30', fontes: { xetra: '2026-12-16', fechos: 'EODHD' }, etfs: ROOT.etfs.map((e) => ({ ...e, fontes })) };
+  const fontes = { custos: 'Xetra, 16/12/2026', risco: 'Folio, fechos semanais da Alpha Vantage até 30/11/2026', ficha: 'Emitente, 01/12/2026' };
+  const root = { ...ROOT, fonte: 'Folio', metodo: 'folio', data: '2026-12-15', hora: '09:30', fontes: { xetra: '2026-12-16', fechos: 'Alpha Vantage', frequencia: 'semanal' }, etfs: ROOT.etfs.map((e) => ({ ...e, fontes })) };
   const r = norm(root, null);
   assert.equal(r.ds.folio, true);
   assert.equal(r.ds.xetra, '2026-12-16');
@@ -96,11 +96,11 @@ test('a base built by Folio names its sources, its method and where each figure 
   assert.match(v.meta, /^Dados do Folio: /);
   // Only the US weights of the ETFs held (instruments.js, the same as Resumo's) still name justETF.
   assert.doesNotMatch(JSON.stringify({ ...v, metodo: v.metodo.filter((l) => !/^Exposição atual aos EUA/.test(l)) }), /justETF/);
-  assert.ok(v.metodo.some((l) => /calculados pelo Folio com os fechos diários da Xetra/.test(l) && /até 30\/11\/2026/.test(l)));
+  assert.ok(v.metodo.some((l) => /calculados pelo Folio com os fechos semanais da Xetra, em euros e ajustados aos dividendos \(Alpha Vantage\), até 30\/11\/2026/.test(l) && /variações semanais/.test(l)));
   assert.ok(v.metodo.some((l) => /lista de ETF da Xetra \(Deutsche Börse\) de 16\/12\/2026/.test(l)));
   const tipLines = v.picks[0].tip.lines.map((l) => l[0] + ': ' + l[1]);
   assert.ok(tipLines.includes('Custos e réplica: Xetra, 16/12/2026'), tipLines.join(' | '));
-  assert.ok(tipLines.includes('Retornos e risco: Folio, fechos ajustados da EODHD até 30/11/2026'));
+  assert.ok(tipLines.includes('Retornos e risco: Folio, fechos semanais da Alpha Vantage até 30/11/2026'));
   assert.ok(tipLines.includes('Dimensão, posições, EUA: Emitente, 01/12/2026'));
   // A justETF base keeps its words.
   const old = recoVM(C, M, S, inst, RB, UI0, TODAY);

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { anosAntes, ate, retorno, volatilidade, quedaMax, referencia, metricas } from '../tools/etf-metricas.mjs';
+import { anosAntes, ate, retorno, volatilidade, quedaMax, referencia, metricas, porAno } from '../tools/etf-metricas.mjs';
 import { rows } from '../tools/xlsx.mjs';
 
 // Weekdays from `de` to `para`, each with the close f(i) of the i-th day.
@@ -48,6 +48,24 @@ test('the volatility is the yearly standard deviation of the daily returns', () 
   // A steady rise has no volatility; too few days give none.
   assert.equal(volatilidade(dias('2025-12-01', '2026-11-30', (i) => 100 * 1.001 ** i), '2025-12-01', '2026-11-30'), 0);
   assert.equal(volatilidade(s.slice(0, 10), '2025-12-01', '2026-11-30'), null);
+});
+
+test('weekly closes are annualised with 52 weeks, and the last close of a month is the last Friday', () => {
+  // Fridays from December 2025: returns of +2% and -2% in turn.
+  let c = 100;
+  const s = [];
+  for (let t = Date.parse('2025-11-28T00:00:00Z'), i = 0; t <= Date.parse('2026-12-11T00:00:00Z'); t += 7 * 864e5, i++) s.push([new Date(t).toISOString().slice(0, 10), i === 0 ? c : (c *= i % 2 ? 1.02 : 0.98)]);
+  assert.equal(porAno(s), 52);
+  assert.equal(porAno(dias('2026-01-01', '2026-03-01', () => 1)), 252);
+  assert.equal(porAno([['2026-01-30', 1], ['2026-02-27', 1], ['2026-03-31', 1]]), 12);
+  assert.equal(porAno([['2026-01-30', 1]]), null);
+  const ref = referencia(s, '2026-12-15');
+  assert.equal(ref, '2026-11-27');
+  const a = ate(s, '2025-11-27') + 1, b = ate(s, ref), n = b - a;
+  const want = Math.round(Math.sqrt(4e-4 * n / (n - 1) * 52) * 1e4) / 100;
+  assert.equal(volatilidade(s, '2025-11-27', ref), want);
+  assert.ok(want > 14 && want < 15, String(want));
+  assert.notEqual(metricas(s, ref).ret_1a, null, 'a year of weekly closes gives the 1-year figures');
 });
 
 test('the maximum drawdown is the deepest fall from a previous high', () => {

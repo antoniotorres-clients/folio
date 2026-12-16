@@ -1,8 +1,8 @@
-// The ETF base built from the Xetra list, EODHD closes and fichas (tools/etf-dados.mjs), on invented data in the
-// shape of each source. The base it builds must pass the checks of Recomendações.
+// The ETF base built from the Xetra list, Alpha Vantage closes and fichas (tools/etf-dados.mjs), on invented data in
+// the shape of each source. The base it builds must pass the checks of Recomendações.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { xetra, eodSerie, juntar, construir, fichasDe, comparar } from '../tools/etf-dados.mjs';
+import { xetra, avSerie, construir, fichasDe, comparar } from '../tools/etf-dados.mjs';
 import { norm } from '../site/js/recomendacoes.js';
 
 const HEAD = ['PRODUCT TYPE', 'PRODUCT NAME', 'ISIN', 'PRODUCT FAMILY', 'XETRA SYMBOL', 'REUTERS CODE', 'BLOOMBERG TICKER', 'ONGOING CHARGES', 'USE OF PROFITS', 'REPLICATION METHOD', 'FUND CURRENCY', 'TRADING CURRENCY', 'MQV', 'MAX SPREAD', 'iNAV (REUTERS)', 'iNAV (BLOOMBERG)', 'BENCHMARK', 'HOMEPAGE ISSUER'];
@@ -29,28 +29,22 @@ test('the Xetra list gives the date, the TER in percent, the policy and the repl
   assert.throws(() => xetra([['no header']]), /cabeçalho/);
 });
 
-test('EODHD daily rows become a series of adjusted closes in date order', () => {
-  const s = eodSerie([
-    { date: '2026-11-30', close: 110, adjusted_close: 108 },
-    { date: '2026-11-27', close: 100, adjusted_close: 98 },
-    { date: '2026-11-28', close: 0, adjusted_close: 0 },
-    { date: 'bad', close: 1 },
-    { date: '2026-11-26', close: 99 },
-  ]);
-  assert.deepEqual(s, [['2026-11-26', 99], ['2026-11-27', 98], ['2026-11-30', 108]]);
-  assert.equal(eodSerie({ error: 'x' }), null);
-});
-
-test('new closes join the kept ones, the old part restated when the fund distributed', () => {
-  const velha = [['2026-11-02', 50], ['2026-11-03', 60], ['2026-11-04', 55]];
-  // Same adjustment: nothing to restate.
-  assert.deepEqual(juntar(velha, [['2026-11-04', 55], ['2026-11-05', 56]]), { serie: [['2026-11-02', 50], ['2026-11-03', 60], ['2026-11-04', 55], ['2026-11-05', 56]], junta: false });
-  // A distribution since: the new adjusted close of the 3rd is 54, not 60, so the old part is taken down by 10%.
-  assert.deepEqual(juntar(velha, [['2026-11-03', 54], ['2026-11-04', 49.5]]).serie, [['2026-11-02', 45], ['2026-11-03', 54], ['2026-11-04', 49.5]]);
-  // No day in common: joined as they are, and flagged.
-  assert.deepEqual(juntar(velha, [['2026-11-20', 70]]), { serie: [...velha, ['2026-11-20', 70]], junta: true });
-  assert.deepEqual(juntar(null, [['2026-11-20', 70]]), { serie: [['2026-11-20', 70]], junta: false });
-  assert.deepEqual(juntar(velha, []).serie, velha);
+test('Alpha Vantage weekly answers become a series of adjusted closes, or say why not', () => {
+  const ok = avSerie({
+    'Meta Data': { '2. Symbol': 'BETA.DEX' },
+    'Weekly Adjusted Time Series': {
+      '2026-12-15': { '4. close': '699.4600', '5. adjusted close': '699.4600', '7. dividend amount': '0.0000' },
+      '2026-12-04': { '4. close': '700.0000', '5. adjusted close': '690.0000' },
+      '2026-12-11': { '4. close': '710.0000', '5. adjusted close': '0' },
+      bad: { '5. adjusted close': '1' },
+    },
+  });
+  assert.deepEqual(ok, { serie: [['2026-12-04', 690], ['2026-12-15', 699.46]] });
+  assert.deepEqual(avSerie({ 'Error Message': 'Invalid API call.' }), { erro: 'símbolo desconhecido' });
+  assert.ok(avSerie({ Information: 'Thank you for using Alpha Vantage! Our standard API rate limit is 25 requests per day.' }).limite);
+  assert.ok(avSerie({ Note: 'Please consider spreading out your free API requests more sparingly (1 request per second).' }).limite);
+  assert.deepEqual(avSerie({ 'Weekly Adjusted Time Series': {} }), { erro: 'resposta sem fechos' });
+  assert.deepEqual(avSerie(null), { erro: 'resposta ilegível' });
 });
 
 function dias(de, para, f) {
@@ -79,11 +73,11 @@ test('the base takes the costs from the Xetra list, the figures from the closes 
   const { base, avisos } = construir({ X, F, K, hoje: '2026-12-15', hora: '09:30' });
   assert.equal(base.fonte, 'Folio');
   assert.equal(base.data_ref, '2026-11-30');
-  assert.deepEqual(base.fontes, { xetra: '2026-12-16', fechos: 'EODHD' });
+  assert.deepEqual(base.fontes, { xetra: '2026-12-16', fechos: 'Alpha Vantage', frequencia: 'semanal' });
   const [b, a, z, c] = base.etfs;
   assert.deepEqual([b.ticker, b.nome, b.ter, b.domicilio, b.politica, b.replicacao], ['BETA', 'Beta 500 UCITS ETF Acc', 0.07, 'IE', 'acumulacao', 'Física (integral)']);
   assert.equal(b.fontes.custos, 'Xetra, 16/12/2026');
-  assert.equal(b.fontes.risco, 'Folio, fechos ajustados da EODHD até 30/11/2026');
+  assert.equal(b.fontes.risco, 'Folio, fechos semanais da Alpha Vantage até 30/11/2026');
   assert.equal(b.fontes.ficha, 'Emitente, 01/12/2026');
   assert.ok(b.ret_5a > 0 && b.vol_5a > 0 && b.mdd_max < 0, JSON.stringify(b));
   // A ficha's TER prevails over the list's, and says where it comes from.

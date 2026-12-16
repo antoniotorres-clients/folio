@@ -1,16 +1,16 @@
-// The return and risk figures of the ETF base of Recomendações, computed from daily closes (adjusted for
-// distributions, so that every ETF is measured with its income reinvested) instead of copied from justETF. Pure
-// functions on a series [[YYYY-MM-DD, close], ...] in date order, up to a reference day `ate` (the last trading day
-// of the last whole month). Every figure is in percent with two decimals, or null when the series does not cover the
-// whole period: a figure over a shorter period would not compare with the others.
+// The return and risk figures of the ETF base of Recomendações, computed from closes (adjusted for distributions, so
+// that every ETF is measured with its income reinvested) instead of copied from justETF. Pure functions on a series
+// [[YYYY-MM-DD, close], ...] in date order, daily or weekly, up to a reference day (the last close of the last whole
+// month). Every figure is in percent with two decimals, or null when the series does not cover the whole period: a
+// figure over a shorter period would not compare with the others.
 //
 // - ret_1a, ret_3a, ret_5a: cumulative return from the close on or before the same day 1, 3 or 5 years earlier.
 // - ret_2022: from the last close of 2021 to the last close of 2022.
-// - vol_1a, vol_3a, vol_5a: standard deviation (n - 1) of the daily simple returns in the period, times sqrt(252).
+// - vol_1a, vol_3a, vol_5a: standard deviation (n - 1) of the simple returns from one close to the next in the
+//   period, times the square root of the closes in a year (252 for daily closes, 52 for weekly ones).
 // - mdd_3a, mdd_5a, mdd_max: the deepest fall from a previous high in the period (negative), the last one since the
 //   first close.
 
-const DIAS = 252; // trading days in a year
 const FOLGA = 7; // a period may start up to a week before the first close (weekends, holidays, a listing on a Monday)
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -44,14 +44,23 @@ export function retorno(serie, de, para) {
   return r2((serie[b][1] / serie[a][1] - 1) * 100);
 }
 
+// The closes in a year, from the usual gap between two: 252 (daily), 52 (weekly) or 12 (monthly).
+export function porAno(serie) {
+  const g = [];
+  for (let i = 1; i < serie.length; i++) g.push(dia(serie[i][0]) - dia(serie[i - 1][0]));
+  if (!g.length) return null;
+  const m = g.sort((x, y) => x - y)[g.length >> 1];
+  return m <= 3 ? 252 : m <= 10 ? 52 : 12;
+}
+
 export function volatilidade(serie, de, para) {
   const a = inicio(serie, de), b = ate(serie, para);
-  if (a < 0 || b - a < 20) return null;
+  if (a < 0 || b - a < 10) return null;
   const r = [];
   for (let i = a + 1; i <= b; i++) r.push(serie[i][1] / serie[i - 1][1] - 1);
   const m = r.reduce((s, x) => s + x, 0) / r.length;
   const v = r.reduce((s, x) => s + (x - m) ** 2, 0) / (r.length - 1);
-  return r2(Math.sqrt(v) * Math.sqrt(DIAS) * 100);
+  return r2(Math.sqrt(v * porAno(serie)) * 100);
 }
 
 export function quedaMax(serie, de, para) {

@@ -106,8 +106,9 @@ and commands. This repository is public and holds code only.
   secret: the setup asks only for the refresh code. The demo never opens the setup by itself and keeps nothing.
 - ETF base of Recomendações (owner decision of 2026-12-15, etf-base): built on the owner's machine by
   `tools/etf-base.mjs`, never by the page nor the Worker. TER, use of profits and replication from the Xetra ETF list
-  (Deutsche Börse, downloaded by hand); returns, volatility and drawdowns computed by Folio from EODHD's daily
-  adjusted Xetra closes (one month of the paid EOD plan for the five years, then the free plan, a month at a time);
+  (Deutsche Börse, downloaded by hand); returns, volatility and drawdowns computed by Folio from Alpha Vantage's weekly
+  adjusted Xetra closes (free key, 25 calls a day, the whole history in one call per ETF; owner's choice of
+  2026-12-15: free sources only, the paid EODHD month was rejected);
   category, focus, size, launch, holdings, top 10 and US weight from fichas written by hand from the issuers'
   factsheets, the first ones taken from the justETF base of 2026-11-26 and marked so. Each ETF carries the source and
   date of its figures, shown in its tip. Inputs and runs in `site/data/etf/` (git-ignored); the base reaches the
@@ -128,6 +129,7 @@ and commands. This repository is public and holds code only.
 - The browser contacts no third party: fonts and scripts are local, and the refresh button talks only to the
   page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`);
   the browser sends it ISINs and tickers, never units or amounts. The one exception is the owner's local data tool,
-  `tools/etf-base.mjs`, which asks EODHD for ETF closes by symbol, with the key from the environment or typed, never
-  written. No API key or refresh code in the repository: they are Worker secrets. The smoke test and the Worker tests check this.
+  `tools/etf-base.mjs`, which asks Alpha Vantage (`alphavantage.co`) for ETF closes by symbol, with the owner's free
+  key from the environment or typed, never written. No API key or refresh code in the repository: they are Worker
+  secrets. The smoke test and the Worker tests check this.
 - Global rules apply by ID. CLOSE-01 is the only closing block.

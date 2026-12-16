@@ -1,7 +1,7 @@
 // The Recomendações tab: the best ETF of three categories (global base, diversify, diversify with more risk) from a
 // base of ETF data, filtered by the user's own filters (Dados) and scored by the page's method. The calculations are
 // those of the "Carteira TR" tool. The base is built by tools/etf-base.mjs (costs from the Xetra list, returns and
-// risk computed from EODHD closes, fichas from the issuers; `metodo: 'folio'`); a base collected on justETF before
+// risk computed from Alpha Vantage weekly closes, fichas from the issuers; `metodo: 'folio'`); a base collected on justETF before
 // 2026-12-15 still loads. It is third-party data and is not in git (site/data/reco.js, or the reference data file
 // imported in Dados). A base pasted as JSON before 2026-12-15, when the box that pasted it (a prompt for Claude in
 // Chrome, against justETF's terms) left the page, still loads.
@@ -55,7 +55,7 @@ function fontesDe(o) {
 }
 
 // root: { fonte, data, hora, data_ref, etfs: [...] }, and from tools/etf-base.mjs also metodo: 'folio' and fontes:
-// { xetra }; base: the embedded root, for the category and names of known ISIN.
+// { xetra, fechos, frequencia }; base: the embedded root, for the category and names of known ISIN.
 export function norm(root, base) {
   const msgs = [];
   if (!root || typeof root !== 'object' || !root.etfs || !root.etfs.length) return { ok: false, msgs: [{ t: 'O JSON não tem a lista "etfs".', tone: 'bad' }] };
@@ -95,8 +95,10 @@ export function norm(root, base) {
   const iso = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
   const data = iso(root.data) ? String(root.data) : null;
   if (!data) msgs.push({ t: 'Sem data válida no JSON: a idade dos dados fica por confirmar.', tone: 'warn' });
-  const folio = root.metodo === 'folio', xetra = root.fontes && iso(root.fontes.xetra) ? String(root.fontes.xetra) : null;
-  return { ok: true, msgs, ds: { fonte: String(root.fonte || 'justETF'), folio, xetra, data, dataRef: iso(root.data_ref) ? String(root.data_ref) : null, hora: /^\d{2}:\d{2}$/.test(String(root.hora || '')) ? String(root.hora) : null, etfs } };
+  const fo = root.fontes && typeof root.fontes === 'object' ? root.fontes : {};
+  const folio = root.metodo === 'folio', xetra = iso(fo.xetra) ? String(fo.xetra) : null;
+  const fechos = typeof fo.fechos === 'string' && fo.fechos.trim() ? fo.fechos.trim().slice(0, 40) : null, semanal = fo.frequencia === 'semanal';
+  return { ok: true, msgs, ds: { fonte: String(root.fonte || 'justETF'), folio, xetra, fechos, semanal, data, dataRef: iso(root.data_ref) ? String(root.data_ref) : null, hora: /^\d{2}:\d{2}$/.test(String(root.hora || '')) ? String(root.hora) : null, etfs } };
 }
 
 export function parse(text, base) {
@@ -360,7 +362,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     'Usa dados de 5 anos (3 anos se não houver 5, comparando sempre com o ' + R0.tk + ' no mesmo período) e ignora o retorno do último ano, para não correr atrás de modas.',
     'Exposição atual aos EUA: a mesma estimativa do Resumo (' + f(baseUS, 1) + '% das ações, com os pesos dos EUA do justETF a 30/09/2026: ' + C.pos.filter((p) => p.classe === 'Ações').map((p) => (p.eua === null ? 'n/d' : (p.eua % 1 === 0 ? String(p.eua) : f(p.eua, 1)) + '%') + ' no ' + p.tk).join(', ') + (C.usEst ? '; produtos sem peso conhecido contam com 60%' : '') + '). Carteira de ' + dt(REF) + ', ' + eqPx + '.',
     ds.folio
-      ? 'Retornos, volatilidade e quedas máximas são calculados pelo Folio com os fechos diários da Xetra, em euros e ajustados aos dividendos (EODHD), até ' + (ds.dataRef ? dt(ds.dataRef) : 'n/d') + ': o retorno vai do fecho de há 1, 3 ou 5 anos ao desse dia; a volatilidade é a das variações diárias, anualizada; a queda máxima é a maior descida desde um máximo anterior. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.'
+      ? 'Retornos, volatilidade e quedas máximas são calculados pelo Folio com os fechos ' + (ds.semanal ? 'semanais' : 'diários') + ' da Xetra, em euros e ajustados aos dividendos' + (ds.fechos ? ' (' + ds.fechos + ')' : '') + ', até ' + (ds.dataRef ? dt(ds.dataRef) : 'n/d') + ': o retorno vai do fecho de há 1, 3 ou 5 anos ao desse dia; a volatilidade é a das variações ' + (ds.semanal ? 'semanais' : 'diárias') + ', anualizada; a queda máxima é a maior descida desde um máximo anterior' + (ds.semanal ? ', de fecho a fecho de cada semana (uma descida que recupera na mesma semana não conta)' : '') + '. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.'
       : 'Retornos, volatilidade e quedas máximas são calculados pelo justETF com o fecho do dia útil anterior à recolha, em euros. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o lançamento de cada ETF.',
     ds.folio
       ? 'TER, política e réplica: lista de ETF da Xetra (Deutsche Börse)' + (ds.xetra ? ' de ' + dt(ds.xetra) : '') + '. Dimensão, lançamento, posições, top 10 e peso dos EUA: fichas dos emitentes, escritas à mão; a fonte e a data de cada uma estão na dica de cada ETF. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.'

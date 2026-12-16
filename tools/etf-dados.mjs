@@ -1,7 +1,8 @@
 // The ETF base of Recomendações built from lawful sources, as pure functions (tools/etf-base.mjs does the files and the
 // calls):
 // - the Xetra list of Deutsche Börse (TER, use of profits, replication, benchmark, Xetra symbol);
-// - the daily closes of EODHD, adjusted for distributions, from which Folio computes the returns and the risk;
+// - the weekly closes of Alpha Vantage on Xetra, in euros and adjusted for distributions, from which Folio computes
+//   the returns and the risk;
 // - the fichas, written by hand per ETF from the issuer's factsheet (category, focus, fund size, launch, holdings,
 //   top 10, US weight), each with its source and date; a ficha may also give ter, politica, replicacao and simbolo,
 //   which then prevail over the Xetra list (an ETF the list lacks, or a figure the issuer has changed since).
@@ -36,28 +37,23 @@ export function xetra(rows) {
   return { data: asOf ? `${asOf[3]}-${asOf[2]}-${asOf[1]}` : null, etfs };
 }
 
-// EODHD's daily EOD rows as a series [[YYYY-MM-DD, adjusted close]] in date order.
-export function eodSerie(json) {
-  if (!Array.isArray(json)) return null;
-  const out = [];
-  for (const r of json) {
-    const d = r && typeof r.date === 'string' ? r.date : '', c = r ? Number(r.adjusted_close ?? r.close) : NaN;
-    if (DIA.test(d) && c > 0 && isFinite(c)) out.push([d, c]);
+// Alpha Vantage's answer to TIME_SERIES_WEEKLY_ADJUSTED as a series [[YYYY-MM-DD, adjusted close]] in date order, or
+// why there is none: { erro } for a symbol it does not know or an answer it cannot read, { limite } when the day's
+// requests are spent (Alpha Vantage answers 200 with a note then).
+export function avSerie(json) {
+  if (!json || typeof json !== 'object') return { erro: 'resposta ilegível' };
+  if (json['Error Message']) return { erro: 'símbolo desconhecido' };
+  const nota = String(json.Information || json.Note || '');
+  if (nota && /limit|requests per|premium|sparingly/i.test(nota)) return { limite: nota.slice(0, 200) };
+  const ts = json['Weekly Adjusted Time Series'];
+  if (!ts || typeof ts !== 'object') return { erro: nota ? nota.slice(0, 200) : 'resposta sem fechos' };
+  const serie = [];
+  for (const [d, r] of Object.entries(ts)) {
+    const c = r ? Number(r['5. adjusted close'] ?? r['4. close']) : NaN;
+    if (DIA.test(d) && c > 0 && isFinite(c)) serie.push([d, c]);
   }
-  return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-}
-
-// The closes kept, with the new ones over them. Adjusted closes are restated when the fund distributes, so the old
-// part is rescaled by the ratio of the two on the first day they share; with no day in common the two are joined as
-// they are, and `junta` says so.
-export function juntar(velha, nova) {
-  if (!velha || !velha.length) return { serie: nova.slice(), junta: false };
-  if (!nova.length) return { serie: velha.slice(), junta: false };
-  const d0 = nova[0][0], mapa = new Map(velha);
-  const comum = nova.find(([d]) => mapa.has(d));
-  const k = comum ? comum[1] / mapa.get(comum[0]) : 1;
-  const antes = velha.filter(([d]) => d < d0).map(([d, c]) => [d, Math.round(c * k * 1e6) / 1e6]);
-  return { serie: antes.concat(nova), junta: !comum && antes.length > 0 };
+  serie.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  return serie.length ? { serie } : { erro: 'resposta sem fechos' };
 }
 
 const ESCRITO = ['ticker', 'nome', 'categoria', 'foco', 'dimensao_meur', 'lancamento', 'posicoes', 'top10', 'eua'];
@@ -65,7 +61,7 @@ const fmtDia = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(
 
 // The base in the format of Recomendações (root { fonte, data, hora, data_ref, etfs }), one ETF per ficha, with
 // `fontes` per ETF and at the root. X: xetra(); F: { ISIN: ficha }; K: { ISIN: { serie } }; hoje: YYYY-MM-DD; ref: the
-// day the figures run to (default: the last trading day of the last whole month, the latest any series has). An ETF
+// day the figures run to (default: the last close of the last whole month, the latest any series has). An ETF
 // whose closes stop before that day gets no figures rather than stale ones.
 export function construir({ X, F, K, hoje, hora, ref }) {
   const avisos = [], refs = {};
@@ -92,12 +88,12 @@ export function construir({ X, F, K, hoje, hora, ref }) {
     const xFonte = x ? 'Xetra, ' + fmtDia(X.data) : null;
     e.fontes = {
       custos: f.ter !== undefined || !x ? (f.fonte || 'ficha') + ', ' + fmtDia(f.data) : xFonte,
-      risco: m.ret_1a !== null || m.mdd_max !== null ? 'Folio, fechos ajustados da EODHD até ' + fmtDia(dataRef) : null,
+      risco: m.ret_1a !== null || m.mdd_max !== null ? 'Folio, fechos semanais da Alpha Vantage até ' + fmtDia(dataRef) : null,
       ficha: f.fonte ? f.fonte + ', ' + fmtDia(f.data) : null,
     };
     etfs.push(e);
   }
-  const base = { fonte: 'Folio', metodo: 'folio', data: hoje, hora: hora || null, data_ref: dataRef, fontes: { xetra: X.data, fechos: 'EODHD' }, etfs };
+  const base = { fonte: 'Folio', metodo: 'folio', data: hoje, hora: hora || null, data_ref: dataRef, fontes: { xetra: X.data, fechos: 'Alpha Vantage', frequencia: 'semanal' }, etfs };
   return { base, avisos };
 }
 

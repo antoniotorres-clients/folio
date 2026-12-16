@@ -127,22 +127,23 @@ automated requests). Everything it reads and writes is in `site/data/etf/`, whic
 | Part | Source |
 |---|---|
 | TER, use of profits, replication, benchmark, Xetra symbol | The Xetra ETF list of Deutsche Börse ("List of tradable ETFs & ETPs", an xlsx downloaded by hand) |
-| Returns at 1, 3 and 5 years and in 2022, volatility, maximum drawdowns | Computed by Folio (`tools/etf-metricas.mjs`) from the daily Xetra closes in euros, adjusted for distributions, of EODHD |
+| Returns at 1, 3 and 5 years and in 2022, volatility, maximum drawdowns | Computed by Folio (`tools/etf-metricas.mjs`) from the weekly Xetra closes in euros, adjusted for distributions, of Alpha Vantage (free key) |
 | Category, focus, fund size, launch, holdings, top 10, US weight | `fichas.json`, written by hand from each issuer's factsheet, with its source and date |
 
-The figures run to the last trading day of the last whole month. The return goes from the close on or before the same
-day 1, 3 or 5 years earlier; the volatility is the sample standard deviation of the daily returns times the square root
-of 252; the drawdown is the deepest fall from a previous high, over 3 or 5 years and since the first close. A period the
-closes do not cover gives no figure. Each ETF carries `fontes` (costs, returns and risk, ficha), shown in its tip.
+The figures run to the last weekly close of the last whole month. The return goes from the close on or before the same
+day 1, 3 or 5 years earlier; the volatility is the sample standard deviation of the weekly returns times the square
+root of 52; the drawdown is the deepest fall from a previous high, close to close, over 3 or 5 years and since the
+first close (a fall that recovers within the week does not count). A period the closes do not cover gives no figure. Each ETF carries `fontes` (costs, returns and risk, ficha), shown in its tip.
 
 1. Once: `node tools/etf-base.mjs fichas` starts `fichas.json` from the base in `site/data/reco.js` (marked with its
    source and date; replace each with the issuer's factsheet over time). A ficha may give `ter`, `politica`,
-   `replicacao` or `simbolo` (an EODHD symbol such as `X9I1.XETRA`) when the Xetra list lacks the ETF or is behind.
+   `replicacao` or `simbolo` (an Alpha Vantage symbol such as `X9I1.DEX`; `node tools/etf-base.mjs procurar <ISIN>`
+   lists the ones it knows) when the Xetra list lacks the ETF or is behind.
 2. Once a month, after the month closes: download the Xetra list into `site/data/etf/`, then
-   `node tools/etf-base.mjs fechos`. It asks EODHD for each ETF's closes since the last one kept (the key from
-   `EODHD_KEY`, or typed when asked, never written), at most 15 calls a run (`--max`): the free plan gives 20 a day,
-   shared with the refresh button, and one year of history. The five years of the first run need EODHD's paid EOD plan
-   for one month; later months add to `fechos.json`.
+   `node tools/etf-base.mjs fechos`. It asks Alpha Vantage for each ETF's whole weekly history
+   (`TIME_SERIES_WEEKLY_ADJUSTED`, `<Xetra symbol>.DEX`), one call per ETF, at most 25 a run (`--max`), the free
+   key's daily limit; 35 ETFs take two days. The key is free (an email at alphavantage.co/support), from
+   `ALPHAVANTAGE_KEY` or typed when asked, never written. Its terms allow personal, non-commercial use.
 3. `node tools/etf-base.mjs base` writes `reco.js`, `folio-dados.json` (with the Histórico series) and
    `comparacao.tsv` (against the base the page has now) in a new `run-*` folder; `--instalar` also puts `reco.js` in
    `site/data/`, keeping the old one in the run folder; `--ref YYYY-MM-DD` computes to another day. Import
