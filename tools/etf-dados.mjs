@@ -37,6 +37,13 @@ export function xetra(rows) {
   return { data: asOf ? `${asOf[3]}-${asOf[2]}-${asOf[1]}` : null, etfs };
 }
 
+// An answer with the key taken out: Alpha Vantage repeats the key in its notes (the day's limit), and the tool prints
+// those notes.
+export function tapar(texto, chave) {
+  const s = String(texto ?? '');
+  return chave && chave.length >= 4 ? s.split(chave).join('(a tua chave)') : s;
+}
+
 // Alpha Vantage's answer to TIME_SERIES_WEEKLY_ADJUSTED as a series [[YYYY-MM-DD, adjusted close]] in date order, or
 // why there is none: { erro } for a symbol it does not know or an answer it cannot read, { limite } when the day's
 // requests are spent (Alpha Vantage answers 200 with a note then).

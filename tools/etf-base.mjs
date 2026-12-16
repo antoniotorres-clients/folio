@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rows } from './xlsx.mjs';
-import { xetra, avSerie, construir, fichasDe, comparar, CAMPOS } from './etf-dados.mjs';
+import { xetra, avSerie, tapar, construir, fichasDe, comparar, CAMPOS } from './etf-dados.mjs';
 
 const AV = 'https://www.alphavantage.co/query';
 const args = process.argv.slice(2), modo = args[0];
@@ -70,12 +70,12 @@ async function modoFichas() {
   console.log(`${P.fichas}: ${Object.keys(F).length} fichas, fonte "${B.fonte}" de ${B.data}. Substitui cada uma pela ficha do emitente, com "fonte" e "data".`);
 }
 
-// One call to Alpha Vantage: its JSON, or stops the run when the key is refused or the network is down.
+// One call to Alpha Vantage: its JSON with the key taken out of it, or stops the run when the network is down.
 async function pedir(params, key) {
   let r;
-  try { r = await fetch(AV + '?' + new URLSearchParams({ ...params, apikey: key })); } catch (e) { sair(`Alpha Vantage sem resposta (${e.message}).`); }
+  try { r = await fetch(AV + '?' + new URLSearchParams({ ...params, apikey: key })); } catch (e) { sair(`Alpha Vantage sem resposta (${tapar(e.message, key)}).`); }
   if (!r.ok) return { 'Error Message': 'HTTP ' + r.status };
-  return r.json().catch(() => null);
+  try { return JSON.parse(tapar(await r.text(), key)); } catch { return null; }
 }
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 

@@ -2,7 +2,7 @@
 // the shape of each source. The base it builds must pass the checks of Recomendações.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { xetra, avSerie, construir, fichasDe, comparar } from '../tools/etf-dados.mjs';
+import { xetra, avSerie, tapar, construir, fichasDe, comparar } from '../tools/etf-dados.mjs';
 import { norm } from '../site/js/recomendacoes.js';
 
 const HEAD = ['PRODUCT TYPE', 'PRODUCT NAME', 'ISIN', 'PRODUCT FAMILY', 'XETRA SYMBOL', 'REUTERS CODE', 'BLOOMBERG TICKER', 'ONGOING CHARGES', 'USE OF PROFITS', 'REPLICATION METHOD', 'FUND CURRENCY', 'TRADING CURRENCY', 'MQV', 'MAX SPREAD', 'iNAV (REUTERS)', 'iNAV (BLOOMBERG)', 'BENCHMARK', 'HOMEPAGE ISSUER'];
@@ -45,6 +45,15 @@ test('Alpha Vantage weekly answers become a series of adjusted closes, or say wh
   assert.ok(avSerie({ Note: 'Please consider spreading out your free API requests more sparingly (1 request per second).' }).limite);
   assert.deepEqual(avSerie({ 'Weekly Adjusted Time Series': {} }), { erro: 'resposta sem fechos' });
   assert.deepEqual(avSerie(null), { erro: 'resposta ilegível' });
+});
+
+test('the key never shows: Alpha Vantage repeats it in its notes, and the tool takes it out', () => {
+  const nota = '{"Information": "We have detected your API key as KEY123INVENTED and our standard API rate limit is 25 requests per day. KEY123INVENTED"}';
+  const t = tapar(nota, 'KEY123INVENTED');
+  assert.doesNotMatch(t, /KEY123INVENTED/);
+  assert.match(JSON.parse(t).Information, /^We have detected your API key as \(a tua chave\) and/);
+  assert.ok(avSerie(JSON.parse(t)).limite);
+  assert.equal(tapar('sem chave', ''), 'sem chave');
 });
 
 function dias(de, para, f) {
