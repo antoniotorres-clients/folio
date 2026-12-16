@@ -61,6 +61,22 @@ test('A6: dividends in the CSV change the tile and enter the obligations and the
   assert.equal(F(DC, DM, DS).dividendos, false); // the demo has none
 });
 
+test('A7 and A18: rows that move units are flagged, and impossible dates refused', () => {
+  const H = 'datetime,date,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,transaction_id,counterparty_iban';
+  const P = csvParse([H,
+    '2025-01-03T10:00Z,2025-01-03,CASH,CUSTOMER_INBOUND,,,,,,5000.00,,,EUR,a1,PT50000000000000000000000',
+    '2025-01-06T10:00Z,2025-01-06,TRADING,BUY,FUND,Vanguard FTSE All-World,IE00BK5BQT80,20,120.50,-2410.00,-1.00,,EUR,a2,',
+    '2025-03-03T10:00Z,2025-03-03,TRADING,SPLIT,FUND,Vanguard FTSE All-World,IE00BK5BQT80,20,,,,,EUR,a3,',
+    '2025-04-01T10:00Z,2025-04-01,TRADING,MIGRATION,FUND,Vanguard FTSE All-World,IE00BK5BQT80,20,120,,,,EUR,a4,',
+    '2026-13-45T10:00Z,2026-13-45,CASH,CUSTOMER_INBOUND,,,,,,10.00,,,EUR,a5,'].join('\n'));
+  assert.equal(P.warn.filter((w) => /não entra nas posições/.test(w)).length, 1);
+  assert.match(P.warn.find((w) => /SPLIT/.test(w)), /^Linha 4: SPLIT com 20 unidades de IE00BK5BQT80 não entra nas posições/);
+  assert.match(P.bad.join(' '), /Linha 6: data inválida \(2026-13-45\)/);
+  assert.equal(isoDate('31/02/2026'), null);
+  assert.equal(isoDate('29/02/2028'), '2028-02-29');
+  assert.equal(isoDate('2026-12-16T10:00Z'), '2026-12-16');
+});
+
 test('A8: the bands scale to the widest limit in use', () => {
   const pf = { acoes: { alvo: 80, min: 70, max: 90 }, defensivo: { alvo: 12, min: 5, max: 20 }, liquidez: { alvo: 8, min: 3, max: 13 } };
   const v = resumoVM(DC, DM, { ...DS, perfil: pf }, inst, '2026-12-14');
