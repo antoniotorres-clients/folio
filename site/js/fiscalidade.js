@@ -202,7 +202,7 @@ export function fiscVM(C, M, S, ui) {
 
 export function renderFisc(el, vm) {
   const cls = ['b28', 'b25', 'b22', 'b19'];
-  const bars = vm.bands.map((b, i) => `<div class="xb"${tipAttr(b.tip)} aria-label="${esc(b.nome)}: ${b.irs1k} € por 1.000 €"><b class="n">${b.irs1k} €</b><i class="${cls[i]}" style="height:${b.h}%"></i></div>`).join('');
+  const bars = vm.bands.map((b, i) => `<div class="xb"${tipAttr(b.tip)} aria-label="${esc(b.nome)}: ${b.irs1k} € por 1.000 €"><b class="n">${b.irs1k} €</b><i class="${cls[i]}" style="--h:${(b.h / 100).toFixed(2)}"></i></div>`).join('');
   const blab = vm.bands.map((b, i) => `<div><b>${esc(b.nome.toLowerCase())}</b><br>${i * 10}% excluído<br>taxa ${b.tx}</div>`).join('');
   const seg = (a, b, c) => `<div class="ls ${c}" style="left:${a.toFixed(2)}%;width:${Math.max(0, b - a).toFixed(2)}%"></div>`;
   const tl = vm.lotes.map((l) => `<div class="lrow"${tipAttr(l.tip)}><span class="n">L${l.n} ${esc(l.tk)}</span><div class="lt">${seg(l.x0, l.x1, 'b28')}${seg(l.x1, l.x2, 'b25')}${seg(l.x2, l.x3, 'b22')}${seg(l.x3, 100, 'b19')}<div class="lh" style="left:${vm.hx.toFixed(2)}%"></div></div></div>`).join('');

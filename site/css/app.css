@@ -312,7 +312,7 @@ td .state.bad, .band .state.bad, td .state.ref { background: var(--bad-bg); colo
 .ink3 .neg { color: var(--down); }
 .gauge { position: relative; isolation: isolate; height: 22px; overflow: hidden; border: 1px solid var(--ink); border-radius: 999px; background: var(--line2); }
 .gauge .gz { position: absolute; top: 0; bottom: 0; z-index: 1; opacity: .8; background: repeating-linear-gradient(45deg, var(--warn-bg) 0 6px, var(--surface) 6px 12px); }
-.gauge .gf { position: absolute; top: 0; bottom: 0; left: 0; background: var(--down); opacity: .55; }
+.gauge .gf { position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; background: var(--down); opacity: .55; }
 .gauge .gf::after { content: ""; position: absolute; top: 0; right: -3px; bottom: 0; z-index: 2; width: 3px; background: var(--ink); }
 .gscale { display: flex; justify-content: space-between; gap: 12px; margin-top: -8px; font-size: var(--fs-cap); color: var(--ink3); }
 .gscale span:nth-child(2) { text-align: center; }
@@ -492,7 +492,7 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .xbars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; height: 170px; margin-top: 18px; }
 .xb { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 100%; }
 .xb b { text-align: center; font-family: var(--f-fig); font-weight: var(--fig-w); font-size: var(--fs-lede); }
-.xb i { display: block; border-radius: 3px 3px 0 0; }
+.xb i { display: block; flex: none; height: calc((100% - 36px) * var(--h, 1)); border-radius: 3px 3px 0 0; } /* 36px: the label and the gap */
 .xb:hover i, .xb:focus-visible i { filter: brightness(.94); }
 .xlabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ink); font-size: var(--fs-ui); text-align: center; color: var(--ink2); }
 .xlabs b { color: var(--ink); }

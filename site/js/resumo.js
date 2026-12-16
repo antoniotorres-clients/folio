@@ -73,8 +73,8 @@ export function resumoVM(C, M, S, inst, today) {
     }
   }
 
-  // Allocation against the profile: one band per class, on a scale of 0 to 80%.
-  let bands = null, resumoBanda = '';
+  // Allocation against the profile: one band per class, on a scale of 0 to 80%, longer when a band goes past it.
+  let bands = null, resumoBanda = '', escala = 80;
   if (S.perfil) {
     const pf = S.perfil;
     const tip = (key, nome, membros, extra) => {
@@ -95,13 +95,14 @@ export function resumoVM(C, M, S, inst, today) {
         (ff ? (ff.v >= fe ? 'está fora da Trade Republic (' + ff.nomes + ').' : f(ff.v) + ' € estão fora da Trade Republic (' + ff.nomes + ').') : 'a conta cobre ' + f(S.fundo.despesas ? CASH / S.fundo.despesas : 0, 1) + ' meses.'),
     };
     const membros = { acoes: eqs, defensivo: defs, liquidez: [] };
+    escala = Math.max(80, Math.ceil(Math.max(...CLASSES.map(([key]) => pf[key].max)) / 10) * 10);
     bands = CLASSES.map(([key, nome]) => {
       const c = pf[key], wv = w[key];
       const chip = wv > c.max + 1e-9 ? 'Acima da banda' : wv < c.min - 1e-9 ? 'Abaixo da banda' : 'Dentro da banda';
       return {
         key, nome, color: COLORS[key], valor: f(valor[key], 2), peso: pct(wv), alvo: c.alvo + '%', banda: c.min + ' a ' + c.max + '%', funcao: c.funcao || '', chip,
         tone: chip === 'Dentro da banda' ? 'ok' : chip === 'Acima da banda' ? 'bad' : 'warn',
-        bandL: c.min / 80 * 100, bandW: (c.max - c.min) / 80 * 100, alvoL: c.alvo / 80 * 100, mk: Math.min(100, wv / 80 * 100),
+        bandL: c.min / escala * 100, bandW: (c.max - c.min) / escala * 100, alvoL: c.alvo / escala * 100, mk: Math.min(100, wv / escala * 100),
         tip: tip(key, key === 'liquidez' ? 'Liquidez (conta)' : nome, membros[key], extra[key]),
       };
     });
@@ -161,7 +162,7 @@ export function resumoVM(C, M, S, inst, today) {
   return {
     total: T, patrimonio: f(T, 2), idadeLab, idadeTone, velho,
     tiles,
-    bands, resumoBanda, fora: patrimonioVM(S, T),
+    bands, escala, resumoBanda, fora: patrimonioVM(S, T),
     notes: [['Concentração', rConc], ['Exposição aos EUA', rEua, 'estimativa'], ['Plano', rPlano], ['Fiscalidade', rFisc], ['Fundo de emergência', rFundo, '', !fundoOk]],
   };
 }
@@ -182,7 +183,7 @@ export function renderResumo(el, vm) {
   const velho = vm.velho.length ? `<div class="velho" role="status">${vm.velho.map(esc).join(' ')}</div>` : '';
   const tiles = vm.tiles.map((t) => `<div class="tile"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
   const alloc = vm.bands
-    ? `<div class="bands"><h2>Alocação face ao perfil</h2>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a 80%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
+    ? `<div class="bands"><h2>Alocação face ao perfil</h2>${vm.bands.map(band).join('')}<div class="legend"><span>Escala 0 a ${vm.escala}%</span><span>Zona sombreada: banda do perfil</span><span>Traço: alvo</span><span>Círculo: posição atual</span></div></div>`
     : '<div class="bands"><h2>Alocação face ao perfil</h2><p class="missing">Ainda sem perfil: define em Dados o alvo e a banda de cada classe (ações, defensivo, liquidez).</p></div>';
   const verdict = vm.resumoBanda ? `<p class="verdict">${esc(vm.resumoBanda)}</p>` : '';
   const P = vm.fora;

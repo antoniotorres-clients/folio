@@ -25,6 +25,11 @@ const DC = calc(DM, inst);
 const model = (ref, tx, mov, precos) => ({ v: 1, ref, nomes: {}, precos: Object.fromEntries(Object.entries(precos).map(([i, p]) => [i, { p, d: ref, src: 'teste' }])), tx, mov });
 const F = (C, M, S) => fiscVM(C, M, S, { tax: 0 });
 
+test('A3: the exclusion bars keep the ratio 280 : 252 : 224 : 196, with room for the label', () => {
+  const html = (() => { const el = { innerHTML: '' }; renderFisc(el, F(DC, DM, DS)); return el.innerHTML; })();
+  assert.deepEqual([...html.matchAll(/style="--h:([\d.]+)"/g)].map((m) => m[1]), ['1.00', '0.90', '0.80', '0.70']);
+});
+
 test('A4: an emergency fund held outside Trade Republic counts in Posições and Calendário too', () => {
   const S = { ...DS, fundo: { despesas: 900, meses: 6 }, fora: [{ nome: 'Banco X', tipo: 'conta', v: 6000, d: '2026-12-01', fundo: true }] };
   const C = { ...DC, CASH: 2000 };
@@ -54,6 +59,14 @@ test('A6: dividends in the CSV change the tile and enter the obligations and the
   assert.ok(!/Não há rendimento a declarar/.test(el.innerHTML));
   assert.match(calVM(calc(M, inst), M, { sucursal: 'alema' }, inst).cal.find((c) => /Fim do prazo do IRS 2025/.test(c.texto)).texto, /dividendos no Anexo J, quadro 8A; conta no quadro 11/);
   assert.equal(F(DC, DM, DS).dividendos, false); // the demo has none
+});
+
+test('A8: the bands scale to the widest limit in use', () => {
+  const pf = { acoes: { alvo: 80, min: 70, max: 90 }, defensivo: { alvo: 12, min: 5, max: 20 }, liquidez: { alvo: 8, min: 3, max: 13 } };
+  const v = resumoVM(DC, DM, { ...DS, perfil: pf }, inst, '2026-12-14');
+  assert.equal(v.escala, 90);
+  v.bands.forEach((b) => assert.ok(b.bandL + b.bandW <= 100 + 1e-9, b.key));
+  assert.equal(resumoVM(DC, DM, DS, inst, '2026-12-14').escala, 80); // the demo's profile: as before
 });
 
 test('A9: the tax of a sale today counts what the year already realised', () => {
