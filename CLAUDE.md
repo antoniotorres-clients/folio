@@ -1,7 +1,7 @@
 # CLAUDE.md - Folio
 
 Portfolio viewer for Trade Republic exports, published at `antoniotorres.eu/folio` next to Field, Bici and
-Eco Viewer. It rebuilds the owner's claude.ai artifact "Carteira TR" with a calmer UI. See `README.md` for the layout
+Eco. It rebuilds the owner's claude.ai artifact "Carteira TR" with a calmer UI. See `README.md` for the layout
 and commands. This repository is public and holds code only.
 
 ## Decisions
