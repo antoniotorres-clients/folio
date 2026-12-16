@@ -86,8 +86,9 @@ and commands. This repository is public and holds code only.
 - Tax check (owner decision of 2026-12-15, data-gaps): in Dados, the figures of the Trade Republic tax report per year
   (interest of the German entity, code E21; the sales' realisation and acquisition with costs) and the year's taxable
   income (settings `relatorio`, `rendimento`). Fiscalidade compares each figure with the CSV (it matches within 5
-  cents; the report prevails) and decides the mandatory aggregation rule for a sale today of the lots under 365 days,
-  with the top bracket of the year. The points of "A confirmar" in Calendário (migration dates, the tax column, the
+  cents; the report prevails) and decides the mandatory aggregation rule for the year's balance of the lots under 365
+  days (the sales already made plus a sale today), with the top bracket of the year; the income typed leaves out the
+  gains on ETFs. The points of "A confirmar" in Calendário (migration dates, the tax column, the
   German account after the move) each get a "Confirmado" button, kept with the date in `confirmados`; confirming
   changes no calculation (the tax column stays an acquisition cost until the owner says otherwise).
 - Setup and Perfil (owner decision of 2026-12-15, profile-setup): on the first login with nothing kept in this browser

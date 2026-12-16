@@ -3,7 +3,7 @@
 // Anexo J, and the yearly obligations. The calculations are those of the "Carteira TR" tool. Personal parts come from
 // the settings (the plan's amount, the account's rate) or from the CSV (the years with interest or with the account);
 // what the tool said about its owner's income is left out.
-import { fmt, pct, sg, dt, mLab, addY, days, excl, IRS } from './engine.js';
+import { fmt, pct, sg, dt, mLab, addY, days, excl, r2, IRS } from './engine.js';
 import { taxSim } from './projecao.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -77,7 +77,7 @@ export function fiscVM(C, M, S, ui) {
   C.pos.forEach((p) => { const pc = { IE: '372', LU: '442' }[p.isin.slice(0, 2)]; if (pc) (paisTk[pc] = paisTk[pc] || []).push(p.tk); });
   const paisTxt = Object.keys(paisTk).sort().map((pc) => pc + ' para ' + paisTk[pc].join(', ')).join('; ');
   const plano = S.plano ? ', e cada compra do plano durante um ano' : '';
-  const fisc365 = 'As mais-valias são declaradas no Anexo J, quadro 9.2A (código G20' + (paisTxt ? '; país da fonte ' + paisTxt : '') + '). O englobamento só é obrigatório se se juntarem duas condições: lotes com menos de 365 dias e rendimento coletável do ano, com a mais-valia, igual ou acima do último escalão (' + ESCALAO + '). ' +
+  const fisc365 = 'As mais-valias são declaradas no Anexo J, quadro 9.2A (código G20' + (paisTxt ? '; país da fonte ' + paisTxt : '') + '). O englobamento só é obrigatório se se juntarem duas condições: venda no ano de lotes com menos de 365 dias e rendimento coletável do ano, com o saldo dessas vendas, igual ou acima do último escalão (' + ESCALAO + '). ' +
     (l365.length ? 'Têm menos de 365 dias: ' + l365.join('; ') + plano + '.' : 'Nenhum lote tem menos de 365 dias' + (S.plano ? '; cada compra do plano fica assim durante um ano.' : '.'));
 
   // A total sale: today and, with the plan and the base scenario, in years 2, 5, 8 and 10.
@@ -154,19 +154,28 @@ export function fiscVM(C, M, S, ui) {
     }
   }
 
-  // The mandatory aggregation rule, decided for a sale today of the lots held under 365 days, with the year's
-  // taxable income the user gave.
+  // The mandatory aggregation rule (CIRS art. 72, no. 14), decided with the year's taxable income the user gave: what
+  // counts is the year's balance of the lots held under 365 days, the sales already made plus a sale today of the rest.
   let engl = null;
   const RD = S.rendimento, anoAV = +AV.slice(0, 4);
   if (RD && num(RD.v)) {
     const curtos = C.openLots.filter((l) => addY(l.d, 0, 365) > AV), g = curtos.reduce((a, l) => a + l.valor - l.custo, 0), top = TOPO[anoAV];
+    const feitas = C.realized.filter((r) => r.ano === String(anoAV) && addY(r.dAq, 0, 365) > r.d), b = r2(feitas.reduce((a, r) => a + r.rea - r.fee - r.aq, 0)), s = b + g;
     const quem = 'Com o rendimento coletável de ' + anoAV + ' que indicaste (' + f(RD.v) + ' €), ';
+    const lotesHoje = 'vender hoje os lotes com menos de 365 dias (' + (g < 0 ? 'menos-valia' : 'mais-valia') + ' de ' + f(Math.abs(g), 2) + ' €)';
+    const vFeitas = 'as vendas já feitas em ' + anoAV + ' de lotes com menos de 365 dias (saldo de ' + sg(b) + ' €)', comFeitas = 'com as vendas já feitas em ' + anoAV + ' (saldo de ' + sg(b) + ' €), ';
+    const abaixo = (v) => f(top - RD.v - v) + ' € abaixo do último escalão', ult = 'último escalão (' + f(top || 0) + ' €)';
+    const nao = (txt) => ({ chip: 'sem englobamento obrigatório', tone: 'ok', txt }), sim = (txt) => ({ chip: 'englobamento obrigatório', tone: 'bad', txt });
     if (RD.ano !== anoAV) engl = { chip: 'rendimento de outro ano', tone: 'none', txt: 'O rendimento coletável que indicaste é de ' + RD.ano + '. Para decidir uma venda em ' + anoAV + ', indica em Dados o de ' + anoAV + '.' };
-    else if (!curtos.length) engl = { chip: 'sem englobamento obrigatório', tone: 'ok', txt: 'Nenhum lote tem menos de 365 dias: uma venda hoje não obriga ao englobamento, qualquer que seja o rendimento.' };
-    else if (g <= 0) engl = { chip: 'sem englobamento obrigatório', tone: 'ok', txt: 'Os lotes com menos de 365 dias não têm mais-valia hoje (' + sg(g) + ' €): uma venda hoje não obriga ao englobamento.' };
+    else if (!curtos.length && !feitas.length) engl = nao('Nenhum lote tem menos de 365 dias: uma venda hoje não obriga ao englobamento, qualquer que seja o rendimento.');
+    else if (!feitas.length && g <= 0) engl = nao('Os lotes com menos de 365 dias não têm mais-valia hoje (' + sg(g) + ' €): uma venda hoje não obriga ao englobamento.');
+    else if (b <= 0 && s <= 0) engl = nao('Nos lotes com menos de 365 dias, o saldo de ' + anoAV + ' (' + sg(b) + ' € nas vendas já feitas' + (curtos.length ? ', ' + sg(s) + ' € com uma venda hoje dos que tens' : '') + ') não é uma mais-valia: não obriga ao englobamento.');
     else if (!top) engl = { chip: 'escalão por confirmar', tone: 'none', txt: 'A página não tem o último escalão de ' + anoAV + ': confirma-o no Orçamento do Estado desse ano.' };
-    else if (RD.v + g < top) engl = { chip: 'sem englobamento obrigatório', tone: 'ok', txt: quem + 'vender hoje os lotes com menos de 365 dias (mais-valia de ' + f(g, 2) + ' €) não obriga ao englobamento: ficas ' + f(top - RD.v - g) + ' € abaixo do último escalão (' + f(top) + ' €).' };
-    else engl = { chip: 'englobamento obrigatório', tone: 'bad', txt: quem + 'vender hoje os lotes com menos de 365 dias (mais-valia de ' + f(g, 2) + ' €) obriga ao englobamento: com a mais-valia, chegas ao último escalão (' + f(top) + ' €). Esperar que esses lotes passem os 365 dias evita-o.' };
+    else if (b > 0 && RD.v + b >= top) engl = sim(quem + vFeitas + ' já obrigam ao englobamento: com elas chegas ao ' + ult + '.' + (!curtos.length ? '' : ' ' + lotesHoje.charAt(0).toUpperCase() + lotesHoje.slice(1) +
+      (s <= 0 ? ' tira a mais-valia do saldo, e o englobamento deixa de ser obrigatório.' : RD.v + s >= top ? ' não muda isso.' : ' baixa o saldo e deixa-te ' + abaixo(s) + '.')));
+    else if (!curtos.length) engl = nao(quem + vFeitas + ' não obrigam ao englobamento: ficas ' + abaixo(b) + ' (' + f(top) + ' €). Nenhum lote em carteira tem menos de 365 dias, por isso uma venda hoje não muda isso.');
+    else if (s > 0 && RD.v + s >= top) engl = sim(quem + lotesHoje + ' obriga ao englobamento: ' + (feitas.length ? comFeitas : 'com a mais-valia, ') + 'chegas ao ' + ult + '. Esperar que esses lotes passem os 365 dias evita-o.');
+    else engl = nao(quem + lotesHoje + ' não obriga ao englobamento: ' + (feitas.length ? comFeitas : '') + (s > 0 ? 'ficas ' + abaixo(s) + ' (' + f(top) + ' €).' : 'o saldo do ano deixa de ser uma mais-valia.'));
   }
 
   return { rel, engl, bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
