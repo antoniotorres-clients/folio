@@ -14,7 +14,10 @@ and commands. This repository is public and holds code only.
   Exceptions, where the artifact is wrong (owner decision of 2026-12-15, after the calculations audit): the CSV import
   takes every row as amount + fee + tax (sales gross, interest and dividends net of tax, card top-ups and other movements
   of the account as money put in), amounts round to the cent as decimals, the account in the projections earns its own
-  gross rate less 28%, and the move to the Portuguese branch comes from Dados or the CSV's MIGRATION rows.
+  gross rate less 28%, and the move to the Portuguese branch comes from Dados or the CSV's MIGRATION rows. Since
+  2026-12-16 (owner's order, after the second audit) the plan's execution too: `planExec` compares each class with what
+  the plan foresaw month by month (phase 1, or the split by the targets), and the month under way counts only once its
+  buy shows.
 - Nothing personal in the code (owner decision of 2026-12-14): no value, preference, plan, goal or rule of the owner.
   Every personal choice is a setting the user enters in Dados (`site/js/settings.js`), stored in the browser; the code
   holds only invented demo settings and public facts (tax law, ETF data). When porting a tab, classify each constant

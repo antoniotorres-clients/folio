@@ -40,7 +40,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
     }
     mb.forEach((o) => { const w = o.C / o.T * 100; if (w < cMin) cMin = w; if (w > cMax) cMax = w; });
   }
-  const PX = pl ? planExec(C, M, pl, inst) : null;
+  const PX = pl ? planExec(C, M, pl, inst, pf) : null;
   const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(contaLiq(S), 1).replace(/,0$/, '') + '% líquido), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
 
   // The phases.
@@ -54,7 +54,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
     const f2Txt = 'Divide o reforço como o alvo (' + split + ').' + (mb ? ' No cenário base ' + (mMax > 0 ? 'as ações descem para ' + pf.acoes.max + '% por volta de ' + mLab(REF, mMax) : mMax === 0 ? 'as ações já estão na banda' : 'as ações não descem para ' + pf.acoes.max + '% em 10 anos (mínimo de ' + pct(mb[mMin].A / mb[mMin].T * 100) + ' em ' + mLab(REF, mMin) + ')') + ' e a conta fica entre ' + pct(cMin) + ' e ' + pct(cMax) + ' do património (ver Projeção).' : ' Define o cenário base em Dados para ver como evolui.');
     fases = {
       fase1: !!pl.fase1, mensal: f(m), tkD, f1Chip, f2Chip, f2Txt,
-      f1Tip: tip('Fase 1 · construir o defensivo', [['Reforço mensal', f(m) + ' € em ' + tkD], ['Período', f1Chip], ['Executado desde ' + dt(pl.inicio), PX.nMes ? f(PX.def, 2) + ' € de ' + f(PX.prev, 2) + ' €' : 'por começar', PX.nMes ? (PX.ok ? 'ok' : 'warn') : null]], 'Termina quando o defensivo chega a ' + alvoD + '% do património.'),
+      f1Tip: tip('Fase 1 · construir o defensivo', [['Reforço mensal', f(m) + ' € em ' + tkD], ['Período', f1Chip], ['Executado desde ' + dt(pl.inicio), PX.conta ? f(PX.def, 2) + ' € de ' + f(PX.prev, 2) + ' €' : 'por começar', PX.conta ? (PX.ok ? 'ok' : 'warn') : null]], 'Termina quando o defensivo chega a ' + alvoD + '% do património.'),
       f1Txt: 'Até o defensivo atingir ' + alvoD + '% do património.',
       parts: parts.map((p) => ({ ...p, lab: f(p.v) + ' € ' + p.curto, tip: f2s(p) })),
     };
@@ -63,8 +63,8 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
   // How the plan has gone, from the CSV.
   const exec = !pl ? null : {
     txt: PX.txt || 'O plano começa a ' + dt(pl.inicio) + '.',
-    chip: !PX.nMes ? 'por começar' : PX.ok ? (pl.fase1 ? 'em linha com a fase 1' : 'em linha com o plano') : (pl.fase1 ? 'diferente da fase 1' : 'diferente do plano'),
-    tone: !PX.nMes ? 'none' : PX.ok ? 'ok' : 'warn',
+    chip: !PX.conta ? 'por começar' : PX.ok === null ? 'perfil por definir' : (PX.ok ? 'em linha com ' : 'diferente d') + (PX.fase1 ? 'a fase 1' : 'o plano'),
+    tone: PX.ok === null ? 'none' : PX.ok ? 'ok' : 'warn',
   };
 
   // The defensive class, month by month: 0 is the reference date.
