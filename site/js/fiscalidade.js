@@ -101,9 +101,9 @@ export function fiscVM(C, M, S, ui) {
   const sel = Math.max(0, Math.min(taxData.length - 1, ui.tax == null ? taxData.length - 1 : ui.tax));
   const pills = taxData.map((t, i) => ({ i, lab: t.lab + (t.n ? ' (' + mLab(REF, 12 * t.n) + ')' : ''), sel: i === sel }));
   const td = taxData[sel], bolso = C.depLiq + 12 * mensal * td.n, ficas = td.valor - td.irs, lucro = ficas - bolso, real = ficas / Math.pow(1.02, td.n);
-  const share = (v) => (td.valor ? Math.max(0, v) / td.valor * 100 : 0);
+  const share = (v) => (td.valor > 0 ? Math.max(0, v) / td.valor * 100 : 0);
   const simTxt = canSim ? 'Cenário base, ' + f(mensal) + ' € por mês; estimativa.' : '';
-  const sim = { valor: f(td.valor), bolso: f(bolso), irs: f(td.irs), ficas: f(ficas), lucro: f(lucro), lucroSg: lucro >= 0 ? '+' : '', real: f(real), bB: share(bolso), bL: share(lucro), bI: share(td.irs),
+  const sim = { valor: f(td.valor), bolso: f(bolso), irs: f(td.irs), ficas: f(ficas), lucro: f(lucro), lucroSg: lucro >= 0 ? '+' : '', real: f(real), bB: share(lucro < 0 ? ficas : bolso), bL: share(lucro), bI: share(td.irs), perda: lucro < 0,
     tip: tip('Venda total: ' + pills[sel].lab, [['Valor bruto', f(td.valor) + ' €'], ['Capital investido', f(bolso) + ' € (' + pct(td.valor ? bolso / td.valor * 100 : 0) + ')'], ['Ganho líquido', (lucro >= 0 ? '+' : '') + f(lucro) + ' € (' + pct(td.valor ? lucro / td.valor * 100 : 0) + ')', tone(lucro)], ['IRS', '-' + f(td.irs) + ' € (' + pct(td.valor ? td.irs / td.valor * 100 : 0) + ')', 'bad'], ['Valor líquido após IRS', f(ficas) + ' €']], 'Percentagens sobre o valor bruto.' + (simTxt ? ' ' + simTxt : '')) };
   const chip = canSim ? 'estimativa · cenário base · ' + f(mensal) + ' €/mês' : 'só hoje: define o plano, o perfil e o cenário base em Dados para ver os anos 2 a 10';
   const fiscNota = 'Hoje: IRS a 28% sobre a mais-valia latente dos títulos (' + f(C.gain, 2) + ' €)' + (n2 ? ', com a exclusão dos lotes que já passaram os 2 anos' : ', porque nenhum lote tem mais de 2 anos') + ', à data de avaliação (' + dt(AV) + ', a dos preços em uso)' +
@@ -235,7 +235,7 @@ ${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<s
 <tr><td>Ganho líquido (líquido menos capital investido)</td><td class="r ${s.lucroSg ? 'ok' : 'bad'}">${s.lucroSg}${s.lucro} €</td></tr>
 <tr><td>Valor líquido em euros de hoje (inflação 2%)</td><td class="r">${s.real} €</td></tr>
 </tbody></table></div>
-<div class="pbar sbar"${tipAttr(s.tip)} aria-label="Capital investido, ganho líquido e IRS"><div class="pseg sb0" style="width:${s.bB.toFixed(2)}%"><span>capital investido</span></div><div class="pseg sb1" style="width:${s.bL.toFixed(2)}%"><span>ganho líquido</span></div><div class="pseg sb2" style="width:${s.bI.toFixed(2)}%"><span>IRS</span></div></div>
+<div class="pbar sbar"${tipAttr(s.tip)} aria-label="Capital investido, ganho líquido e IRS"><div class="pseg sb0" style="width:${s.bB.toFixed(2)}%"><span>${s.perda ? 'capital que volta' : 'capital investido'}</span></div><div class="pseg sb1" style="width:${s.bL.toFixed(2)}%"><span>ganho líquido</span></div><div class="pseg sb2" style="width:${s.bI.toFixed(2)}%"><span>IRS</span></div></div>
 <p class="fine">${esc(vm.fiscNota)}</p></section>
 ${vendas}
 ${vm.rel ? `<section class="hcard"><div class="hh"><h2>Relatório Fiscal e CSV</h2><span class="state ${vm.rel.tone}">${esc(vm.rel.chip)}</span></div>

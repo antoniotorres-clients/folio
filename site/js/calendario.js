@@ -143,7 +143,7 @@ export function calVM(C, M, S, inst) {
       const maM = Math.pow(1 + S.cenario.acoes / 100, 1 / 12) - 1;
       let s = -1;
       for (let i = 0; i < mb.length; i++) if (mb[i].A > 0 && big.valor * Math.pow(1 + maM, i) / mb[i].A <= cx / 100 + 1e-9) { s = i; break; }
-      items.push([s > 0 ? addM(REF, s) : s === 0 ? REF : '9999-12-30', s > 0 ? mLab(REF, s) : s === 0 ? 'Já atingido' : 'Depois de 10 anos', 'estimativa', big.tk + ' desce para cerca de ' + f(cx) + '% das ações' + (s > 0 ? ' (cenário base, sem reforços em ' + big.tk + ').' : '.')]);
+      if (s !== 0) items.push([s > 0 ? addM(REF, s) : '9999-12-30', s > 0 ? mLab(REF, s) : 'Depois de 10 anos', 'estimativa', big.tk + ' desce para cerca de ' + f(cx) + '% das ações' + (s > 0 ? ' (cenário base, sem reforços em ' + big.tk + ').' : '.')]);
     }
   }
   (S.lembretes || []).forEach((r) => { if (!r.d) items.push(['9999-12-31', 'Sem data fixa', 'nota', r.t]); });

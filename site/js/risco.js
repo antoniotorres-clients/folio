@@ -28,7 +28,7 @@ export function riscoVM(C, S, crash) {
   const cover = coverOk
     ? what + ' (' + f(cob) + ' €) chegam para esta perda: não é preciso vender ações' + (FE !== null ? ' nem usar o fundo.' : '.') + (FE !== null && CASH < FE ? ' A conta (' + f(CASH) + ' €) está abaixo do fundo de emergência de ' + f(FE) + ' €.' : '')
     : 'Esta perda (' + f(lossE) + ' €) é maior do que ' + (FE !== null ? 'o defensivo e a liquidez acima do fundo de emergência' : 'o defensivo e a liquidez juntos') + ' (' + f(cob) + ' €).' + (FE !== null ? (lossE <= DV + CASH + 1e-9 ? ' Só chegaria usando o fundo de emergência (' + f(FE) + ' €), que não serve para compensar perdas.' : ' O fundo de emergência não serve para compensar a perda.') : '');
-  const foraTxt = !ff ? '' : FE === null ? ' O fundo de emergência está fora da Trade Republic (' + ff.nomes + ', ' + f(ff.v) + ' €) e não conta aqui.'
+  const foraTxt = !ff || !(ff.v > 0) ? '' : FE === null ? ' O fundo de emergência está fora da Trade Republic (' + ff.nomes + ', ' + f(ff.v) + ' €) e não conta aqui.'
     : ' Parte do fundo de emergência (' + f(ff.v) + ' €) está fora da Trade Republic (' + ff.nomes + '); aqui conta só o resto, ' + f(FE) + ' €.';
 
   // The ruler: 0 to 40% of the total, longer only when the accepted drop needs it.
@@ -52,7 +52,7 @@ export function riscoVM(C, S, crash) {
     crash, lossEur: '-' + f(lossE), lossPct: '-' + f(lossP, 1) + '%', depois: f(T - lossE),
     gaugeW: Math.min(100, lossP / max * 100), zone: R ? { l: Math.min(100, R.min / max * 100), w: Math.min(100, R.max / max * 100) - Math.min(100, R.min / max * 100) } : null,
     max, legend, tag, tone, msg, cover: cover + foraTxt, coverOk, tip, liq: perdaNoPatrimonio(S, T, lossE),
-    fonte: 'As ações valem ' + pct(wA) + ' do património e cerca de ' + pct(usA) + ' delas têm exposição aos EUA (estimativa). Uma queda do mercado americano afeta ' + (usA > 85 ? 'quase toda a parte acionista.' : 'a maior parte das ações.'),
+    fonte: 'As ações valem ' + pct(wA) + ' do património e cerca de ' + pct(usA) + ' delas têm exposição aos EUA (estimativa). Uma queda do mercado americano afeta ' + (usA > 85 ? 'quase toda a parte acionista.' : usA > 50 ? 'a maior parte das ações.' : usA > 0 ? 'uma parte das ações (' + pct(usA) + ').' : 'diretamente as ações: nenhuma tem exposição aos EUA.'),
   };
 }
 

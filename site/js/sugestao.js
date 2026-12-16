@@ -4,14 +4,14 @@
 //
 // Equity weights: from the worst drop since 1999 of a portfolio of world shares (FTSE All-World, in euros) and euro
 // money market, rebalanced once a year, measured on the index series of Histórico: 10% -2%, 25% -10%, 40% -20%,
-// 60% -33%, 80% -44%. Horizons: the shortest rolling window after which that mix never ended below its start.
+// 60% -32%, 80% -44%. Horizons: the shortest rolling window after which that mix never ended below its start.
 import { addM, fmt } from './engine.js';
 
 export const NIVEIS = [
   { k: 'protecao', nome: 'Proteção', a: [10, 0, 15], d: [65, 55, 75], l: [25, 20, 35], queda: 2, ano: 2020, rec: '2 anos' },
   { k: 'prudente', nome: 'Prudente', a: [25, 15, 35], d: [55, 45, 65], l: [20, 15, 25], queda: 10, ano: 2009, rec: '4 anos' },
   { k: 'equilibrado', nome: 'Equilibrado', a: [40, 30, 50], d: [45, 35, 55], l: [15, 10, 20], queda: 20, ano: 2003, rec: '5 anos' },
-  { k: 'crescimento', nome: 'Crescimento', a: [60, 50, 70], d: [30, 20, 40], l: [10, 5, 15], queda: 33, ano: 2003, rec: '6 anos' },
+  { k: 'crescimento', nome: 'Crescimento', a: [60, 50, 70], d: [30, 20, 40], l: [10, 5, 15], queda: 32, ano: 2003, rec: '6 anos' },
   { k: 'dinamico', nome: 'Dinâmico', a: [80, 70, 90], d: [12, 5, 20], l: [8, 3, 13], queda: 44, ano: 2003, rec: '7 anos' },
 ];
 // What the money is for: [key, label, in the sentence, the date cannot wait].
@@ -142,7 +142,7 @@ export function porExtenso({ S, C, inst, code, demo }) {
     [['Tenho '], v(C && f(C.T) + ' €', 8), [' na Trade Republic.']],
     [['Invisto para '], v(o && o[2], 9), [', daqui '], v(p && p[2], 11), [', e aguento uma queda de '], v(S.risco && 'até ' + f(S.risco.max) + '%', 6), [' sem vender.']],
     [['O meu perfil é '], v(pf && (n ? n.nome : 'à medida'), 9), [': '], v(pf && f(pf.acoes.alvo) + '%', 4), [' em ações, '], v(pf && f(pf.defensivo.alvo) + '%', 4), [' no defensivo e '], v(pf && f(pf.liquidez.alvo) + '%', 4), [' na conta.']],
-    [['Quero de lado '], v(fu && f(fu.meses) + ' meses', 6), [' de despesas, '], v(fu && f(fu.meses * fu.despesas) + ' €', 7), [', '], v(fu && (fora ? 'noutro banco' : 'na Trade Republic'), 10), ['.']],
+    [['Quero de lado '], v(fu && f(fu.meses) + (fu.meses === 1 ? ' mês' : ' meses'), 6), [' de despesas, '], v(fu && f(fu.meses * fu.despesas) + ' €', 7), [', '], v(fu && (fora ? 'noutro banco' : 'na Trade Republic'), 10), ['.']],
     [['Reforço '], v(pl && f(pl.mensal) + ' €', 6), [' por mês, em '], v(pl && tk(pl.acoesIsin), 5), [' e '], v(pl && tk(pl.defIsin), 5), ['.']],
     [['Revejo tudo '], v(rv && FREQ[rv.freq], 12), ['. A conta rende-me '], v(co && f(co.bruta, 2).replace(/,?0+$/, '') + '%', 4), [' ao ano.']],
     demo ? [['Na demonstração, os preços são inventados e não se atualizam.']]

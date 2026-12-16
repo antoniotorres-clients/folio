@@ -61,7 +61,7 @@ export function evoVM(M, C, inst, F = null) {
   const nm = M.nomes || {};
   const txs = C.tx; // already in FIFO order (calc)
   // Money put in, as the Resumo counts it: every movement of the account except interest and dividends.
-  const trf = M.mov.filter((m) => m.t !== 'JUR' && m.t !== 'DIV').map((m) => [m.d, m.v]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const trf = M.mov.filter((m) => m.t !== 'JUR' && m.t !== 'DIV').map((m) => [m.d, m.v, m.t]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const dates = M.mov.map((m) => m.d).concat(M.tx.map((t) => t.d)).sort();
   const REF = C.ref;
   const first = (dates[0] || REF).slice(0, 7);
@@ -139,12 +139,13 @@ export function evoVM(M, C, inst, F = null) {
   const hot = [];
   // Deposit steps: one point a day, at the top corner of the step.
   const dDia = {}, dOrd = [];
-  trf.forEach((t) => { if (!dDia[t[0]]) { dDia[t[0]] = []; dOrd.push(t[0]); } dDia[t[0]].push(t[1]); });
+  trf.forEach((t) => { if (!dDia[t[0]]) { dDia[t[0]] = []; dOrd.push(t[0]); } dDia[t[0]].push(t); });
   let cumH = 0;
   dOrd.forEach((d) => {
     const vs = dDia[d];
-    cumH += vs.reduce((a, b) => a + b, 0);
-    const l = vs.map((v) => [v < 0 ? 'Levantamento' : 'Depósito', (v < 0 ? '-' : '+') + f(Math.abs(v), 2) + ' €', v < 0 ? 'bad' : 'ok']);
+    cumH += vs.reduce((a, t) => a + t[1], 0);
+    // Other movements of the account (a card payment, a refund) count as money put in or taken out, under their own name.
+    const l = vs.map(([, v, t]) => [t === 'DEP' ? 'Depósito' : t === 'LEV' ? 'Levantamento' : 'Outro movimento da conta', (v < 0 ? '-' : '+') + f(Math.abs(v), 2) + ' €', v < 0 ? 'bad' : 'ok']);
     l.push(['Depósitos líquidos acumulados', f(cumH, 2) + ' €']);
     hot.push(hp(tx(d), ty(cumH), 16, tip(dt(d), l, '')));
   });
@@ -174,7 +175,7 @@ export function evoVM(M, C, inst, F = null) {
   const juros = jm.map((j, i) => {
     jCum += j.v;
     return { lab: j.lab, h: jMax ? j.v / jMax * 100 : 0, alt: i % 2 === 1,
-      tip: tip('Juros creditados em ' + j.lab, [['Juro creditado', f(j.v, 2) + ' €'], ['Acumulado desde ' + jm[0].lab, f(jCum, 2) + ' €'], i ? ['Face ao mês anterior', sg(j.v - jm[i - 1].v) + ' €', tone(j.v - jm[i - 1].v)] : ['Face ao mês anterior', 'n/d']],
+      tip: tip('Juros creditados em ' + j.lab, [['Juro creditado', f(j.v, 2) + ' €'], ['Acumulado desde ' + jm[0].lab, f(jCum, 2) + ' €'], i ? ['Face a ' + jm[i - 1].lab, sg(j.v - jm[i - 1].v) + ' €', tone(j.v - jm[i - 1].v)] : ['Face ao mês anterior', 'n/d']],
         j === jMin ? 'Mês com o juro mais baixo.' : j.v === jMax ? 'Mês com o juro mais alto.' : '') };
   });
   const jl = (j) => (j ? j.lab + ' (' + f(j.v, 2) + ' €)' : '');
@@ -186,7 +187,7 @@ export function evoVM(M, C, inst, F = null) {
     pDep, pCost, pMkt: pMkt.trim(), mDots, mercado, buys, now, hot, xt, yl: [1, 2, 3].map((i) => ({ y: ty(ymax * i / 3), lab: k(ymax * i / 3) })),
     hojeRow: { dep: depNow, tit: r2(C.AC + C.DV), din: C.CASH, tot: C.T, g: r2(g), base: 'mercado', tip: hoje },
     rows: rows.slice().reverse(),
-    resumo: 'Depositaste ' + f(depNow, 2) + ' € (líquidos) desde ' + mLab(first + '-01') + '; hoje a carteira vale ' + f(C.T, 2) + ' €, ' + sg(g) + ' € (' + sgp(g, depNow) + ') face aos depósitos.',
+    resumo: 'Depositaste ' + f(depNow, 2) + ' € (líquidos) desde ' + mLab(first + '-01') + '; hoje a carteira vale ' + f(C.T, 2) + ' €, ' + sg(g) + ' €' + (depNow > 0 ? ' (' + sgp(g, depNow) + ')' : '') + ' face aos depósitos.',
     juros, jurTot: 'Total ' + f(C.jur, 2) + ' €', jurL1: jl(jm[0]), jurL2: jl(jMin), jurL3: jl(jm[jm.length - 1]),
   };
 }

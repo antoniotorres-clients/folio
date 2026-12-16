@@ -54,10 +54,10 @@ export function patrimonioVM(S, T) {
   const P = patrimonio(S, T);
   if (!P) return null;
   const f = fmt, rows = [{ k: 'Trade Republic', sub: 'a carteira destas páginas', v: f(T, 2) + ' €' }];
-  if (P.contas) rows.push({ k: 'Contas e depósitos', sub: P.nContas + (P.nContas === 1 ? ' linha' : ' linhas') + (P.fundo ? (P.nContas === 1 ? ', o fundo de emergência' : ', com o fundo de emergência') : ''), v: f(P.contas) + ' €' });
-  if (P.inv) rows.push({ k: 'PPR e outros investimentos', v: f(P.inv) + ' €' });
-  if (P.imoveis) rows.push({ k: 'Imóveis', v: f(P.imoveis) + ' €' });
-  if (P.dividas) rows.push({ k: 'Dívidas', v: '-' + f(P.dividas) + ' €', cls: 'neg' });
+  if (P.contas) rows.push({ k: 'Contas e depósitos', sub: P.nContas + (P.nContas === 1 ? ' linha' : ' linhas') + (P.fundo ? (P.nContas === 1 ? ', o fundo de emergência' : ', com o fundo de emergência') : ''), v: f(P.contas, 2) + ' €' });
+  if (P.inv) rows.push({ k: 'PPR e outros investimentos', v: f(P.inv, 2) + ' €' });
+  if (P.imoveis) rows.push({ k: 'Imóveis', v: f(P.imoveis, 2) + ' €' });
+  if (P.dividas) rows.push({ k: 'Dívidas', v: '-' + f(P.dividas, 2) + ' €', cls: 'neg' });
   rows.push({ k: 'Património líquido', v: f(P.liq, 2) + ' €', cls: 'tot' });
   if (P.casa) rows.push({ k: 'Sem a casa e o crédito à habitação', sub: 'o que tens sem vender a casa', v: f(P.semCasa, 2) + ' €', cls: 'alt' });
   const base = P.casa ? P.semCasa : P.liq;

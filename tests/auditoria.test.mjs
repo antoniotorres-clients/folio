@@ -94,3 +94,61 @@ test('A9: the tax of a sale today counts what the year already realised', () => 
   assert.match(v.fiscNota, /somada ao saldo tributável das vendas já feitas em 2026 \(-1\.001,00 €\)/);
   assert.equal(F(DC, DM, DS).sim.irs, fiscVM(DC, DM, { ...DS, plano: undefined }, { tax: 0 }).sim.irs); // no sale this year: as before
 });
+
+test('A15: Plano says that the model goes back to phase 1 in a month under the target', () => {
+  assert.match(planoVM(DC, DM, DS, inst, '2026-12-14', 0).fases.f2Txt, /Num mês em que o defensivo volte a ficar abaixo de 30%, o reforço vai todo para ele, como na Projeção\./);
+  assert.ok(!/volte a ficar/.test(planoVM(DC, DM, { ...DS, plano: { ...DS.plano, fase1: false } }, inst, '2026-12-14', 0).fases.f2Txt));
+});
+
+test('A16: withdrawals above the deposits, a loss, a sale at a loss and a zero total', () => {
+  // 3.000 € in, a sale of 4.000 €, then 4.000 € out: 1.000 € more taken out than put in.
+  const M = model('2026-12-16', [{ d: '2025-01-06', t: 'B', isin: V, un: 20, amt: 2401, fee: 1 }, { d: '2025-06-02', t: 'S', isin: V, un: 20, amt: 4000, fee: 1 }], [{ d: '2025-01-02', t: 'DEP', v: 3000 }, { d: '2025-06-03', t: 'LEV', v: -4000 }], {});
+  const C = calc(M, inst);
+  assert.equal(resumoVM(C, M, {}, inst, '2026-12-16').tiles[1].sub, 'sem percentagem: os levantamentos chegam aos depósitos');
+  assert.ok(!/\+-/.test(evoVM(M, C, inst).resumo));
+  const loss = model('2026-12-16', [{ d: '2025-01-06', t: 'B', isin: V, un: 20, amt: 2401, fee: 1 }], [{ d: '2025-01-02', t: 'DEP', v: 3000 }], { [V]: 80 });
+  const s = F(calc(loss, inst), loss, {}).sim;
+  assert.equal(s.perda, true);
+  assert.ok(s.bB + s.bL + s.bI <= 100 + 1e-9);
+  const S = { ...DS, plano: { ...DS.plano } };
+  assert.match(projVM(calc(loss, inst), S, { reforco: null, ano: 10 }, null).projNota, /Não inclui os 801,00 € já perdidos até/);
+  const zero = projVM({ ...DC, AC: 0, DV: 0, CASH: 0, T: 0 }, { ...S, plano: { ...S.plano, mensal: 0 } }, { reforco: 0, ano: 10 }, null);
+  assert.ok(!JSON.stringify(zero).includes('NaN'));
+});
+
+test('A11: the tip rounds the gain as the table does', () => {
+  const v = projVM(DC, DS, { reforco: null, ano: 10 }, null), j = JSON.stringify(v.chart);
+  for (const m of j.matchAll(/Valorização \(base\)","([+-][\d.]+) €/g)) assert.ok(!/,/.test(m[1]));
+  assert.ok(/Valorização \(base\)/.test(j));
+});
+
+test('A17: Risco does not say that a fall in the US hits most of the shares when few or none are there', () => {
+  const f = (usac) => riscoVM({ ...DC, usac }, DS, 35).fonte;
+  assert.match(f(0), /afeta diretamente as ações: nenhuma tem exposição aos EUA\.$/);
+  assert.match(f(DC.AC * 0.3), /afeta uma parte das ações \(30,0%\)\.$/);
+  assert.match(f(DC.AC * 0.6), /afeta a maior parte das ações\.$/);
+});
+
+test('A19: other movements keep their name, and the interest compares with the month it names', () => {
+  const M = model('2026-03-02', [{ d: '2025-01-06', t: 'B', isin: V, un: 10, amt: 1001, fee: 1 }], [{ d: '2025-01-02', t: 'DEP', v: 3000 }, { d: '2025-02-10', t: 'OUT', v: -40 }, { d: '2025-02-01', t: 'JUR', v: 5 }, { d: '2025-06-01', t: 'JUR', v: 6 }], { [V]: 120 });
+  const v = evoVM(M, calc(M, inst), inst), all = JSON.stringify(v);
+  assert.match(all, /Outro movimento da conta","-40,00 €/);
+  assert.match(JSON.stringify(v.juros[1].tip), /Face a fev\. 2025","\+1,00 €/);
+});
+
+test('A20: a concentration limit already met is no date in Calendário', () => {
+  const S = { ...DS, concentracao: { max: 30 } };
+  const items = (s) => calVM(DC, DM, s, inst).cal.filter((c) => /desce para cerca de/.test(c.texto));
+  assert.ok(!items({ ...S, concentracao: { max: 95 } }).length);
+  assert.ok(items(S).every((c) => c.data !== 'Já atingido'));
+});
+
+test('A13 and A21: the facts of the model profiles, singular words, empty accounts and the same rounding', () => {
+  assert.equal(NIVEIS.find((n) => n.k === 'crescimento').queda, 32);
+  const txt = porExtenso({ S: { ...DS, fundo: { despesas: 900, meses: 1 } }, C: DC, inst, code: true }).map((l) => l.map(([t]) => t).join(''));
+  assert.match(txt[3], /^Quero de lado 1 mês de despesas/);
+  const empty = { ...DS, fundo: { despesas: 900, meses: 6 }, fora: [{ nome: 'Banco X', tipo: 'conta', v: 0, d: '2026-12-01', fundo: true }] };
+  assert.ok(!/Parte do fundo de emergência \(0 €\)/.test(riscoVM(DC, empty, 35).cover));
+  const rows = patrimonioVM({ fora: [{ nome: 'A', tipo: 'conta', v: 100.4, d: '2026-12-01' }, { nome: 'B', tipo: 'ppr', v: 200.4, d: '2026-12-01' }] }, 1000).rows;
+  assert.deepEqual(rows.map((r) => r.v), ['1.000,00 €', '100,40 €', '200,40 €', '1.300,80 €']);
+});
