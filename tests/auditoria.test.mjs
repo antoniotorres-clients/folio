@@ -25,6 +25,17 @@ const DC = calc(DM, inst);
 const model = (ref, tx, mov, precos) => ({ v: 1, ref, nomes: {}, precos: Object.fromEntries(Object.entries(precos).map(([i, p]) => [i, { p, d: ref, src: 'teste' }])), tx, mov });
 const F = (C, M, S) => fiscVM(C, M, S, { tax: 0 });
 
+test('A4: an emergency fund held outside Trade Republic counts in Posições and Calendário too', () => {
+  const S = { ...DS, fundo: { despesas: 900, meses: 6 }, fora: [{ nome: 'Banco X', tipo: 'conta', v: 6000, d: '2026-12-01', fundo: true }] };
+  const C = { ...DC, CASH: 2000 };
+  const conta = posVM(C, DM, S, inst).conta.tip.lines;
+  assert.deepEqual(conta.find((l) => /Fundo/.test(l[0])), ['Fundo de emergência', 'fora da Trade Republic (Banco X)', 'ok']);
+  assert.ok(!calVM(C, DM, S, inst).cal.some((c) => /repor o fundo/.test(c.texto)));
+  const part = { ...S, fora: [{ ...S.fora[0], v: 2000 }] }; // 5.400 € of fund, 2.000 € outside: 3.400 € here
+  assert.deepEqual(posVM(C, DM, part, inst).conta.tip.lines.find((l) => /fundo/i.test(l[0])), ['Falta para o fundo de emergência', '1.400,00 €, além do que está fora', 'warn']);
+  assert.ok(calVM(C, DM, part, inst).cal.some((c) => /repor o fundo de emergência \(a conta tem 2\.000,00 €, faltam 1\.400,00 €\)/.test(c.texto)));
+});
+
 test('A5: the German account is declared in every year it existed, with or without movements', () => {
   const M = model('2026-03-02', [{ d: '2021-05-03', t: 'B', isin: V, un: 10, amt: 1001, fee: 1 }], [{ d: '2021-05-02', t: 'DEP', v: 2000 }, { d: '2024-02-01', t: 'DEP', v: 100 }, { d: '2026-03-02', t: 'JUR', v: 1 }], { [V]: 120 });
   const S = { sucursal: '2025-06-01' }, C = calc(M, inst);

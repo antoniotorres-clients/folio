@@ -5,6 +5,7 @@
 import { fmt, pct, dt, mLab, addM, addY, saldoAte, planExec } from './engine.js';
 import { baseScenario } from './resumo.js';
 import { ptDesde, naAlema, anosAlema } from './fiscalidade.js';
+import { fundoNaTR } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -25,7 +26,7 @@ export function nextReviews(desde, freq, av, n = 2) {
 export function calVM(C, M, S, inst) {
   const f = fmt, AV = C.av, REF = C.ref, T = C.T, CASH = C.CASH;
   const pf = S.perfil || null, pl = S.plano || null;
-  const FE = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+  const FE = fundoNaTR(S); // the part of the fund the Trade Republic account holds (an account outside may hold the rest)
   const tkOf = (isin) => inst(isin, (M.nomes || {})[isin]).tk;
   const items = [];
 
@@ -167,7 +168,7 @@ export function calVM(C, M, S, inst) {
     const up = baseScenario(C, { ...S, plano: { ...pl, mensal: pl.mensal + 100 } });
     cons.push('Subir o reforço quando o ordenado subir: mais 100 € por mês dão cerca de ' + f(Math.round((up[120].T - mb[120].T) / 100) * 100) + ' € em 10 anos (base).');
   }
-  if (FE !== null) cons.push('Fundo de emergência = ' + f(S.fundo.meses) + ' vezes as despesas fixas (hoje ' + f(FE) + ' €).');
+  if (S.fundo) cons.push('Fundo de emergência = ' + f(S.fundo.meses) + ' vezes as despesas fixas (hoje ' + f(S.fundo.meses * S.fundo.despesas) + ' €).');
 
   // What is left to confirm: migrations and the tax column, both from the CSV, and the German account after the move.
   // Each point has a key; the user confirms it here, and the settings keep when (confirmados).
