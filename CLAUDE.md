@@ -104,6 +104,20 @@ and commands. This repository is public and holds code only.
   (a profile of one's own only gets a warning). The monthly contribution suggested from the CSV counts only buys of
   an ETF that recur at about the same amount in 3 of the last 6 months (`mensalDe`). The EODHD key stays a Worker
   secret: the setup asks only for the refresh code. The demo never opens the setup by itself and keeps nothing.
+- ETF base of Recomendações (owner decision of 2026-12-15, etf-base): the first base is built on the owner's machine
+  by `tools/etf-base.mjs`, never by the page. TER, use of profits and replication from the Xetra ETF list
+  (Deutsche Börse, downloaded by hand); returns, volatility and drawdowns computed by Folio from Alpha Vantage's weekly
+  adjusted Xetra closes (free key, 25 calls a day, the whole history in one call per ETF; owner's choice of
+  2026-12-15: free sources only, the paid EODHD month was rejected);
+  category, focus, size, launch, holdings, top 10 and US weight from fichas written by hand from the issuers'
+  factsheets, the first ones taken from the justETF base of 2026-11-26 and marked so. Each ETF carries the source and
+  date of its figures, shown in its tip. Inputs and runs in `site/data/etf/` (git-ignored); the base reaches the
+  browsers in `folio-dados.json`. No justETF scraping. No monthly collection by hand (owner decision of 2026-12-16):
+  after each month's end the Worker renews the returns and risk by itself. A Cron Trigger runs it once an hour; each
+  run asks Alpha Vantage for one ETF (secret `ALPHAVANTAGE_KEY`), computes with the same code as the tool (the
+  figures live in `worker/site.js`) and keeps them in KV (binding `FOLIO_KV`). The refresh sends the ISIN and symbol
+  of each ETF of the base kept in the browser and brings the month's figures once every ETF has them; the page writes
+  them into that base. The Xetra list and the fichas change rarely and stay manual, in `folio-dados.json`.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 
@@ -118,7 +132,10 @@ and commands. This repository is public and holds code only.
   Examples and the demo use the invented portfolio only.
 - No plain login credentials anywhere in the repository: only the salted hashes in `site/js/config.js`.
 - The browser contacts no third party: fonts and scripts are local, and the refresh button talks only to the
-  page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`);
-  the browser sends it ISINs and tickers, never units or amounts. No API key or refresh code in the repository: they
-  are Worker secrets. The smoke test and the Worker tests check this.
+  page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`,
+  `www.alphavantage.co`); the browser sends it ISINs and tickers, never units or amounts. The one exception is the
+  owner's local data tool, `tools/etf-base.mjs`, which asks Alpha Vantage (`alphavantage.co`) for ETF closes by
+  symbol, with the owner's free key from the environment or typed, never written. No API key or refresh code in the
+  repository: they are Worker secrets (`EODHD_KEY`, `ALPHAVANTAGE_KEY`, `FOLIO_TOKEN`). The Worker's KV holds only the
+  ETF base's ISINs and symbols and the figures it computes. The smoke test and the Worker tests check this.
 - Global rules apply by ID. CLOSE-01 is the only closing block.

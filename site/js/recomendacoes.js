@@ -1,8 +1,10 @@
 // The Recomendações tab: the best ETF of three categories (global base, diversify, diversify with more risk) from a
-// base of ETF data collected on justETF, filtered by the user's own filters (Dados) and scored by the page's method.
-// The calculations are those of the "Carteira TR" tool. The base is third-party data and is not in git
-// (site/data/reco.js, or the reference data file imported in Dados). A base pasted as JSON before 2026-12-15, when the
-// box that pasted it (a prompt for Claude in Chrome, against justETF's terms) left the page, still loads.
+// base of ETF data, filtered by the user's own filters (Dados) and scored by the page's method. The calculations are
+// those of the "Carteira TR" tool. The base is built by tools/etf-base.mjs (costs from the Xetra list, returns and
+// risk computed from Alpha Vantage weekly closes, fichas from the issuers; `metodo: 'folio'`); a base collected on justETF before
+// 2026-12-15 still loads. It is third-party data and is not in git (site/data/reco.js, or the reference data file
+// imported in Dados). A base pasted as JSON before 2026-12-15, when the box that pasted it (a prompt for Claude in
+// Chrome, against justETF's terms) left the page, still loads.
 import { fmt, dt, days, mLab } from './engine.js';
 import { baseScenario } from './resumo.js';
 
@@ -45,7 +47,15 @@ function recoInt(v) {
   return recoNum(v);
 }
 
-// root: { fonte, data, hora, data_ref, etfs: [...] }; base: the embedded root, for the category and names of known ISIN.
+// Where an ETF's figures come from, as tools/etf-dados.mjs writes it: { custos, risco, ficha }, short texts.
+function fontesDe(o) {
+  const out = {};
+  if (o && typeof o === 'object') for (const k of ['custos', 'risco', 'ficha']) if (typeof o[k] === 'string' && o[k].trim()) out[k] = o[k].trim().slice(0, 120);
+  return out;
+}
+
+// root: { fonte, data, hora, data_ref, etfs: [...] }, and from tools/etf-base.mjs also metodo: 'folio' and fontes:
+// { xetra, fechos, frequencia }; base: the embedded root, for the category and names of known ISIN.
 export function norm(root, base) {
   const msgs = [];
   if (!root || typeof root !== 'object' || !root.etfs || !root.etfs.length) return { ok: false, msgs: [{ t: 'O JSON não tem a lista "etfs".', tone: 'bad' }] };
@@ -66,7 +76,7 @@ export function norm(root, base) {
       isin, tk: String(r.ticker || k.ticker || isin).trim(), nome: String(r.nome || k.nome || isin).trim(), cat, foco: String(r.foco || k.foco || '').trim(),
       ter: recoNum(r.ter), aum: recoInt(r.dimensao_meur), inicio: /^\d{4}-\d{2}-\d{2}$/.test(String(r.lancamento || '')) ? String(r.lancamento) : null,
       dom: String(r.domicilio || '').trim().toUpperCase(), acc: pol.indexOf('acum') === 0 || pol.indexOf('acc') === 0, repl: String(r.replicacao || '').trim(),
-      n: recoInt(r.posicoes), top10: recoNum(r.top10), eua: recoNum(r.eua),
+      n: recoInt(r.posicoes), top10: recoNum(r.top10), eua: recoNum(r.eua), fontes: fontesDe(r.fontes),
       r1: recoNum(r.ret_1a), r3: recoNum(r.ret_3a), r5: recoNum(r.ret_5a), r22: recoNum(r.ret_2022),
       v1: recoNum(r.vol_1a), v3: recoNum(r.vol_3a), v5: recoNum(r.vol_5a), m3: m(r.mdd_3a), m5: m(r.mdd_5a), mmax: m(r.mdd_max),
     });
@@ -85,7 +95,10 @@ export function norm(root, base) {
   const iso = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
   const data = iso(root.data) ? String(root.data) : null;
   if (!data) msgs.push({ t: 'Sem data válida no JSON: a idade dos dados fica por confirmar.', tone: 'warn' });
-  return { ok: true, msgs, ds: { fonte: String(root.fonte || 'justETF'), data, dataRef: iso(root.data_ref) ? String(root.data_ref) : null, hora: /^\d{2}:\d{2}$/.test(String(root.hora || '')) ? String(root.hora) : null, etfs } };
+  const fo = root.fontes && typeof root.fontes === 'object' ? root.fontes : {};
+  const folio = root.metodo === 'folio', xetra = iso(fo.xetra) ? String(fo.xetra) : null;
+  const fechos = typeof fo.fechos === 'string' && fo.fechos.trim() ? fo.fechos.trim().slice(0, 40) : null, semanal = fo.frequencia === 'semanal';
+  return { ok: true, msgs, ds: { fonte: String(root.fonte || 'justETF'), folio, xetra, fechos, semanal, data, dataRef: iso(root.data_ref) ? String(root.data_ref) : null, hora: /^\d{2}:\d{2}$/.test(String(root.hora || '')) ? String(root.hora) : null, etfs } };
 }
 
 export function parse(text, base) {
@@ -260,7 +273,8 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
   if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência na página Dados.', faltaDados: true };
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
-  const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · recolhidos a ' : 'recolhidos a ') + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
+  const feitos = ds.folio ? 'calculados a ' : 'recolhidos a ';
+  const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · ' + feitos : feitos) + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
   vm.dataLab = 'Dados do ' + (ds.fonte || 'justETF') + ': ' + whenLab + (ui.ds ? ' (colados)' : '') + ' · ' + (age === null ? 'idade desconhecida' : (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias'))) + ' · não é tempo real';
   vm.dataTone = age === null || age > 90 ? 'bad' : age > 35 ? 'warn' : 'ok';
   vm.nEtf = ds.etfs.length;
@@ -281,6 +295,10 @@ export function recoVM(C, M, S, inst, R, ui, today) {
       const nP = (AC + amount) / (T + amount) * 100, nU = (USAC + amount * (it.eua === null ? 1 : it.eua / 100)) / (AC + amount) * 100;
       l.push(['Com ' + f(amount) + ' € aqui: ações', f(basePct, 1) + '% para ' + f(nP, 1) + '%'], ['EUA nas ações', f(baseUS, 1) + '% para ' + f(nU, 1) + '%']);
     }
+    const fo = it.fontes || {};
+    if (fo.custos) l.push(['Custos e réplica', fo.custos]);
+    if (fo.risco) l.push(['Retornos e risco', fo.risco]);
+    if (fo.ficha) l.push(['Dimensão, posições, EUA', fo.ficha]);
     return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'Pontos: contribuição de cada fator para a nota. Montante a simular editável por cima da comparação.');
   };
   const eqPx = 'ações a preços de ' + ([...new Set(C.pos.filter((p) => p.classe === 'Ações').map((p) => dt(p.pd)))].join(', ') || 'n/d');
@@ -325,7 +343,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   vm.rows = []; vm.rest = [refRow];
   sorted.forEach((it) => { if (it.ok && it.pos <= 3) vm.rows.push(toRow(it)); else vm.rest.push(toRow(it)); });
   const nOk = an.items.filter((it) => it.ok).length;
-  vm.meta = 'Dados do justETF: ' + whenLab + (age === null ? '' : ' (' + (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias')) + ')') + ', não são em tempo real · ' + an.items.length + ' candidatos · ' + nOk + ' elegíveis · ' + (an.items.length - nOk) + ' excluídos · régua: ' + R0.tk;
+  vm.meta = 'Dados do ' + (ds.fonte || 'justETF') + ': ' + whenLab + (age === null ? '' : ' (' + (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias')) + ')') + ', não são em tempo real · ' + an.items.length + ' candidatos · ' + nOk + ' elegíveis · ' + (an.items.length - nOk) + ' excluídos · régua: ' + R0.tk;
   vm.amount = amount;
   vm.showRest = ui.rest;
   vm.terToggle = F.terRisco > F.terMax ? { on: !!ui.ter, lab: ui.ter ? 'Exceção ativa: mais risco com TER até ' + f(F.terRisco, 2) + '%' : 'TER até ' + f(F.terMax, 2) + '% (os teus filtros)' } : null;
@@ -343,8 +361,12 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     'Custo e dimensão contam a partir dos teus limites: a nota do custo é zero na TER máxima, a da dimensão sobe até 100 vezes a dimensão mínima.',
     'Usa dados de 5 anos (3 anos se não houver 5, comparando sempre com o ' + R0.tk + ' no mesmo período) e ignora o retorno do último ano, para não correr atrás de modas.',
     'Exposição atual aos EUA: a mesma estimativa do Resumo (' + f(baseUS, 1) + '% das ações, com os pesos dos EUA do justETF a 30/09/2026: ' + C.pos.filter((p) => p.classe === 'Ações').map((p) => (p.eua === null ? 'n/d' : (p.eua % 1 === 0 ? String(p.eua) : f(p.eua, 1)) + '%') + ' no ' + p.tk).join(', ') + (C.usEst ? '; produtos sem peso conhecido contam com 60%' : '') + '). Carteira de ' + dt(REF) + ', ' + eqPx + '.',
-    'Retornos, volatilidade e quedas máximas são calculados pelo justETF com o fecho do dia útil anterior à recolha, em euros. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o lançamento de cada ETF.',
-    'O justETF só mostra os 4 maiores países. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.',
+    ds.folio
+      ? 'Retornos, volatilidade e quedas máximas são calculados pelo Folio com os fechos ' + (ds.semanal ? 'semanais' : 'diários') + ' da Xetra, em euros e ajustados aos dividendos' + (ds.fechos ? ' (' + ds.fechos + ')' : '') + ', até ' + (ds.dataRef ? dt(ds.dataRef) : 'n/d') + ': o retorno vai do fecho de há 1, 3 ou 5 anos ao desse dia; a volatilidade é a das variações ' + (ds.semanal ? 'semanais' : 'diárias') + ', anualizada; a queda máxima é a maior descida desde um máximo anterior' + (ds.semanal ? ', de fecho a fecho de cada semana (uma descida que recupera na mesma semana não conta)' : '') + '. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.'
+      : 'Retornos, volatilidade e quedas máximas são calculados pelo justETF com o fecho do dia útil anterior à recolha, em euros. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o lançamento de cada ETF.',
+    ds.folio
+      ? 'TER, política e réplica: lista de ETF da Xetra (Deutsche Börse)' + (ds.xetra ? ' de ' + dt(ds.xetra) : '') + '. Dimensão, lançamento, posições, top 10 e peso dos EUA: fichas dos emitentes, escritas à mão; a fonte e a data de cada uma estão na dica de cada ETF. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.'
+      : 'O justETF só mostra os 4 maiores países. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.',
     'Notas próximas entre ETF de índices parecidos (por exemplo VWCE, SPYY e IUSQ) refletem sobretudo dimensão e custo, não exposições diferentes. O "porquê" de cada ETF diz qual o fator que mais pesou na diferença.',
   ];
   return vm;
@@ -369,7 +391,7 @@ export function loadPasted(base, rawBase, keep) {
 }
 export function resetPasted(base) {
   try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
-  Object.assign(UI, { ds: null, msgs: base ? [{ t: 'Base guardada reposta (justETF, ' + dt(base.data) + ').', tone: 'ok' }] : [] });
+  Object.assign(UI, { ds: null, msgs: base ? [{ t: 'Base guardada reposta (' + (base.fonte || 'justETF') + ', ' + dt(base.data) + ').', tone: 'ok' }] : [] });
 }
 
 // ---------- Rendering ----------

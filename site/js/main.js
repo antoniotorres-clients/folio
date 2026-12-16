@@ -26,7 +26,7 @@ import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
-import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, histAsk, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
+import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, histAsk, etfAsk, mergeEtf, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -266,17 +266,22 @@ function start(gone, demo) {
     const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst), isins = C0.pos.map((p) => p.isin);
     // The monthly closes Evolução still needs, about a year back: asked in the same call.
     const hist = histAsk(C0.tx, mkt, isoToday());
+    // The ETF base of Recomendações, when Folio built it: the Worker computes its month's returns and risk.
+    const etfs = etfAsk(RB.raw), rawBefore = RB.raw, recoBefore = RB.base ? RB.base.data : null, refBefore = RB.base ? RB.base.dataRef : null;
     busy = true;
     updState();
-    const r = await ask(askBody(isins, mkt, hist), token);
+    const r = await ask(askBody(isins, mkt, hist, etfs), token);
     busy = false;
     if (!r.ok) { updState(); if (!quiet) showRep(failVM(r, h)); return r; }
     const out = applyQuotes(app.M, r.ans, isins);
     mkt = nextMkt(mkt, r.ans, new Date().toISOString(), isoToday());
     saveMkt(mkt, localStorage);
-    if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else paint();
+    const mg = mergeEtf(rawBefore, r.ans.etf);
+    const kept = mg ? app.setRef({ reco: { base: mg.base, fonte: RB.fonte } }) : true;
+    if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else if (!mg) paint();
     const co = app.S.conta || {};
-    if (!quiet) showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: RB.base ? RB.base.data : null, today: isoToday(), h, hist }));
+    const etf = { folio: !!(rawBefore && rawBefore.metodo === 'folio'), sent: Object.keys(etfs).length > 0, ans: r.ans.etf, mg, kept, dataRef: refBefore };
+    if (!quiet) showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: recoBefore, etf, today: isoToday(), h, hist }));
     dados.refresh();
     defs.paint();
     return r;

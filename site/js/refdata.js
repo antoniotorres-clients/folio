@@ -1,7 +1,9 @@
 // Reference data from third parties: the index series of Histórico (Curvo Backtest, Eurostat) and the ETF base of
-// Recomendações (justETF). They are never in git nor on the server, where a file would be open to anyone who knows
+// Recomendações (Xetra list, figures computed by Folio from Alpha Vantage's weekly closes, issuers' fichas; justETF
+// before 2026-12-15). They are never in git nor among the page's files, where a file would be open to anyone who knows
 // its address, login or not. Locally the page reads them from site/data/; elsewhere the user imports one JSON file in
-// Dados and the page keeps it in this browser, next to the portfolio. The file is only parsed, never run.
+// Dados and the page keeps it in this browser, next to the portfolio. The file is only parsed, never run. After the
+// end of each month the refresh brings the base's new returns and risk from the Worker (refresh.js, mergeEtf).
 import { norm } from './recomendacoes.js';
 
 // The key and the type keep the page's first name (Money Viewer), so that data kept or exported before the rename to
