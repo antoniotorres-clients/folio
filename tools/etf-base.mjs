@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rows } from './xlsx.mjs';
-import { xetra, avSerie, tapar, construir, fichasDe, comparar, CAMPOS } from './etf-dados.mjs';
+import { xetra, avLer, tapar, simboloDe, construir, fichasDe, comparar, CAMPOS } from './etf-dados.mjs';
 
 const AV = 'https://www.alphavantage.co/query';
 const args = process.argv.slice(2), modo = args[0];
@@ -70,12 +70,15 @@ async function modoFichas() {
   console.log(`${P.fichas}: ${Object.keys(F).length} fichas, fonte "${B.fonte}" de ${B.data}. Substitui cada uma pela ficha do emitente, com "fonte" e "data".`);
 }
 
-// One call to Alpha Vantage: its JSON with the key taken out of it, or stops the run when the network is down.
-async function pedir(params, key) {
+// One call to Alpha Vantage: its text with the key taken out of it, or stops the run when the network is down.
+async function pedirTexto(params, key) {
   let r;
   try { r = await fetch(AV + '?' + new URLSearchParams({ ...params, apikey: key })); } catch (e) { sair(`Alpha Vantage sem resposta (${tapar(e.message, key)}).`); }
-  if (!r.ok) return { 'Error Message': 'HTTP ' + r.status };
-  try { return JSON.parse(tapar(await r.text(), key)); } catch { return null; }
+  if (!r.ok) return JSON.stringify({ 'Error Message': 'HTTP ' + r.status });
+  return tapar(await r.text(), key);
+}
+async function pedir(params, key) {
+  try { return JSON.parse(await pedirTexto(params, key)); } catch { return null; }
 }
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -85,9 +88,9 @@ async function modoFechos() {
   // already has its close and is left alone. Each call brings the whole history, so nothing is joined.
   const fimMes = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
   const fila = Object.keys(F).map((isin) => {
-    const x = X.etfs[isin], sim = F[isin].simbolo || (x && x.simbolo ? x.simbolo : null);
+    const x = X.etfs[isin];
     if (x && x.moeda && x.moeda !== 'EUR' && !F[isin].simbolo) console.log(`${isin}: a lista da Xetra dá ${x.moeda} como moeda de negociação; confirmar.`);
-    return { isin, pedido: (K[isin] && K[isin].pedido) || '', sim: sim && !sim.includes('.') ? sim + '.DEX' : sim };
+    return { isin, pedido: (K[isin] && K[isin].pedido) || '', sim: simboloDe(F[isin], x) };
   }).filter((x) => !(x.pedido > fimMes)).sort((a, b) => (a.pedido < b.pedido ? -1 : a.pedido > b.pedido ? 1 : 0));
   if (!fila.length) { console.log(`Todos os ETF já foram pedidos depois de ${fimMes}.`); return; }
   const key = await chave();
@@ -97,7 +100,7 @@ async function modoFechos() {
     if (feitas >= max) { console.log(`Parei em ${max} pedidos; faltam ${fila.length - fila.indexOf(x)} ETF. Corre de novo amanhã.`); break; }
     if (feitas) await pausa(1500);
     feitas++;
-    const a = avSerie(await pedir({ function: 'TIME_SERIES_WEEKLY_ADJUSTED', symbol: x.sim }, key));
+    const a = avLer(await pedirTexto({ function: 'TIME_SERIES_WEEKLY_ADJUSTED', symbol: x.sim, datatype: 'csv' }, key));
     if (a.limite) { console.log(`Alpha Vantage: pedidos do dia esgotados. Corre de novo amanhã. (${a.limite})`); break; }
     if (a.erro) { console.log(`${x.sim}: ${a.erro}.${a.erro === 'símbolo desconhecido' ? ` "procurar ${x.isin}" mostra os símbolos que o Alpha Vantage conhece; o certo vai para o campo "simbolo" da ficha.` : ''}`); continue; }
     K[x.isin] = { simbolo: x.sim, fonte: 'Alpha Vantage', pedido: hoje, serie: a.serie };

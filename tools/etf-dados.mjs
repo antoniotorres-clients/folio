@@ -6,7 +6,11 @@
 // - the fichas, written by hand per ETF from the issuer's factsheet (category, focus, fund size, launch, holdings,
 //   top 10, US weight), each with its source and date; a ficha may also give ter, politica, replicacao and simbolo,
 //   which then prevail over the Xetra list (an ETF the list lacks, or a figure the issuer has changed since).
-import { metricas, referencia } from './etf-metricas.mjs';
+// The figures and the reading of Alpha Vantage's answers are the Worker's own (worker/site.js), which computes them
+// every month; the tool builds the first base with the same code.
+import { metricas, referencia, avSerie, avLer, tapar } from '../worker/site.js';
+
+export { avSerie, avLer, tapar };
 
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,30 +41,10 @@ export function xetra(rows) {
   return { data: asOf ? `${asOf[3]}-${asOf[2]}-${asOf[1]}` : null, etfs };
 }
 
-// An answer with the key taken out: Alpha Vantage repeats the key in its notes (the day's limit), and the tool prints
-// those notes.
-export function tapar(texto, chave) {
-  const s = String(texto ?? '');
-  return chave && chave.length >= 4 ? s.split(chave).join('(a tua chave)') : s;
-}
-
-// Alpha Vantage's answer to TIME_SERIES_WEEKLY_ADJUSTED as a series [[YYYY-MM-DD, adjusted close]] in date order, or
-// why there is none: { erro } for a symbol it does not know or an answer it cannot read, { limite } when the day's
-// requests are spent (Alpha Vantage answers 200 with a note then).
-export function avSerie(json) {
-  if (!json || typeof json !== 'object') return { erro: 'resposta ilegível' };
-  if (json['Error Message']) return { erro: 'símbolo desconhecido' };
-  const nota = String(json.Information || json.Note || '');
-  if (nota && /limit|requests per|premium|sparingly/i.test(nota)) return { limite: nota.slice(0, 200) };
-  const ts = json['Weekly Adjusted Time Series'];
-  if (!ts || typeof ts !== 'object') return { erro: nota ? nota.slice(0, 200) : 'resposta sem fechos' };
-  const serie = [];
-  for (const [d, r] of Object.entries(ts)) {
-    const c = r ? Number(r['5. adjusted close'] ?? r['4. close']) : NaN;
-    if (DIA.test(d) && c > 0 && isFinite(c)) serie.push([d, c]);
-  }
-  serie.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
-  return serie.length ? { serie } : { erro: 'resposta sem fechos' };
+// The symbol Alpha Vantage knows an ETF by: the ficha's, else the Xetra symbol on XETRA (.DEX).
+export function simboloDe(f, x) {
+  const s = (f && f.simbolo) || (x && x.simbolo) || null;
+  return s && !s.includes('.') ? s + '.DEX' : s;
 }
 
 const ESCRITO = ['ticker', 'nome', 'categoria', 'foco', 'dimensao_meur', 'lancamento', 'posicoes', 'top10', 'eua'];
@@ -87,6 +71,8 @@ export function construir({ X, F, K, hoje, hora, ref }) {
     e.domicilio = isin.slice(0, 2);
     e.politica = f.politica ?? (x ? x.politica : null);
     e.replicacao = f.replicacao ?? (x ? x.replicacao : null);
+    const sim = (K[isin] && K[isin].simbolo) || simboloDe(f, x);
+    if (sim) e.simbolo = sim;
     let m = metricas([], dataRef || hoje);
     if (!s || !s.length) avisos.push((e.ticker || isin) + ': sem fechos; sem retornos nem risco.');
     else if (s[s.length - 1][0] < dataRef) avisos.push((e.ticker || isin) + ': fechos só até ' + s[s.length - 1][0] + '; sem retornos nem risco até ' + dataRef + '.');

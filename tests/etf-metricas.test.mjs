@@ -1,9 +1,9 @@
-// The return and risk figures of the ETF base (tools/etf-metricas.mjs) and the reader of the Xetra list
-// (tools/xlsx.mjs), on invented series and an invented workbook built here.
+// The return and risk figures of the ETF base (worker/site.js, also used by tools/etf-base.mjs) and the reader of the
+// Xetra list (tools/xlsx.mjs), on invented series and an invented workbook built here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { anosAntes, ate, retorno, volatilidade, quedaMax, referencia, metricas, porAno } from '../tools/etf-metricas.mjs';
+import { anosAntes, ate, retorno, volatilidade, quedaMax, referencia, metricas, porAno } from '../worker/site.js';
 import { rows } from '../tools/xlsx.mjs';
 
 // Weekdays from `de` to `para`, each with the close f(i) of the i-th day.

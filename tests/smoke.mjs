@@ -60,7 +60,7 @@ for (const file of files('site', /\.(html|css|m?js)$/)) {
   }
 }
 
-// The refresh: only the Worker talks to the sources, with the key and the code from its secrets; the ETF base tool
+// The refresh: only the Worker talks to the sources, with the keys and the code from its secrets; the ETF base tool
 // (tools/etf-base.mjs) asks Alpha Vantage with a key typed or set in the environment. The page names no source address
 // and no key; nothing in the repository holds a literal key or code.
 for (const file of files('site', /\.(html|css|m?js)$/)) {
@@ -71,7 +71,7 @@ for (const file of [...files('worker', /\.m?js$/), ...files('site', /\.(html|m?j
   const text = readFileSync(file, 'utf8');
   if (/api_token=[A-Za-z0-9]{8,}/.test(text)) failures.push(`${file} holds an EODHD key`);
   if (/apikey[=:]\s*['"`]?[A-Z0-9]{12,}/i.test(text)) failures.push(`${file} holds an Alpha Vantage key: it is typed or set in ALPHAVANTAGE_KEY`);
-  if (/(EODHD_KEY|FOLIO_TOKEN)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
+  if (/(EODHD_KEY|FOLIO_TOKEN|ALPHAVANTAGE_KEY)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
 }
 
 if (failures.length) {

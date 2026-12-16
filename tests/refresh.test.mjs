@@ -2,8 +2,9 @@
 // report in words. Invented portfolio and invented answers in the Worker's shape.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askBody, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, EMPTY, MKT_KEY, TOKEN_KEY, API } from '../site/js/refresh.js';
+import { askBody, etfAsk, mergeEtf, MAX_ETFS, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, EMPTY, MKT_KEY, TOKEN_KEY, API } from '../site/js/refresh.js';
 import { demoModel } from '../site/js/demo.js';
+import { norm } from '../site/js/recomendacoes.js';
 import { calc } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 
@@ -127,7 +128,7 @@ test('the report: prices with venue and time, what was left out and why, the ECB
   assert.equal(bce.st, 'diferente');
   assert.match(bce.html, /<b>2,50%<\/b> a 15\/12\/2026 .*A taxa da tua conta em Dados é 2,00%\./);
   assert.match(mov.html, /CSV até 12\/12\/2026 \(há 3 dias\)/);
-  assert.match(reco.html, /Base de ETF de 26\/11\/2026\. Não se renova com este botão: refaz-se uma vez por mês/);
+  assert.match(reco.html, /Base de ETF de 26\/11\/2026\. Esta base não se renova com este botão\. A base do Folio/);
   assert.equal(vm.tone, 'warn');
   assert.equal(vm.chip, '2 avisos');
 });
@@ -165,4 +166,82 @@ test('the report is drawn with its states and escapes what came from outside', (
   assert.match(html, /a&amp;b/);
   assert.match(html, /data-act="repClose"/);
   assert.match(reportVM(ctx({ tk: () => '<img src=x>' })).rows[0].html, /&lt;img src=x&gt;/);
+});
+
+// ---------- The ETF base of Recomendações ----------
+// A base in the shape tools/etf-base.mjs writes, and the Worker's part of the answer (worker/site.js, etfAnswer).
+const FIG = { ret_1a: 10, ret_3a: 30, ret_5a: 80, ret_2022: -12, vol_1a: 14, vol_3a: 15, vol_5a: 16, mdd_3a: -10, mdd_5a: -20, mdd_max: -33 };
+const baseFolio = () => ({
+  fonte: 'Folio', metodo: 'folio', data: '2026-12-02', hora: '10:00', data_ref: '2026-10-30', fontes: { xetra: '2026-12-01', fechos: 'Alpha Vantage', frequencia: 'semanal' },
+  etfs: [
+    { isin: SXR8, ticker: 'SXR8', simbolo: 'SXR8.DEX', ter: 0.07, ...FIG, ret_1a: 1, fontes: { custos: 'Xetra, 01/12/2026', risco: 'Folio, fechos semanais da Alpha Vantage até 30/10/2026' } },
+    { isin: VWCE, ticker: 'VWCE', simbolo: 'VWCE.DEX', ter: 0.22, ...FIG, ret_1a: 2 },
+    { isin: XEON, ticker: 'XEON', ter: 0.1, ...FIG, ret_1a: 3 },
+  ],
+});
+
+test('the refresh sends the symbols of a base built by Folio, and nothing for a justETF base', () => {
+  assert.deepEqual(etfAsk(baseFolio()), { [SXR8]: 'SXR8.DEX', [VWCE]: 'VWCE.DEX' });
+  assert.deepEqual(etfAsk({ ...baseFolio(), metodo: undefined }), {});
+  assert.deepEqual(etfAsk(null), {});
+  assert.deepEqual(etfAsk({ metodo: 'folio', etfs: [{ isin: SXR8, simbolo: 'sxr8 dex' }, { isin: 'X', simbolo: 'A.DEX' }] }), {});
+  const many = { metodo: 'folio', etfs: Array.from({ length: MAX_ETFS + 5 }, (_, i) => ({ isin: 'IE' + String(i).padStart(9, '0') + '0', simbolo: 'A' + i + '.DEX' })) };
+  assert.equal(Object.keys(etfAsk(many)).length, MAX_ETFS);
+  const b = askBody([SXR8], { tickers: {} }, {}, etfAsk(baseFolio()));
+  assert.deepEqual(b, { isins: [SXR8], tickers: {}, etfs: { [SXR8]: 'SXR8.DEX', [VWCE]: 'VWCE.DEX' } });
+  assert.deepEqual(askBody([SXR8], { tickers: {} }), { isins: [SXR8], tickers: {} }, 'no list, no key');
+  assert.ok(!JSON.stringify(b).match(/ter|ret_|units|valor/), 'only identifiers go');
+});
+
+test('the month\'s figures replace those of the base; an ETF the month did not bring keeps its own, said why', () => {
+  const ans = { completo: true, feitos: 2, total: 2, ref: '2026-11-27', calc: '2026-12-03', m: { [SXR8]: { data_ref: '2026-11-27', desde: '2010-06-04', ...FIG } }, falhas: { [VWCE]: 'símbolo desconhecido' } };
+  const raw = baseFolio(), g = mergeEtf(raw, ans);
+  assert.equal(g.n, 1);
+  assert.equal(g.total, 3);
+  assert.deepEqual(g.fora, [{ tk: 'VWCE', why: 'a Alpha Vantage não conhece o símbolo' }, { tk: 'XEON', why: 'sem símbolo' }]);
+  assert.equal(g.base.data_ref, '2026-11-27');
+  assert.equal(g.base.data, '2026-12-03');
+  assert.equal(g.base.hora, undefined);
+  assert.equal(g.base.etfs[0].ret_1a, 10);
+  assert.equal(g.base.etfs[0].ter, 0.07, 'the costs stay');
+  assert.deepEqual(g.base.etfs[0].fontes, { custos: 'Xetra, 01/12/2026', risco: 'Folio, fechos semanais da Alpha Vantage até 27/11/2026' });
+  assert.equal(g.base.etfs[1].ret_1a, 2);
+  assert.equal(raw.etfs[0].ret_1a, 1, 'the base given is not changed');
+  const ds = norm(g.base, null);
+  assert.ok(ds.ok);
+  assert.equal(ds.ds.dataRef, '2026-11-27');
+  assert.equal(ds.ds.etfs[0].fontes.risco, 'Folio, fechos semanais da Alpha Vantage até 27/11/2026');
+  // Closes that stop before the month's end; nothing newer; half a month; a justETF base.
+  assert.deepEqual(mergeEtf(baseFolio(), { ...ans, m: { ...ans.m, [VWCE]: { data_ref: '2026-10-30', ...FIG } } }).fora[0], { tk: 'VWCE', why: 'os fechos param a 30/10/2026' });
+  assert.equal(mergeEtf({ ...baseFolio(), data_ref: '2026-11-27' }, ans), null);
+  assert.equal(mergeEtf(baseFolio(), { ...ans, completo: false }), null);
+  assert.equal(mergeEtf({ ...baseFolio(), metodo: undefined }, ans), null);
+  assert.equal(mergeEtf(baseFolio(), { ...ans, m: {} }), null, 'nothing renewed, nothing changed');
+});
+
+test('the report says where the ETF base stands', () => {
+  const row = (etf, reco = '2026-12-02') => reportVM(ctx({ reco, etf })).rows.find((r) => r.k === 'Recomendações');
+  assert.equal(row({}, null).st, 'sem base');
+  assert.equal(row({ folio: false }).st, 'manual');
+  assert.match(row({ folio: true, sent: false }).html, /não tem os símbolos/);
+  let r = row({ folio: true, sent: true });
+  assert.equal(r.tone, 'warn');
+  assert.match(r.html, /falta colar o Worker novo/);
+  r = row({ folio: true, sent: true, ans: { config: true } });
+  assert.equal(r.st, 'por configurar');
+  assert.match(r.html, /FOLIO_KV/);
+  assert.equal(row({ folio: true, sent: true, ans: { erro: 'x' } }).tone, 'warn');
+  r = row({ folio: true, sent: true, ans: { completo: false, feitos: 7, total: 33 } });
+  assert.equal(r.st, '7 de 33');
+  assert.match(r.html, /um ETF por hora: 7 de 33 prontos/);
+  r = row({ folio: true, sent: true, ans: { completo: true }, dataRef: '2026-11-27' });
+  assert.equal(r.st, 'em dia');
+  assert.match(r.html, /Retornos e risco até 27\/11\/2026, o último fecho de mês/);
+  const mg = { n: 32, total: 33, ref: '2026-11-27', fora: [{ tk: '<b>', why: 'sem símbolo' }] };
+  r = row({ folio: true, sent: true, ans: { completo: true }, mg, kept: true });
+  assert.equal(r.st, 'renovada');
+  assert.equal(r.tone, 'warn');
+  assert.match(r.html, /<b>Retornos e risco até 27\/11\/2026<\/b>.*32 de 33 ETF\. <b>&lt;b&gt;<\/b>: sem símbolo; ficam os números anteriores\./);
+  assert.equal(row({ folio: true, sent: true, ans: { completo: true }, mg: { ...mg, n: 33, total: 33, fora: [] }, kept: true }).tone, 'ok');
+  assert.match(row({ folio: true, sent: true, ans: { completo: true }, mg: { ...mg, fora: [] }, kept: false }).html, /vale só para esta visita/);
 });
