@@ -4,7 +4,7 @@
 // tool; its owner's one-off notes are not here: each user writes their own as reminders in Dados.
 import { fmt, pct, dt, mLab, addM, addY, saldoAte, planExec } from './engine.js';
 import { baseScenario } from './resumo.js';
-import { ptDesde, naAlema } from './fiscalidade.js';
+import { ptDesde, naAlema, anosAlema } from './fiscalidade.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -124,10 +124,12 @@ export function calVM(C, M, S, inst) {
   // Interest and the account of the German entity, by the date of the move to the Portuguese branch (when known).
   const P = ptDesde(M, S), deY = (d) => d.slice(0, 4) === Y && naAlema(P, d) !== false;
   const jurY = M.mov.some((m) => m.t === 'JUR' && deY(m.d));
-  const contaY = datas.some(deY);
+  const contaY = anosAlema(M, P, REF).includes(Y);
   const vendY = C.realized.some((r) => String(r.ano) === Y);
+  const divY = M.mov.some((m) => m.t === 'DIV' && deY(m.d));
   const irsP = [];
   if (jurY) irsP.push(!P ? 'juros da entidade alemã no Anexo J, quadro 8A (indica em Dados desde quando a conta está na sucursal portuguesa)' : (!P.alema && P.d.slice(0, 4) === Y ? 'juros até ' + dt(addY(P.d, 0, -1)) : 'juros') + ' no Anexo J, quadro 8A');
+  if (divY) irsP.push(jurY ? 'dividendos no mesmo quadro' : 'dividendos no Anexo J, quadro 8A');
   if (contaY) irsP.push(P ? 'conta no quadro 11' : 'conta na entidade alemã no quadro 11');
   if (vendY) irsP.push('vendas no quadro 9.2A');
   items.push([irsY + '-06-30', '30/06/' + irsY, '', 'Fim do prazo do IRS ' + Y + ' (abr. a jun.)' + (irsP.length ? ': ' + irsP.join('; ') + '.' : '.')]);

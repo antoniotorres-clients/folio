@@ -18,6 +18,8 @@ and commands. This repository is public and holds code only.
   2026-12-16 (owner's order, after the second audit) the plan's execution too: `planExec` compares each class with what
   the plan foresaw month by month (phase 1, or the split by the targets), and the month under way counts only once its
   buy shows.
+  The same day, the tax of a total sale today in Fiscalidade: what the sale adds to the year's tax, with the sales already
+  made that year (a loss realised earlier lowers it).
 - Nothing personal in the code (owner decision of 2026-12-14): no value, preference, plan, goal or rule of the owner.
   Every personal choice is a setting the user enters in Dados (`site/js/settings.js`), stored in the browser; the code
   holds only invented demo settings and public facts (tax law, ETF data). When porting a tab, classify each constant
