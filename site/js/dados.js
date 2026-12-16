@@ -196,7 +196,7 @@ export function mountDados(el, app) {
           <tbody id="dRel">${(S.relatorio && S.relatorio.length ? S.relatorio : [{}]).map(relRow).join('')}</tbody></table>
           <div class="row"><button type="button" class="btn ghost" data-act="relAdd"${(S.relatorio || []).length >= MAX_RELATORIO ? ' disabled' : ''}>Acrescentar um ano</button></div>
           <div class="frow">${fld('Ano do rendimento', `<input class="in n" type="text" inputmode="numeric" maxlength="4" autocomplete="off" name="ir.ano" value="${esc((S.rendimento || {}).ano || new Date().getFullYear())}">`)}${fld('Rendimento coletável (€)', inp('ir.v', (S.rendimento || {}).v, ''))}</div>
-          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento.</p></fieldset>
+          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano, sem as mais-valias dos ETF: a Fiscalidade soma as das vendas do CSV e as de uma venda hoje. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento.</p></fieldset>
         <fieldset><legend>Plano de reforço</legend><div class="frow">
           ${fld('Início', `<input class="in n" type="date" name="pl.inicio" value="${esc(pl.inicio || '')}">`)}${fld('Valor por mês (€)', inp('pl.mensal', pl.mensal, ''))}
           ${fld('ETF defensivo', `<select class="in" name="pl.defIsin">${etfOptions(DEFENSIVE, heldBy('Defensivo'), pl.defIsin)}</select>`, 'wide')}

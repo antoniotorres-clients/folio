@@ -21,7 +21,7 @@
 //   poupanca: what is left each month, on average, after the expenses (€); Plano compares the plan with it
 //   relatorio: [ { ano, juros?, rea?, aq? } ]  figures of the Trade Republic tax report, per year (€): interest of the
 //              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
-//   rendimento: { ano, v }  the year's taxable income (€), to decide the mandatory aggregation rule
+//   rendimento: { ano, v }  the year's taxable income (€) without the gains on ETFs, to decide the mandatory aggregation rule
 //   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
 //   sobre:   { objetivo?, prazo? }  what the money is for and when it is needed (sugestao.js OBJETIVOS, PRAZOS): they
 //            only lead the setup to suggest a profile, and no calculation uses them

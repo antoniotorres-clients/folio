@@ -136,26 +136,75 @@ export function projM(C, cfg, nM) {
   return pts;
 }
 
-// How the plan has gone since it started, measured in the transactions: what went to the defensive ETF against what
-// the plan foresaw, equity bought outside the plan's equity ETF, deposits and withdrawals in the period.
-//   plano = { inicio, mensal, defIsin, acoesIsin, fase1 }
-export function planExec(C, M, plano, inst) {
-  const r = { def: 0, eq: {}, eqTot: 0, fora: [], dep: 0, lev: 0, nMes: 0, prev: 0, txt: '' };
+// How the plan has gone since it started, measured in the transactions: what went to the defensive ETF and to shares
+// against what the plan foresaw for each, deposits and withdrawals in the period. The plan is read month by month:
+//   - in phase 1 (fase1, while the defensive class is under its target) all of the amount goes to the defensive ETF;
+//     otherwise it is split by the targets of the profile (pf), and the account's part needs no buy;
+//   - the weight that decides the phase is the one before the month's buys, at today's prices. Within 3 points of the
+//     target (about what a 20% move in shares does to it) the prices of that day could tell otherwise, so the month
+//     counts as the phase its buys fit best;
+//   - the month under way, and a first month that starts after day 1, count only for what they already show.
+// In line: no class short of its amount, shares not above theirs and none outside the plan's ETF. More than planned in
+// the defensive ETF is not a deviation. 1 € a month is allowed for the cost of an order. Without the profile there is
+// no split to compare with (ok and prev are null), unless the plan has a phase 1.
+//   plano = { inicio, mensal, defIsin, acoesIsin, fase1 }; conta = months that count; fase1 = all of them in phase 1
+export function planExec(C, M, plano, inst, pf) {
+  const r = { def: 0, eq: {}, eqTot: 0, fora: [], dep: 0, lev: 0, nMes: 0, conta: 0, prev: 0, prevEq: 0, fase1: !!(plano && plano.fase1), ok: null, txt: '' };
   if (!plano || !plano.inicio || C.ref < plano.inicio) return r;
-  const a = C.ref.split('-'), b = plano.inicio.split('-');
+  const a = C.ref.split('-'), b = plano.inicio.split('-'), by = {};
   r.nMes = (+a[0] - +b[0]) * 12 + (+a[1] - +b[1]) + 1;
-  r.prev = plano.mensal * r.nMes;
   C.tx.forEach((t) => {
     if (t.t !== 'B' || t.d < plano.inicio) return;
-    const I = inst(t.isin, (M.nomes || {})[t.isin]);
-    if (t.isin === plano.defIsin) r.def += t.amt;
-    else if (I.classe === 'Ações') { r.eq[I.tk] = (r.eq[I.tk] || 0) + t.amt; r.eqTot += t.amt; if (t.isin !== plano.acoesIsin && r.fora.indexOf(I.tk) < 0) r.fora.push(I.tk); }
+    const I = inst(t.isin, (M.nomes || {})[t.isin]), k = t.d.slice(0, 7), m = (by[k] = by[k] || { d: 0, e: 0 });
+    if (t.isin === plano.defIsin) { r.def += t.amt; m.d += t.amt; }
+    else if (I.classe === 'Ações') { r.eq[I.tk] = (r.eq[I.tk] || 0) + t.amt; r.eqTot += t.amt; m.e += t.amt; if (t.isin !== plano.acoesIsin && r.fora.indexOf(I.tk) < 0) r.fora.push(I.tk); }
   });
   M.mov.forEach((m) => { if (m.d >= plano.inicio) { if (m.t === 'DEP') r.dep += m.v; else if (m.t === 'LEV') r.lev -= m.v; } });
-  r.ok = r.def >= r.prev - 0.005 && !r.eqTot;
-  const tkDef = inst(plano.defIsin).tk, tkEq = inst(plano.acoesIsin).tk;
-  const eqTxt = Object.keys(r.eq).map((k) => k + ' ' + fmt(r.eq[k], 2) + ' €').join(', ');
-  r.txt = 'Desde ' + dt(plano.inicio) + ' (' + r.nMes + (r.nMes === 1 ? ' mês iniciado' : ' meses iniciados') + '): ' + fmt(r.def, 2) + ' € em ' + tkDef + ', para ' + fmt(r.prev, 2) + ' € previstos' + (plano.fase1 ? ' na fase 1' : '') +
-    (r.eqTot ? '; ' + fmt(r.eqTot, 2) + ' € em ações (' + eqTxt + ')' + (r.fora.length ? ', fora do ETF de reforço (' + tkEq + ')' : '') : '') + '. Depósitos no período: ' + fmt(r.dep, 2) + ' €' + (r.lev ? '; levantamentos: ' + fmt(r.lev, 2) + ' €' : '') + '.';
+
+  // The weight of the defensive class before a date, in %, at the prices in use.
+  const px = {};
+  C.tx.forEach((t) => { if (t.t === 'B') px[t.isin] = t.amt / t.un; });
+  Object.keys(px).forEach((i) => { const p = (M.precos || {})[i]; if (p) px[i] = p.p; });
+  const pesoDef = (d) => {
+    let D = 0, A = 0;
+    C.tx.forEach((t) => { if (t.d < d) { const v = (t.t === 'B' ? 1 : -1) * t.un * (px[t.isin] || 0); if (inst(t.isin, (M.nomes || {})[t.isin]).classe === 'Ações') A += v; else D += v; } });
+    const T = A + D + saldoAte(M, addY(d, 0, -1));
+    return T > 0 ? D / T * 100 : 0;
+  };
+
+  const V = plano.mensal, vD = pf ? V * pf.defensivo.alvo / 100 : 0, vA = pf ? V * pf.acoes.alvo / 100 : 0;
+  let n1 = 0, n2 = 0, falta = '';
+  for (let i = 0; i < r.nMes; i++) {
+    const m01 = addM(plano.inicio.slice(0, 8) + '01', i), c = by[m01.slice(0, 7)] || { d: 0, e: 0 };
+    const curso = i === r.nMes - 1, aberto = curso || (i === 0 && b[2] !== '01');
+    let f1 = !!plano.fase1;
+    if (f1 && pf) {
+      const w = pesoDef(i ? m01 : plano.inicio), alvo = pf.defensivo.alvo;
+      f1 = w < alvo;
+      if (Math.abs(w - alvo) <= 3 && (c.d || c.e)) {
+        const dif = (v, x) => (aberto && !x ? 0 : Math.abs(x - v));
+        f1 = Math.abs(c.d - V) + c.e <= dif(vD, c.d) + dif(vA, c.e);
+      }
+    }
+    if (!f1 && !pf) { if (!aberto || c.d || c.e) { n2++; r.conta++; } continue; }
+    const todo = !aberto || c.d + c.e >= (f1 ? 0.01 : vD + vA - 1); // the month's buys are all there
+    const temD = todo || c.d > 0, temE = todo || c.e > 0;
+    if (curso && !c.d && !c.e) falta = ' O reforço de ' + mLab(m01) + ' ainda não aparece no CSV.';
+    else if (curso && !f1 && ((vD && !temD) || (vA && !temE))) falta = ' O reforço de ' + mLab(m01) + ' ainda só aparece em parte no CSV.';
+    if (!temD && !temE) continue;
+    r.conta++;
+    if (f1) { n1++; r.prev += V; } else { n2++; if (temD) r.prev += vD; if (temE) r.prevEq += vA; }
+  }
+  const semPerfil = !pf && !plano.fase1, tol = r.conta + 0.005;
+  if (semPerfil) r.prev = r.prevEq = null;
+  else if (r.conta) r.ok = r.def >= r.prev - tol && Math.abs(r.eqTot - r.prevEq) <= tol && !r.fora.length;
+  r.fase1 = !!plano.fase1 && !n2;
+
+  const tkDef = inst(plano.defIsin).tk, tkEq = inst(plano.acoesIsin).tk, eur = (v) => fmt(v, 2) + ' €', meses = (n) => n + (n === 1 ? ' mês' : ' meses');
+  const eqTxt = Object.keys(r.eq).map((k) => k + ' ' + eur(r.eq[k])).join(', ');
+  r.txt = 'Desde ' + dt(plano.inicio) + ' (' + r.nMes + (r.nMes === 1 ? ' mês iniciado' : ' meses iniciados') + '): ' + eur(r.def) + ' em ' + tkDef + (semPerfil ? '' : ', para ' + eur(r.prev) + ' previstos' + (r.fase1 ? ' na fase 1' : '')) +
+    (r.eqTot || r.prevEq ? '; ' + eur(r.eqTot) + ' em ações' + (eqTxt ? ' (' + eqTxt + ')' : '') + (r.prevEq ? ', para ' + eur(r.prevEq) + ' previstos em ' + tkEq + (r.fora.length ? '; ' + r.fora.join(', ') + ' fora do ETF de reforço' : '') : r.fora.length ? ', fora do ETF de reforço (' + tkEq + ')' : '') : '') + '.' +
+    (semPerfil ? ' Define o perfil em Dados para ver o previsto.' : plano.fase1 && n2 ? (n1 ? ' Contam ' + meses(n1) + ' da fase 1 e ' + n2 : n2 === 1 ? ' Conta 1 mês' : ' Contam ' + meses(n2)) + ' com o reforço dividido pelos alvos.' : '') + falta +
+    ' Depósitos no período: ' + eur(r.dep) + (r.lev ? '; levantamentos: ' + eur(r.lev) : '') + '.';
   return r;
 }
