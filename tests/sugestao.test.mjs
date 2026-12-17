@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
-import { check } from '../site/js/settings.js';
+import { check, segueBce } from '../site/js/settings.js';
 import { NIVEIS, QUEDAS, OBJETIVOS, PRAZOS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, mensalDe, estado, contagem, porExtenso } from '../site/js/sugestao.js';
 
 const today = '2026-12-14';
@@ -137,6 +137,18 @@ test('the profile in words leaves a blank for every answer missing, and none onc
   assert.match(txt[4], /^Reforço 800 € por mês, em VWCE e XEON\.$/);
   assert.match(txt[5], /^Revejo tudo de três em três meses\. A conta rende-me 2% ao ano\.$/);
   assert.equal(txt[6], undefined, 'no line for the prices: they come with the login');
+});
+
+test('an account that follows the ECB takes each new rate, and says so in words', () => {
+  const B = { ...S, conta: { bruta: 2, desde: null, bce: true } };
+  assert.deepEqual(check(B), []);
+  assert.equal(segueBce(B, { taxa: 2, data: '2026-12-16' }), null, 'the same rate changes nothing');
+  assert.deepEqual(segueBce(B, { taxa: 1.75, data: '2026-12-16' }).conta, { bruta: 1.75, desde: null, bce: true });
+  assert.equal(segueBce({ ...S, conta: { bruta: 2.5, desde: null } }, { taxa: 1.75, data: '2026-12-16' }), null, 'a rate of ones own stays');
+  assert.equal(segueBce(B, null), null);
+  assert.notDeepEqual(check({ ...S, conta: { bce: true } }), [], 'following needs a rate kept');
+  const txt = porExtenso({ S: B, C, inst }).map((l) => l.map(([t]) => t).join(''));
+  assert.match(txt[5], /A conta segue a taxa do BCE: 2% ao ano\.$/);
 });
 
 test('the objective and the horizon are checked like any other setting, and the demo passes', () => {

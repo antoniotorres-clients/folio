@@ -143,6 +143,6 @@ export function porExtenso({ S, C, inst }) {
     [['O meu perfil é '], v(pf && (n ? n.nome : 'à medida'), 9), [': '], v(pf && f(pf.acoes.alvo) + '%', 4), [' em ações, '], v(pf && f(pf.defensivo.alvo) + '%', 4), [' no defensivo e '], v(pf && f(pf.liquidez.alvo) + '%', 4), [' na conta.']],
     [['Quero de lado '], v(fu && f(fu.meses) + (fu.meses === 1 ? ' mês' : ' meses'), 6), [' de despesas, '], v(fu && f(fu.meses * fu.despesas) + ' €', 7), [', '], v(fu && (fora ? 'noutro banco' : 'na Trade Republic'), 10), ['.']],
     [['Reforço '], v(pl && f(pl.mensal) + ' €', 6), [' por mês, em '], v(pl && tk(pl.acoesIsin), 5), [' e '], v(pl && tk(pl.defIsin), 5), ['.']],
-    [['Revejo tudo '], v(rv && FREQ[rv.freq], 12), ['. A conta rende-me '], v(co && f(co.bruta, 2).replace(/,?0+$/, '') + '%', 4), [' ao ano.']],
+    [['Revejo tudo '], v(rv && FREQ[rv.freq], 12), [co && co.bce ? '. A conta segue a taxa do BCE: ' : '. A conta rende-me '], v(co && typeof co.bruta === 'number' && f(co.bruta, 2).replace(/,?0+$/, '') + '%', 4), [' ao ano.']],
   ];
 }

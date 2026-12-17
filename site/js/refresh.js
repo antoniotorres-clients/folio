@@ -244,7 +244,7 @@ function whyTxt(r) {
 // undefined), ref (last movement), refe (the reference data, see refRows), today, h (time of the refresh), hist (the
 // monthly closes asked) }.
 export function reportVM(ctx) {
-  const { isins, res, ans, tk, old, conta, ref, refe = null, today, h, hist = {} } = ctx;
+  const { isins, res, ans, tk, old, conta, segue = false, ref, refe = null, today, h, hist = {} } = ctx;
   const rows = [];
   const ok = isins.filter((i) => res[i] && res[i].ok), bad = isins.filter((i) => !(res[i] && res[i].ok));
   let pt = '';
@@ -274,7 +274,11 @@ export function reportVM(ctx) {
   }
 
   const b = ans.bce;
-  if (b) {
+  if (b && segue) {
+    const mudou = typeof conta === 'number' && isFinite(conta) && Math.abs(conta - b.taxa) >= 0.005;
+    rows.push({ k: 'Taxa do BCE', st: mudou ? 'mudou' : 'a mesma', tone: 'ok',
+      html: `<b>${esc(pct(b.taxa))}</b> a ${esc(dt(b.data))} (taxa de depósito do BCE). A taxa da tua conta segue-a${mudou ? ': passou de ' + esc(pct(conta)) + ' para ' + esc(pct(b.taxa)) + '.' : '.'}` });
+  } else if (b) {
     const has = typeof conta === 'number' && isFinite(conta), same = has && Math.abs(conta - b.taxa) < 0.005;
     rows.push({ k: 'Taxa do BCE', st: !has ? 'sem taxa tua' : same ? 'igual à tua' : 'diferente', tone: !has ? 'none' : same ? 'ok' : 'warn',
       html: `<b>${esc(pct(b.taxa))}</b> a ${esc(dt(b.data))} (taxa de depósito do BCE). ${has ? 'A taxa da tua conta em Dados é ' + esc(pct(conta)) + '.' : 'Ainda não tens a taxa da tua conta em Dados.'}${same ? '' : ' <a href="#dados">Ver em Dados</a>'}` });

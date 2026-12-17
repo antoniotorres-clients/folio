@@ -148,12 +148,13 @@ export function mountSetup(el, pane, app) {
         ok: !!(pl.mensal > 0 && pl.acoesIsin && pl.defIsin && pl.inicio && pl.fase1 !== undefined) };
     },
     6: () => {
-      const b = app.mkt().bce, taxas = [...new Set([1.5, 1.75, 2, 2.25, 2.5, 3].concat(b ? b.taxa : []))].sort((x, y) => x - y);
+      const b = app.mkt().bce, co = d.conta || {};
+      const bceSub = b ? 'hoje ' + fmt(b.taxa, 2) + '%' : app.demo ? 'não se atualiza na demonstração' : ui.semBce ? 'sem resposta do BCE' : 'a perguntar ao BCE…';
       const iban = ui.iban || (d.sucursal === 'alema' ? 'DE' : d.sucursal ? 'PT' : undefined);
       const nota = iban === 'PT' && hints.sucursal && d.sucursal === hints.sucursal ? `O teu CSV diz que mudou para Portugal a ${dt(hints.sucursal)}. Conta para o IRS dos juros.` : 'Conta para o IRS dos juros.';
       return { titulo: 'Os teus hábitos', corpo: pick('freq', 'De quanto em quanto tempo revês a carteira', [[1, 'Todos os meses'], [3, 'De 3 em 3 meses'], [6, 'De 6 em 6 meses'], [12, 'Uma vez por ano']], (d.revisao || {}).freq)
         + pick('acc', 'Que ETF queres ver nas Recomendações', [['1', 'Só de acumulação', 'reinvestem os dividendos'], ['0', 'Todos', 'também os que pagam dividendos']], d.filtros ? (d.filtros.acumulacao ? '1' : '0') : undefined, { nota: 'Sempre com custo até 0,25% ao ano, mais de 300 milhões e 3 anos de histórico.' })
-        + pick('taxa', 'Quanto te rende a conta, por ano', taxas.map((t) => [t, fmt(t, 2) + '%', b && t === b.taxa ? 'taxa do BCE' : '']), (d.conta || {}).bruta, { outro: '%', nota: 'A taxa bruta que a app mostra no saldo.' })
+        + pick('taxa', 'Que taxa te paga a conta', [['bce', 'A taxa do BCE', bceSub]], co.bce ? 'bce' : co.bruta, { outro: '%', nota: 'Uma taxa anual bruta. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda: escolhida esta, cada atualização traz a nova.' })
         + pick('iban', 'O IBAN da tua conta começa por', [['PT', 'PT'], ['DE', 'DE']], iban, { nota: esc(nota) }),
         ok: !!(d.revisao && d.filtros && d.conta && iban) };
     },
@@ -203,6 +204,13 @@ export function mountSetup(el, pane, app) {
     if (at === 3 && !d.cenario) d.cenario = cenarioDe(5);
     if (at === 5 && !d.plano && d.perfil) d.plano = { inicio: addM(month1(), 1), mensal: hints.mensal, acoesIsin: hints.acoesIsin || '', defIsin: hints.defIsin || '', fase1: hints.peso ? hints.peso.defensivo < d.perfil.defensivo.alvo : undefined };
     if (at === 6 && !d.sucursal && hints.sucursal) d.sucursal = hints.sucursal; // the CSV's move to the Portuguese branch
+    // The ECB rate, for the account's question: asked alone when no refresh has brought it yet (main.js app.bce).
+    if (at === 6 && !app.mkt().bce && !app.demo) app.bce().then((b) => {
+      if (at !== 6 || !d) return;
+      if (!b) ui.semBce = true;
+      else if (d.conta && d.conta.bce) d.conta = { ...d.conta, bruta: b.taxa };
+      draw();
+    });
   }
   function go(n) { at = n; ui = {}; load(); draw(true); }
   function close() {
@@ -233,7 +241,11 @@ export function mountSetup(el, pane, app) {
     else if (['acoesIsin', 'defIsin', 'inicio'].includes(k)) d.plano = { ...d.plano, [k]: v };
     else if (k === 'freq') d.revisao = { freq: num, desde: (d.revisao || {}).desde || addM(month1(), 1) };
     else if (k === 'acc') d.filtros = { ...FILTROS, ...(d.filtros || {}), acumulacao: v === '1' };
-    else if (k === 'taxa') d.conta = { ...(d.conta || {}), bruta: num };
+    else if (k === 'taxa' && v === 'bce') {
+      // Following the ECB: its rate when known, else the one kept until a refresh brings it.
+      const b = app.mkt().bce, old = d.conta && typeof d.conta.bruta === 'number' ? d.conta.bruta : undefined;
+      d.conta = { bruta: b ? b.taxa : old, desde: null, bce: true };
+    } else if (k === 'taxa') { const { bce, ...co } = d.conta || {}; d.conta = { ...co, bruta: num }; }
     else if (k === 'iban') {
       // An account with a PT IBAN and no move in the CSV was opened at the Portuguese branch: since its first movement.
       ui.iban = v;

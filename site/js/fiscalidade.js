@@ -138,7 +138,7 @@ export function fiscVM(C, M, S, ui) {
   const dvy = Object.keys(divAno).sort();
   if (dvy.length) obrig += ' Dividendos no CSV, líquidos de imposto: ' + dvy.map((y) => y + ', ' + f(divAno[y], 2) + ' €').join('; ') + '. Os pagos pela entidade alemã declaram-se no Anexo J, quadro 8A (código E11), no ano em que são recebidos; confirma os valores e o código no Relatório Fiscal da Trade Republic, que prevalece' +
     (P && !P.alema ? '. Nos recebidos desde ' + dt(P.d) + ', vê nesse relatório se a sucursal portuguesa já reteve o imposto.' : '.');
-  if (S.conta) { const b = S.conta.bruta; obrig += ' Remuneração da conta: ' + f(b, 1) + '% bruto, ' + f(b * 0.72, 1) + '% líquido de 28%' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') + '.'; }
+  if (S.conta) { const b = S.conta.bruta; obrig += ' Remuneração da conta: ' + f(b, 1) + '% bruto, ' + f(b * 0.72, 1) + '% líquido de 28%' + (S.conta.bce ? ', a taxa do BCE' : S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') + '.'; }
   const yIrs = +REF.slice(0, 4);
 
   // The Trade Republic tax report, as typed in Dados, against the CSV: interest of the German entity, and the sales.

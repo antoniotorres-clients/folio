@@ -867,8 +867,6 @@ body.menu .vring, body.menu .visit { display: none; }
   .rep dt { flex-direction: row; align-items: center; gap: 10px; padding-bottom: 2px; }
   .rep dd { padding-top: 2px; border-top: 0; }
 }
-.ecb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 0; font-size: var(--fs-text); color: var(--ink2); }
-.ecb .btn { min-height: 38px; padding: 6px 14px; font-size: var(--fs-ui); }
 
 /* Wealth outside Trade Republic: the net worth in Resumo and the lines in Dados. */
 .ptot { margin: 8px 0 28px; }
@@ -893,6 +891,10 @@ body.menu .vring, body.menu .visit { display: none; }
 .fchk input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .fchk input:disabled { opacity: .35; cursor: default; }
 fieldset.fora .frow { margin-top: 22px; }
+/* The account in Dados: the rate's choice, the own rate under its radio, then the branch. */
+fieldset.conta #dTaxa { margin: 12px 0 0 28px; }
+fieldset.conta .frow.suc { margin-top: 26px; }
+fieldset.conta .frow.suc .fld.wide { flex: 0 1 300px; }
 @media (max-width: 700px) {
   .tbl.fora thead { display: none; }
   .tbl.fora tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line2); }

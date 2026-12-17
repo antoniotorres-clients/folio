@@ -76,8 +76,10 @@ and commands. This repository is public and holds code only.
   manual (the CSV), and the report says so. The box that had Claude in Chrome
   collect justETF data left Recomendações (owner decision of 2026-12-15, setup-polish): justETF's terms forbid
   programs that make automated price inquiries. A quote that jumps more than 30% from
-  a price of the last 30 days is left out. The ECB rate only fills the account rate field in Dados when the user asks;
-  the user saves. The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
+  a price of the last 30 days is left out. The account's rate either follows the ECB deposit rate (setting `conta.bce`, chosen in
+  the setup or in Dados; each refresh then brings the new rate into it, and the setup asks the Worker for the rate alone,
+  with no ETF) or is a rate the user types (owner decision of 2026-12-17, account-rate-and-balance, replacing "the ECB
+  rate only fills the field when the user asks"). Dados has no balance check (same decision). The demo shows the button disabled. No line under the total: the menu must fit a laptop (owner's
   choice of 2026-12-15, variant A), so the state is in the button's name and tip, and the age of the prices carries
   the time. "Atualizar com o CSV" became "Importar o CSV".
 - Evolução at market value (owner decision of 2026-12-15, evolucao-mercado): the refresh also asks the Worker for the

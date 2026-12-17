@@ -5,7 +5,7 @@ import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
-import { load as loadSettings, save as saveSettings, clear as clearSettings, check } from './settings.js';
+import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
 import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
 import { tips } from './tip.js';
@@ -314,8 +314,10 @@ function start(gone, demo) {
     const refe = await pedirRef();
     busy = false;
     updState();
-    const co = app.S.conta || {};
-    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, refe, today: isoToday(), h, hist }));
+    // An account that follows the ECB takes the rate it brought (settings.js segueBce).
+    const co = app.S.conta || {}, nS = segueBce(app.S, r.ans.bce);
+    if (nS) app.setSettings(nS);
+    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, segue: co.bce === true, ref: before.ref, refe, today: isoToday(), h, hist }));
     dados.refresh();
     defs.paint();
     return r;
@@ -360,6 +362,16 @@ function start(gone, demo) {
     },
     refresh: doRefresh,
     mkt: () => mkt,
+    // The ECB rate alone, for the setup's question on the account: no ETF is asked, so EODHD is not called.
+    async bce() {
+      if (mkt.bce) return mkt.bce;
+      if (demo || !key) return null;
+      const r = await ask({ isins: [], tickers: {} }, key);
+      if (!r.ok || !r.ans.bce) return null;
+      mkt = { ...mkt, bce: r.ans.bce };
+      saveMkt(mkt, localStorage);
+      return mkt.bce;
+    },
   });
   paint();
   const dados = mountDados($('#dados .pb'), app);

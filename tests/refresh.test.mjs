@@ -154,6 +154,17 @@ test('the report when everything came, when the rate equals the account\'s, and 
   assert.equal(v2.rows[1].st, 'sem taxa tua');
 });
 
+test('an account that follows the ECB says that its rate followed, and from what', () => {
+  const t = ANS.bce.taxa;
+  const mudou = reportVM(ctx({ conta: t - 0.25, segue: true })).rows[1];
+  assert.equal(mudou.st, 'mudou');
+  assert.equal(mudou.tone, 'ok');
+  assert.match(mudou.html, /A taxa da tua conta segue-a: passou de .*% para .*%\./);
+  const igual = reportVM(ctx({ conta: t, segue: true })).rows[1];
+  assert.equal(igual.st, 'a mesma');
+  assert.match(igual.html, /segue-a\.$/);
+});
+
 test('a refused or failed request says why, and nothing changed', () => {
   assert.match(failVM({ noKey: true }, '10:00').rows[0].html, /sai e entra outra vez/);
   assert.match(failVM({ status: 401 }).rows[0].html, /não reconheceu a tua entrada/);
