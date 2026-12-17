@@ -145,6 +145,7 @@ export function mountDados(el, app) {
   }
 
   function paintPref() {
+    seen.S = app.S;
     const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, fx = S.filtros || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
     const held = c ? c.pos : [];
@@ -381,8 +382,11 @@ export function mountDados(el, app) {
     if (r) return `: <b class="n">${esc(fmt(r.taxa, 2))}%</b> a ${esc(dt(r.data))}. Cada atualização traz a nova.`;
     return app.demo ? '. Na demonstração não se atualiza.' : '. A primeira atualização traz a taxa.';
   }
+  // seen: the portfolio and the settings the steps and the form were last painted from (sync).
+  const seen = { M: undefined, S: undefined };
   function paintAll(withPref) {
     paintImp(); paintPrev(); paintPx(); paintRef(); paintInfo();
+    seen.M = app.M;
     if (withPref || ui.held !== heldKey()) paintPref();
   }
 
@@ -473,5 +477,7 @@ export function mountDados(el, app) {
 
   paintAll(true);
   // After the Atualizar button: the prices and the ECB line, without repainting the preferences being edited.
-  return { refresh: () => { paintAll(false); const slot = el.querySelector('.ecbslot'); if (slot) slot.innerHTML = ecbLine(); } };
+  // Repaints what the portfolio or the settings changed since, when they were changed elsewhere (the setup, Calendário).
+  const sync = () => { if (app.S !== seen.S) paintAll(true); else if (app.M !== seen.M) paintAll(false); };
+  return { sync, refresh: () => { paintAll(false); const slot = el.querySelector('.ecbslot'); if (slot) slot.innerHTML = ecbLine(); } };
 }
