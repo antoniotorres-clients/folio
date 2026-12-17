@@ -79,11 +79,32 @@ test('the demo has its visit; a login has the first visit, opened by the setup t
   assert.match(main, /if \(!demo\) \{ const first = mountVisit\(\{ stops: PRIMEIRA, empty: \(\) => !app\.M \}\)/);
   // Only the setup that opens by itself sets sozinho, and only sozinho opens the visit when it closes.
   assert.equal([...setup.matchAll(/sozinho = true/g)].length, 1);
-  assert.match(setup, /app\.gone\.then\(\(\) => \{ sozinho = true; go\(0\); \}\)/);
+  // It opens at once, under the splash, so that the page never shows between the login and the setup.
+  assert.match(setup, /!visto\) \{ sozinho = true; go\(0\); \}/);
+  assert.doesNotMatch(setup, /app\.gone\.then/);
   assert.match(setup, /const visita = sozinho && !!app\.firstVisit;\s*sozinho = false;/);
   // Definições shows it again, for a login only (the demo passes no visit).
   assert.match(defs, /ctx\.visita \? sec\('Visita guiada'/);
   assert.match(defs, /data-act="visita">Rever a visita</);
+});
+
+test('the first entry goes splash, setup, today\'s prices, then the visit, with no cut in between', () => {
+  const setup = read('site/js/setup.js'), main = read('site/js/main.js'), css = read('site/css/app.css');
+  const z = (sel) => Number(css.match(new RegExp(`^\\${sel} \\{[^}]*z-index: (\\d+)`, 'm'))[1]);
+  // The setup sits under the splash, which fades onto it.
+  assert.ok(z('.setup') < z('.gate'));
+  // A CSV in, by either way of the first step, starts the quiet refresh.
+  assert.match(setup, /const usa = \(M\) => \{ app\.setData\(M\); const p = app\.refresh\(\{ calado: true \}\); if \(p\) precos = p; \};/);
+  assert.equal([...setup.matchAll(/app\.setData\(/g)].length, 1);
+  assert.match(main, /const showRep = calado \? \(\) => \{\} : showReport;/);
+  // Closing: wait for the prices (at most 8 s) only before the first visit, then count the total up, fade, open the visit.
+  assert.match(setup, /const ESPERA = 8000/);
+  const fade = setup.slice(setup.indexOf('async function fade'));
+  const order = ['if (visita && precos)', 'Promise.race([precos', 'app.contar()', "el.classList.add('out')", 'el.hidden = true', 'app.firstVisit()'];
+  const at = order.map((s) => fade.indexOf(s));
+  assert.ok(at.every((i, k) => i >= 0 && (k === 0 || i > at[k - 1])), 'out of order: ' + at);
+  // Every fade of the setup is opacity only, so reduced motion (app.css) leaves no movement.
+  assert.match(css, /@keyframes sufade \{ from \{ opacity: 0; \} \}/);
 });
 
 test('the visit keeps nothing and contacts nothing', () => {

@@ -362,8 +362,9 @@ export function calcVM(now = new Date()) {
     },
     {
       id: 'atualizar', titulo: 'Preços de hoje e taxa do BCE', pagina: 'dados', paginaLab: 'Abrir Dados',
-      mostra: 'O que acontece quando carregas no botão de atualizar, ao lado do total.',
+      mostra: 'O que acontece quando carregas no botão de atualizar, ao lado do total, ou quando trazes o CSV no primeiro passo do perfil.',
       como: [
+        'Ao trazeres o CSV no primeiro passo do perfil, o Folio atualiza sozinho, sem relatório, enquanto respondes aos outros passos. A visita guiada espera por isso no máximo 8 segundos, para abrir com o total de hoje.',
         'O navegador pede ao servidor da página os preços de hoje dos ETF que tens, os fechos mensais que faltam à Evolução e a taxa de depósito do BCE. Envia só os ISIN e os símbolos de bolsa, nunca quantidades nem valores.',
         'O servidor procura cada ISIN no EODHD, em euros, primeiro no Xetra e depois noutras bolsas (Frankfurt, Amesterdão, Paris, Milão, e outras).',
         'Uma cotação fica guardada até às 17:55 de Frankfurt (o Xetra fecha às 17:30 e as cotações chegam com 15 a 20 minutos de atraso). Uma tirada depois disso fica até às 9:00 do dia útil seguinte. Assim cada ETF gasta no máximo dois pedidos por dia, seja quem for que atualize.',

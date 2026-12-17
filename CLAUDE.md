@@ -56,6 +56,13 @@ and commands. This repository is public and holds code only.
   setup's last button then says "Abrir o Folio". It can be skipped; the last stop has only "Anterior" and "Concluir",
   which goes back to Resumo, or without a portfolio stays on Dados with the focus on the CSV button. Seen again from
   Definições only ("Visita guiada", first section; not the rail, which must fit a laptop); not in the demo.
+- First entry without cuts (owner decision of 2026-12-17, smooth-first-login): the setup that opens by itself opens at
+  once, under the splash, which fades onto it; the page never shows between the login and the setup. The setup fades in
+  and out and each step fades in, opacity only (`sufade` in `app.css`). A CSV brought in the setup's first step starts
+  a quiet refresh (`doRefresh({ calado: true })` in `main.js`: no report, the age of the prices says how it went), so
+  that the first visit opens on today's total: closing the setup that opened by itself waits for it at most 8 s, the
+  button pressed saying "A atualizar os preços…"; a login without access, or a refresh that fails, opens at once on the
+  CSV's total with the date of its prices. The total the setup covered counts up as the setup fades.
 - Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
   (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
   kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login
