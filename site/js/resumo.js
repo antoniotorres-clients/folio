@@ -57,7 +57,7 @@ export function resumoVM(C, M, S, inst, today) {
     { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados' + (C.out ? ', ' + sg(C.out) + ' € de outros movimentos' : '') },
     { lab: 'Retorno total', fig: sg(T - C.depLiq), sub: C.depLiq > 0 ? (T - C.depLiq >= 0 ? '+' : '') + pct((T - C.depLiq) / C.depLiq * 100) + ' sobre depósitos líquidos' : 'sem percentagem: os levantamentos chegam aos depósitos' },
     { lab: 'Mais-valia latente (ações)', fig: sg(C.eqGain), sub: (C.eqGain >= 0 ? '+' : '') + pct(C.eqCost ? C.eqGain / C.eqCost * 100 : 0) + ' sobre custo; não realizada' },
-    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados' },
+    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.bce ? ', taxa do BCE' : S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados' },
   ];
 
   // Projection of the base scenario: the month the defensive class reaches its target, the month shares come back

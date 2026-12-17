@@ -44,10 +44,10 @@ function foraRow(x = {}) {
 // app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
 //   mkt() -> what the last refresh kept (refresh.js) }
 export function mountDados(el, app) {
-  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
+  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
     <p class="lede">Carrega o extrato de transações (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
-    <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dSaldo"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
+    <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
   const part = (id) => el.querySelector('#' + id);
   const inst = () => makeInst((app.S || {}).instrumentos);
   const C = () => (app.M ? calc(app.M, inst()) : null);
@@ -134,24 +134,7 @@ export function mountDados(el, app) {
     paintAll(false);
   }
 
-  // ---------- 3. Account balance ----------
-  function saldoMsg() {
-    const c = C(), v = typedNum(ui.saldo);
-    if (!c || v === null) return '';
-    const dif = Math.round((v - c.CASH) * 100) / 100;
-    return Math.abs(dif) < 0.005
-      ? `<p class="msg ok">Confere: o saldo calculado (${esc(fmt(c.CASH, 2))} €) é igual ao da app.</p>`
-      : `<p class="msg bad">Diferença de ${dif > 0 ? '+' : ''}${esc(fmt(dif, 2))} € (app menos calculado). Falta um movimento no CSV, há um juro ainda não lançado, ou a data do CSV é anterior à do saldo. Exporta o período até hoje e volta a importar.</p>`;
-  }
-  function paintSaldo() {
-    if (!app.M) { part('dSaldo').innerHTML = ''; return; }
-    part('dSaldo').innerHTML = `<section class="step">${head(3, 'Conferir o saldo da conta (opcional)')}
-      <p class="hint">O saldo é calculado a partir das transações. Se for diferente do que a app mostra, falta algum movimento no ficheiro.</p>
-      <label class="fld"><span>Saldo na app (€)</span><input class="in n" id="dSaldoIn" type="text" inputmode="decimal" autocomplete="off" value="${esc(ui.saldo)}" placeholder="ex.: 5.000,00"></label>
-      <div class="msgs" id="dSaldoMsg" role="status">${saldoMsg()}</div></section>`;
-  }
-
-  // ---------- 4. Preferences ----------
+  // ---------- 3. Preferences ----------
   function heldKey() { const c = C(); return c ? c.pos.map((p) => p.isin).join(',') : ''; }
 
   function etfOptions(list, extra, chosen) {
@@ -169,7 +152,7 @@ export function mountDados(el, app) {
     const inp = (name, v, label, ph = '', cls = '') => `<input class="in n ${cls}" type="text" inputmode="decimal" autocomplete="off" name="${name}" value="${esc(numVal(v))}" aria-label="${esc(label)}"${ph ? ` placeholder="${esc(ph)}"` : ''}>`;
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
-    part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
+    part('dPref').innerHTML = `<section class="step">${head(3, 'As tuas preferências')}
       <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o que tens fora da Trade Republic, os valores do Relatório Fiscal, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
@@ -206,11 +189,15 @@ export function mountDados(el, app) {
           ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}</div>
           <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de 28%. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
           ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>
-        <fieldset><legend>Conta</legend><div class="frow">
-          ${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.desde || '')}">`)}
-          ${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`)}</div>
+        <fieldset class="conta"><legend>Conta</legend>
+          <p class="hint">A taxa anual bruta que a conta paga. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda.</p>
+          <div role="radiogroup" aria-label="Taxa da conta">
+          <label class="chk"><input type="radio" name="k.modo" value="bce"${co.bce ? ' checked' : ''}><span>Segue a taxa do BCE<span class="ecbslot">${ecbLine()}</span></span></label>
+          <label class="chk"><input type="radio" name="k.modo" value="propria"${co.bce ? '' : ' checked'}><span>Outra taxa, escrita por mim</span></label></div>
+          <div class="frow" id="dTaxa"${co.bce ? ' hidden' : ''}>${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.bce ? '' : co.desde || '')}">`)}</div>
+          <div class="frow suc">${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`, 'wide')}</div>
           <label class="chk"><input type="checkbox" name="k.alema"${S.sucursal === 'alema' ? ' checked' : ''}><span>A conta ainda está na entidade alemã (IBAN DE).</span></label>
-          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p><div class="ecbslot">${ecbLine()}</div></fieldset>
+          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
         <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
@@ -267,13 +254,19 @@ export function mountDados(el, app) {
     if (plano.inicio || any({ m: plano.mensal, d: plano.defIsin, a: plano.acoesIsin })) S.plano = { ...plano, fase1: f.elements['pl.fase1'].checked };
     // The account's net rate came from the base scenario before 2026-12-15; a value kept there stays as it was.
     const cenario = { acoes: N('c.acoes'), defensivo: N('c.defensivo') };
-    if (!N('k.bruta') && (app.S || {}).cenario && (app.S.cenario.conta !== undefined)) cenario.conta = app.S.cenario.conta;
+    const segue = f.elements['k.modo'].value === 'bce';
+    if (!segue && !N('k.bruta') && (app.S || {}).cenario && (app.S.cenario.conta !== undefined)) cenario.conta = app.S.cenario.conta;
     const pru = { acoes: N('c.p.acoes'), defensivo: N('c.p.defensivo') }, fav = { acoes: N('c.f.acoes'), defensivo: N('c.f.defensivo') };
     if (any(pru)) cenario.prudente = pru;
     if (any(fav)) cenario.favoravel = fav;
     if (any(cenario)) S.cenario = cenario;
-    const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
-    if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    // Following the ECB keeps the rate of the last refresh, or the one already kept until a refresh brings it.
+    const r = app.mkt ? app.mkt().bce : null, co = (app.S || {}).conta || {};
+    if (segue) S.conta = { bruta: r ? r.taxa : typeof co.bruta === 'number' ? co.bruta : undefined, desde: null, bce: true };
+    else {
+      const conta = { bruta: N('k.bruta'), desde: get('k.desde') || null };
+      if (conta.desde || any({ b: conta.bruta })) S.conta = conta;
+    }
     const fora = [...f.querySelectorAll('tr[data-fora]')].map((tr) => {
       const g = (k) => String((tr.querySelector(`[data-f="${k}"]`) || {}).value ?? '').trim();
       const x = { nome: g('nome'), tipo: g('tipo'), v: g('v') === '' ? undefined : typedNum(g('v')), d: g('d') || null };
@@ -347,7 +340,7 @@ export function mountDados(el, app) {
     const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') : 'ainda não chegaram do servidor';
     const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : 'ainda não chegou do servidor';
     const what = 'As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes)';
-    part('dRef').innerHTML = `<section class="step">${head(5, 'Dados de referência')}
+    part('dRef').innerHTML = `<section class="step">${head(4, 'Dados de referência')}
       ${app.demo ? `<p class="hint">${what} chegam do servidor da página a quem entra com um login. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
         : `<p class="hint">${what} chegam do servidor da página quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>
       ${kv([['Histórico', hist], ['Recomendações', reco]])}`}</section>`;
@@ -382,15 +375,14 @@ export function mountDados(el, app) {
       <p class="privacy"><b>Privacidade.</b> O ficheiro é lido só neste navegador e não sai daqui. A página guarda apenas datas, ISIN, unidades, valores, preços e nomes de produtos, e as tuas preferências, no armazenamento local deste navegador; IBAN, descrições e referências são descartados na leitura. Noutro dispositivo, volta a importar o CSV e a definir as preferências. Linhas MIGRATION, cripto e moedas diferentes do euro ficam de fora.</p></section>`;
   }
 
-  // The ECB deposit rate of the last refresh beside the account's rate. "Usar" only fills the field: the user saves.
+  // The ECB deposit rate of the last refresh, beside the choice of following it: each refresh brings the new one.
   function ecbLine() {
-    const r = app.mkt ? app.mkt().bce : null, k = (app.S && app.S.conta) || {};
-    if (!r) return '';
-    const has = typeof k.bruta === 'number', same = has && Math.abs(k.bruta - r.taxa) < 0.005, t = fmt(r.taxa, 2) + '%';
-    return `<p class="ecb"><span>Taxa de depósito do BCE: <b>${esc(t)}</b> a ${esc(dt(r.data))}${has ? '. A tua: ' + esc(fmt(k.bruta, 2)) + '%.' : '.'}</span>${same ? '' : `<button class="btn ghost" type="button" data-act="useEcb">Usar ${esc(t)}</button>`}</p>`;
+    const r = app.mkt ? app.mkt().bce : null;
+    if (r) return `: <b class="n">${esc(fmt(r.taxa, 2))}%</b> a ${esc(dt(r.data))}. Cada atualização traz a nova.`;
+    return app.demo ? '. Na demonstração não se atualiza.' : '. A primeira atualização traz a taxa.';
   }
   function paintAll(withPref) {
-    paintImp(); paintPrev(); paintPx(); paintSaldo(); paintRef(); paintInfo();
+    paintImp(); paintPrev(); paintPx(); paintRef(); paintInfo();
     if (withPref || ui.held !== heldKey()) paintPref();
   }
 
@@ -437,13 +429,6 @@ export function mountDados(el, app) {
       el.querySelector('[data-act="relAdd"]').focus();
     } else if (act === 'prices') savePrices();
     else if (act === 'refresh') app.refresh();
-    else if (act === 'useEcb') {
-      const r = app.mkt ? app.mkt().bce : null, f = el.querySelector('#dPrefForm');
-      if (!r || !f) return;
-      f.elements['k.bruta'].value = numVal(r.taxa);
-      b.outerHTML = '<span class="rmsg ok" role="status">Posta no campo: carrega em Guardar preferências para ficar.</span>';
-      f.elements['k.bruta'].focus();
-    }
     else if (act === 'copy') {
       const txt = summary(C(), app.M, app.invented);
       const done = (r) => { ui.copy = r; paintInfo(); };
@@ -460,6 +445,7 @@ export function mountDados(el, app) {
     }
   });
   el.addEventListener('change', (e) => {
+    if (e.target.name === 'k.modo') { el.querySelector('#dTaxa').hidden = e.target.value === 'bce'; return; }
     if (e.target.dataset && e.target.dataset.f === 'tipo') {
       const c = e.target.closest('tr').querySelector('[data-f="fundo"]');
       c.disabled = e.target.value !== 'conta';
@@ -481,7 +467,6 @@ export function mountDados(el, app) {
     if (t.dataset.px) ui.draft[t.dataset.px] = t.value;
     else if (t.id === 'dTxt') ui.txt = t.value;
     else if (t.id === 'dNovos') { ui.novosOk = t.checked; const b = el.querySelector('[data-act="apply"]'); if (b) b.disabled = !t.checked; }
-    else if (t.id === 'dSaldoIn') { ui.saldo = t.value; el.querySelector('#dSaldoMsg').innerHTML = saldoMsg(); }
     else if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
   });
   el.addEventListener('submit', (e) => { e.preventDefault(); savePref(e.target); });

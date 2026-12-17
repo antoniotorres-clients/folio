@@ -7,7 +7,8 @@
 //   plano:   { inicio (YYYY-MM-DD), mensal (€), defIsin, acoesIsin, fase1 (all to the defensive ETF until its target) }
 //   cenario: { acoes, defensivo, conta (yearly returns of the base scenario, %),
 //              prudente?, favoravel?: { acoes, defensivo } (the other two scenarios of Projeção; the account as in the base) }
-//   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional) }
+//   conta:   { bruta (gross yearly rate paid on the account, %), desde (YYYY-MM-DD, optional),
+//              bce? (true: the rate follows the ECB deposit rate, and each refresh brings it into bruta; no desde) }
 //   risco:   { min, max (temporary drop of the total the user accepts, %), ano (loss in a calendar year, %, optional) }
 //   regras:  [ short texts ]  the user's own rules, shown in Plano (at most 8)
 //   revisao: { freq (months between reviews: 1, 3, 6 or 12), desde (YYYY-MM-DD, the date of one review) }
@@ -78,6 +79,13 @@ export function contaLiq(S) {
   if (S.conta && num(S.conta.bruta)) return S.conta.bruta * 0.72;
   return S.cenario && num(S.cenario.conta) ? S.cenario.conta : 0;
 }
+// An account that follows the ECB deposit rate takes the rate of the last answer when it differs: the settings to
+// keep, or null when nothing changes.
+export function segueBce(S, bce) {
+  const co = S && S.conta;
+  if (!co || co.bce !== true || !bce || !num(bce.taxa) || (num(co.bruta) && Math.abs(co.bruta - bce.taxa) < 0.005)) return null;
+  return { ...S, conta: { ...co, bruta: bce.taxa, desde: null } };
+}
 const iso = (v) => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const t = new Date(v + 'T00:00:00Z'); return !isNaN(t) && t.toISOString().slice(0, 10) === v; };
 
 // Problems with the settings, in words for the user. An empty list means they can be used. A missing part is not a
@@ -126,7 +134,7 @@ export function check(s) {
     if (x.terRisco !== undefined && x.terRisco !== null && !(num(x.terRisco) && x.terRisco > 0 && x.terRisco <= 2)) out.push('Filtros dos ETF: a TER da exceção tem de ficar entre 0 e 2%.');
     if (!Array.isArray(x.domicilios) || !x.domicilios.every((c) => /^[A-Z]{2}$/.test(c))) out.push('Filtros dos ETF: os domicílios são códigos de país de 2 letras, separados por vírgulas (por exemplo IE, LU).');
   }
-  if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)))) out.push('Conta: indica a taxa bruta anual.');
+  if (s.conta && (!num(s.conta.bruta) || (s.conta.desde && !iso(s.conta.desde)) || (s.conta.bce !== undefined && typeof s.conta.bce !== 'boolean'))) out.push('Conta: indica a taxa bruta anual, ou que segue a taxa do BCE.');
   if (s.fora !== undefined) {
     if (!Array.isArray(s.fora) || s.fora.length > MAX_FORA) out.push('Património fora da Trade Republic: até ' + MAX_FORA + ' linhas.');
     else s.fora.forEach((x, i) => {
