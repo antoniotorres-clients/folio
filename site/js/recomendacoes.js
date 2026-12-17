@@ -219,7 +219,7 @@ function whyLines(p, ref, second, cat, planTxt) {
     L.push(cost);
     if (planTxt) L.push(planTxt);
   } else if (cat === 'diversificar') {
-    L.push(p.eua === 0 ? 'Sem empresas dos EUA: cada euro aqui baixa a concentração da carteira.' : 'Só ' + pc(p.eua) + ' em empresas dos EUA.', risk);
+    L.push(p.eua === 0 ? 'Sem empresas dos EUA: cada euro aqui baixa a concentração da carteira.' : p.eua === null ? 'Peso dos EUA desconhecido: confirma-o na ficha do emitente.' : 'Só ' + pc(p.eua) + ' em empresas dos EUA.', risk);
     if (tail) L.push(tail);
     if (p.r22 !== null && ref.r22 !== null) L.push('Em 2022 ' + (p.r22 < 0 ? 'caiu ' : 'subiu ') + pc(Math.abs(p.r22)) + ' em euros; o ' + ref.tk + ' ' + (ref.r22 < 0 ? 'caiu ' : 'subiu ') + pc(Math.abs(ref.r22)) + '.');
     L.push(cost, best);
@@ -236,7 +236,7 @@ function warnTxt(p, ref, cat) {
   const pc = (v) => fmt(v, 1) + '%', rc = p.short ? ref.cagr3 : ref.cagr;
   const slow = p.cagr !== null && rc !== null && p.cagr < rc;
   const perf = 'Rendeu ' + pc(p.cagr) + ' ao ano a ' + (p.short ? '3' : '5') + ' anos, contra ' + pc(rc) + ' do ' + ref.tk + ' no mesmo período.';
-  if (cat === 'nucleo') return 'Continua com ' + pc(p.eua === null ? 0 : p.eua) + ' em empresas dos EUA: reduz a concentração, não a elimina.' + (slow ? ' ' + perf : '');
+  if (cat === 'nucleo') return (p.eua === null ? 'O peso dos EUA é desconhecido: confirma-o na ficha do emitente antes de contar com menos concentração.' : 'Continua com ' + pc(p.eua) + ' em empresas dos EUA: reduz a concentração, não a elimina.') + (slow ? ' ' + perf : '');
   if (cat === 'diversificar') return (slow ? perf + ' Serve para equilibrar a carteira, não para a acelerar.' : perf) + ' Sem cobertura cambial: fica exposto a outras moedas além do euro.';
   return perf + (p.top10 !== null ? ' As 10 maiores posições pesam ' + pc(p.top10) + '.' : '') + ' Fixa um peso máximo para esta categoria antes de comprar.';
 }
@@ -419,7 +419,7 @@ export function renderReco(el, vm) {
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
   const colados = vm.hasBase && vm.pasted ? '<div class="rbtns"><button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button></div>' : '';
   const upd = msgs || colados ? `<section class="hcard">${msgs}${colados}</section>` : '';
-  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. O botão de atualizar, ao lado do total, não renova estes dados: vêm do ficheiro de dados de referência, que se importa em Dados.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
+  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. Os custos, as fichas e a lista de ETF vêm do ficheiro de dados de referência, que se importa em Dados. Numa base do Folio, o botão de atualizar, ao lado do total, renova uma vez por mês os retornos e o risco de cada ETF.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
   if (vm.falta) {
     el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} ${vm.faltaDados ? '<a href="#dados">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>${upd}`;
     return;

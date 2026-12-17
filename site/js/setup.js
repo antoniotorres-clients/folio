@@ -87,7 +87,7 @@ export function mountSetup(el, pane, app) {
   function rende(ce) {
     const nota = 'Uma hipótese para a Projeção, que mostra também 2 pontos abaixo e acima.';
     if (!ce || !d.perfil) return nota;
-    const b = app.mkt().bce, c = d.conta && d.conta.bruta ? contaLiq(d) : (b ? b.taxa : 2) * 0.72, p = d.perfil, i = nivelDe(p);
+    const b = app.mkt().bce, c = d.conta && typeof d.conta.bruta === 'number' ? contaLiq(d) : (b ? b.taxa : 2) * 0.72, p = d.perfil, i = nivelDe(p);
     const r = (a, df) => fmt((p.acoes.alvo * a + p.defensivo.alvo * df + p.liquidez.alvo * c) / 100, 1);
     return `${i >= 0 ? 'Com o perfil ' + NIVEIS[i].nome : 'Com o teu perfil'}, a carteira toda rende cerca de <b>${r(ce.acoes, ce.defensivo)}% ao ano</b> (de ${r(ce.prudente.acoes, ce.prudente.defensivo)} a ${r(ce.favoravel.acoes, ce.favoravel.defensivo)}%). ${nota}`;
   }
@@ -119,7 +119,7 @@ export function mountSetup(el, pane, app) {
       const row = (k, nome, v) => `<tr><th scope="row"><i style="background:${COLORS[k]}"></i>${nome}</th><td>${fmt(v.alvo)}%</td><td>${fmt(v.min)} a ${fmt(v.max)}%</td>${w ? `<td>${fmt(w[k])}%</td>` : ''}</tr>`;
       const t = !d.perfil ? '' : `<table class="alv n"><thead><tr><th><span class="vh">Classe</span></th><th>Alvo</th><th>Banda</th>${w ? '<th>Hoje</th>' : ''}</tr></thead><tbody>${row('acoes', 'Ações', d.perfil.acoes)}${row('defensivo', 'Defensivo', d.perfil.defensivo)}${row('liquidez', 'Conta', d.perfil.liquidez)}</tbody></table>`;
       const mais = n && d.risco && n.queda > d.risco.max ? ` <b class="mais">É mais do que os ${fmt(d.risco.max)}% que aguentas.</b>` : '';
-      const facto = n ? `<p class="qn facto">Desde 1999, uma carteira assim caiu no máximo ${n.queda}% (${n.ano}) e demorou até ${n.rec} a recuperar.${mais}${aj && aj.perfil ? ' A conta está mais alta para caber a tua reserva.' : ''}</p>` : '';
+      const facto = n ? `<p class="qn facto">Desde 1999, uma carteira assim caiu no máximo ${n.queda}% (${n.ano}) e demorou cerca de ${n.rec} a recuperar.${mais}${aj && aj.perfil ? ' A conta está mais alta para caber a tua reserva.' : ''}</p>` : '';
       return { titulo: n ? 'O teu perfil: ' + n.nome : d.perfil ? 'O teu perfil: à medida' : 'Escolhe o teu perfil', corpo: `<p class="lead">${s ? esc(s.porque) : d.perfil && i < 0 ? 'É o perfil que definiste em Dados. Escolher um destes substitui-o.' : 'Sem o passo Objetivo não há sugestão: escolhe tu, do mais calmo ao mais ousado.'}</p>${bars}${t}${facto}`
         + pick('retorno', 'Quanto esperas que as ações rendam por ano', RETORNOS.map((r) => [r, r + '%']), ce ? ce.acoes : undefined, { nota: rende(ce) })
         + '<p class="qn">Indicativo, não é aconselhamento financeiro. Afinas cada número em Dados.</p>', ok: !!(d.perfil && ce) };

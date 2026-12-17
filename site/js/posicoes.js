@@ -4,6 +4,7 @@
 // of its owner (which ETFs not to reinforce, a ceiling for one of them): it is left out; only the user's own plan is
 // named.
 import { fmt, pct, sg, dt, excl, IRS } from './engine.js';
+import { fundoFora, fundoNaTR } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -53,8 +54,10 @@ export function posVM(C, M, S, inst) {
   const wC = T ? CASH / T * 100 : 0;
   const cl = [['Saldo', f(CASH, 2) + ' €'], ['Peso no património', pct(wC)]];
   if (S.fundo) {
-    const fe = S.fundo.despesas * S.fundo.meses;
-    cl.push(CASH >= fe ? ['Fundo de emergência', 'coberto (' + f(fe) + ' €)', 'ok'] : ['Falta para o fundo de emergência', f(fe - CASH, 2) + ' €', 'warn']);
+    // An account outside Trade Republic marked as the fund takes it, or part of it, off this account (fora.js).
+    const fe = fundoNaTR(S), ff = fundoFora(S);
+    if (ff && fe === 0) cl.push(['Fundo de emergência', 'fora da Trade Republic (' + ff.nomes + ')', 'ok']);
+    else cl.push(CASH >= fe ? ['Fundo de emergência', 'coberto (' + f(fe) + ' €' + (ff ? ' aqui, o resto fora' : '') + ')', 'ok'] : ['Falta para o fundo de emergência', f(fe - CASH, 2) + ' €' + (ff ? ', além do que está fora' : ''), 'warn']);
     if (S.fundo.despesas) cl.push(['Meses de despesas cobertos', f(CASH / S.fundo.despesas, 1)]);
   }
   cl.push(['Juros líquidos recebidos', f(C.jur, 2) + ' €']);

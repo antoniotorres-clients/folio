@@ -101,9 +101,10 @@ export function projVM(C, S, ui, hist) {
     if (pruT) l.push(['Prudente (' + f(rP, 1) + '%)', f(pruT[i]) + ' €']);
     l.push(['Base (' + f(rB, 1) + '%)', f(basT[i]) + ' €']);
     if (favT) l.push(['Favorável (' + f(rF, 1) + '%)', f(favT[i]) + ' €']);
-    l.push(['Valorização (base)', sg(gv).replace(/,\d\d$/, '') + ' € (' + sgp(gv, inv[i]) + ')', tone(gv)]);
+    l.push(['Valorização (base)', (Math.round(gv) >= 0 ? '+' : '') + f(gv) + ' € (' + sgp(gv, inv[i]) + ')', tone(gv)]);
     if (pruT && favT) l.push(['Intervalo prudente a favorável', f(Math.abs(favT[i] - pruT[i])) + ' €']);
-    anoTT.push(tip(yrLab(i), l, 'Base: ações ' + pct(bb.A / bbt * 100) + ', defensivo ' + pct(bb.D / bbt * 100) + ', conta ' + pct(bb.C / bbt * 100) + '. Reforço de ' + f(ref) + ' € por mês; antes de IRS e inflação.'));
+    const w = (v) => pct(bbt ? v / bbt * 100 : 0);
+    anoTT.push(tip(yrLab(i), l, 'Base: ações ' + w(bb.A) + ', defensivo ' + w(bb.D) + ', conta ' + w(bb.C) + '. Reforço de ' + f(ref) + ' € por mês; antes de IRS e inflação.'));
   }
   const y0 = +REF.slice(0, 4);
   const xl = [0, 2, 4, 6, 8, 10].map((y, i) => ({ x: X(y), lab: i === 0 || i === 5 ? mLab(REF, 12 * y) : String(y0 + y) }));
@@ -117,8 +118,9 @@ export function projVM(C, S, ui, hist) {
   const tabela = [1, 2, 5, 8, 10].map((y) => ({ ano: yrLab(y), inv: f(inv[y]), pru: pruT ? f(pruT[y]) : '', bas: f(basT[y]), fav: favT ? f(favT[y]) : '', ganho: sgn(basT[y] - inv[y]), ganhoTone: Math.round(basT[y] - inv[y]) < 0 ? 'bad' : 'ok', sel: y === ano, tip: anoTT[y] }));
 
   const b = bas[ano], bt = b.A + b.D + b.C;
-  const comp = { tot: f(bt), a: b.A / bt * 100, d: b.D / bt * 100, c: b.C / bt * 100, ae: f(b.A), de: f(b.D), cce: f(b.C),
-    tip: tip('Cenário base, ' + mLab(REF, 12 * ano), [['Ações', f(b.A) + ' € (' + pct(b.A / bt * 100) + ')'], ['Defensivo', f(b.D) + ' € (' + pct(b.D / bt * 100) + ')'], ['Conta', f(b.C) + ' € (' + pct(b.C / bt * 100) + ')'], ['Total', f(bt) + ' €']],
+  const sh = (v) => (bt ? v / bt * 100 : 0); // a total of zero has no shares
+  const comp = { tot: f(bt), a: sh(b.A), d: sh(b.D), c: sh(b.C), ae: f(b.A), de: f(b.D), cce: f(b.C),
+    tip: tip('Cenário base, ' + mLab(REF, 12 * ano), [['Ações', f(b.A) + ' € (' + pct(sh(b.A)) + ')'], ['Defensivo', f(b.D) + ' € (' + pct(sh(b.D)) + ')'], ['Conta', f(b.C) + ' € (' + pct(sh(b.C)) + ')'], ['Total', f(bt) + ' €']],
       'Bandas do perfil: ações ' + pf.acoes.min + ' a ' + pf.acoes.max + '%, defensivo ' + pf.defensivo.min + ' a ' + pf.defensivo.max + '%, conta ' + pf.liquidez.min + ' a ' + pf.liquidez.max + '%.') };
 
   // Notes. The fall in year 8 and the tax use the plan's own amount and the base scenario of the settings.
@@ -133,8 +135,8 @@ export function projVM(C, S, ui, hist) {
     falta: '', intro, ref, refFmt: f(ref), refMax: Math.max(2000, Math.ceil(pl.mensal * 2 / 50) * 50), ano, anoLabel: mLab(REF, 12 * ano), rP, rB, rF, hasP: !!pru0, hasF: !!fav0,
     chart, tabela, comp,
     partidaLab: 'partida (património de ' + dt(REF) + ', ' + f(T, 2) + ' €) mais reforços',
-    projNota: 'Valorização = valor menos (património de ' + dt(REF) + ' + reforços), antes de IRS e inflação. Não inclui os ' + f(T - C.depLiq, 2) + ' € já ganhos até ' + dt(REF) + '; a página Fiscalidade mede o ganho face aos depósitos líquidos.',
-    projQueda: 'Queda de ' + CRASH_Y8 + '% nas ações no ano 8 (base): cerca de -' + f(r100(CRASH_Y8 / 100 * b8.A)) + ' € (' + f(CRASH_Y8 / 100 * b8.A / b8.T * 100) + '% do património); o defensivo vale então cerca de ' + f(r100(b8.D)) + ' €.',
+    projNota: 'Valorização = valor menos (património de ' + dt(REF) + ' + reforços), antes de IRS e inflação. Não inclui os ' + f(Math.abs(T - C.depLiq), 2) + ' € já ' + (T - C.depLiq < 0 ? 'perdidos' : 'ganhos') + ' até ' + dt(REF) + '; a página Fiscalidade mede o ganho face aos depósitos líquidos.',
+    projQueda: 'Queda de ' + CRASH_Y8 + '% nas ações no ano 8 (base): cerca de -' + f(r100(CRASH_Y8 / 100 * b8.A)) + ' € (' + f(b8.T ? CRASH_Y8 / 100 * b8.A / b8.T * 100 : 0) + '% do património); o defensivo vale então cerca de ' + f(r100(b8.D)) + ' €.',
     irsLab: 'IRS se vendesse tudo (base, ' + f(pl.mensal) + ' €/mês):', projIrs: tax.slice(1).map((t) => 'ano ' + t.n + ': ' + f(Math.round(t.irs / 10) * 10) + ' €').join('; '), // to tens, as in the tool
     projInfl: hist ? hist.infl : '', projHist: hist ? hist.projeta : '',
   };

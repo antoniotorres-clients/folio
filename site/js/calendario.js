@@ -4,7 +4,8 @@
 // tool; its owner's one-off notes are not here: each user writes their own as reminders in Dados.
 import { fmt, pct, dt, mLab, addM, addY, saldoAte, planExec } from './engine.js';
 import { baseScenario } from './resumo.js';
-import { ptDesde, naAlema } from './fiscalidade.js';
+import { ptDesde, naAlema, anosAlema } from './fiscalidade.js';
+import { fundoNaTR } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -25,7 +26,7 @@ export function nextReviews(desde, freq, av, n = 2) {
 export function calVM(C, M, S, inst) {
   const f = fmt, AV = C.av, REF = C.ref, T = C.T, CASH = C.CASH;
   const pf = S.perfil || null, pl = S.plano || null;
-  const FE = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
+  const FE = fundoNaTR(S); // the part of the fund the Trade Republic account holds (an account outside may hold the rest)
   const tkOf = (isin) => inst(isin, (M.nomes || {})[isin]).tk;
   const items = [];
 
@@ -124,10 +125,12 @@ export function calVM(C, M, S, inst) {
   // Interest and the account of the German entity, by the date of the move to the Portuguese branch (when known).
   const P = ptDesde(M, S), deY = (d) => d.slice(0, 4) === Y && naAlema(P, d) !== false;
   const jurY = M.mov.some((m) => m.t === 'JUR' && deY(m.d));
-  const contaY = datas.some(deY);
+  const contaY = anosAlema(M, P, REF).includes(Y);
   const vendY = C.realized.some((r) => String(r.ano) === Y);
+  const divY = M.mov.some((m) => m.t === 'DIV' && deY(m.d));
   const irsP = [];
   if (jurY) irsP.push(!P ? 'juros da entidade alemã no Anexo J, quadro 8A (indica em Dados desde quando a conta está na sucursal portuguesa)' : (!P.alema && P.d.slice(0, 4) === Y ? 'juros até ' + dt(addY(P.d, 0, -1)) : 'juros') + ' no Anexo J, quadro 8A');
+  if (divY) irsP.push(jurY ? 'dividendos no mesmo quadro' : 'dividendos no Anexo J, quadro 8A');
   if (contaY) irsP.push(P ? 'conta no quadro 11' : 'conta na entidade alemã no quadro 11');
   if (vendY) irsP.push('vendas no quadro 9.2A');
   items.push([irsY + '-06-30', '30/06/' + irsY, '', 'Fim do prazo do IRS ' + Y + ' (abr. a jun.)' + (irsP.length ? ': ' + irsP.join('; ') + '.' : '.')]);
@@ -140,7 +143,7 @@ export function calVM(C, M, S, inst) {
       const maM = Math.pow(1 + S.cenario.acoes / 100, 1 / 12) - 1;
       let s = -1;
       for (let i = 0; i < mb.length; i++) if (mb[i].A > 0 && big.valor * Math.pow(1 + maM, i) / mb[i].A <= cx / 100 + 1e-9) { s = i; break; }
-      items.push([s > 0 ? addM(REF, s) : s === 0 ? REF : '9999-12-30', s > 0 ? mLab(REF, s) : s === 0 ? 'Já atingido' : 'Depois de 10 anos', 'estimativa', big.tk + ' desce para cerca de ' + f(cx) + '% das ações' + (s > 0 ? ' (cenário base, sem reforços em ' + big.tk + ').' : '.')]);
+      if (s !== 0) items.push([s > 0 ? addM(REF, s) : '9999-12-30', s > 0 ? mLab(REF, s) : 'Depois de 10 anos', 'estimativa', big.tk + ' desce para cerca de ' + f(cx) + '% das ações' + (s > 0 ? ' (cenário base, sem reforços em ' + big.tk + ').' : '.')]);
     }
   }
   (S.lembretes || []).forEach((r) => { if (!r.d) items.push(['9999-12-31', 'Sem data fixa', 'nota', r.t]); });
@@ -165,7 +168,7 @@ export function calVM(C, M, S, inst) {
     const up = baseScenario(C, { ...S, plano: { ...pl, mensal: pl.mensal + 100 } });
     cons.push('Subir o reforço quando o ordenado subir: mais 100 € por mês dão cerca de ' + f(Math.round((up[120].T - mb[120].T) / 100) * 100) + ' € em 10 anos (base).');
   }
-  if (FE !== null) cons.push('Fundo de emergência = ' + f(S.fundo.meses) + ' vezes as despesas fixas (hoje ' + f(FE) + ' €).');
+  if (S.fundo) cons.push('Fundo de emergência = ' + f(S.fundo.meses) + ' vezes as despesas fixas (hoje ' + f(S.fundo.meses * S.fundo.despesas) + ' €).');
 
   // What is left to confirm: migrations and the tax column, both from the CSV, and the German account after the move.
   // Each point has a key; the user confirms it here, and the settings keep when (confirmados).

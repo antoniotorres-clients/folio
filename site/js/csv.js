@@ -59,10 +59,12 @@ export function typedNum(v) {
 
 export function isoDate(v) {
   const s = String(v || '').trim();
+  // A date that does not exist (2026-13-45, 31/02/2026) is no date.
+  const ok = (y, mo, d) => { const t = new Date(Date.UTC(+y, +mo - 1, +d)); return t.getUTCFullYear() === +y && t.getUTCMonth() === +mo - 1 && t.getUTCDate() === +d; };
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  if (m) return ok(m[1], m[2], m[3]) ? m[1] + '-' + m[2] + '-' + m[3] : null;
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(s);
-  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  if (m) return ok(m[3], m[2], m[1]) ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null;
   return null;
 }
 
@@ -112,7 +114,11 @@ export function csvParse(text) {
     if (id) { if (ids[id]) { cnt.dup++; continue; } ids[id] = 1; }
     if (/CRYPTO/.test(type) || /CRYPTO/.test(ac) || /^XF/.test(isin)) { addIgn('cripto (fora do âmbito)'); continue; }
     if (cur && cur !== 'EUR') { addIgn('moeda ' + cur); continue; }
-    if (/MIGRATION|TRANSFER_IN_SECURITIES|DELIVERY|SAVEBACK|REFERRAL|SPLIT|MERGE/.test(type)) { if (type.indexOf('MIGRATION') >= 0 && isin) mig.push({ d, isin, px: px ? Math.abs(px) : null }); addIgn(type.indexOf('MIGRATION') >= 0 ? 'MIGRATION (lotes originais mantidos)' : type + ' (neutra)'); continue; }
+    if (/MIGRATION|TRANSFER_IN_SECURITIES|DELIVERY|SAVEBACK|REFERRAL|SPLIT|MERGE/.test(type)) {
+      if (type.indexOf('MIGRATION') >= 0 && isin) mig.push({ d, isin, px: px ? Math.abs(px) : null });
+      // Units that come or go here do not enter the positions: how the export writes these rows is not known yet.
+      else if (sh) warn.push(L + ': ' + type + ' com ' + fmt(Math.abs(sh), 6).replace(/,?0+$/, '') + ' unidades' + (isin ? ' de ' + isin : '') + ' não entra nas posições. Se mudou as unidades que tens (desdobramento, transferência, saveback), as posições e o custo ficam errados: confirma na app da Trade Republic.');
+      addIgn(type.indexOf('MIGRATION') >= 0 ? 'MIGRATION (lotes originais mantidos)' : type + ' (neutra)'); continue; }
     if (amount !== null && Math.abs(amount) > 1000000) { bad.push(L + ': valor de ' + fmt(amount, 2) + ' € implausível. Convenção decimal inesperada ou ficheiro alterado.'); continue; }
     if (de === null || d < de) de = d;
     if (ate === null || d > ate) ate = d;
