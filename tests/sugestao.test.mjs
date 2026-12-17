@@ -1,5 +1,5 @@
 // The profile of the setup (site/js/sugestao.js): the table of model profiles, the suggestion, the reserve in the
-// account, what the CSV answers, and the seven parts, on the invented demo portfolio.
+// account, what the CSV answers, and the six parts, on the invented demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
@@ -111,24 +111,24 @@ test('the monthly contribution counts only buys that recur at about the same amo
   assert.equal(mensalDe([], today), null);
 });
 
-test('the seven parts: none done on a first visit, all done in the demo without the links', () => {
-  assert.equal(PARTES.length, 7);
-  const vazio = estado({ S: {}, M: null, code: false });
-  assert.deepEqual(vazio, [false, false, false, false, false, false, false]);
-  assert.deepEqual(contagem(vazio), { feitas: 0, total: 7 });
-  const demo = estado({ S, M, code: false, demo: true });
-  assert.deepEqual(demo, [true, true, true, true, true, true, null]);
+test('the six parts: none done on a first visit, all done in the demo', () => {
+  // No part for the links: the login is the key to the server, and the reference data come from it.
+  assert.equal(PARTES.length, 6);
+  assert.ok(!PARTES.some(([nm]) => nm === 'Ligações'));
+  const vazio = estado({ S: {}, M: null });
+  assert.deepEqual(vazio, [false, false, false, false, false, false]);
+  assert.deepEqual(contagem(vazio), { feitas: 0, total: 6 });
+  const demo = estado({ S, M });
+  assert.deepEqual(demo, [true, true, true, true, true, true]);
   assert.deepEqual(contagem(demo), { feitas: 6, total: 6 });
-  // The links are the refresh code only: the reference data file is imported in Dados and counts for no part.
-  assert.deepEqual(contagem(estado({ S, M, code: true })), { feitas: 7, total: 7 });
 });
 
 test('the profile in words leaves a blank for every answer missing, and none once all is given', () => {
   const blanks = (L) => L.flat().filter(([t]) => t === null).length;
-  const vazio = porExtenso({ S: {}, C: null, inst, code: false });
-  assert.equal(vazio.length, 7);
-  assert.equal(blanks(vazio), 17);
-  const cheio = porExtenso({ S, C, inst, code: true });
+  const vazio = porExtenso({ S: {}, C: null, inst });
+  assert.equal(vazio.length, 6);
+  assert.equal(blanks(vazio), 16);
+  const cheio = porExtenso({ S, C, inst });
   assert.equal(blanks(cheio), 0);
   const txt = cheio.map((l) => l.map(([t]) => t).join(''));
   assert.match(txt[1], /^Invisto para a independência financeira, daqui a 10 a 20 anos, e aguento uma queda de até 22% sem vender\.$/);
@@ -136,8 +136,7 @@ test('the profile in words leaves a blank for every answer missing, and none onc
   assert.match(txt[3], /^Quero de lado 6 meses de despesas, 5\.400 €, noutro banco\.$/);
   assert.match(txt[4], /^Reforço 800 € por mês, em VWCE e XEON\.$/);
   assert.match(txt[5], /^Revejo tudo de três em três meses\. A conta rende-me 2% ao ano\.$/);
-  assert.match(txt[6], /^Os preços atualizam-se com um toque\.$/);
-  assert.equal(porExtenso({ S, C, inst, demo: true })[6].length, 1); // the demo's prices are invented
+  assert.equal(txt[6], undefined, 'no line for the prices: they come with the login');
 });
 
 test('the objective and the horizon are checked like any other setting, and the demo passes', () => {

@@ -8,26 +8,32 @@
 // page keeps in the browser is still there.
 //
 // The page's "Atualizar" button asks this Worker, at /folio/api/atualizar, for today's prices of the positions, the
-// monthly closes the page still lacks (about a year back) and the ECB deposit rate. The Worker holds the EODHD key (secret EODHD_KEY) and answers only to the owner's refresh code
-// (secret FOLIO_TOKEN), so the browser talks to its own address only. It talks to nothing but GitHub Pages and the
-// SOURCES below, receives ISINs and tickers only (never units or amounts), and keeps quotes, tickers and the rate in
-// Cloudflare's cache for a while, so a second click does not spend the free plan's calls.
+// monthly closes the page still lacks (about a year back) and the ECB deposit rate. At /folio/api/referencia it serves
+// the reference data of Histórico (index series and inflation) and Recomendações (the ETF base with the last month's
+// returns and risk), asked after each login and with each refresh. The Worker holds the EODHD key (secret EODHD_KEY)
+// and answers only to a key derived from a valid login (secret FOLIO_ACESSOS, see "Access" below), so the browser
+// talks to its own address only and no one types a code. It talks to nothing but GitHub Pages and the SOURCES below,
+// receives ISINs and tickers only (never units or amounts), and keeps quotes, tickers and the rate in Cloudflare's
+// cache, so that a second click, or another person's, does not spend the free plan's calls.
 //
-// Once an hour a Cron Trigger runs its scheduled task, which renews the returns and risk of the ETF base of
-// Recomendações from Alpha Vantage (secret ALPHAVANTAGE_KEY), one ETF a run, and keeps them in KV (binding FOLIO_KV)
-// until the button brings them to the page. See "The ETF figures of Recomendações" below.
+// Once an hour a Cron Trigger runs its scheduled task, one call to a source a run: after the end of each month it
+// renews the returns and risk of the ETF base from Alpha Vantage (secret ALPHAVANTAGE_KEY), then the index series of
+// Histórico from Curvo Backtest's MCP server and the inflation of Portugal from Eurostat, and keeps them in KV (binding
+// FOLIO_KV). The owner publishes the base and the first series once with tools/etf-base.mjs (secret FOLIO_TOKEN, the
+// admin code), and again only when the Xetra list or the fichas change.
 //
-// Deploy: paste this file into a Worker in the Cloudflare dashboard, add its four routes, its three secrets, its KV
+// Deploy: paste this file into a Worker in the Cloudflare dashboard, add its four routes, its four secrets, its KV
 // binding and its Cron Trigger (see README).
 
 export const PAGES_ORIGIN = 'https://antoniotorres-clients.github.io';
 export const BASE = '/folio';
 export const OLD_BASE = '/money-viewer';
 export const API = BASE + '/api/atualizar';
+export const API_REF = BASE + '/api/referencia';
 export const EODHD = 'https://eodhd.com/api';
 export const ECB = 'https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=jsondata&lastNObservations=1';
 // Every host the Worker may reach besides GitHub Pages.
-export const SOURCES = ['eodhd.com', 'data-api.ecb.europa.eu', 'www.alphavantage.co'];
+export const SOURCES = ['eodhd.com', 'data-api.ecb.europa.eu', 'www.alphavantage.co', 'curvo.eu', 'ec.europa.eu'];
 // Exchanges that quote UCITS ETFs in euros, in the order a listing is chosen (EODHD's codes).
 export const EXCHANGES = ['XETRA', 'F', 'AS', 'PA', 'MI', 'BE', 'STU', 'DU', 'MU', 'HM', 'HA', 'BR'];
 export const MAX_ISINS = 20;
@@ -35,8 +41,8 @@ export const MAX_ISINS = 20;
 export const MAX_HIST = 10, HIST_MONTHS = 12;
 const MAX_BODY = 8192;
 const MIN_TOKEN = 20;
-// Seconds in Cloudflare's cache: a quote is 15 to 20 min late anyway; a ticker barely changes; the rate is daily.
-const TTL = { quote: 900, ticker: 2592000, ecb: 21600, eod: 86400 };
+// Seconds in Cloudflare's cache: a ticker barely changes; the rate is daily; a quote, see quoteTtl.
+const TTL = { ticker: 2592000, ecb: 21600, eod: 86400 };
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const TICKER = /^[A-Z0-9][A-Z0-9-]{0,11}\.[A-Z]{1,6}$/;
 const YM = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -81,6 +87,29 @@ const answer = (status, body) => new Response(JSON.stringify(body), {
   headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
 });
 
+// ---------- Access ----------
+// At login the page derives a key from the user and password (site/js/login.js, accessKey: SHA-256 of
+// "folio-acesso", the user and the password) and keeps it beside the login. The secret FOLIO_ACESSOS holds the SHA-256
+// of each login's key, comma-separated (tools/login-hash.mjs prints it), so that the secret never gives the key. Every
+// call to the API sends the key. FOLIO_TOKEN is only the owner's admin code, to publish the reference data.
+const HEX64 = /^[0-9a-f]{64}$/;
+export async function sha256hex(text) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+const bearer = (request) => { const a = request.headers.get('Authorization') || ''; return a.startsWith('Bearer ') ? a.slice(7).trim() : ''; };
+// 'ok', 'config' (no valid FOLIO_ACESSOS) or 'codigo' (a key that is not one of the logins').
+export async function acesso(request, env) {
+  const lista = String((env && env.FOLIO_ACESSOS) || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => HEX64.test(x));
+  if (!lista.length) return 'config';
+  const k = bearer(request);
+  if (!HEX64.test(k)) return 'codigo';
+  const h = await sha256hex(k);
+  let ok = false;
+  for (const x of lista) if (sameToken(h, x)) ok = true; // every entry is compared, found or not
+  return ok ? 'ok' : 'codigo';
+}
+
 // Compares the code sent with the secret in a time that does not depend on where they differ.
 export function sameToken(sent, secret) {
   const a = new TextEncoder().encode(String(sent || '')), b = new TextEncoder().encode(String(secret || ''));
@@ -98,6 +127,26 @@ export function pickListing(isin, list) {
   return t && TICKER.test(t) ? t : null;
 }
 
+// Seconds a quote stays in Cloudflare's cache, shared by everyone: until the end of the trading session in Frankfurt
+// (Xetra closes at 17:30; quotes come 15 to 20 minutes late, so 17:55), or, for one taken after that, until 09:00 of the
+// next weekday. So an ETF costs at most two EODHD calls a day, one in the session and one after the close, however many
+// people refresh. Summer time as in the EU (last Sunday of March to last Sunday of October, at 01:00 UTC); holidays are
+// not known, and on one the quote simply repeats.
+export function quoteTtl(now) {
+  const y = now.getUTCFullYear();
+  const lastSun = (m) => { const d = new Date(Date.UTC(y, m + 1, 0)); return Date.UTC(y, m, d.getUTCDate() - d.getUTCDay(), 1); };
+  const off = now.getTime() >= lastSun(2) && now.getTime() < lastSun(9) ? 2 : 1;
+  const local = new Date(now.getTime() + off * 3600e3); // its UTC fields are Frankfurt's time
+  const mins = local.getUTCHours() * 60 + local.getUTCMinutes(), wd = local.getUTCDay();
+  const at = (days, h, m) => Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + days, h, m) - off * 3600e3;
+  const weekday = wd >= 1 && wd <= 5;
+  let until;
+  if (weekday && mins < 9 * 60) until = at(0, 9, 0);
+  else if (weekday && mins < 17 * 60 + 55) until = at(0, 17, 55);
+  else { let d = 1; while ((wd + d) % 7 === 0 || (wd + d) % 7 === 6) d++; until = at(d, 9, 0); }
+  return Math.max(60, Math.round((until - now.getTime()) / 1000));
+}
+
 // The last deposit facility rate in the ECB's SDMX JSON: { taxa (% a year), data (YYYY-MM-DD) }, or null.
 export function readEcb(j) {
   try {
@@ -109,12 +158,11 @@ export function readEcb(j) {
 }
 
 // ---------- The ETF figures of Recomendações (a scheduled task, once an hour) ----------
-// The page sends, with each refresh, the ISIN and Alpha Vantage symbol of every ETF of its base (public identifiers,
-// never units or amounts); the Worker keeps that list in its KV store (binding FOLIO_KV). Once an hour the scheduled
-// task asks Alpha Vantage (secret ALPHAVANTAGE_KEY, free key: 25 calls a day) for the weekly history of one ETF whose
+// The owner publishes the ETF base (see "The reference data" below); the Worker keeps in its KV store (binding
+// FOLIO_KV) the ISIN and Alpha Vantage symbol of each of its ETFs. Once an hour the scheduled task asks Alpha Vantage (secret ALPHAVANTAGE_KEY, free key: 25 calls a day) for the weekly history of one ETF whose
 // figures are older than the last whole month, computes its returns, volatility and drawdowns, and keeps them in KV;
 // in the first two days of a month every ETF is done. The refresh gives them back once every ETF of the list has the
-// month's figures, so that the page never mixes two months. The same functions build the first base on the owner's
+// month's figures, so that the page never mixes two months; the page merges them into its copy of the base. The same functions build the first base on the owner's
 // machine (tools/etf-base.mjs), so both give the same numbers.
 //
 // The figures, from closes [[YYYY-MM-DD, close]] in date order (weekly, adjusted for distributions), up to a reference
@@ -317,13 +365,10 @@ export async function colher(env, deps) {
   return a.erro ? 'erro ' + isin : 'ok ' + isin;
 }
 
-// The refresh's part: the list remembered (written only when it changed), and the figures once every ETF of the list
-// has the month's: { completo, feitos, total, ref (the latest reference day), calc (the day the last ETF was done),
-// m: { ISIN: { data_ref, desde, ...CAMPOS } }, falhas: { ISIN: erro } }.
-export async function etfAnswer(kv, etfs, now) {
-  const lista = await kv.get(KV_LISTA, 'json');
-  const norm = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
-  if (norm(lista) !== norm(etfs)) await kv.put(KV_LISTA, JSON.stringify(etfs));
+// The figures, once every ETF of the list has the month's: { completo, feitos, total, ref (the latest reference day),
+// calc (the day the last ETF was done), m: { ISIN: { data_ref, desde, ...CAMPOS } }, falhas: { ISIN: erro } }.
+export async function etfAnswer(kv, now) {
+  const etfs = (await kv.get(KV_LISTA, 'json')) || {};
   const M = (await kv.get(KV_METRICAS, 'json')) || {}, fim = fimMesAnterior(now.toISOString().slice(0, 10));
   const isins = Object.keys(etfs), done = isins.filter((i) => M[i] && M[i].simbolo === etfs[i] && M[i].pedido > fim);
   const out = { completo: done.length === isins.length, feitos: done.length, total: isins.length, ref: null, calc: null, m: {}, falhas: {} };
@@ -345,9 +390,10 @@ async function source(deps, url) {
   if (!SOURCES.includes(host)) return { erro: 'fonte não permitida' };
   try {
     const r = await deps.fetch(url, { headers: { Accept: 'application/json' } });
-    if (!r.ok) return { erro: (host === 'eodhd.com' ? 'EODHD' : 'BCE') + ' respondeu ' + r.status, status: r.status };
+    const nome = host === 'eodhd.com' ? 'EODHD' : host === 'ec.europa.eu' ? 'Eurostat' : 'BCE';
+    if (!r.ok) return { erro: nome + ' respondeu ' + r.status, status: r.status };
     return { json: await r.json() };
-  } catch { return { erro: (host === 'eodhd.com' ? 'EODHD' : 'BCE') + ' sem resposta' }; }
+  } catch { return { erro: (host === 'eodhd.com' ? 'EODHD' : host === 'ec.europa.eu' ? 'Eurostat' : 'BCE') + ' sem resposta' }; }
 }
 
 // Cloudflare's cache, under addresses of the page's own zone that the Worker never serves; nothing in tests.
@@ -373,9 +419,9 @@ export function readEod(rows, cur) {
   return out;
 }
 
-// The request: { isins: [ISIN], tickers: { ISIN: ticker }, hist: { ISIN: 'YYYY-MM' }, etfs: { ISIN: symbol } },
-// checked before anything is asked of a source. hist names, per ETF, the oldest month whose close the page lacks; it
-// may name an ETF no longer held. etfs is the ETF base of Recomendações, for the scheduled task.
+// The request: { isins: [ISIN], tickers: { ISIN: ticker }, hist: { ISIN: 'YYYY-MM' } }, checked before anything is
+// asked of a source. hist names, per ETF, the oldest month whose close the page lacks; it may name an ETF no longer
+// held. Anything else (the list of the ETF base that pages before 2026-12-17 sent) is ignored.
 export function readAsk(text) {
   let o;
   try { o = JSON.parse(text); } catch { return null; }
@@ -389,20 +435,13 @@ export function readAsk(text) {
     if (e.length > MAX_HIST || !e.every(([i, m]) => ISIN.test(i) && typeof m === 'string' && YM.test(m))) return null;
     e.forEach(([i, m]) => { hist[i] = m; });
   }
-  const etfs = {};
-  if (o.etfs !== undefined) {
-    if (!o.etfs || typeof o.etfs !== 'object' || Array.isArray(o.etfs)) return null;
-    const e = Object.entries(o.etfs);
-    if (e.length > MAX_ETFS || !e.every(([i, s]) => ISIN.test(i) && typeof s === 'string' && TICKER.test(s))) return null;
-    e.forEach(([i, s]) => { etfs[i] = s; });
-  }
   const all = [...new Set([...isins, ...Object.keys(hist)])];
   if (all.length > MAX_ISINS) return null;
   const tickers = {};
   for (const [isin, t] of Object.entries(o.tickers && typeof o.tickers === 'object' ? o.tickers : {})) {
     if (all.includes(isin) && typeof t === 'string' && TICKER.test(t)) tickers[isin] = t;
   }
-  return { isins, tickers, hist, etfs, all };
+  return { isins, tickers, hist, all };
 }
 
 export async function refresh(request, env, deps) {
@@ -410,9 +449,9 @@ export async function refresh(request, env, deps) {
   const url = new URL(request.url);
   const from = request.headers.get('Origin');
   if (from && from !== url.origin) return answer(403, { ok: false, erro: 'origem' });
-  if (!env || !env.EODHD_KEY || String(env.FOLIO_TOKEN || '').length < MIN_TOKEN) return answer(503, { ok: false, erro: 'config' });
-  const auth = request.headers.get('Authorization') || '';
-  if (!sameToken(auth.startsWith('Bearer ') ? auth.slice(7) : '', env.FOLIO_TOKEN)) return answer(401, { ok: false, erro: 'codigo' });
+  const who = await acesso(request, env);
+  if (!env || !env.EODHD_KEY || who === 'config') return answer(503, { ok: false, erro: 'config' });
+  if (who !== 'ok') return answer(401, { ok: false, erro: 'codigo' });
   const text = await request.text();
   if (text.length > MAX_BODY) return answer(413, { ok: false, erro: 'pedido' });
   const ask = readAsk(text);
@@ -436,7 +475,8 @@ export async function refresh(request, env, deps) {
     await toCache(deps, k, { t }, TTL.ticker);
   }
 
-  // 2. The quotes: from the cache when recent, the rest in one call (EODHD counts one per ticker).
+  // 2. The quotes: from the cache when taken in the same session (quoteTtl), the rest in one call (EODHD counts one per
+  // ticker).
   const want = [];
   for (const [isin, t] of Object.entries(out.tickers).filter(([i]) => ask.isins.includes(i))) {
     const hit = await fromCache(deps, cacheKey(url.origin, 'quote', t));
@@ -452,7 +492,7 @@ export async function refresh(request, env, deps) {
       const p = q ? Number(q.close) : NaN, ts = q ? Number(q.timestamp) : NaN;
       if (!(p > 0 && isFinite(p)) || !(ts > 0)) { out.falhas[isin] = 'sem cotação'; continue; }
       out.precos[isin] = { p, ts, bolsa: t.slice(t.lastIndexOf('.') + 1) };
-      await toCache(deps, cacheKey(url.origin, 'quote', t), out.precos[isin], TTL.quote);
+      await toCache(deps, cacheKey(url.origin, 'quote', t), out.precos[isin], quoteTtl(now));
     }
   }
 
@@ -481,19 +521,270 @@ export async function refresh(request, env, deps) {
     out.bce = r.json ? readEcb(r.json) : null;
     if (out.bce) await toCache(deps, ek, out.bce, TTL.ecb); else out.bceErro = r.erro || 'resposta do BCE ilegível';
   }
-
-  // 5. The ETF figures the scheduled task keeps, for the base of Recomendações the page sent.
-  if (Object.keys(ask.etfs).length) {
-    if (!env.FOLIO_KV || !env.ALPHAVANTAGE_KEY) out.etf = { config: true };
-    else { try { out.etf = await etfAnswer(env.FOLIO_KV, ask.etfs, now); } catch { out.etf = { erro: 'armazenamento indisponível' }; } }
-  }
   return answer(200, out);
+}
+
+// ---------- The reference data (/folio/api/referencia) ----------
+// Third-party data the page needs and that never enters the repository: the ETF base of Recomendações (Xetra costs,
+// issuers' fichas, symbols; its returns and risk renewed by the scheduled task above) and the series of Histórico
+// (monthly returns of six indices from Curvo Backtest, each less the TER of its ETF; the HICP of Portugal from
+// Eurostat; the long history of each ETF). The owner publishes them with tools/etf-base.mjs (PUT, admin code); the
+// page asks for them (POST, a login's key) after each login and with each refresh, saying which versions it keeps, and
+// gets only what is newer. Shared with the people who have a login: private use, not commercial (owner decision of
+// 2026-12-17). KV: ref:etf { pub, base, fonte }, etf:lista { ISIN: symbol }, hist:serie { versao, m0, recolha, hicpAte,
+// r, h, longo, fontes, longoIds }, hist:tarefa (the month being collected).
+export const KV_REF_ETF = 'ref:etf', KV_HIST = 'hist:serie', KV_HTAREFA = 'hist:tarefa';
+export const MAX_REF_BODY = 2000000;
+const VERSAO = /^[0-9A-Za-z:.+-]{1,40}$/;
+const ID = /^[A-Za-z0-9-]{2,40}$/;
+export const ymOf = (m) => Math.floor(m / 12) + '-' + String((m % 12) + 1).padStart(2, '0');
+export const mOf = (ym) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
+
+// The base and the series sent by the owner, checked; { etf?, hist? } or a reason.
+export function readPub(o) {
+  if (!o || typeof o !== 'object') return { erro: 'pedido' };
+  const out = {};
+  if (o.etf !== undefined) {
+    const b = o.etf && o.etf.base;
+    if (!b || typeof b !== 'object' || !Array.isArray(b.etfs) || !b.etfs.length || b.etfs.length > 300) return { erro: 'base' };
+    const lista = {};
+    for (const e of b.etfs) {
+      if (!e || !ISIN.test(e.isin)) return { erro: 'base' };
+      if (typeof e.simbolo === 'string' && TICKER.test(e.simbolo)) lista[e.isin] = e.simbolo;
+    }
+    if (Object.keys(lista).length > MAX_ETFS) return { erro: 'base' };
+    out.etf = { base: b, fonte: typeof o.etf.fonte === 'string' ? o.etf.fonte.slice(0, 300) : '', lista };
+  }
+  if (o.hist !== undefined) {
+    const h = o.hist, ks = h && h.r && typeof h.r === 'object' ? Object.keys(h.r) : [];
+    const n = ks.length && Array.isArray(h.r[ks[0]]) ? h.r[ks[0]].length : 0;
+    const int = (a) => Array.isArray(a) && a.every((x) => Number.isInteger(x));
+    if (!h || !Number.isInteger(h.m0) || !/^\d{4}-\d{2}-\d{2}$/.test(h.recolha) || !/^\d{2}\/\d{4}$/.test(h.hicpAte) || !n
+      || !ks.every((k) => int(h.r[k]) && h.r[k].length === n) || !int(h.h) || !h.h.length
+      || !Array.isArray(h.longo) || !h.longo.every((x) => Array.isArray(x) && x.length === 8 && x.every((y) => typeof y === 'string'))
+      || !h.fontes || !ks.every((k) => typeof h.fontes[k] === 'string' && ID.test(h.fontes[k]))
+      || !Array.isArray(h.longoIds) || h.longoIds.length !== h.longo.length || !h.longoIds.every((x) => x === null || (typeof x === 'string' && ID.test(x)))) return { erro: 'series' };
+    const fontes = {};
+    ks.forEach((k) => { fontes[k] = h.fontes[k]; });
+    out.hist = { m0: h.m0, recolha: h.recolha, hicpAte: h.hicpAte, r: h.r, h: h.h, longo: h.longo, fontes, longoIds: h.longoIds };
+  }
+  return out.etf || out.hist ? out : { erro: 'pedido' };
+}
+
+// The month the series run to (YYYY-MM).
+const histAte = (H) => { const ks = Object.keys(H.r); return ymOf(H.m0 + H.r[ks[0]].length); };
+
+export async function serveRef(request, env, deps) {
+  const url = new URL(request.url), now = deps.now ? deps.now() : new Date();
+  if (request.method !== 'POST' && request.method !== 'PUT') return answer(405, { ok: false, erro: 'metodo' });
+  const from = request.headers.get('Origin');
+  if (from && from !== url.origin) return answer(403, { ok: false, erro: 'origem' });
+  const kv = env && env.FOLIO_KV;
+
+  // The owner publishes: the admin code, the whole body checked before anything is written.
+  if (request.method === 'PUT') {
+    if (!kv || String(env.FOLIO_TOKEN || '').length < MIN_TOKEN) return answer(503, { ok: false, erro: 'config' });
+    if (!sameToken(bearer(request), env.FOLIO_TOKEN)) return answer(401, { ok: false, erro: 'codigo' });
+    const text = await request.text();
+    if (text.length > MAX_REF_BODY) return answer(413, { ok: false, erro: 'pedido' });
+    let o;
+    try { o = JSON.parse(text); } catch { return answer(400, { ok: false, erro: 'pedido' }); }
+    const p = readPub(o);
+    if (p.erro) return answer(400, { ok: false, erro: p.erro });
+    const pub = now.toISOString(), out = { ok: true };
+    if (p.etf) {
+      await kv.put(KV_REF_ETF, JSON.stringify({ pub, base: p.etf.base, fonte: p.etf.fonte }));
+      await kv.put(KV_LISTA, JSON.stringify(p.etf.lista));
+      out.etf = { pub, etfs: p.etf.base.etfs.length, simbolos: Object.keys(p.etf.lista).length };
+    }
+    if (p.hist) {
+      await kv.put(KV_HIST, JSON.stringify({ versao: pub, ...p.hist }));
+      await kv.put(KV_HTAREFA, '{}');
+      out.hist = { versao: pub, ate: histAte(p.hist), hicpAte: p.hist.hicpAte };
+    }
+    return answer(200, out);
+  }
+
+  // Someone with a login asks: { etf: version kept or null, hist: version kept or null }.
+  const who = await acesso(request, env);
+  if (!kv || who === 'config') return answer(503, { ok: false, erro: 'config' });
+  if (who !== 'ok') return answer(401, { ok: false, erro: 'codigo' });
+  const text = await request.text();
+  if (text.length > 1024) return answer(413, { ok: false, erro: 'pedido' });
+  let ask;
+  try { ask = JSON.parse(text || '{}'); } catch { return answer(400, { ok: false, erro: 'pedido' }); }
+  const kept = (v) => (typeof v === 'string' && VERSAO.test(v) ? v : null);
+  const out = { ok: true, etf: null, hist: null };
+  try {
+    const E = await kv.get(KV_REF_ETF, 'json');
+    if (E) {
+      out.etf = { pub: E.pub, mes: env.ALPHAVANTAGE_KEY ? await etfAnswer(kv, now) : { config: true } };
+      if (kept(ask && ask.etf) !== E.pub) Object.assign(out.etf, { base: E.base, fonte: E.fonte });
+    }
+    const H = await kv.get(KV_HIST, 'json');
+    if (H) {
+      out.hist = { versao: H.versao, ate: histAte(H), hicpAte: H.hicpAte };
+      if (kept(ask && ask.hist) !== H.versao) out.hist.dados = { m0: H.m0, recolha: H.recolha, hicpAte: H.hicpAte, r: H.r, h: H.h, longo: H.longo };
+    }
+  } catch { return answer(503, { ok: false, erro: 'armazenamento' }); }
+  return answer(200, out);
+}
+
+// ---------- The series of Histórico (the same scheduled task, after the ETF figures) ----------
+// After the end of each month, one call a run: the series of each index from Curvo Backtest's MCP server (get_series,
+// no key: the index less the fund's TER, in euros, one value a month), then the long history of an ETF that no series
+// covers, then the HICP of Portugal from Eurostat (published about two weeks after the month). A source that does not
+// have the month yet is asked again the next day. The month is appended once every series has it; past months never
+// change, so the early parts that Curvo does not cover (the frozen ones) stay as published.
+export const CURVO = 'https://curvo.eu/backtest/mcp';
+export const EUROSTAT = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?geo=PT&coicop18=TOTAL&unit=I15&format=JSON&lang=EN&sinceTimePeriod=';
+
+// Curvo's answer to get_series (Server-Sent Events, or JSON) as { points: [[YYYY-MM, value]] } or { erro }.
+export function curvoLer(texto) {
+  const s = String(texto ?? '').trim();
+  const data = s[0] === '{' ? s : s.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
+  let j, o;
+  try { j = JSON.parse(data); } catch { return { erro: 'resposta ilegível' }; }
+  if (j && j.error) return { erro: String(j.error.message || 'erro').slice(0, 120) };
+  const c = j && j.result && Array.isArray(j.result.content) ? j.result.content[0] : null;
+  if (!c || j.result.isError) return { erro: String((c && c.text) || 'sem série').slice(0, 120) };
+  try { o = JSON.parse(c.text); } catch { return { erro: 'resposta ilegível' }; }
+  const pts = Array.isArray(o && o.points) ? o.points.filter((p) => Array.isArray(p) && YM.test(p[0]) && p[1] > 0 && isFinite(p[1])) : [];
+  return pts.length > 1 ? { points: pts } : { erro: 'série vazia' };
+}
+
+// The monthly returns from the month `desde` on, in units of 0,001% (1e-5) as the page keeps them, while every month
+// and the one before it are in the series.
+export function retornos(points, desde) {
+  const P = new Map(points), out = [];
+  for (let m = mOf(desde); P.has(ymOf(m)) && P.has(ymOf(m - 1)); m++) out.push(Math.round((P.get(ymOf(m)) / P.get(ymOf(m - 1)) - 1) * 1e5));
+  return out;
+}
+
+// A row of "Histórico longo de cada ETF" from a whole series, as the page shows it (columns 3 to 8): first month, return
+// a year (compound), volatility (monthly returns, n - 1, times the square root of 12), worst fall from a high until
+// the high is back, the worst calendar year and the next two (years whose rounded returns are equal go together).
+export function longoLinha(points) {
+  const P = points, n = P.length - 1;
+  const pc = (x, d) => (x * 100).toFixed(d).replace('.', ',') + '%';
+  const lab = (ym) => ym.slice(5) + '/' + ym.slice(0, 4);
+  const anos = (k) => { const y = Math.floor(k / 12), m = k % 12; return [y ? y + (y === 1 ? ' ano' : ' anos') : '', m ? m + (m === 1 ? ' mês' : ' meses') : ''].filter(Boolean).join(' e ') || 'menos de um mês'; };
+  const cagr = Math.pow(P[n][1] / P[0][1], 12 / n) - 1;
+  const r = [];
+  for (let i = 1; i <= n; i++) r.push(P[i][1] / P[i - 1][1] - 1);
+  const med = r.reduce((a, b) => a + b, 0) / r.length;
+  const vol = Math.sqrt((r.reduce((a, b) => a + (b - med) ** 2, 0) / (r.length - 1)) * 12);
+  let topo = 0, pior = 0, de = 0, fundo = 0;
+  for (let i = 0; i <= n; i++) {
+    if (P[i][1] > P[topo][1]) topo = i;
+    const d = P[i][1] / P[topo][1] - 1;
+    if (d < pior) { pior = d; de = topo; fundo = i; }
+  }
+  let volta = -1;
+  for (let i = fundo; i <= n; i++) if (P[i][1] >= P[de][1]) { volta = i; break; }
+  const dd = pior < 0 ? pc(pior, 1) + ' (' + lab(P[de][0]) + (volta < 0 ? ', ainda abaixo do pico)' : ' a ' + lab(P[volta][0]) + ', ' + anos(volta - de) + ')') : '0,0%';
+  const dez = new Map(P.filter((p) => p[0].endsWith('-12')).map((p) => [Number(p[0].slice(0, 4)), p[1]]));
+  const ys = [...dez.keys()].filter((y) => dez.has(y - 1)).map((y) => [y, pc(dez.get(y) / dez.get(y - 1) - 1, 1), dez.get(y) / dez.get(y - 1) - 1]).sort((a, b) => a[2] - b[2]);
+  const grupos = [];
+  for (const y of ys) { const g = grupos[grupos.length - 1]; if (g && g.t === y[1]) g.y.push(y[0]); else grupos.push({ t: y[1], y: [y[0]] }); }
+  const g = (x) => { const y = x.y.sort((a, b) => a - b); return (y.length > 1 ? y.slice(0, -1).join(', ') + ' e ' : '') + y[y.length - 1] + ': ' + x.t; };
+  return [lab(P[0][0]), pc(cagr, 2), pc(vol, 2), dd, grupos[0] ? g(grupos[0]) : '–', grupos.slice(1, 3).map(g).join('; ') || '–'];
+}
+
+// Eurostat's JSON-stat answer: the HICP from the month `desde` on, times 100 and rounded (as the page keeps it), while
+// the months follow one another.
+export function hicpLer(j, desde) {
+  const idx = j && j.dimension && j.dimension.time && j.dimension.time.category && j.dimension.time.category.index, val = j && j.value;
+  if (!idx || !val) return null;
+  const out = [];
+  for (let m = mOf(desde); ; m++) {
+    const i = idx[ymOf(m)], v = i === undefined ? NaN : Number(val[i]);
+    if (!(v > 0 && isFinite(v))) break;
+    out.push(Math.round(v * 100));
+  }
+  return out;
+}
+
+async function curvo(deps, id) {
+  if (!SOURCES.includes(new URL(CURVO).hostname)) return { erro: 'fonte não permitida' };
+  try {
+    const r = await deps.fetch(CURVO, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_series', arguments: { id, currency: 'EUR' } } }),
+    });
+    if (!r.ok) return { erro: 'Curvo respondeu ' + r.status };
+    return curvoLer(await r.text());
+  } catch { return { erro: 'Curvo sem resposta' }; }
+}
+
+// One run: at most one call. deps: { fetch, now }.
+export async function colherHist(env, deps) {
+  const kv = env && env.FOLIO_KV;
+  if (!kv) return 'config';
+  const H = await kv.get(KV_HIST, 'json');
+  if (!H || !H.r || !H.fontes) return 'sem séries';
+  const now = deps.now(), hoje = now.toISOString().slice(0, 10), cur = hoje.slice(0, 7);
+  const ks = Object.keys(H.r), N = H.r[ks[0]].length, prox = ymOf(H.m0 + N + 1), proxH = ymOf(H.m0 + H.h.length);
+  const ids = H.longoIds || [];
+  let T = (await kv.get(KV_HTAREFA, 'json')) || {};
+  if (T.mes !== prox) T = { mes: prox, r: {}, longo: {}, tent: {}, tentH: T.tentH };
+  // An ETF of the long history that no series covers (its own row, from its own series).
+  const extras = ids.filter((id) => id && !ks.some((k) => H.fontes[k] === id));
+
+  if (prox < cur) {
+    const falta = ks.filter((k) => !T.r[k]).map((k) => ['r', k, H.fontes[k]]).concat(extras.filter((id) => !(id in T.longo)).map((id) => ['l', id, id]));
+    const q = falta.find((x) => T.tent[x[1]] !== hoje);
+    if (q) {
+      const [tipo, k, id] = q;
+      T.tent[k] = hoje;
+      const a = await curvo(deps, id);
+      if (!a.erro) {
+        if (tipo === 'r') { const rr = retornos(a.points, prox); if (rr.length) T.r[k] = rr; }
+        if (ids.includes(id)) T.longo[id] = longoLinha(a.points);
+      } else if (tipo === 'l') T.longo[id] = null; // its row stays as published
+      if (ks.every((x) => T.r[x]) && extras.every((x) => x in T.longo)) {
+        const L = Math.min(...ks.map((x) => T.r[x].length));
+        ks.forEach((x) => { H.r[x] = H.r[x].concat(T.r[x].slice(0, L)); });
+        H.longo = H.longo.map((row, i) => { const novo = ids[i] && T.longo[ids[i]]; return novo ? [row[0], row[1], ...novo] : row; });
+        H.recolha = hoje;
+        H.versao = now.toISOString();
+        await kv.put(KV_HIST, JSON.stringify(H));
+        await kv.put(KV_HTAREFA, JSON.stringify({ tentH: T.tentH }));
+        return 'séries até ' + histAte(H);
+      }
+      await kv.put(KV_HTAREFA, JSON.stringify(T));
+      return 'curvo ' + k + (a.erro ? ': ' + a.erro : T.r[k] || tipo === 'l' ? '' : ': ainda sem ' + prox);
+    }
+  }
+
+  if (proxH < cur && T.tentH !== hoje) {
+    T.tentH = hoje;
+    await kv.put(KV_HTAREFA, JSON.stringify(T));
+    const r = await source(deps, EUROSTAT + proxH);
+    const v = r.json ? hicpLer(r.json, proxH) : null;
+    if (!v || !v.length) return 'eurostat' + (r.erro ? ': ' + r.erro : ': ainda sem ' + proxH);
+    H.h = H.h.concat(v);
+    const last = ymOf(H.m0 + H.h.length - 1);
+    H.hicpAte = last.slice(5) + '/' + last.slice(0, 4);
+    H.versao = now.toISOString();
+    await kv.put(KV_HIST, JSON.stringify(H));
+    return 'inflação até ' + H.hicpAte;
+  }
+  return 'em dia';
+}
+
+// The scheduled task: the ETF figures first; once they are done (or cannot be done), the series of Histórico.
+export async function tarefa(env, deps) {
+  const a = await colher(env, deps);
+  return ['em dia', 'sem lista', 'config'].includes(a) ? a + '; ' + (await colherHist(env, deps)) : a;
 }
 
 export async function handle(request, env = {}, deps = {}) {
   const url = new URL(request.url);
   deps = { fetch: (...a) => fetch(...a), cache: null, ...deps };
   if (url.pathname === API) return refresh(request, env, deps);
+  if (url.pathname === API_REF) return serveRef(request, env, deps);
   if (under(url.pathname, BASE + '/api')) return answer(404, { ok: false, erro: 'endereco' }); // never sent to Pages
   if (request.method !== 'GET' && request.method !== 'HEAD') return reply(405, 'Only GET and HEAD', { Allow: 'GET, HEAD' });
   const moved = movedUrl(request.url);
@@ -523,6 +814,6 @@ export async function handle(request, env = {}, deps = {}) {
 
 export default {
   fetch: (request, env) => handle(request, env, { cache: typeof caches !== 'undefined' ? caches.default : null }),
-  // The Cron Trigger (once an hour, for example "17 * * * *"): one ETF of Recomendações at a time.
-  scheduled: (controller, env, ctx) => ctx.waitUntil(colher(env, { fetch: (...a) => fetch(...a), now: () => new Date(controller.scheduledTime) })),
+  // The Cron Trigger (once an hour, for example "17 * * * *"): one call to a source at a time.
+  scheduled: (controller, env, ctx) => ctx.waitUntil(tarefa(env, { fetch: (...a) => fetch(...a), now: () => new Date(controller.scheduledTime) })),
 };

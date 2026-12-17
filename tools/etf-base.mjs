@@ -6,17 +6,24 @@
 //   node tools/etf-base.mjs base         computes the figures and writes reco.js and folio-dados.json in a new folder
 //   node tools/etf-base.mjs candidatos   lists ETFs of the Xetra list that no ficha has yet
 //   node tools/etf-base.mjs procurar <ISIN, ticker or name>   asks Alpha Vantage for the symbols that match (1 call)
+//   node tools/etf-base.mjs publicar     sends the base of the newest run and the series of Histórico to the page's
+//                                        server, which gives them to who has a login and renews them every month
 //
 // Options: --dir <folder> (default site/data/etf), --max <n> calls (fechos, default 25: the free key gives 25 a day),
 // --ref <YYYY-MM-DD> (base: the day the figures run to, instead of the last close of the last whole month; to compare
 // with another base on its own day), --instalar (base: also replaces site/data/reco.js, the base the local page loads,
-// keeping the old one in the run folder), --ter <max %> and --indice <text> (candidatos).
+// keeping the old one in the run folder), --ter <max %> and --indice <text> (candidatos), --ficheiro <folio-dados.json>
+// (publicar: instead of the newest run's), --so etf|hist (publicar: one part only), --url <address> (publicar: another
+// server than antoniotorres.eu/folio).
 //
 // The Xetra list: download "List of tradable ETFs & ETPs" from Deutsche Börse's cash market site into the folder (the
 // newest .xls or .xlsx there is used). The Alpha Vantage key (free, at alphavantage.co/support): from the
 // ALPHAVANTAGE_KEY environment variable, else typed when asked (not shown, never written). Each call brings an ETF's
 // whole weekly history (TIME_SERIES_WEEKLY_ADJUSTED, symbol <Xetra symbol>.DEX). This is the only program of the
-// repository that calls outside, apart from the Worker.
+// repository that calls outside, apart from the Worker. "publicar" talks only to the page's own server, with the admin
+// code (the Worker's secret FOLIO_TOKEN): from the FOLIO_TOKEN environment variable, else typed (not shown, never
+// written). The series go once; after that the server renews them by itself (Curvo Backtest, Eurostat), and the base
+// goes again only when the Xetra list or the fichas change.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,10 +52,10 @@ function lista() {
 const fichas = () => { const F = lerJson(P.fichas, null); if (!F) sair(`Falta ${P.fichas}: corre primeiro "node tools/etf-base.mjs fichas".`); return F; };
 const baseDe = async (p) => (existsSync(p) ? (await import(pathToFileURL(p).href + '?t=' + Date.now())).base : null);
 
-async function chave() {
-  if (process.env.ALPHAVANTAGE_KEY) return process.env.ALPHAVANTAGE_KEY.trim();
-  if (!process.stdin.isTTY) sair('Falta a chave do Alpha Vantage: põe-na na variável ALPHAVANTAGE_KEY.');
-  process.stdout.write('Chave do Alpha Vantage (não aparece no ecrã): ');
+async function chave(env = 'ALPHAVANTAGE_KEY', nome = 'a chave do Alpha Vantage') {
+  if (process.env[env]) return process.env[env].trim();
+  if (!process.stdin.isTTY) sair(`Falta ${nome}: põe-na na variável ${env}.`);
+  process.stdout.write(nome[0].toUpperCase() + nome.slice(1) + ' (não aparece no ecrã): ');
   return new Promise((ok) => {
     let s = '';
     process.stdin.setRawMode(true); process.stdin.resume(); process.stdin.setEncoding('utf8');
@@ -164,6 +171,45 @@ function modoCandidatos() {
   console.log(`${c.length} ETF de acumulação, IE ou LU, TER até ${ter}%${re ? ', índice com "' + ind + '"' : ''}, sem ficha. Para juntar um, escreve a ficha dele em ${P.fichas}.`);
 }
 
-const MODOS = { fichas: modoFichas, fechos: modoFechos, base: modoBase, candidatos: modoCandidatos, procurar: modoProcurar };
-if (!MODOS[modo]) sair('Uso: node tools/etf-base.mjs fichas | fechos | base | candidatos | procurar [opções]; ver o início do ficheiro.');
+// The base of the newest run (or --ficheiro) and the series of Histórico, to the page's server. The series carry the
+// fund behind each one (historico.js SERIES) and, per row of the long history, the ETF it describes, so that the
+// server can renew them; a row of an ETF the page does not know keeps its figures.
+async function modoPublicar() {
+  const so = opt('so', null), url = opt('url', 'https://antoniotorres.eu/folio/api/referencia');
+  if (so && so !== 'etf' && so !== 'hist') sair('--so pede etf ou hist.');
+  let f = opt('ficheiro', null);
+  if (!f) {
+    const runs = existsSync(DIR) ? readdirSync(DIR).filter((n) => n.startsWith('run-') && existsSync(join(DIR, n, 'folio-dados.json'))).sort() : [];
+    if (!runs.length && so !== 'hist') sair(`Nenhuma corrida com folio-dados.json em ${DIR}: corre primeiro "node tools/etf-base.mjs base".`);
+    if (runs.length) f = join(DIR, runs[runs.length - 1], 'folio-dados.json');
+  }
+  const dados = f ? lerJson(f, null) : null;
+  const corpo = {};
+  if (so !== 'hist') {
+    if (!dados || !dados.reco || !dados.reco.base) sair(`${f} não tem a base de ETF.`);
+    corpo.etf = { base: dados.reco.base, fonte: dados.reco.fonte || '' };
+  }
+  if (so !== 'etf') {
+    const H = existsSync(P.hist) ? await import(pathToFileURL(P.hist).href) : dados && dados.historico;
+    if (!H) sair(`Falta ${P.hist}, as séries do Histórico.`);
+    const { SERIES } = await import(pathToFileURL(join('site', 'js', 'historico.js')).href);
+    const { EQUITY, DEFENSIVE } = await import(pathToFileURL(join('site', 'js', 'instruments.js')).href);
+    const isin = Object.fromEntries([...EQUITY, ...DEFENSIVE].map((x) => [x.tk, x.isin]));
+    const fontes = Object.fromEntries(Object.keys(H.r).map((k) => [k, SERIES[k]]));
+    if (Object.values(fontes).some((x) => !x)) sair('Há uma série do Histórico sem fundo em SERIES (site/js/historico.js).');
+    corpo.hist = { m0: H.m0, recolha: H.recolha, hicpAte: H.hicpAte, r: H.r, h: H.h, longo: H.longo, fontes, longoIds: H.longo.map((x) => isin[x[0]] || null) };
+    const sem = H.longo.filter((x) => !isin[x[0]]).map((x) => x[0]);
+    if (sem.length) console.log(`Histórico longo sem fundo conhecido (fica como está): ${sem.join(', ')}.`);
+  }
+  const code = await chave('FOLIO_TOKEN', 'o código de administração do servidor');
+  let r;
+  try { r = await fetch(url, { method: 'PUT', headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); } catch (e) { sair(`O servidor não respondeu (${e.message}).`); }
+  const o = await r.json().catch(() => null);
+  if (!r.ok || !o || !o.ok) sair(`O servidor recusou (${r.status}${o && o.erro ? ', ' + o.erro : ''}). 401: o código não é o FOLIO_TOKEN; 503: falta o FOLIO_KV ou o FOLIO_TOKEN no Worker.`);
+  if (o.etf) console.log(`Base publicada: ${o.etf.etfs} ETF, ${o.etf.simbolos} com símbolo para o servidor renovar${f ? ' (' + f + ')' : ''}.`);
+  if (o.hist) console.log(`Séries publicadas: até ${o.hist.ate}, inflação até ${o.hist.hicpAte}. O servidor junta cada mês novo sozinho.`);
+}
+
+const MODOS = { fichas: modoFichas, fechos: modoFechos, base: modoBase, candidatos: modoCandidatos, procurar: modoProcurar, publicar: modoPublicar };
+if (!MODOS[modo]) sair('Uso: node tools/etf-base.mjs fichas | fechos | base | candidatos | procurar | publicar [opções]; ver o início do ficheiro.');
 await MODOS[modo]();

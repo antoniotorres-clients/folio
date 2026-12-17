@@ -7,7 +7,7 @@ import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
 import { evoVM, renderEvo, mktAt } from '../site/js/evolucao.js';
 import { histAsk, askBody, nextMkt, checkMkt, reportVM, EMPTY, MAX_HIST } from '../site/js/refresh.js';
-import { handle, readEod, SOURCES } from '../worker/site.js';
+import { handle, readEod, SOURCES, sha256hex } from '../worker/site.js';
 
 const SXR8 = 'IE00B5BMR087', VWCE = 'IE00BK5BQT80', IWDA = 'IE00B4L5Y983', XEON = 'LU0290358497', NONE = 'IE0000000006';
 const { model: M, fechos: F } = demoModel(new Date('2026-12-14T12:00:00Z'));
@@ -101,7 +101,9 @@ test('the report says how many closes came, of which ETFs, and why the others di
 });
 
 // ---------- The Worker ----------
-const ENV = { EODHD_KEY: 'k'.repeat(24), FOLIO_TOKEN: 't'.repeat(30) };
+// A login's key (login.js accessKey) and the secret with its SHA-256; invented.
+const KEY = 'e5'.repeat(32);
+const ENV = { EODHD_KEY: 'k'.repeat(24), FOLIO_ACESSOS: await sha256hex(KEY) };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 const NOW = () => new Date('2026-12-15T10:00:00Z');
 function sources({ eodStatus = 200 } = {}) {
@@ -125,7 +127,7 @@ function sources({ eodStatus = 200 } = {}) {
   const cache = { match: async (k) => (store.has(k.url) ? new Response(store.get(k.url)) : undefined), put: async (k, r) => { store.set(k.url, await r.text()); } };
   return { calls, deps: { fetch, cache, now: NOW } };
 }
-const ask = (body) => new Request('https://antoniotorres.eu/folio/api/atualizar', { method: 'POST', headers: { Authorization: 'Bearer ' + ENV.FOLIO_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const ask = (body) => new Request('https://antoniotorres.eu/folio/api/atualizar', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 test('the Worker brings the whole months asked, one call per ETF, at most a year back, also for an ETF no longer held', async () => {
   const s = sources();

@@ -286,7 +286,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   }
 
   const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
-  if (!ds) return { ...vm, falta: 'Sem base de ETF neste navegador. Importa o ficheiro de dados de referência na página Dados.', faltaDados: true };
+  if (!ds) return { ...vm, falta: 'A base de ETF ainda não chegou do servidor da página. Chega quando entras e em cada atualização; na demonstração não há.', faltaDados: true };
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const feitos = ds.folio ? 'calculados a ' : 'recolhidos a ';
   const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · ' + feitos : feitos) + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
@@ -434,7 +434,7 @@ export function renderReco(el, vm) {
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
   const colados = vm.hasBase && vm.pasted ? '<div class="rbtns"><button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button></div>' : '';
   const upd = msgs || colados ? `<section class="hcard">${msgs}${colados}</section>` : '';
-  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. Os custos, as fichas e a lista de ETF vêm do ficheiro de dados de referência, que se importa em Dados. Numa base do Folio, o botão de atualizar, ao lado do total, renova uma vez por mês os retornos e o risco de cada ETF.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
+  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. A lista de ETF, os custos, as fichas e os números de cada ETF chegam do servidor da página, que os renova depois do fim de cada mês.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
   if (vm.falta) {
     el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} ${vm.faltaDados ? '<a href="#dados">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>${upd}`;
     return;

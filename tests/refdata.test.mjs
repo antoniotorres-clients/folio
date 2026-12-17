@@ -34,3 +34,18 @@ test('kept in the browser: a later import adds to what was kept, and it can be d
   clearRef();
   assert.equal(loadRef(), null);
 });
+
+test('what came from the server keeps its version and day, part by part, so that only what is newer comes again', () => {
+  clearRef();
+  assert.ok(saveRef({ historico: HIST, versoes: { hist: '2026-12-17T05:17:00.000Z' }, recebido: { hist: '2026-12-17' } }));
+  assert.ok(saveRef({ reco: RECO, versoes: { etf: '2026-12-17T10:00:00.000Z' }, recebido: { etf: '2026-12-18' } }));
+  const k = loadRef();
+  assert.deepEqual(k.versoes, { hist: '2026-12-17T05:17:00.000Z', etf: '2026-12-17T10:00:00.000Z' });
+  assert.deepEqual(k.recebido, { hist: '2026-12-17', etf: '2026-12-18' });
+  // A malformed version or day is dropped, the data stay.
+  const r = readRef(JSON.stringify({ v: 1, tipo: TIPO, historico: HIST, versoes: { hist: 7, etf: 'x'.repeat(41) }, recebido: { hist: 'ontem' } }));
+  assert.ok(r.ok);
+  assert.equal(r.data.versoes, undefined);
+  assert.equal(r.data.recebido, undefined);
+  clearRef();
+});

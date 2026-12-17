@@ -27,7 +27,7 @@ test('the keys kept in localStorage keep the money.* names', () => {
 
 test('"Apagar tudo" and the backup still reach every money.* key', () => {
   for (const key of ALL_KEYS) assert.match(key, /^money\./);
-  assert.equal(ALL_KEYS.length, 10);
+  assert.equal(ALL_KEYS.length, 11);
 });
 
 test('the theme script of the page reads the app settings under money.app.v1', () => {

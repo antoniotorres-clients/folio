@@ -1,7 +1,7 @@
 // The page behind the splash: the rail with the total and the menu, and the 13 pages. Who comes in through the demo
 // sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
-import { enter, leave, moveLogin, watchIdle } from './gate.js';
+import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
@@ -18,7 +18,7 @@ import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, w
 import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
-import { loadRef, saveRef, clearRef } from './refdata.js';
+import { loadRef, saveRef } from './refdata.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 import { inWords } from './words.js';
@@ -27,7 +27,7 @@ import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit } from './visita.js';
-import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, histAsk, etfAsk, mergeEtf, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
+import { EMPTY as MKT0, loadMkt, saveMkt, clearToken, askBody, histAsk, mergeEtf, ask, askRef, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -108,6 +108,8 @@ function total(T, gone) {
 // every change in memory; with the login, both come from this browser and every change is saved there.
 function start(gone, demo) {
   const app = { demo, invented: demo, M: null, S: {}, hasSettings: false };
+  // The key to the page's server, derived at login (gate.js): prices and reference data. None in the demo.
+  const key = demo ? '' : serverKey();
   let demoFechos = null; // the demo's invented monthly closes, for Evolução
   if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoModel());
   else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
@@ -116,7 +118,8 @@ function start(gone, demo) {
   // The index series of Histórico come in a data file of their own, loaded once; an installation without it says so.
   let D = null, Dstate = 'loading';
   // Reference data from third parties (refdata.js): the files of this installation (site/data/, local only), else the
-  // copy imported in Dados and kept in this browser (in the demo, for the visit only).
+  // copy that came from the page's server and is kept in this browser (pedirRef, below). The demo has none: the server
+  // gives them only to who has a login.
   let RB = { raw: null, base: null, fonte: '' };
   const ref = { hist: null, reco: null }; // where each part comes from: 'instalação' or 'navegador'
   const kept = demo ? null : loadRef();
@@ -126,7 +129,7 @@ function start(gone, demo) {
     import('../data/reco.js').then((m) => { useReco(m, 'instalação'); }, () => { if (kept && kept.reco) useReco(kept.reco, 'navegador'); })
       .then(() => { loadPasted(RB.base, RB.raw, !app.demo); }),
     import('../data/historico.js').then((raw) => { useHist(raw, 'instalação'); }, () => { if (kept && kept.historico) useHist(kept.historico, 'navegador'); else Dstate = 'missing'; }),
-  ]).then(() => { paint(); if (app.refChanged) app.refChanged(); });
+  ]).then(() => { if (Dstate !== 'ok' && !demo && key) Dstate = 'pedido'; paint(); if (app.refChanged) app.refChanged(); if (!demo) pedirRef(); });
   const crashNow = () => (risco ? risco.crash() : CRASH0);
   const hist = () => {
     if (!D) return null;
@@ -136,7 +139,7 @@ function start(gone, demo) {
   const paintHist = () => {
     const el = $('#historico .pb');
     if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.'); return; }
-    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : '<b>Séries históricas em falta.</b> Importa o ficheiro de dados de referência na página Dados: fica guardado neste navegador.'); return; }
+    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : Dstate === 'pedido' ? 'A pedir as séries históricas ao servidor da página.' : demo ? '<b>Na demonstração não há séries históricas.</b> O servidor da página só as dá a quem entra com um login.' : '<b>As séries históricas ainda não chegaram do servidor.</b> Chegam quando entras e em cada atualização.'); return; }
     const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
     renderHist(el, hist());
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
@@ -237,7 +240,7 @@ function start(gone, demo) {
   // today's prices and the ECB rate; the report shows at the top of the page shown until it is closed. Not in the demo,
   // whose prices are invented.
   let mkt = demo ? { ...MKT0, fechos: demoFechos } : loadMkt(localStorage);
-  let token = demo ? '' : loadToken(localStorage);
+  if (!demo) clearToken(localStorage); // the refresh code typed before the login became the key
   let busy = false;
   const rep = document.createElement('section');
   rep.className = 'rep';
@@ -250,7 +253,7 @@ function start(gone, demo) {
   rep.addEventListener('click', (e) => { if (e.target.closest('[data-act="repClose"]')) { rep.hidden = true; shownBtn().focus(); } });
   function updState() {
     // No line under the total (the menu must fit a laptop): the state is in the button's name and tip.
-    const t = busy ? 'A atualizar os preços…' : 'Atualizar os preços. ' + whenLab({ demo, token, mkt, now: Date.now() });
+    const t = busy ? 'A atualizar os preços…' : 'Atualizar os preços. ' + whenLab({ demo, key, mkt, now: Date.now() });
     for (const b of [$('#updBtn'), $('#mUpd')]) {
       b.hidden = !app.M;
       b.disabled = demo || busy;
@@ -260,29 +263,59 @@ function start(gone, demo) {
     }
   }
   const showRep = (vm) => { rep.innerHTML = renderReport(vm); rep.hidden = false; placeRep(); };
-  async function doRefresh(e, quiet = false) {
+  // The reference data from the server (refresh.js askRef): after the login and with each refresh, saying which
+  // versions this browser keeps, so that only what is newer comes. A part this installation has in its files is not
+  // asked. The month's returns and risk of the ETF base are merged here (mergeEtf). Returns what the report shows
+  // (refRows).
+  async function pedirRef() {
+    if (demo || !key) return null;
+    const inst = { hist: ref.hist === 'instalação', reco: ref.reco === 'instalação' };
+    if (inst.hist && inst.reco) return { ok: true, hist: { inst: true }, reco: { inst: true } };
+    const v = (loadRef() || {}).versoes || {};
+    const r = await askRef({ etf: inst.reco ? null : v.etf, hist: inst.hist ? null : v.hist }, key);
+    const out = { ok: r.ok, status: r.status, hist: inst.hist ? { inst: true } : null, reco: inst.reco ? { inst: true } : null };
+    const save = { versoes: {}, recebido: {} }, hoje = isoToday();
+    if (r.ok) {
+      const a = r.ans;
+      if (!inst.hist && a.hist) {
+        if (a.hist.dados) { save.historico = a.hist.dados; save.versoes.hist = a.hist.versao; save.recebido.hist = hoje; }
+        out.hist = { ate: a.hist.ate, hicpAte: a.hist.hicpAte };
+      }
+      if (!inst.reco && a.etf) {
+        let raw = a.etf.base || RB.raw;
+        const fonte = a.etf.base ? a.etf.fonte || '' : RB.fonte, mg = raw ? mergeEtf(raw, a.etf.mes) : null;
+        if (mg) raw = mg.base;
+        if (raw && (a.etf.base || mg)) { save.reco = { base: raw, fonte }; save.versoes.etf = a.etf.pub; save.recebido.etf = hoje; }
+        out.reco = raw && Array.isArray(raw.etfs) ? { n: raw.etfs.length, ref: raw.data_ref, mes: a.etf.mes, mg } : null;
+      }
+    }
+    let kept = true;
+    if (save.historico || save.reco) kept = app.setRef(save);
+    if (out.reco && !out.reco.inst) out.reco.kept = kept;
+    if (Dstate === 'pedido') { Dstate = 'missing'; paint(); }
+    if (app.refChanged) app.refChanged();
+    return out;
+  }
+  async function doRefresh() {
     if (demo || busy || !app.M) return null;
     const h = lisbon(Date.now() / 1000).h;
-    if (!token) { showRep(failVM({ noToken: true }, h)); return null; }
+    if (!key) { showRep(failVM({ noKey: true }, h)); return null; }
     const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst), isins = C0.pos.map((p) => p.isin);
     // The monthly closes Evolução still needs, about a year back: asked in the same call.
     const hist = histAsk(C0.tx, mkt, isoToday());
-    // The ETF base of Recomendações, when Folio built it: the Worker computes its month's returns and risk.
-    const etfs = etfAsk(RB.raw), rawBefore = RB.raw, recoBefore = RB.base ? RB.base.data : null, refBefore = RB.base ? RB.base.dataRef : null;
     busy = true;
     updState();
-    const r = await ask(askBody(isins, mkt, hist, etfs), token);
-    busy = false;
-    if (!r.ok) { updState(); if (!quiet) showRep(failVM(r, h)); return r; }
+    const r = await ask(askBody(isins, mkt, hist), key);
+    if (!r.ok) { busy = false; updState(); showRep(failVM(r, h)); return r; }
     const out = applyQuotes(app.M, r.ans, isins);
     mkt = nextMkt(mkt, r.ans, new Date().toISOString(), isoToday());
     saveMkt(mkt, localStorage);
-    const mg = mergeEtf(rawBefore, r.ans.etf);
-    const kept = mg ? app.setRef({ reco: { base: mg.base, fonte: RB.fonte } }) : true;
-    if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else if (!mg) paint();
+    if (Object.values(out.res).some((x) => x.ok)) app.setData(out.M); else paint();
+    const refe = await pedirRef();
+    busy = false;
+    updState();
     const co = app.S.conta || {};
-    const etf = { folio: !!(rawBefore && rawBefore.metodo === 'folio'), sent: Object.keys(etfs).length > 0, ans: r.ans.etf, mg, kept, dataRef: refBefore };
-    if (!quiet) showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, reco: recoBefore, etf, today: isoToday(), h, hist }));
+    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, ref: before.ref, refe, today: isoToday(), h, hist }));
     dados.refresh();
     defs.paint();
     return r;
@@ -313,7 +346,10 @@ function start(gone, demo) {
     },
     clearData() { clearData(); app.M = null; paint(); },
     clearSettings() { clearSettings(); app.S = {}; app.hasSettings = false; paint(); },
-    refInfo() { return { ...ref, kept: !demo && !!loadRef() }; },
+    refInfo() {
+      const k = demo ? null : loadRef();
+      return { ...ref, kept: !!k, recebido: (k && k.recebido) || {}, D, reco: RB.raw && Array.isArray(RB.raw.etfs) ? { n: RB.raw.etfs.length, ref: RB.raw.data_ref } : null };
+    },
     // data: the parts read by refdata.readRef. Returns false when this browser would not keep them.
     setRef(data) {
       const ok = demo || saveRef(data);
@@ -324,12 +360,6 @@ function start(gone, demo) {
     },
     refresh: doRefresh,
     mkt: () => mkt,
-    clearRef() {
-      clearRef();
-      if (ref.hist === 'navegador') { D = null; Dstate = 'missing'; ref.hist = null; }
-      if (ref.reco === 'navegador') { RB = { raw: null, base: null, fonte: '' }; ref.reco = null; }
-      paint();
-    },
   });
   paint();
   const dados = mountDados($('#dados .pb'), app);
@@ -343,19 +373,14 @@ function start(gone, demo) {
     if ('login' in patch) moveLogin(A.login);
     return ok;
   };
-  // The refresh code in Definições: checked, kept in this browser (never in the backup), or removed.
+  // The state of the refresh, for Definições.
   const code = {
-    has: () => !!token,
-    save(t) { if (!tokenOk(t)) return 'bad'; token = t; updState(); return saveToken(t, localStorage) ? 'ok' : 'store'; },
-    clear() { clearToken(localStorage); token = ''; updState(); },
+    has: () => !!key,
     last() { if (!mkt.ultima) return 'nunca neste navegador'; const u = lisbon(Date.parse(mkt.ultima) / 1000); return whenTxt(u.d, u.h, isoToday()); },
   };
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code });
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
-  app.code = code; app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);
-  // The setup tries the refresh code at once: with a portfolio, the refresh itself, quietly; without one, a request
-  // that only brings the ECB rate.
-  app.ligar = () => (app.M ? doRefresh(null, true) : ask(askBody([], mkt, {}), token));
+  app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);
   setup = mountSetup($('#setup'), $('#perfil .pb'), app);
   hide();
   if (!demo) watchIdle(() => A);

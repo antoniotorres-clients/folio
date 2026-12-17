@@ -62,16 +62,18 @@ and commands. This repository is public and holds code only.
   visit (the hash in sessionStorage), or locked after 5, 15, 30 or 60 minutes without use (`money.seen`, shared by
   the tabs). The page says the login only keeps passers-by out. The demo has no login: the choices show, disabled.
 - Backup and "Apagar tudo" (owner decision of 2026-12-14): one JSON file of type `folio-copia` with every `money.*`
-  part this browser keeps, never the login nor the refresh code; not encrypted for now, and the page says so. A restore checks every part
+  part this browser keeps, never the login nor its key to the server; not encrypted for now, and the page says so. A restore checks every part
   with the page's own checks, shows what the file has, then replaces everything (all or nothing). "Apagar tudo" removes
   every `money.*` key and the login. Neither exists in the demo. A new browser key must be added to `PARTS` in
   `site/js/backup.js`, or the backup and "Apagar tudo" miss it.
 - Refresh (owner decision of 2026-12-15): a refresh icon beside the total, next to the eye (and in the phone bar),
   brings today's prices and the ECB deposit rate, through the page's own Worker (`/folio/api/atualizar`), which holds
-  the EODHD key and answers only to the owner's refresh code (Worker secrets `EODHD_KEY` and `FOLIO_TOKEN`; the code
-  typed once in Definições, kept in `money.token.v1`, outside the backup). Sources: EODHD free plan (Xetra first,
-  quotes 15 to 20 min late) and the ECB data API; no Yahoo, no justETF scraping (its terms forbid automated requests).
-  The movements and the Recomendações base stay manual, and the report says so. The box that had Claude in Chrome
+  the EODHD key and answers only to a key derived from a valid login (owner decision of 2026-12-17,
+  reference-from-worker: nobody types a code; see Reference data from the Worker). Sources: EODHD free plan (Xetra
+  first, quotes 15 to 20 min late) and the ECB data API; no Yahoo, no justETF scraping (its terms forbid automated
+  requests). The Worker keeps each quote until the day's close (17:55 in Frankfurt), then until the next opening, so an
+  ETF costs at most two EODHD calls a day whoever refreshes (owner decision of 2026-12-17). The movements stay
+  manual (the CSV), and the report says so. The box that had Claude in Chrome
   collect justETF data left Recomendações (owner decision of 2026-12-15, setup-polish): justETF's terms forbid
   programs that make automated price inquiries. A quote that jumps more than 30% from
   a price of the last 30 days is left out. The ECB rate only fills the account rate field in Dados when the user asks;
@@ -101,13 +103,13 @@ and commands. This repository is public and holds code only.
   German account after the move) each get a "Confirmado" button, kept with the date in `confirmados`; confirming
   changes no calculation (the tax column stays an acquisition cost until the owner says otherwise).
 - Setup and Perfil (owner decision of 2026-12-15, profile-setup): on the first login with nothing kept in this browser
-  (no portfolio, no settings, no `money.setup.v1`), a setup in seven steps builds the profile: Carteira (the CSV, with
-  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos, Ligações (the refresh code; `folio-dados.json` is
-  imported in Dados and counts for no part).
+  (no portfolio, no settings, no `money.setup.v1`), a setup in six steps builds the profile: Carteira (the CSV, with
+  the export path), Objetivo, Perfil, Reserva, Plano, Hábitos. The seventh, Ligações (the refresh code), left on
+  2026-12-17 (reference-from-worker): the login is the access.
   Answers come from lists, amounts with "Outro valor"; each step is saved when the user goes on, can be left for later
   (the page says what is missing and where to set it) and starts from what is kept, then from what the CSV says; it
   never erases. No panel beside the questions (owner decision of 2026-12-15, setup-polish): the bar of steps and
-  "Passo n de 7" give the progress; the end, and the Perfil page, show the profile in words as a statement, one row a
+  "Passo n de 6" give the progress; the end, and the Perfil page, show the profile in words as a statement, one row a
   part, with what is missing and a link to each. Perfil is a 13th page, first in
   "Plano e futuro", with the count of parts in the menu while some are missing; the "missing" notes of Plano, Projeção,
   Calendário and Recomendações link to it. The suggestion (`site/js/sugestao.js`) is the more careful of the horizon
@@ -115,8 +117,8 @@ and commands. This repository is public and holds code only.
   as indicative, not advice; the objective and the horizon (setting `sobre`) feed only the suggestion. A reserve kept
   in the Trade Republic account above the account's target raises it and takes the difference from the defensive class
   (a profile of one's own only gets a warning). The monthly contribution suggested from the CSV counts only buys of
-  an ETF that recur at about the same amount in 3 of the last 6 months (`mensalDe`). The EODHD key stays a Worker
-  secret: the setup asks only for the refresh code. The demo never opens the setup by itself and keeps nothing.
+  an ETF that recur at about the same amount in 3 of the last 6 months (`mensalDe`). The keys stay Worker secrets:
+  the setup asks for none. The demo never opens the setup by itself and keeps nothing.
 - ETF base of Recomendações (owner decision of 2026-12-15, etf-base): the first base is built on the owner's machine
   by `tools/etf-base.mjs`, never by the page. TER, use of profits and replication from the Xetra ETF list
   (Deutsche Börse, downloaded by hand); returns, volatility and drawdowns computed by Folio from Alpha Vantage's weekly
@@ -125,12 +127,23 @@ and commands. This repository is public and holds code only.
   category, focus, size, launch, holdings, top 10 and US weight from fichas written by hand from the issuers'
   factsheets, the first ones taken from the justETF base of 2026-11-26 and marked so. Each ETF carries the source and
   date of its figures, shown in its tip. Inputs and runs in `site/data/etf/` (git-ignored); the base reaches the
-  browsers in `folio-dados.json`. No justETF scraping. No monthly collection by hand (owner decision of 2026-12-16):
+  browsers through the Worker (`tools/etf-base.mjs publicar`; see below). No justETF scraping. No monthly collection by hand (owner decision of 2026-12-16):
   after each month's end the Worker renews the returns and risk by itself. A Cron Trigger runs it once an hour; each
   run asks Alpha Vantage for one ETF (secret `ALPHAVANTAGE_KEY`), computes with the same code as the tool (the
-  figures live in `worker/site.js`) and keeps them in KV (binding `FOLIO_KV`). The refresh sends the ISIN and symbol
-  of each ETF of the base kept in the browser and brings the month's figures once every ETF has them; the page writes
-  them into that base. The Xetra list and the fichas change rarely and stay manual, in `folio-dados.json`.
+  figures live in `worker/site.js`) and keeps them in KV (binding `FOLIO_KV`), for the ISINs and symbols of the base
+  published. The login and each refresh bring the month's figures once every ETF has them; the page writes them into
+  the base it keeps. The Xetra list and the fichas change rarely and stay manual: the owner publishes the base again.
+- Reference data from the Worker (owner decision of 2026-12-17, reference-from-worker): a user with only the login
+  gets prices, Histórico and Recomendações, with nothing to import nor any code to type. The login derives a key
+  (`accessKey`, SHA-256 of `folio-acesso`, the user in lower case and the password), kept beside the login in
+  `money.acesso`, never in the backup; the Worker keeps only the hash of each key (secret `FOLIO_ACESSOS`, from
+  `tools/login-hash.mjs`) and refuses any other with 401. A browser with the old login but no key is asked to log in
+  again. `/folio/api/referencia`: `PUT` by the owner with the admin code (`FOLIO_TOKEN`, now only that) publishes the
+  ETF base and the Histórico series; `POST` by a login gives each part only when its version is newer. Sharing these
+  third-party data with the few login holders is accepted (private, non-commercial). Histórico renews by itself after
+  each month's end: Curvo Backtest's MCP server (`get_series`, in euros) for the index series and the long history,
+  Eurostat for Portugal's HICP, one call per hourly run once the ETF figures are done, a source tried at most once a
+  day; the month joins only when every series has it.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 
@@ -146,9 +159,12 @@ and commands. This repository is public and holds code only.
 - No plain login credentials anywhere in the repository: only the salted hashes in `site/js/config.js`.
 - The browser contacts no third party: fonts and scripts are local, and the refresh button talks only to the
   page's own address. Only the Worker calls outside, and only its allowlist (`eodhd.com`, `data-api.ecb.europa.eu`,
-  `www.alphavantage.co`); the browser sends it ISINs and tickers, never units or amounts. The one exception is the
+  `www.alphavantage.co`, `curvo.eu`, `ec.europa.eu`); the browser sends it ISINs, tickers and the versions of the
+  reference data it keeps, never units or amounts. The one exception is the
   owner's local data tool, `tools/etf-base.mjs`, which asks Alpha Vantage (`alphavantage.co`) for ETF closes by
-  symbol, with the owner's free key from the environment or typed, never written. No API key or refresh code in the
-  repository: they are Worker secrets (`EODHD_KEY`, `ALPHAVANTAGE_KEY`, `FOLIO_TOKEN`). The Worker's KV holds only the
-  ETF base's ISINs and symbols and the figures it computes. The smoke test and the Worker tests check this.
+  symbol, with the owner's free key from the environment or typed, never written (its `publicar` talks only to the
+  page's own Worker, with the admin code typed). No API key, admin code or login key in the repository: they are
+  Worker secrets (`EODHD_KEY`, `ALPHAVANTAGE_KEY`, `FOLIO_TOKEN`, `FOLIO_ACESSOS`, the last holding only hashes). The
+  Worker's KV holds only the published ETF base and Histórico series (public third-party figures), the ETF base's
+  ISINs and symbols, the figures it computes and the state of its tasks. The smoke test and the Worker tests check this.
 - Global rules apply by ID. CLOSE-01 is the only closing block.

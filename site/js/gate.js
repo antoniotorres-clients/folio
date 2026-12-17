@@ -3,17 +3,18 @@
 // be bypassed. No portfolio sits behind it: the page ships an invented one, and real numbers enter only through the
 // CSV import and stay in this browser.
 import { LOGIN } from './config.js';
-import { digest, stillIn } from './login.js';
+import { digest, stillIn, accessKey, keyOk } from './login.js';
 import { loadApp } from './app-settings.js';
 
 const KEY = 'money.login';
+const ACESSO = 'money.acesso'; // the key to the page's server (login.js accessKey), kept where the login is
 const SEEN = 'money.seen'; // the last use, for the mode that locks after some minutes without use
 const IDLE_CHECK = 15000; // ms between two looks at the time without use
 const SEEN_EVERY = 20000; // ms: a use is written at most this often
 // Where the login is kept, by the mode chosen in Definições: this tab only ("Pedir em cada visita") or this browser.
 const store = (mode) => (mode === 'visita' ? sessionStorage : localStorage);
 function forget() {
-  for (const s of [() => localStorage, () => sessionStorage]) try { s().removeItem(KEY); } catch { /* nothing kept */ }
+  for (const s of [() => localStorage, () => sessionStorage]) try { s().removeItem(KEY); s().removeItem(ACESSO); } catch { /* nothing kept */ }
   try { localStorage.removeItem(SEEN); } catch { /* nothing kept */ }
 }
 // The hash of who came in, wherever a mode kept it.
@@ -21,10 +22,16 @@ function saved() {
   for (const s of [() => sessionStorage, () => localStorage]) try { const h = s().getItem(KEY); if (h) return h; } catch { /* nothing kept */ }
   return null;
 }
-function keep(mode, hash) {
+// The key to the page's server of who came in, or '' (the demo; storage blocked).
+export function serverKey() {
+  for (const s of [() => sessionStorage, () => localStorage]) try { const k = s().getItem(ACESSO); if (keyOk(k)) return k; } catch { /* nothing kept */ }
+  return '';
+}
+function keep(mode, hash, key) {
   forget();
   try {
     store(mode).setItem(KEY, hash);
+    if (keyOk(key)) store(mode).setItem(ACESSO, key);
     if (mode === 'tempo') localStorage.setItem(SEEN, String(Date.now()));
   } catch { /* storage blocked: asks on every visit */ }
 }
@@ -49,7 +56,8 @@ function clear(ms) {
 
 // Runs start(gone, demo) once the visitor is in. The page starts behind the splash, so the splash delays nothing;
 // "gone" is for what must wait for it. The browser remembers the hash, so new credentials ask everyone again; where and
-// for how long follows the mode chosen in Definições. "demo" is true for who came in through "Ver a demonstração":
+// for how long follows the mode chosen in Definições. A login kept from before the key to the server existed
+// (2026-12-17) asks once more, so that the key can be derived. "demo" is true for who came in through "Ver a demonstração":
 // nothing is remembered, and a reload asks again.
 export function enter(start) {
   const open = (ms, demo = false) => {
@@ -59,9 +67,9 @@ export function enter(start) {
     return gone;
   };
   const A = loadApp();
-  let kept = null, seen = 0;
-  try { kept = store(A.login).getItem(KEY); seen = Number(localStorage.getItem(SEEN)); } catch { /* storage blocked: asks on every visit */ }
-  if (stillIn(A.login, A.minutos, kept, LOGIN.hashes, seen, Date.now())) {
+  let kept = null, seen = 0, key = '';
+  try { kept = store(A.login).getItem(KEY); key = store(A.login).getItem(ACESSO); seen = Number(localStorage.getItem(SEEN)); } catch { /* storage blocked: asks on every visit */ }
+  if (keyOk(key) && stillIn(A.login, A.minutos, kept, LOGIN.hashes, seen, Date.now())) {
     const painted = performance.getEntriesByType('paint')[0]?.startTime ?? performance.now(); // a slow download counts as splash
     open(Math.max(0, painted + SPLASH - performance.now()));
     return;
@@ -78,8 +86,9 @@ export function enter(start) {
     try {
       const hash = await digest($('#gateUser').value, $('#gatePass').value, LOGIN.salt);
       if (LOGIN.hashes.includes(hash)) {
+        const key = await accessKey($('#gateUser').value, $('#gatePass').value);
         $('#gatePass').value = '';
-        keep(A.login, hash);
+        keep(A.login, hash, key);
         open(0);
         return;
       }
@@ -109,8 +118,8 @@ export function leave() {
 
 // A new mode chosen in Definições, by who is in: the login moves to where that mode keeps it.
 export function moveLogin(mode) {
-  const hash = saved();
-  if (hash) keep(mode, hash);
+  const hash = saved(), key = serverKey();
+  if (hash) keep(mode, hash, key);
 }
 
 // For the mode that locks after some minutes without use: every use is written down (in this browser, so a use in

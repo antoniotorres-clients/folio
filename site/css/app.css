@@ -869,7 +869,6 @@ body.menu .vring, body.menu .visit { display: none; }
 }
 .ecb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 0; font-size: var(--fs-text); color: var(--ink2); }
 .ecb .btn { min-height: 38px; padding: 6px 14px; font-size: var(--fs-ui); }
-.tokfld { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin-top: 12px; font-size: var(--fs-ui); font-weight: 600; }
 
 /* Wealth outside Trade Republic: the net worth in Resumo and the lines in Dados. */
 .ptot { margin: 8px 0 28px; }
@@ -991,16 +990,6 @@ body.su { overflow: hidden; }
 .setup .alv th:first-child { text-align: left; }
 .setup .alv tbody td:nth-child(2) { font-weight: 650; }
 .setup .alv tbody i { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 2px; }
-.setup .lig { padding: 22px 0 24px; border-top: 1px solid var(--line); }
-.setup .lig:first-child { border-top: 0; padding-top: 0; }
-.setup .lig h3 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; font-size: var(--fs-body); font-weight: 650; }
-.setup .lig p { max-width: 60ch; margin: 0 0 12px; font-size: var(--fs-text); color: var(--ink2); }
-.setup .lig .msg { margin: 12px 0; }
-.setup .inl { display: flex; gap: 10px; }
-.setup .inl .in { max-width: 320px; }
-.setup .lig details { margin-top: 12px; font-size: var(--fs-text); }
-.setup .lig summary { width: fit-content; font-weight: 600; color: var(--link); cursor: pointer; }
-.setup .lig details p { margin: 8px 0 0; }
 /* Perfil, in the menu and as a page. */
 .nl .cnt { float: right; font-size: var(--fs-cap); font-weight: 600; line-height: 1.55; color: var(--warn); }
 .prog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 28px; }

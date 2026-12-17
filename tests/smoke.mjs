@@ -72,7 +72,7 @@ for (const file of [...files('worker', /\.m?js$/), ...files('site', /\.(html|m?j
   const text = readFileSync(file, 'utf8');
   if (/api_token=[A-Za-z0-9]{8,}/.test(text)) failures.push(`${file} holds an EODHD key`);
   if (/apikey[=:]\s*['"`]?[A-Z0-9]{12,}/i.test(text)) failures.push(`${file} holds an Alpha Vantage key: it is typed or set in ALPHAVANTAGE_KEY`);
-  if (/(EODHD_KEY|FOLIO_TOKEN|ALPHAVANTAGE_KEY)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
+  if (/(EODHD_KEY|FOLIO_TOKEN|FOLIO_ACESSOS|ALPHAVANTAGE_KEY)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
 }
 
 if (failures.length) {
