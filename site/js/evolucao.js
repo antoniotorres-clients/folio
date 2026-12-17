@@ -19,7 +19,7 @@ const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new D
 const nextYm = (ym) => { const [y, m] = ym.split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); };
 
 // The cost of the securities held at the end of a date: buys less the cost of what was sold, by FIFO lots as in calc.
-function costAt(txs, ate) {
+export function costAt(txs, ate) {
   const open = {};
   let cost = 0;
   txs.forEach((t) => {

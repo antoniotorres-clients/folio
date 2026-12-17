@@ -1041,3 +1041,52 @@ body.su { overflow: hidden; }
   .rfoot { padding-top: 8px; }
   .rfoot p { margin-bottom: 4px; }
 }
+
+/* ---------- Como se calcula ---------- */
+/* One section a page or a topic, set as a printed note: the title, what it shows, then labelled parts. The worked
+   example reads as a stub, label and figure on a ruled line, under the table rule of the other pages. */
+.cs { max-width: 860px; margin-top: 64px; }
+.cs.first { margin-top: 0; }
+.cs h2 { scroll-margin-top: 24px; }
+.cs > h2 { margin-bottom: 12px; }
+.cs .hh { justify-content: space-between; margin-bottom: 8px; }
+.cs-go { font-size: var(--fs-ui); font-weight: 600; }
+.cs-what { max-width: 76ch; margin: 0 0 4px; font-size: var(--fs-body); color: var(--ink2); }
+.cs h3 { margin: 26px 0 8px; font-size: var(--fs-cap); font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--ink3); }
+.cs-list { max-width: 76ch; margin: 0; padding-left: 20px; font-size: var(--fs-text); line-height: 1.55; }
+.cs-list li + li { margin-top: 6px; }
+.cs-list li::marker { color: var(--ink3); }
+.cs-ex .cs-dl { border-top: 2px solid var(--ink); }
+.cs-dl { margin: 0; }
+.cs-dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
+.cs-dl dt { font-size: var(--fs-ui); font-weight: 600; line-height: 1.45; color: var(--ink2); }
+.cs-dl dd { margin: 0; font-size: var(--fs-text); line-height: 1.45; color: var(--ink); }
+.cs-dl dd .cs-list { padding-left: 18px; }
+.cs-src { max-width: 76ch; margin: 18px 0 0; font-size: var(--fs-text); color: var(--ink2); }
+.cs-src b { color: var(--ink); }
+.cs-t { max-width: 860px; }
+.cs-t td { white-space: normal; }
+.cs-t td:first-child { min-width: 130px; font-weight: 600; }
+.cs-sum { margin-top: 18px; }
+.cs-sum td { vertical-align: top; }
+.cs-sum td:nth-child(2) { width: 30%; }
+.cs-toc ol { columns: 2; column-gap: 40px; margin: 0; padding-left: 22px; font-size: var(--fs-text); }
+.cs-toc li { break-inside: avoid; padding: 3px 0; }
+.cs-toc li::marker { color: var(--ink3); }
+.cs-words { margin: 12px 0 0; border-top: 2px solid var(--ink); }
+.cs-words > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
+.cs-words dt { font-family: var(--f-display); font-size: var(--fs-body); font-weight: 600; }
+.cs-words dd { margin: 0; font-size: var(--fs-text); color: var(--ink2); }
+.fonte { margin-top: 36px; }
+.fonte h3 { margin: 0 0 8px; font-family: var(--f-display); font-size: var(--fs-lede); font-weight: 600; letter-spacing: -.005em; text-transform: none; color: var(--ink); }
+.fonte .cs-dl { border-top: 1px solid var(--line); }
+@media (max-width: 1199px) {
+  .cs { margin-top: 48px; }
+  .cs h2 { scroll-margin-top: 76px; } /* under the bar on top */
+}
+@media (max-width: 640px) {
+  .cs-dl > div, .cs-words > div { grid-template-columns: 1fr; gap: 2px; }
+  .cs-toc ol { columns: 1; }
+  .cs .hh { justify-content: flex-start; }
+  .cs-sum { display: none; } /* three columns of words do not fit: each source below says the same */
+}
