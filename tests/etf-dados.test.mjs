@@ -93,6 +93,9 @@ test('the base takes the costs from the Xetra list, the figures from the closes 
   assert.equal(a.ticker, 'ALFW');
   assert.equal(a.ter, 0.12);
   assert.equal(a.fontes.custos, 'Emitente, 02/12/2026');
+  // A TER taken from elsewhere than the rest of the ficha names its own source and date.
+  const outra = construir({ X, F: { IE0000000AA1: { ...F.IE0000000AA1, custos_fonte: 'Emitente (sítio)', custos_data: '2026-12-17' } }, K, hoje: '2026-12-15' }).base;
+  assert.equal(outra.etfs[0].fontes.custos, 'Emitente (sítio), 17/12/2026');
   // An ETF the list lacks keeps the ficha's costs; without closes it has no figures.
   assert.deepEqual([z.ter, z.politica, z.domicilio, z.ret_1a, z.vol_5a, z.fontes.risco], [0.18, 'acumulacao', 'LU', null, null, null]);
   // Closes that stop before the reference month give no figures rather than stale ones.

@@ -5,7 +5,8 @@
 //   the returns and the risk;
 // - the fichas, written by hand per ETF from the issuer's factsheet (category, focus, fund size, launch, holdings,
 //   top 10, US weight), each with its source and date; a ficha may also give ter, politica, replicacao and simbolo,
-//   which then prevail over the Xetra list (an ETF the list lacks, or a figure the issuer has changed since).
+//   which then prevail over the Xetra list (an ETF the list lacks, or a figure the issuer has changed since), with
+//   custos_fonte and custos_data when the costs come from elsewhere than the rest of the ficha.
 // The figures and the reading of Alpha Vantage's answers are the Worker's own (worker/site.js), which computes them
 // every month; the tool builds the first base with the same code.
 import { metricas, referencia, avSerie, avLer, tapar } from '../worker/site.js';
@@ -97,7 +98,7 @@ export function construir({ X, F, K, hoje, hora, ref }) {
     Object.assign(e, m);
     const xFonte = x ? 'Xetra, ' + fmtDia(X.data) : null;
     e.fontes = {
-      custos: f.ter !== undefined || !x ? (f.fonte || 'ficha') + ', ' + fmtDia(f.data) : xFonte,
+      custos: f.ter !== undefined || !x ? (f.custos_fonte || f.fonte || 'ficha') + ', ' + fmtDia(f.custos_data || f.data) : xFonte,
       risco: m.ret_1a !== null || m.mdd_max !== null ? 'Folio, fechos semanais da Alpha Vantage até ' + fmtDia(dataRef) : null,
       ficha: f.fonte ? f.fonte + ', ' + fmtDia(f.data) : null,
     };
