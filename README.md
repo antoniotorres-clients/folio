@@ -15,8 +15,9 @@ are settings they enter in the page, kept in their browser with the imported dat
 Status: the splash and login, the menu, Resumo, Posições, Risco, Histórico, Evolução, Plano, Projeção, Fiscalidade,
 Calendário, Recomendações, Dados (the CSV import, today's prices, the balance check and the user's preferences,
 wealth outside Trade Republic and the tax report's figures included),
-Definições (the theme, hiding the amounts, when the login is asked again, the refresh code, a backup file and clearing
-everything), the refresh button beside the total (today's prices and the ECB deposit rate) and the setup of the first
+Definições (the theme, hiding the amounts, when the login is asked again, a backup file and clearing everything), the
+refresh button beside the total (today's prices and the ECB deposit rate; Histórico and Recomendações come from the
+same server, with the login) and the setup of the first
 login, with the Perfil page (the profile in words, and what is still missing) work.
 
 ## Layout
@@ -34,10 +35,10 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 | `site/js/store.js` | The imported portfolio, kept only in this browser |
 | `site/js/csv.js` | Reading the Trade Republic Transaction export: the same rules as the "Carteira TR" tool, and a preview before anything changes |
 | `site/js/dados.js` | The Dados page: import, prices, balance check, the user's preferences, the data in use |
-| `site/js/setup.js` | The setup (seven steps answered from lists, opened by itself on the first login with nothing kept, and from Perfil) and the Perfil page with its count in the menu |
+| `site/js/setup.js` | The setup (six steps answered from lists, opened by itself on the first login with nothing kept, and from Perfil) and the Perfil page with its count in the menu |
 | `site/js/sugestao.js` | The model profiles (measured on the index series of Histórico), the suggestion from the objective, the horizon and the drop accepted, what the CSV already answers, the seven parts and the profile in words |
 | `site/js/definicoes.js` | The Definições page: the theme, hiding the amounts, when the login is asked again, the backup, clearing everything |
-| `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login nor the refresh code), read back with the page's own checks and restored all or nothing |
+| `site/js/backup.js` | The backup: every part this browser keeps in one JSON file (never the login nor its key to the server), read back with the page's own checks and restored all or nothing |
 | `site/js/refresh.js` | The refresh button (beside the total, in the phone bar, "Atualizar agora" in Dados): asks the page's own Worker for today's prices, the monthly closes Evolução lacks (about a year back, once a month per ETF) and the ECB rate, applies the prices to the portfolio (leaving out a quote that jumps more than 30% from a recent price), keeps the tickers, the closes and the rate, and draws the report |
 | `site/js/mask.js` | Hiding the amounts in euros and the units (the eye next to the total): a pass over the drawn text that keeps the originals; the calculations are untouched |
 | `site/js/app-settings.js` | How the page behaves in this browser (theme, hiding, login mode), kept apart from the investment preferences; read before the login |
@@ -46,23 +47,23 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 | `site/js/evolucao.js` | The Evolução page: deposits, securities at cost and, for the months with every ETF's close, at market value, month by month; today at market value; the interest |
 | `site/js/plano.js` | The Plano page: classes against the profile, the phases, the plan's execution, the defensive class month by month, the user's rules |
 | `site/js/projecao.js` | The Projeção page: ten years in three scenarios, the sale tax, the notes from Histórico |
-| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from an ETF base (`site/data/reco.js`, not in git, or the reference data file imported in Dados), filtered by the user's filters and scored by the page's method; each ETF's tip names the source and date of its figures |
+| `site/js/recomendacoes.js` | The Recomendações page: the best ETF of three categories from an ETF base (`site/data/reco.js`, not in git, or the base the page's server gives to who has a login), filtered by the user's filters and scored by the page's method; each ETF's tip names the source and date of its figures |
 | `site/js/calendario.js` | The Calendário page: what was done since the plan started, the lots' tax dates, the user's reviews and reminders, the estimates, advice and what is left to confirm, with a "Confirmado" button per point |
 | `site/js/fiscalidade.js` | The Fiscalidade page: the exclusion by holding period, the lots' timeline, a total sale, the sales for Anexo J, the yearly obligations, the tax report against the CSV, the aggregation rule decided with the taxable income |
-| `site/js/historico.js` | The Histórico page: the portfolio in the crises since 1999, from monthly index returns |
+| `site/js/historico.js` | The Histórico page: the portfolio in the crises since 1999, from monthly index returns; `SERIES` names the fund behind each series |
 | `site/data/historico.js` | The index series of Histórico (Curvo Backtest, Eurostat). Not in git: third-party data, kept local |
 | `site/data/reco.js` | The ETF base of Recomendações, built by `tools/etf-base.mjs` (until 2026-12-15, from justETF profile pages). Not in git: third-party data, kept local |
 | `site/data/etf/` | The inputs and runs of `tools/etf-base.mjs`: the Xetra list, `fichas.json`, `fechos.json`, `run-*/`. Not in git |
 | `site/js/posicoes.js` | The Posições page: the compact table (cards on a phone), the distribution, concentration and US exposure |
 | `site/js/tip.js` | The floating tip (hover and keyboard focus) |
-| `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen, kept by the mode chosen in Definições (this browser, this tab, or until some minutes without use); only a salted hash of each login is committed |
+| `site/js/gate.js`, `login.js`, `config.js` | Splash and login screen, kept by the mode chosen in Definições (this browser, this tab, or until some minutes without use), with the login's key to the server (`money.acesso`); only a salted hash of each login is committed |
 | `site/css/app.css` | Direction "Nota": banknote paper and green ink, Source Serif 4 for titles and amounts, Source Sans 3 for the rest; the splash as security paper. Every colour is a token at the top |
 | `site/vendor/` | Source Serif 4 and Source Sans 3 (variable, from Fontsource 5.3.2), unmodified files under the SIL OFL, so the page contacts no third party |
-| `tools/login-hash.mjs` | Prints new login hashes |
-| `tools/refresh-token.mjs` | Prints a new refresh code for the Worker's secret `FOLIO_TOKEN` |
-| `tools/etf-base.mjs` | Builds the first ETF base of Recomendações on the owner's machine (see [ETF base](#etf-base)); `etf-dados.mjs` holds its pure functions, `xlsx.mjs` reads the Xetra list; the figures and the reading of Alpha Vantage's answers are the Worker's (`worker/site.js`) |
-| `site/js/refdata.js` | Reference data imported in Dados (Histórico and Recomendações): check, keep, delete |
-| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, answers the refresh button at `/folio/api/atualizar` (EODHD quotes and monthly closes, the ECB, the ETF base's figures, with the keys from its secrets), and once an hour computes the returns and risk of one ETF of the base from Alpha Vantage (see [Monthly renewal](#monthly-renewal)) |
+| `tools/login-hash.mjs` | Prints new login hashes and the Worker's secret `FOLIO_ACESSOS` |
+| `tools/refresh-token.mjs` | Prints a new admin code for the Worker's secret `FOLIO_TOKEN` |
+| `tools/etf-base.mjs` | Builds the first ETF base of Recomendações on the owner's machine (see [ETF base](#etf-base)); `etf-dados.mjs` holds its pure functions, `xlsx.mjs` reads the Xetra list; the figures and the reading of Alpha Vantage's answers are the Worker's (`worker/site.js`); `publicar` sends the base and the Histórico series to the Worker |
+| `site/js/refdata.js` | Reference data (Histórico and Recomendações) as the server gives them: check and keep, with the version and day of each part |
+| `worker/site.js` | The Cloudflare Worker that serves the page at `antoniotorres.eu/folio`, moves the old address `/money-viewer` on to it, answers the refresh button at `/folio/api/atualizar` (EODHD quotes and monthly closes, the ECB, with the keys from its secrets) and the reference data at `/folio/api/referencia`, and once an hour renews them: the returns and risk of one ETF of the base from Alpha Vantage, or a month of the Histórico series from Curvo Backtest and Eurostat (see [Reference data](#reference-data)) |
 | `tests/` | Smoke test and unit tests (`node --test`) |
 
 ## Commands
@@ -71,9 +72,9 @@ login, with the Perfil page (the profile in words, and what is still missing) wo
 |---|---|
 | `npm test` | Smoke test (page, every script parses, no plain login, no third-party request, no key or source address in the page), then the unit tests |
 | `python -m http.server 8766 --bind 127.0.0.1 -d site` | Serves the page at `http://127.0.0.1:8766/` |
-| `node tools/login-hash.mjs` | Asks for each user and password (an empty user ends) and prints the `LOGIN` block for `site/js/config.js` |
-| `node tools/refresh-token.mjs` | Prints a random refresh code (43 characters) for the Worker's secret `FOLIO_TOKEN` |
-| `node tools/etf-base.mjs fichas \| fechos \| base \| candidatos` | Builds the ETF base of Recomendações: see [ETF base](#etf-base) |
+| `node tools/login-hash.mjs` | Asks for each user and password (an empty user ends) and prints the `LOGIN` block for `site/js/config.js` and the Worker's secret `FOLIO_ACESSOS`; with `--acessos`, only the secret, for the logins already in `config.js` (each checked against its hash) |
+| `node tools/refresh-token.mjs` | Prints a random admin code (43 characters) for the Worker's secret `FOLIO_TOKEN` |
+| `node tools/etf-base.mjs fichas \| fechos \| base \| candidatos \| publicar` | Builds the ETF base of Recomendações and sends it, with the Histórico series, to the Worker: see [ETF base](#etf-base) |
 
 No dependencies to install: Node 22 runs the tests. The page uses ES modules, so open it through the local server,
 not as a file. The local server has no Worker, so there the refresh button says that this address has no refresh
@@ -96,16 +97,19 @@ As in Eco:
    `worker/site.js`, deploy. Then add four routes to it: `antoniotorres.eu/folio` and `antoniotorres.eu/folio/*`, and
    for the page's first address `antoniotorres.eu/money-viewer` and `antoniotorres.eu/money-viewer/*` (they answer
    with a permanent redirect to the same path under `/folio`).
-3. In the same Worker, Settings, Variables and Secrets, add three secrets (type Secret, never Text): `EODHD_KEY`, the
+3. In the same Worker, Settings, Variables and Secrets, add four secrets (type Secret, never Text): `EODHD_KEY`, the
    API key of a free account at eodhd.com, `ALPHAVANTAGE_KEY`, the free key of Alpha Vantage (the one the ETF tool
-   uses), and `FOLIO_TOKEN`, a code from `node tools/refresh-token.mjs`. None is ever written in the repository.
-4. For the monthly renewal of the ETF base: Storage and Databases, KV, create a namespace (for example `folio-kv`);
+   uses), `FOLIO_ACESSOS`, from `node tools/login-hash.mjs --acessos` (or with the new `LOGIN` block), and
+   `FOLIO_TOKEN`, the admin code, from `node tools/refresh-token.mjs`. None is ever written in the repository. A
+   login added or changed later needs `FOLIO_ACESSOS` again.
+4. For the reference data and their monthly renewal: Storage and Databases, KV, create a namespace (for example `folio-kv`);
    in the Worker, Settings, Bindings, add a KV namespace binding named `FOLIO_KV` to it; then Settings, Triggers, Cron
    Triggers, add `17 * * * *` (once an hour, in UTC; the free plan allows 5 per account). Deploy again.
 5. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the pages; and "Ver a demonstração" with its guided visit. Check that
    `https://antoniotorres.eu/money-viewer/` moves on to it.
-6. In Definições, Atualização, type the code of `FOLIO_TOKEN` once in each browser; then use the refresh icon
-   beside the total. With a Folio ETF base imported, its row in the report gives the state of the renewal.
+6. `node tools/etf-base.mjs publicar` sends the ETF base and the Histórico series to the Worker, once (and the base
+   again when the Xetra list or the fichas change). Then log in, in each browser: the login brings Histórico and
+   Recomendações, and the refresh icon beside the total brings the prices; its report gives the state of each part.
 
 The GitHub Pages address moves visitors on to `antoniotorres.eu/folio/` (script `address` in `index.html`), so
 set up the Worker route right after the first deploy.
@@ -117,10 +121,21 @@ kept before the rename still loads.
 ## Reference data
 
 Histórico and Recomendações need third-party data: the index series (Curvo Backtest, Eurostat) and the ETF base
-(see below). It is never in git nor among the page's files, where a file would be open to anyone who knows its address,
-login or not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored). Elsewhere,
-import the file `folio-dados.json` in Dados, once in each browser: the page only parses it and keeps it in the
-browser, like the portfolio. Without it, the two pages say what is missing and the others work as before.
+(see below). They are never in git nor among the page's files, where a file would be open to anyone who knows its
+address, login or not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored).
+Elsewhere the Worker gives them to who has a login (owner decision of 2026-12-17: private, non-commercial use among a
+few people), and nobody imports anything:
+
+- The login derives a key from the user and password (`accessKey` in `site/js/login.js`: SHA-256 of
+  `folio-acesso`, the user in lower case and the password) and keeps it beside the login (`money.acesso`, never in the
+  backup). The Worker keeps only the SHA-256 of each key (secret `FOLIO_ACESSOS`) and answers a key it does not know
+  with 401. A browser logged in before 2026-12-17 has no key: the page asks it to log in again.
+- After the login and after each refresh the page asks `POST /folio/api/referencia` with the versions it keeps; the
+  Worker sends a part only when it has a newer one (about 36 KB the first time, a few hundred bytes after), and always
+  the state of the month's ETF figures. The page keeps them in the browser, like the portfolio.
+- The owner publishes them once with `node tools/etf-base.mjs publicar` (`PUT`, the admin code `FOLIO_TOKEN`); the
+  Worker checks the body before it writes anything to KV (`ref:etf`, `etf:lista`, `hist:serie`).
+- Without them the two pages say what is missing and the others work as before.
 
 ### ETF base
 
@@ -150,44 +165,55 @@ first close (a fall that recovers within the week does not count). A period the 
 3. `node tools/etf-base.mjs base` writes `reco.js`, `folio-dados.json` (with the Histórico series) and
    `comparacao.tsv` (against the base the page has now) in a new `run-*` folder; `--instalar` also puts `reco.js` in
    `site/data/`, keeping the old one in the run folder; `--ref YYYY-MM-DD` computes to another day. Each ETF carries
-   its Alpha Vantage symbol (`simbolo`). Import `folio-dados.json` in Dados in each browser.
-4. `node tools/etf-base.mjs candidatos --ter 0.3 --indice "MSCI World"` lists accumulating IE and LU ETFs of the Xetra
+   its Alpha Vantage symbol (`simbolo`).
+4. `node tools/etf-base.mjs publicar` sends the newest run's base and the series of `site/data/historico.js` to the
+   Worker (`--so etf` or `--so hist` for one part, `--ficheiro` for another file). It asks for the admin code
+   (`FOLIO_TOKEN`, from the environment or typed, not shown). Every browser gets the new base at its next login or
+   refresh.
+5. `node tools/etf-base.mjs candidatos --ter 0.3 --indice "MSCI World"` lists accumulating IE and LU ETFs of the Xetra
    list without a ficha; write a ficha to add one.
 
 #### Monthly renewal
 
-After the end of each month the Worker renews the returns and risk by itself; nobody collects anything by hand.
+After the end of each month the Worker renews the returns and risk, and the Histórico series, by itself; nobody
+collects anything by hand.
 
-- Each refresh sends, with the ISINs held, the ISIN and symbol of every ETF of the Folio base kept in the browser
-  (public identifiers of the base, not of the portfolio; a justETF base sends nothing). The Worker keeps that list in
-  KV (`etf:lista`), written only when it changes.
+- The list of the base's ISINs and symbols (`etf:lista`) comes with the publication, not from the browsers.
 - The Cron Trigger runs the Worker once an hour. Each run takes one ETF whose figures are older than the last whole
   month, asks Alpha Vantage for its weekly history in CSV (about 100 KB for 27 years, read within the free plan's
   10 ms of CPU), computes its figures with the same code as the tool and keeps them in KV (`etf:metricas`). That is at
   most 24 calls a day, under the free key's 25: 35 ETFs take a day and a half. On a day the tool spends the same key,
   the task finds the limit and goes on the next day.
-- The next refresh after every ETF has the month's figures brings them to the page, which writes them into the base
+- The next login or refresh after every ETF has the month's figures brings them to the page, which writes them into the base
   kept in the browser (the root `data_ref` and each ETF's `fontes.risco`); the report says so. An ETF the month did not
   bring (no symbol, a symbol Alpha Vantage does not know, closes that stop earlier) keeps its figures, with their date
   in its tip, and the report names it. An ETF whose runs are cut short 3 times in a month (`etf:tentativa`) waits for
   the next month, so that it never holds the others.
-- The costs (Xetra list) and the fichas change rarely: they come only with `folio-dados.json`, rebuilt by hand when
-  they change.
+- When every ETF is done, the runs turn to Histórico (`hist:serie`, `hist:tarefa`): once a month is over, one call a
+  run to Curvo Backtest's MCP server (`curvo.eu/backtest/mcp`, tool `get_series`, in euros, one fund per series and
+  one per row of the long history), then Eurostat's HICP for Portugal (`prc_hicp_minr`, I15). The month joins the
+  series only when every series has it; the rows of the long history are computed again from the whole series. A
+  source that fails is tried again the next day. The page gets the new version at its next login or refresh.
+- The costs (Xetra list) and the fichas change rarely: they change only when the owner rebuilds the base and runs
+  `publicar` again.
 
 ## Refresh
 
 The refresh button (the icon beside the total and in the phone bar, or "Atualizar agora" in Dados) asks the page's own
 Worker (`POST /folio/api/atualizar`), never a third party: the browser talks to its own address only. The Worker
-checks the refresh code (`FOLIO_TOKEN`, sent as a bearer token; an empty or short secret refuses everything) and the
+checks the login's key (sent as a bearer token, against `FOLIO_ACESSOS`; with no secret it refuses everything) and the
 origin, then asks two sources and nothing else:
 
 - EODHD (`eodhd.com`, free plan: 20 requests a day, quotes 15 to 20 minutes late): the listing of each ISIN in euros,
-  Xetra first (one search per ISIN, kept 30 days), then one live quote request for all of them (kept 15 minutes).
-  The Trade Republic app quotes LS Exchange, so prices can differ by cents. The free plan's terms are for private,
-  non-commercial use: the data is not shown to others.
+  Xetra first (one search per ISIN, kept 30 days), then one live quote request for the ISINs it has not kept. A quote
+  is kept until 17:55 in Frankfurt on a weekday (Xetra closes at 17:30; quotes come 15 to 20 minutes late), and one
+  taken after that, or on a weekend, until 09:00 of the next weekday (`quoteTtl`): each ETF costs at most two requests
+  a day, however many people refresh. The Trade Republic app quotes LS Exchange, so prices can differ by cents. The
+  free plan's terms are for private, non-commercial use: the prices reach only the few who have a login.
 - The ECB data API (`data-api.ecb.europa.eu`, no key): the deposit facility rate (kept 6 hours).
 
-Alpha Vantage (`www.alphavantage.co`) is asked only by the scheduled task, never by the button; the button reads what
-the task kept (see [Monthly renewal](#monthly-renewal)). The movements are not refreshed (Trade Republic has no API for
-them: import the CSV), nor the costs and fichas of the ETF base (they come from the reference data file). The report
+Alpha Vantage (`www.alphavantage.co`), Curvo Backtest (`curvo.eu`) and Eurostat (`ec.europa.eu`) are asked only by
+the scheduled task, never by the button; the page reads what the task kept (see [Monthly renewal](#monthly-renewal)).
+The movements are not refreshed (Trade Republic has no API for them: import the CSV), nor the costs and fichas of the
+ETF base (they change when the owner publishes a new base). The report
 after each refresh says so. The demo shows the button disabled: its prices are invented.

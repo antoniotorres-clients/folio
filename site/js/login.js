@@ -11,6 +11,16 @@ export async function digest(user, password, salt) {
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// The key that opens the page's own server (worker/site.js, secret FOLIO_ACESSOS) to who has a login: the prices of the
+// day and the reference data of Histórico and Recomendações. Derived at login from the same user and password and
+// kept beside the login, never in the backup. Cheap on purpose: the slow public hash above already decides how hard a
+// password is to guess. 64 hexadecimal characters.
+export async function accessKey(user, password) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`folio-acesso\n${user.trim().toLowerCase()}\n${password}`));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+export const keyOk = (k) => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k);
+
 // Whether who came in before is still in, by the mode chosen in Definições (app-settings.js): 'sempre' and 'visita'
 // only need the hash kept (in this browser, or in this tab) to be one of the logins' hashes; 'tempo' also needs the
 // last use (ms) to be no older than the minutes chosen.

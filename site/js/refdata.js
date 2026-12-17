@@ -1,9 +1,10 @@
 // Reference data from third parties: the index series of Histórico (Curvo Backtest, Eurostat) and the ETF base of
 // Recomendações (Xetra list, figures computed by Folio from Alpha Vantage's weekly closes, issuers' fichas; justETF
 // before 2026-12-15). They are never in git nor among the page's files, where a file would be open to anyone who knows
-// its address, login or not. Locally the page reads them from site/data/; elsewhere the user imports one JSON file in
-// Dados and the page keeps it in this browser, next to the portfolio. The file is only parsed, never run. After the
-// end of each month the refresh brings the base's new returns and risk from the Worker (refresh.js, mergeEtf).
+// its address, login or not. Locally the page reads them from site/data/; elsewhere they come from the page's own
+// server to who has a login (refresh.js askRef), after each login and with each refresh, and the page keeps them in
+// this browser, next to the portfolio, with the version of each part (versoes) and the day it came (recebido), so that
+// the server sends only what is newer. A file imported before 2026-12-17 still loads; it is only parsed, never run.
 import { norm } from './recomendacoes.js';
 
 // The key and the type keep the page's first name (Money Viewer), so that data kept or exported before the rename to
@@ -50,17 +51,26 @@ export function readRef(text) {
     msgs.push(...r.msgs);
   }
   if (!data.historico && !data.reco) return { ok: false, msgs: [{ t: 'O ficheiro não tem dados do Histórico nem das Recomendações.', tone: 'bad' }] };
+  // The version and the day of each part, when it came from the server.
+  for (const k of ['versoes', 'recebido']) {
+    const v = o[k];
+    if (!v || typeof v !== 'object') continue;
+    const ok = Object.fromEntries(['etf', 'hist'].filter((p) => typeof v[p] === 'string' && v[p].length <= 40 && (k === 'versoes' || iso(v[p]))).map((p) => [p, v[p]]));
+    if (Object.keys(ok).length) data[k] = ok;
+  }
   return { ok: true, msgs, data };
 }
 
 export function loadRef() {
   try { const r = readRef(localStorage.getItem(KEY)); return r.ok ? r.data : null; } catch { return null; }
 }
-// Keeps the parts given, over those kept before. Returns false when the browser does not let it.
+// Keeps the parts given, over those kept before (versoes and recebido part by part). Returns false when the browser
+// does not let it.
 export function saveRef(data) {
   try {
     const old = loadRef() || {};
-    localStorage.setItem(KEY, JSON.stringify({ v: 1, tipo: TIPO, ...old, ...data }));
+    const both = (k) => (old[k] || data[k] ? { [k]: { ...(old[k] || {}), ...(data[k] || {}) } } : {});
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, tipo: TIPO, ...old, ...data, ...both('versoes'), ...both('recebido') }));
     return true;
   } catch { return false; }
 }

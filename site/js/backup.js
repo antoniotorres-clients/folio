@@ -20,9 +20,10 @@ export const PARTS = [
   ['definicoes', APP_KEY, 'estas definições'],
   ['mercado', MKT_KEY, 'os dados da última atualização'],
 ];
-// Everything "Apagar tudo" removes: the parts, the login and its last use, the refresh code (never in a backup) and the
-// mark that the setup was seen (setup.js), so that it opens again on the next login.
-export const ALL_KEYS = PARTS.map((p) => p[1]).concat(['money.login', 'money.seen', TOKEN_KEY, 'money.setup.v1']);
+// Everything "Apagar tudo" removes: the parts, the login with its key to the server and its last use, the refresh code
+// of before 2026-12-17 (never in a backup) and the mark that the setup was seen (setup.js), so that it opens again on
+// the next login.
+export const ALL_KEYS = PARTS.map((p) => p[1]).concat(['money.login', 'money.acesso', 'money.seen', TOKEN_KEY, 'money.setup.v1']);
 
 const parse = (raw) => { try { return JSON.parse(raw); } catch { return undefined; } };
 

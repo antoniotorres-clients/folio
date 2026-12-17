@@ -1,9 +1,10 @@
 // The ETF figures of Recomendações in the Worker (worker/site.js): the scheduled task that asks Alpha Vantage for one
-// ETF an hour and keeps the figures in KV, and the refresh that remembers the page's list and gives the month's figures
-// back once every ETF has them. Alpha Vantage, KV and the ECB are stand-ins; invented keys built at run time.
+// ETF an hour and keeps the figures in KV, the owner's publishing of the base, and the reference data the page asks
+// for, with the month's figures once every ETF has them. Alpha Vantage and KV are stand-ins; invented keys built at
+// run time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { handle, readAsk, colher, etfAnswer, fimMesAnterior, avLer, metricas, SOURCES, KV_LISTA, KV_METRICAS, KV_TENTATIVA, MAX_TENTATIVAS, MAX_ETFS } from '../worker/site.js';
+import worker, { handle, readAsk, readPub, colher, etfAnswer, fimMesAnterior, avLer, metricas, sha256hex, SOURCES, KV_LISTA, KV_METRICAS, KV_TENTATIVA, KV_REF_ETF, MAX_TENTATIVAS, MAX_ETFS } from '../worker/site.js';
 
 const KEY = 'A'.repeat(16);
 const ENV0 = { EODHD_KEY: 'k'.repeat(24), FOLIO_TOKEN: 't'.repeat(30), ALPHAVANTAGE_KEY: KEY };
@@ -86,23 +87,22 @@ test('the task spends nothing without its setup, its list, or calls left, and ke
   assert.deepEqual(Object.keys(read(store, KV_METRICAS)), [SXR8]);
 });
 
-test('the refresh remembers the list and gives the figures back only when every ETF has the month', async () => {
+test('the figures are given back only when every ETF of the published list has the month', async () => {
   assert.equal(fimMesAnterior('2026-12-16'), '2026-11-30');
   assert.equal(fimMesAnterior('2027-01-01'), '2026-12-31');
-  const store = kv();
-  let o = await etfAnswer(store, LISTA, new Date('2026-12-16T10:00:00Z'));
+  assert.deepEqual(await etfAnswer(kv(), new Date('2026-12-16T10:00:00Z')), { completo: true, feitos: 0, total: 0, ref: null, calc: null, m: {}, falhas: {} });
+  const store = kv({ [KV_LISTA]: LISTA });
+  let o = await etfAnswer(store, new Date('2026-12-16T10:00:00Z'));
   assert.deepEqual(o, { completo: false, feitos: 0, total: 2, ref: null, calc: null, m: {}, falhas: {} });
-  assert.deepEqual(read(store, KV_LISTA), LISTA);
-  await etfAnswer(store, { [VWCE]: 'VWCE.DEX', [SXR8]: 'SXR8.DEX' }, new Date('2026-12-16T10:00:00Z'));
-  assert.equal(store.puts.length, 1, 'the same list in another order is not written again');
+  assert.equal(store.puts.length, 0, 'asking writes nothing');
   const a = alpha();
   await colher({ ...ENV0, FOLIO_KV: store }, { fetch: a.fetch, now: at('2026-12-16') });
-  o = await etfAnswer(store, LISTA, new Date('2026-12-16T10:00:00Z'));
+  o = await etfAnswer(store, new Date('2026-12-16T10:00:00Z'));
   assert.equal(o.completo, false);
   assert.equal(o.feitos, 1);
   assert.deepEqual(o.m, {}, 'half a month is never given');
   await colher({ ...ENV0, FOLIO_KV: store }, { fetch: alpha({ 'VWCE.DEX': { 'Error Message': 'x' } }).fetch, now: at('2026-12-16') });
-  o = await etfAnswer(store, LISTA, new Date('2026-12-16T10:00:00Z'));
+  o = await etfAnswer(store, new Date('2026-12-16T10:00:00Z'));
   assert.equal(o.completo, true);
   assert.equal(o.ref, '2026-11-27');
   assert.equal(o.calc, '2026-12-16');
@@ -110,40 +110,67 @@ test('the refresh remembers the list and gives the figures back only when every 
   assert.deepEqual(Object.keys(o.m[SXR8]), ['data_ref', 'desde', 'ret_1a', 'ret_3a', 'ret_5a', 'ret_2022', 'vol_1a', 'vol_3a', 'vol_5a', 'mdd_3a', 'mdd_5a', 'mdd_max']);
   assert.deepEqual(o.falhas, { [VWCE]: 'símbolo desconhecido' });
   // In January, December's figures are old: the month starts over.
-  assert.equal((await etfAnswer(store, LISTA, new Date('2027-01-02T10:00:00Z'))).completo, false);
+  assert.equal((await etfAnswer(store, new Date('2027-01-02T10:00:00Z'))).completo, false);
 });
 
-const ECB_JSON = { dataSets: [{ series: { '0:0:0:0:0:0:0': { observations: { 0: [2.5] } } } }], structure: { dimensions: { observation: [{ values: [{ id: '2026-12-15' }] }] } } };
-const ecb = async () => new Response(JSON.stringify(ECB_JSON), { status: 200 });
-const ask = (body) => new Request('https://antoniotorres.eu/folio/api/atualizar', { method: 'POST', headers: { Authorization: 'Bearer ' + ENV0.FOLIO_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// A login's key and the secret with its SHA-256; the base as tools/etf-base.mjs publishes it (invented figures).
+const ACESSO = 'c3'.repeat(32);
+const ENV = { ...ENV0, FOLIO_ACESSOS: await sha256hex(ACESSO) };
+const BASE = { fonte: 'Folio', metodo: 'folio', data: '2026-12-17', data_ref: '2026-11-27', etfs: [{ isin: SXR8, ticker: 'SXR8', simbolo: 'SXR8.DEX', ret_1a: 10 }, { isin: VWCE, ticker: 'VWCE', simbolo: 'VWCE.DEX' }, { isin: EUNL, ticker: 'EUNL' }] };
+const req = (method, body, token) => new Request('https://antoniotorres.eu/folio/api/referencia', { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const NOW = { now: () => new Date('2026-12-17T10:00:00Z') };
 
-test('the refresh request carries the ETF list, checked, and answers its part', async () => {
-  assert.deepEqual(readAsk(JSON.stringify({ isins: [], etfs: LISTA })).etfs, LISTA);
-  assert.deepEqual(readAsk(JSON.stringify({ isins: [] })).etfs, {});
-  for (const etfs of [[], 'x', { [SXR8]: 'sxr8' }, { XX: 'SXR8.DEX' }, { [SXR8]: 7 }, Object.fromEntries(Array.from({ length: MAX_ETFS + 1 }, (_, i) => ['IE' + String(i).padStart(9, '0') + '0', 'A.DEX']))]) {
-    assert.equal(readAsk(JSON.stringify({ isins: [], etfs })), null, JSON.stringify(etfs).slice(0, 40));
+test('the owner publishes the base with the admin code; the list of the scheduled task comes from it', async () => {
+  const store = kv(), env = { ...ENV, FOLIO_KV: store };
+  assert.equal((await handle(req('PUT', { etf: { base: BASE, fonte: 'x' } }, ACESSO), env, NOW)).status, 401, 'a login cannot publish');
+  assert.equal((await handle(req('PUT', { etf: { base: BASE } }, ENV0.FOLIO_TOKEN), { ...ENV }, NOW)).status, 503, 'no KV');
+  for (const bad of [{}, { etf: { base: { etfs: [] } } }, { etf: { base: { etfs: [{ isin: 'x' }] } } }, { etf: { base: { etfs: Array.from({ length: MAX_ETFS + 1 }, (_, i) => ({ isin: 'IE' + String(i).padStart(9, '0') + '0', simbolo: 'A.DEX' })) } } }]) {
+    assert.equal((await handle(req('PUT', bad, ENV0.FOLIO_TOKEN), env, NOW)).status, 400, JSON.stringify(bad).slice(0, 50));
   }
-  // Without KV or the key the page is told so; with them, the list is kept and the state given.
-  let o = await (await handle(ask({ isins: [], etfs: LISTA }), ENV0, { fetch: ecb, now: () => new Date('2026-12-16T10:00:00Z') })).json();
-  assert.deepEqual(o.etf, { config: true });
-  const store = kv();
-  const r = await handle(ask({ isins: [], etfs: LISTA }), { ...ENV0, FOLIO_KV: store }, { fetch: ecb, now: () => new Date('2026-12-16T10:00:00Z') });
-  const text = await r.text();
-  o = JSON.parse(text);
-  assert.equal(o.ok, true);
-  assert.deepEqual(o.etf, { completo: false, feitos: 0, total: 2, ref: null, calc: null, m: {}, falhas: {} });
-  assert.ok(!text.includes(KEY));
-  assert.deepEqual(read(store, KV_LISTA), LISTA);
-  // A page with no Folio base sends no list, and gets no part.
-  o = await (await handle(ask({ isins: [] }), { ...ENV0, FOLIO_KV: store }, { fetch: ecb })).json();
-  assert.equal(o.etf, undefined);
+  assert.equal(store.puts.length, 0, 'nothing is written before the whole body is checked');
+  const o = await (await handle(req('PUT', { etf: { base: BASE, fonte: 'Base de ETF do Folio, 2026-12-17' } }, ENV0.FOLIO_TOKEN), env, NOW)).json();
+  assert.deepEqual(o, { ok: true, etf: { pub: '2026-12-17T10:00:00.000Z', etfs: 3, simbolos: 2 } });
+  assert.deepEqual(read(store, KV_LISTA), LISTA, 'the ETFs with a symbol');
+  assert.equal(read(store, KV_REF_ETF).base.etfs.length, 3);
+  assert.equal(readPub({ etf: { base: BASE } }).etf.fonte, '');
+});
+
+test('who has a login gets the base once, and the month\'s figures once every ETF has them', async () => {
+  const store = kv(), env = { ...ENV, FOLIO_KV: store };
+  // Nothing published yet: nothing to give.
+  let o = await (await handle(req('POST', { etf: null, hist: null }, ACESSO), env, NOW)).json();
+  assert.deepEqual(o, { ok: true, etf: null, hist: null });
+  await handle(req('PUT', { etf: { base: BASE, fonte: 'F' } }, ENV0.FOLIO_TOKEN), env, NOW);
+  assert.equal((await handle(req('POST', {}, ENV0.FOLIO_TOKEN), env, NOW)).status, 401, 'the admin code is not a login');
+  assert.equal((await handle(req('POST', {}, ACESSO), { ...ENV0, FOLIO_KV: store }, NOW)).status, 503, 'no FOLIO_ACESSOS');
+  o = await (await handle(req('POST', { etf: null }, ACESSO), env, NOW)).json();
+  assert.equal(o.etf.pub, '2026-12-17T10:00:00.000Z');
+  assert.equal(o.etf.base.etfs.length, 3);
+  assert.equal(o.etf.fonte, 'F');
+  assert.deepEqual(o.etf.mes, { completo: false, feitos: 0, total: 2, ref: null, calc: null, m: {}, falhas: {} });
+  // A browser that has this base gets only the state of the month.
+  o = await (await handle(req('POST', { etf: o.etf.pub }, ACESSO), env, NOW)).json();
+  assert.equal(o.etf.base, undefined);
+  for (let i = 0; i < 2; i++) await colher({ ...ENV, FOLIO_KV: store }, { fetch: alpha().fetch, now: at('2026-12-17') });
+  o = await (await handle(req('POST', { etf: o.etf.pub }, ACESSO), env, NOW)).json();
+  assert.equal(o.etf.mes.completo, true);
+  assert.deepEqual(Object.keys(o.etf.mes.m).sort(), [SXR8, VWCE].sort());
+  // Without the Alpha Vantage key the base still comes; the month is not computed.
+  o = await (await handle(req('POST', {}, ACESSO), { ...env, ALPHAVANTAGE_KEY: '' }, NOW)).json();
+  assert.deepEqual(o.etf.mes, { config: true });
+  assert.ok(o.etf.base);
+});
+
+test('the refresh request no longer carries the ETF list: pages that still send it are answered as before', async () => {
+  assert.deepEqual(Object.keys(readAsk(JSON.stringify({ isins: [], etfs: LISTA }))).sort(), ['all', 'hist', 'isins', 'tickers']);
+  assert.ok(readAsk(JSON.stringify({ isins: [], etfs: 'x' })));
 });
 
 test('the Worker exports the scheduled handler, which runs the task once', async () => {
   assert.equal(typeof worker.scheduled, 'function');
   let waited = null;
   worker.scheduled({ scheduledTime: Date.parse('2026-12-16T05:17:00Z'), cron: '17 * * * *' }, { ...ENV0 }, { waitUntil: (p) => { waited = p; } });
-  assert.equal(await waited, 'config');
+  assert.equal(await waited, 'config; config');
 });
 
 // The CSV in the shape Alpha Vantage gave on 2026-12-16 (header, newest first, the week in progress first).

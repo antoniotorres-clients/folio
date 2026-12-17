@@ -2,7 +2,7 @@
 // report in words. Invented portfolio and invented answers in the Worker's shape.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askBody, etfAsk, mergeEtf, MAX_ETFS, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, EMPTY, MKT_KEY, TOKEN_KEY, API } from '../site/js/refresh.js';
+import { askBody, mergeEtf, ask, askRef, refRows, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, clearToken, EMPTY, MKT_KEY, TOKEN_KEY, API, REF_API } from '../site/js/refresh.js';
 import { demoModel } from '../site/js/demo.js';
 import { norm } from '../site/js/recomendacoes.js';
 import { calc } from '../site/js/engine.js';
@@ -32,17 +32,22 @@ test('only ISINs and known tickers are sent, never units or amounts', () => {
   assert.deepEqual(b, { isins: [SXR8, VWCE], tickers: { [VWCE]: 'VWCE.XETRA' } });
 });
 
-test('the request goes to the page\'s own address with the code, and a refusal comes back as a status', async () => {
+test('the request goes to the page\'s own address with the login\'s key, and a refusal comes back as a status', async () => {
   let seen;
-  const ok = await ask({ isins: [SXR8] }, 'codigo-inventado-0123456789', async (url, init) => { seen = { url, init }; return new Response(JSON.stringify(ANS)); });
+  const KEY = 'f6'.repeat(32); // invented
+  const ok = await ask({ isins: [SXR8] }, KEY, async (url, init) => { seen = { url, init }; return new Response(JSON.stringify(ANS)); });
   assert.ok(ok.ok);
   assert.equal(seen.url, API);
-  assert.ok(!/^https?:/.test(API));
-  assert.equal(seen.init.headers.Authorization, 'Bearer codigo-inventado-0123456789');
+  assert.ok(!/^https?:/.test(API) && !/^https?:/.test(REF_API));
+  assert.equal(seen.init.headers.Authorization, 'Bearer ' + KEY);
   assert.deepEqual(JSON.parse(seen.init.body), { isins: [SXR8] });
   assert.deepEqual(await ask({}, 'x', async () => new Response('{"ok":false,"erro":"codigo"}', { status: 401 })), { ok: false, status: 401, erro: 'codigo' });
   assert.equal((await ask({}, 'x', async () => new Response('<html>', { status: 404 }))).status, 404);
   assert.deepEqual(await ask({}, 'x', async () => { throw new TypeError('offline'); }), { ok: false, status: 0 });
+  // The reference data: the versions kept, nothing else.
+  await askRef({ etf: 'v1', hist: undefined, outro: 1 }, KEY, async (url, init) => { seen = { url, init }; return new Response('{"ok":true}'); });
+  assert.equal(seen.url, REF_API);
+  assert.deepEqual(JSON.parse(seen.init.body), { etf: 'v1', hist: null });
 });
 
 test('quotes replace the prices in use, with date, time and source; a jump or an older quote is left out', () => {
@@ -86,49 +91,47 @@ test('what is kept: tickers merged, the rate (or the one before), the time; chec
   assert.deepEqual(loadMkt(s), EMPTY);
 });
 
-test('the refresh code: 20 to 200 safe characters, kept apart', () => {
+test('the refresh code of before the login became the key is removed', () => {
   const s = memory();
-  assert.equal(loadToken(s), '');
-  assert.ok(!tokenOk('curto'));
-  assert.ok(!tokenOk('com espaços e acentos à toa'));
-  assert.ok(tokenOk('abcdefghijABCDEFGHIJ-_0123'));
-  saveToken('abcdefghijABCDEFGHIJ-_0123', s);
-  assert.equal(s.getItem(TOKEN_KEY), 'abcdefghijABCDEFGHIJ-_0123');
-  assert.equal(loadToken(s), 'abcdefghijABCDEFGHIJ-_0123');
+  s.setItem(TOKEN_KEY, 'x'.repeat(26)); // invented
   clearToken(s);
-  assert.equal(loadToken(s), '');
+  assert.equal(s.getItem(TOKEN_KEY), null);
 });
 
 test('the line under the button', () => {
   const now = Date.UTC(2026, 11, 15, 14, 40);
-  assert.match(whenLab({ demo: true, token: '', mkt: EMPTY, now }), /demonstração/);
-  assert.match(whenLab({ demo: false, token: '', mkt: EMPTY, now }), /Falta o código/);
-  assert.equal(whenLab({ demo: false, token: 't', mkt: EMPTY, now }), 'Ainda não atualizado neste navegador.');
-  assert.equal(whenLab({ demo: false, token: 't', mkt: { ...EMPTY, ultima: '2026-12-15T14:32:00.000Z' }, now }), 'Última atualização: hoje às 14:32');
-  assert.equal(whenLab({ demo: false, token: 't', mkt: { ...EMPTY, ultima: '2026-12-14T18:05:00.000Z' }, now }), 'Última atualização: ontem às 18:05');
-  assert.equal(whenLab({ demo: false, token: 't', mkt: { ...EMPTY, ultima: '2026-12-10T09:10:00.000Z' }, now }), 'Última atualização: a 10/12/2026 às 09:10');
+  assert.match(whenLab({ demo: true, key: '', mkt: EMPTY, now }), /demonstração/);
+  assert.match(whenLab({ demo: false, key: '', mkt: EMPTY, now }), /Sai e entra outra vez/);
+  assert.equal(whenLab({ demo: false, key: 'k', mkt: EMPTY, now }), 'Ainda não atualizado neste navegador.');
+  assert.equal(whenLab({ demo: false, key: 'k', mkt: { ...EMPTY, ultima: '2026-12-15T14:32:00.000Z' }, now }), 'Última atualização: hoje às 14:32');
+  assert.equal(whenLab({ demo: false, key: 'k', mkt: { ...EMPTY, ultima: '2026-12-14T18:05:00.000Z' }, now }), 'Última atualização: ontem às 18:05');
+  assert.equal(whenLab({ demo: false, key: 'k', mkt: { ...EMPTY, ultima: '2026-12-10T09:10:00.000Z' }, now }), 'Última atualização: a 10/12/2026 às 09:10');
 });
 
+// The reference data as main.js sums them up after asking the server (refRows).
+const REFE = { ok: true, hist: { ate: '2026-11', hicpAte: '10/2026' }, reco: { n: 35, ref: '2026-11-27', mes: { completo: false, feitos: 7, total: 34 } } };
 const ctx = (over = {}) => {
   const M = model(), isins = [SXR8, VWCE, IWDA, XEON], out = applyQuotes(M, ANS, isins), inst = makeInst({});
-  return { isins, res: out.res, ans: ANS, tk: (i) => inst(i).tk, old: (i) => M.precos[i], conta: 2, ref: '2026-12-12', reco: '2026-11-26', today: '2026-12-15', h: '09:55', ...over };
+  return { isins, res: out.res, ans: ANS, tk: (i) => inst(i).tk, old: (i) => M.precos[i], conta: 2, ref: '2026-12-12', refe: REFE, today: '2026-12-15', h: '09:55', ...over };
 };
 
 test('the report: prices with venue and time, what was left out and why, the ECB rate against the account\'s', () => {
   const vm = reportVM(ctx());
   assert.equal(vm.title, 'Atualizado hoje às 09:55');
-  assert.deepEqual(vm.rows.map((r) => r.k), ['Preços', 'Taxa do BCE', 'Movimentos', 'Recomendações']);
-  const [px, bce, mov, reco] = vm.rows;
+  assert.deepEqual(vm.rows.map((r) => r.k), ['Preços', 'Taxa do BCE', 'Movimentos', 'Histórico', 'Recomendações']);
+  const [px, bce, mov, hist, reco] = vm.rows;
   assert.equal(px.st, '2 de 4');
   assert.equal(px.tone, 'warn');
-  assert.match(px.html, /<b>Xetra às 09:53<\/b>, com 15 a 20 min de atraso, pelo EODHD\./);
+  assert.match(px.html, /<b>Xetra às 09:53<\/b>, pelo EODHD, com 15 a 20 min de atraso: o servidor guarda cada preço até ao fecho da bolsa/);
   assert.match(px.html, /<b>IWDA<\/b>: a cotação está 57% longe do preço anterior e não foi aplicada: confirma o preço em Dados; fica o preço de 10\/12\/2026\./);
   assert.match(px.html, /<b>XEON<\/b>: a cotação é mais antiga do que o preço em uso/);
   assert.match(px.html, /LS Exchange/);
   assert.equal(bce.st, 'diferente');
   assert.match(bce.html, /<b>2,50%<\/b> a 15\/12\/2026 .*A taxa da tua conta em Dados é 2,00%\./);
   assert.match(mov.html, /CSV até 12\/12\/2026 \(há 3 dias\)/);
-  assert.match(reco.html, /Base de ETF de 26\/11\/2026\. Esta base não se renova com este botão\. A base do Folio/);
+  assert.match(hist.html, /<b>Séries até 11\/2026<\/b> \(Curvo Backtest\) e inflação de Portugal até 10\/2026/);
+  assert.match(reco.html, /<b>35 ETF, retornos e risco até 27\/11\/2026<\/b>.*7 de 34 prontos/);
+  assert.match(vm.foot, /no máximo dois pedidos ao EODHD por dia/);
   assert.equal(vm.tone, 'warn');
   assert.equal(vm.chip, '2 avisos');
 });
@@ -152,10 +155,10 @@ test('the report when everything came, when the rate equals the account\'s, and 
 });
 
 test('a refused or failed request says why, and nothing changed', () => {
-  assert.match(failVM({ noToken: true }, '10:00').rows[0].html, /Falta o código de atualização/);
-  assert.match(failVM({ status: 401 }).rows[0].html, /não confere/);
+  assert.match(failVM({ noKey: true }, '10:00').rows[0].html, /sai e entra outra vez/);
+  assert.match(failVM({ status: 401 }).rows[0].html, /não reconheceu a tua entrada/);
   assert.match(failVM({ status: 404 }).rows[0].html, /antoniotorres\.eu\/folio/);
-  assert.match(failVM({ status: 503 }).rows[0].html, /EODHD_KEY e FOLIO_TOKEN/);
+  assert.match(failVM({ status: 503 }).rows[0].html, /EODHD_KEY e FOLIO_ACESSOS/);
   assert.match(failVM({ status: 0 }).rows[0].html, /Sem ligação/);
   assert.equal(failVM({ status: 500 }).chip, 'nada mudou');
 });
@@ -180,17 +183,10 @@ const baseFolio = () => ({
   ],
 });
 
-test('the refresh sends the symbols of a base built by Folio, and nothing for a justETF base', () => {
-  assert.deepEqual(etfAsk(baseFolio()), { [SXR8]: 'SXR8.DEX', [VWCE]: 'VWCE.DEX' });
-  assert.deepEqual(etfAsk({ ...baseFolio(), metodo: undefined }), {});
-  assert.deepEqual(etfAsk(null), {});
-  assert.deepEqual(etfAsk({ metodo: 'folio', etfs: [{ isin: SXR8, simbolo: 'sxr8 dex' }, { isin: 'X', simbolo: 'A.DEX' }] }), {});
-  const many = { metodo: 'folio', etfs: Array.from({ length: MAX_ETFS + 5 }, (_, i) => ({ isin: 'IE' + String(i).padStart(9, '0') + '0', simbolo: 'A' + i + '.DEX' })) };
-  assert.equal(Object.keys(etfAsk(many)).length, MAX_ETFS);
-  const b = askBody([SXR8], { tickers: {} }, {}, etfAsk(baseFolio()));
-  assert.deepEqual(b, { isins: [SXR8], tickers: {}, etfs: { [SXR8]: 'SXR8.DEX', [VWCE]: 'VWCE.DEX' } });
-  assert.deepEqual(askBody([SXR8], { tickers: {} }), { isins: [SXR8], tickers: {} }, 'no list, no key');
-  assert.ok(!JSON.stringify(b).match(/ter|ret_|units|valor/), 'only identifiers go');
+test('the refresh sends no list of the ETF base: the server has it', () => {
+  const b = askBody([SXR8], { tickers: {} }, {});
+  assert.deepEqual(b, { isins: [SXR8], tickers: {} });
+  assert.ok(!JSON.stringify(b).match(/ter|ret_|units|valor|etfs/), 'only identifiers go');
 });
 
 test('the month\'s figures replace those of the base; an ETF the month did not bring keeps its own, said why', () => {
@@ -220,29 +216,38 @@ test('the month\'s figures replace those of the base; an ETF the month did not b
   assert.equal(mergeEtf(baseFolio(), { ...ans, m: {} }), null, 'nothing renewed, nothing changed');
 });
 
-test('the report says where the ETF base stands', () => {
-  const row = (etf, reco = '2026-12-02') => reportVM(ctx({ reco, etf })).rows.find((r) => r.k === 'Recomendações');
-  assert.equal(row({}, null).st, 'sem base');
-  assert.equal(row({ folio: false }).st, 'manual');
-  assert.match(row({ folio: true, sent: false }).html, /não tem os símbolos/);
-  let r = row({ folio: true, sent: true });
-  assert.equal(r.tone, 'warn');
-  assert.match(r.html, /falta colar o Worker novo/);
-  r = row({ folio: true, sent: true, ans: { config: true } });
+test('the report says where the reference data stand', () => {
+  const rows = (refe) => refRows(refe);
+  const by = (refe, k) => rows(refe).find((r) => r.k === k);
+  assert.deepEqual(rows(null), []);
+  // The server refused or could not be reached: one row, nothing changed.
+  for (const [status, re] of [[401, /sai e entra outra vez/], [503, /FOLIO_ACESSOS/], [0, /Sem ligação/], [500, /respondeu 500/]]) {
+    const r = rows({ ok: false, status });
+    assert.equal(r.length, 1);
+    assert.equal(r[0].tone, 'warn');
+    assert.match(r[0].html, re);
+  }
+  // Nothing published yet; this installation's own files.
+  assert.equal(by({ ok: true, hist: null, reco: null }, 'Histórico').st, 'por publicar');
+  assert.match(by({ ok: true, hist: null, reco: null }, 'Recomendações').html, /etf-base\.mjs publicar/);
+  assert.equal(by({ ok: true, hist: { inst: true }, reco: { inst: true } }, 'Recomendações').st, 'ficheiro local');
+  // The month: not configured, half done, done.
+  const reco = (o) => by({ ok: true, hist: { ate: '2026-11', hicpAte: '10/2026' }, reco: { n: 35, ref: '2026-11-27', ...o } }, 'Recomendações');
+  let r = reco({ mes: { config: true } });
   assert.equal(r.st, 'por configurar');
-  assert.match(r.html, /FOLIO_KV/);
-  assert.equal(row({ folio: true, sent: true, ans: { erro: 'x' } }).tone, 'warn');
-  r = row({ folio: true, sent: true, ans: { completo: false, feitos: 7, total: 33 } });
+  assert.match(r.html, /chave da Alpha Vantage/);
+  r = reco({ mes: { completo: false, feitos: 7, total: 33 } });
   assert.equal(r.st, '7 de 33');
   assert.match(r.html, /um ETF por hora: 7 de 33 prontos/);
-  r = row({ folio: true, sent: true, ans: { completo: true }, dataRef: '2026-11-27' });
+  r = reco({ mes: { completo: true } });
   assert.equal(r.st, 'em dia');
-  assert.match(r.html, /Retornos e risco até 27\/11\/2026, o último fecho de mês/);
+  assert.match(r.html, /<b>35 ETF, retornos e risco até 27\/11\/2026<\/b>, o último fecho de mês/);
+  // A month that came now and was merged.
   const mg = { n: 32, total: 33, ref: '2026-11-27', fora: [{ tk: '<b>', why: 'sem símbolo' }] };
-  r = row({ folio: true, sent: true, ans: { completo: true }, mg, kept: true });
+  r = reco({ mes: { completo: true }, mg, kept: true });
   assert.equal(r.st, 'renovada');
   assert.equal(r.tone, 'warn');
   assert.match(r.html, /<b>Retornos e risco até 27\/11\/2026<\/b>.*32 de 33 ETF\. <b>&lt;b&gt;<\/b>: sem símbolo; ficam os números anteriores\./);
-  assert.equal(row({ folio: true, sent: true, ans: { completo: true }, mg: { ...mg, n: 33, total: 33, fora: [] }, kept: true }).tone, 'ok');
-  assert.match(row({ folio: true, sent: true, ans: { completo: true }, mg: { ...mg, fora: [] }, kept: false }).html, /vale só para esta visita/);
+  assert.equal(reco({ mes: { completo: true }, mg: { ...mg, n: 33, total: 33, fora: [] }, kept: true }).tone, 'ok');
+  assert.match(reco({ mes: { completo: true }, mg: { ...mg, fora: [] }, kept: false }).html, /vale só para esta visita/);
 });

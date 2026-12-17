@@ -1,7 +1,7 @@
 // The address Worker (worker/site.js): antoniotorres.eu/folio served from GitHub Pages, the old address moved on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { upstreamUrl, publicLocation, movedUrl, handle, pickListing, readEcb, sameToken, SOURCES, MAX_ISINS } from '../worker/site.js';
+import { upstreamUrl, publicLocation, movedUrl, handle, pickListing, readEcb, sameToken, sha256hex, quoteTtl, SOURCES, MAX_ISINS } from '../worker/site.js';
 
 test('the Worker maps only /folio to GitHub Pages', () => {
   assert.equal(upstreamUrl('https://antoniotorres.eu/folio/'), 'https://antoniotorres-clients.github.io/folio/');
@@ -55,7 +55,9 @@ test('the share card image is served from GitHub Pages as it is, PNG type and by
 // The sources are stand-ins: EODHD's search and live quotes and the ECB's SDMX JSON, in the shapes read on
 // 2026-12-15. Cloudflare's cache is a Map.
 // Invented values, built at run time so that no secret scanner mistakes them for real ones.
-const ENV = { EODHD_KEY: 'k'.repeat(24), FOLIO_TOKEN: 't'.repeat(30) };
+// KEY stands for a login's key (login.js accessKey); FOLIO_ACESSOS holds its SHA-256, as tools/login-hash.mjs prints it.
+const KEY = 'a1'.repeat(32), OTHER = 'b2'.repeat(32);
+const ENV = { EODHD_KEY: 'k'.repeat(24), FOLIO_TOKEN: 't'.repeat(30), FOLIO_ACESSOS: (await sha256hex(OTHER)) + ', ' + (await sha256hex(KEY)) };
 const VWCE = 'IE00BK5BQT80', IWDA = 'IE00B4L5Y983', XEON = 'LU0290358497', NONE = 'IE0000000006';
 const ECB_JSON = { dataSets: [{ series: { '0:0:0:0:0:0:0': { observations: { 0: [2.5] } } } }], structure: { dimensions: { observation: [{ values: [{ id: '2026-12-15' }] }] } } };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
@@ -89,16 +91,20 @@ function sources({ liveStatus = 200 } = {}) {
   const cache = { match: async (k) => (store.has(k.url) ? new Response(store.get(k.url)) : undefined), put: async (k, r) => { store.set(k.url, await r.text()); } };
   return { calls, deps: { fetch, cache } };
 }
-const ask = (body, { token = ENV.FOLIO_TOKEN, method = 'POST', headers = {}, path = '/folio/api/atualizar' } = {}) =>
+const ask = (body, { token = KEY, method = 'POST', headers = {}, path = '/folio/api/atualizar' } = {}) =>
   new Request('https://antoniotorres.eu' + path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...headers }, body: method === 'POST' ? JSON.stringify(body) : undefined });
 
-test('the refresh answers only to the refresh code, from the page itself, once both secrets are set', async () => {
+test('the refresh answers only to a login\'s key, from the page itself, once the secrets are set', async () => {
   const s = sources(), body = { isins: [VWCE] };
   assert.equal((await handle(ask(body, { token: '' }), ENV, s.deps)).status, 401);
-  assert.equal((await handle(ask(body, { token: ENV.FOLIO_TOKEN + 'x' }), ENV, s.deps)).status, 401);
+  assert.equal((await handle(ask(body, { token: KEY.slice(0, 63) + 'f' }), ENV, s.deps)).status, 401);
+  assert.equal((await handle(ask(body, { token: ENV.FOLIO_TOKEN }), ENV, s.deps)).status, 401, 'the admin code is not a login');
+  assert.equal((await handle(ask(body, { token: await sha256hex(KEY) }), ENV, s.deps)).status, 401, 'the secret itself opens nothing');
+  assert.equal((await handle(ask(body, { token: OTHER }), ENV, s.deps)).status, 200, 'every login of the secret');
+  s.calls.length = 0;
   assert.equal((await handle(ask(body, { headers: { Origin: 'https://example.org' } }), ENV, s.deps)).status, 403);
-  assert.equal((await handle(ask(body), { EODHD_KEY: 'k' }, s.deps)).status, 503);
-  assert.equal((await handle(ask(body), { ...ENV, FOLIO_TOKEN: 'short' }, s.deps)).status, 503);
+  assert.equal((await handle(ask(body), { FOLIO_ACESSOS: ENV.FOLIO_ACESSOS }, s.deps)).status, 503);
+  assert.equal((await handle(ask(body), { ...ENV, FOLIO_ACESSOS: 'not-a-hash' }, s.deps)).status, 503);
   assert.equal((await handle(ask(body, { method: 'GET' }), ENV, s.deps)).status, 405);
   const other = await handle(ask(null, { method: 'GET', path: '/folio/api/_cache/quote/VWCE.XETRA' }), ENV, s.deps);
   assert.equal(other.status, 404);
@@ -120,7 +126,7 @@ test('a refresh finds the euro listing, asks every quote in one call, reads the 
   const r = await handle(ask({ isins: [VWCE, IWDA] }), ENV, s.deps);
   assert.equal(r.status, 200);
   const text = await r.text(), o = JSON.parse(text);
-  assert.ok(!text.includes(ENV.EODHD_KEY) && !text.includes(ENV.FOLIO_TOKEN));
+  assert.ok(!text.includes(ENV.EODHD_KEY) && !text.includes(ENV.FOLIO_TOKEN) && !text.includes(KEY));
   assert.deepEqual(o.tickers, { [VWCE]: 'VWCE.XETRA', [IWDA]: 'EUNL.XETRA' });
   assert.deepEqual(o.precos[VWCE], { p: 163.48, ts: 1797328380, bolsa: 'XETRA' });
   assert.equal(o.precos[IWDA].p, 125.65);
@@ -163,4 +169,26 @@ test('the listing in euros follows the order of the exchanges; the ECB rate is r
   assert.equal(pickListing(VWCE, null), null);
   assert.deepEqual(readEcb(ECB_JSON), { taxa: 2.5, data: '2026-12-15' });
   assert.equal(readEcb({}), null);
+});
+
+test('a quote stays in the cache until the end of the session in Frankfurt, then until 09:00 of the next weekday', () => {
+  const at = (iso) => quoteTtl(new Date(iso));
+  // Winter (UTC+1): Thursday 17 December 2026.
+  assert.equal(at('2026-12-17T09:00:00Z'), (17 * 60 + 55 - 10 * 60) * 60, '10:00 in Frankfurt: until 17:55');
+  assert.equal(at('2026-12-17T16:54:00Z'), 60, 'a minute before the end: the shortest');
+  assert.equal(at('2026-12-17T17:00:00Z'), 15 * 3600, '18:00: until Friday 09:00');
+  assert.equal(at('2026-12-17T06:00:00Z'), 2 * 3600, '07:00: until 09:00 the same day');
+  assert.equal(at('2026-12-18T17:00:00Z'), (6 + 48 + 9) * 3600, 'Friday 18:00: until Monday 09:00');
+  assert.equal(at('2026-12-19T11:00:00Z'), (12 + 24 + 9) * 3600, 'Saturday noon: until Monday 09:00');
+  // Summer (UTC+2): Wednesday 15 July 2026, 10:00 in Frankfurt is 08:00 UTC.
+  assert.equal(at('2026-07-15T08:00:00Z'), (7 * 60 + 55) * 60);
+});
+
+test('a second refresh by another person in the same session asks EODHD nothing more', async () => {
+  const s = sources();
+  const now = () => new Date('2026-12-17T09:00:00Z');
+  await handle(ask({ isins: [VWCE] }), ENV, { ...s.deps, now });
+  const n = s.calls.filter((u) => u.includes('/real-time/')).length;
+  await handle(ask({ isins: [VWCE] }, { token: OTHER }), ENV, { ...s.deps, now });
+  assert.equal(s.calls.filter((u) => u.includes('/real-time/')).length, n);
 });

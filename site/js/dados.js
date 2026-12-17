@@ -6,7 +6,7 @@ import { preview, typedNum, summary, oldReading, OLD_READING } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
 import { CLASSES, MAX_RELATORIO } from './settings.js';
-import { readRef, MAX_REF } from './refdata.js';
+import { lab } from './historico.js';
 import { TIPOS, MAX_FORA } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -44,7 +44,7 @@ function foraRow(x = {}) {
 // app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
 //   mkt() -> what the last refresh kept (refresh.js) }
 export function mountDados(el, app) {
-  const ui = { refMsgs: [], imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
+  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
     <p class="lede">Carrega o extrato de transações (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
     <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dSaldo"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
@@ -342,14 +342,15 @@ export function mountDados(el, app) {
   // ---------- 5. Reference data (Histórico and Recomendações) ----------
   app.refChanged = () => paintRef();
   function paintRef() {
-    const r = app.refInfo ? app.refInfo() : { hist: null, reco: null, kept: false };
-    const src = (s) => (s === 'instalação' ? 'ficheiro desta instalação' : s === 'navegador' ? (app.demo ? 'importado nesta visita' : 'guardado neste navegador') : 'em falta');
+    const r = app.refInfo ? app.refInfo() : { hist: null, reco: null, recebido: {} };
+    const em = (d, f) => (d ? ', ' + f + ' a ' + dt(d) : '');
+    const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') : 'ainda não chegaram do servidor';
+    const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : 'ainda não chegou do servidor';
+    const what = 'As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes)';
     part('dRef').innerHTML = `<section class="step">${head(5, 'Dados de referência')}
-      <p class="hint">As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes) são dados de terceiros: não vêm com a página. Importa o ficheiro folio-dados.json uma vez em cada navegador; fica guardado aqui${app.demo ? ' (na demonstração, só para esta visita)' : ''}, como a carteira.</p>
-      ${kv([['Histórico', src(r.hist)], ['Recomendações', src(r.reco)]])}
-      <div class="row"><button class="btn ghost" type="button" data-act="refPick">Importar o ficheiro de dados</button><input type="file" id="dRefFile" accept=".json,application/json" hidden>
-      ${r.kept ? '<button class="textbtn" type="button" data-act="refDel">Apagar os dados de referência deste navegador</button>' : ''}</div>
-      ${msgs(ui.refMsgs)}</section>`;
+      ${app.demo ? `<p class="hint">${what} chegam do servidor da página a quem entra com um login. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
+        : `<p class="hint">${what} chegam do servidor da página quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>
+      ${kv([['Histórico', hist], ['Recomendações', reco]])}`}</section>`;
   }
 
   // ---------- Data in use ----------
@@ -399,8 +400,6 @@ export function mountDados(el, app) {
     if (!b) return;
     const act = b.dataset.act;
     if (act === 'pick') el.querySelector('#dFile').click();
-    else if (act === 'refPick') el.querySelector('#dRefFile').click();
-    else if (act === 'refDel') { app.clearRef(); ui.refMsgs = [{ t: 'Dados de referência apagados deste navegador. Para os voltar a ter, importa o ficheiro outra vez.', tone: 'ok' }]; paintRef(); el.querySelector('[data-act="refPick"]').focus(); }
     else if (act === 'paste') { ui.paste = !ui.paste; paintImp(); if (ui.paste) el.querySelector('#dTxt').focus(); }
     else if (act === 'readTxt') run(ui.txt, 'texto colado');
     else if (act === 'cancel') { ui.imp = null; ui.impMsgs = []; paintImp(); paintPrev(); el.querySelector('[data-act="pick"]').focus(); }
@@ -465,24 +464,6 @@ export function mountDados(el, app) {
       const c = e.target.closest('tr').querySelector('[data-f="fundo"]');
       c.disabled = e.target.value !== 'conta';
       if (c.disabled) c.checked = false;
-      return;
-    }
-    if (e.target.id === 'dRefFile') {
-      const fl = e.target.files && e.target.files[0];
-      if (!fl) return;
-      e.target.value = '';
-      const done = (m) => { ui.refMsgs = m; paintRef(); el.querySelector('[data-act="refPick"]').focus(); };
-      if (fl.size > MAX_REF) { done([{ t: 'Ficheiro com mais de 2 MB: não parece o ficheiro de dados de referência.', tone: 'bad' }]); return; }
-      const rd = new FileReader();
-      rd.onload = () => {
-        const r = readRef(String(rd.result || ''));
-        if (!r.ok) { done(r.msgs); return; }
-        const kept = app.setRef(r.data);
-        const what = [r.data.historico && 'Histórico', r.data.reco && 'Recomendações'].filter(Boolean).join(' e ');
-        done([{ t: 'Dados de referência importados (' + what + ').' + (app.demo ? ' Na demonstração valem só para esta visita.' : kept ? ' Guardados neste navegador.' : ' Este navegador não deixou guardar: valem até fechares a página.'), tone: kept ? 'ok' : 'warn' }].concat(r.msgs));
-      };
-      rd.onerror = () => done([{ t: 'Não consegui ler o ficheiro.', tone: 'bad' }]);
-      rd.readAsText(fl, 'utf-8');
       return;
     }
     if (e.target.id !== 'dFile') return;

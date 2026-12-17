@@ -77,7 +77,7 @@ test('the view on the demo: three picks, the plan\'s amount, the plan named, not
 });
 
 test('what is missing is named: the base, the filters', () => {
-  assert.match(recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY).falta, /Sem base de ETF neste navegador/);
+  assert.match(recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY).falta, /A base de ETF ainda não chegou do servidor da página/);
   assert.match(recoVM(C, M, { ...S, filtros: undefined }, inst, RB, UI0, TODAY).falta, /define em Dados os teus filtros/);
   const pasted = recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, { ...UI0, ds: R.ds }, TODAY);
   assert.equal(pasted.picks.length, 3, 'a pasted base works without the embedded one');
@@ -125,7 +125,7 @@ test('the picks are drawn as one comparison table, and a missing base draws its 
   assert.doesNotMatch(el.innerHTML, /rcard|rstats/);
   const empty = { innerHTML: '' };
   renderReco(empty, recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY));
-  assert.match(empty.innerHTML, /Sem base de ETF neste navegador/);
+  assert.match(empty.innerHTML, /A base de ETF ainda não chegou do servidor da página/);
 });
 
 test('the filters are checked', () => {

@@ -39,3 +39,14 @@ test('still in, by the mode chosen in Definições', () => {
   assert.equal(stillIn('sempre', 15, 'j', ['h', 'j'], 0, now), true, 'any of the logins');
   assert.equal(stillIn('sempre', 15, 'x', ['h', 'j'], 0, now), false);
 });
+
+test('the key to the server: 64 hexadecimal characters, the same for the same login, other for another', async () => {
+  const { accessKey, keyOk } = await import('../site/js/login.js');
+  const a = await accessKey('  Ana ', 'segredo'), b = await accessKey('ana', 'segredo'), c = await accessKey('ana', 'Segredo');
+  assert.ok(keyOk(a));
+  assert.equal(a, b, 'the user ignores case and outer spaces, as the login does');
+  assert.notEqual(a, c);
+  const { createHash } = await import('node:crypto');
+  assert.equal(a, createHash('sha256').update('folio-acesso\nana\nsegredo').digest('hex'));
+  assert.ok(!keyOk('A'.repeat(64)) && !keyOk('ab'));
+});

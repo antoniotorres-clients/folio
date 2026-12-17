@@ -31,8 +31,8 @@ const ficha = (F, L, attr) => `<ul class="prf">${L.map((l, i) => `<li${F[i] === 
 export function mountSetup(el, pane, app) {
   let at = 0, d = null, hints = {}, ui = {};
   const inst = () => makeInst((d || app.S || {}).instrumentos);
-  const feito = () => estado({ S: app.S || {}, M: app.M, code: app.code.has(), demo: app.demo });
-  const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos), code: app.code.has(), demo: app.demo });
+  const feito = () => estado({ S: app.S || {}, M: app.M });
+  const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos) });
 
   // ---------- the pieces ----------
   // One answer out of a list: opts [[value, label, note?]]; outro: the unit of an amount written by hand.
@@ -157,15 +157,6 @@ export function mountSetup(el, pane, app) {
         + pick('iban', 'O IBAN da tua conta começa por', [['PT', 'PT'], ['DE', 'DE']], iban, { nota: esc(nota) }),
         ok: !!(d.revisao && d.filtros && d.conta && iban) };
     },
-    7: () => {
-      if (app.demo) return { titulo: 'Liga os preços do dia', corpo: '<p class="lead">Na demonstração, os preços são inventados e não se atualizam. Com o teu login, este passo liga os preços do dia.</p>', ok: true };
-      const has = app.code.has();
-      return { titulo: 'Liga os preços do dia', corpo: `<section class="lig"><h3>Preços do dia${has ? '<span class="state ok">ligado</span>' : ''}</h3>
-          <p>Um toque passa a trazer os preços de hoje e a taxa do BCE.</p>
-          ${has && !ui.trocaCod ? '<button type="button" class="textbtn" data-do="trocaCod">Trocar o código</button>' : `<div class="inl"><input class="in" type="password" id="suCode" autocomplete="off" spellcheck="false" aria-label="Código de atualização" placeholder="Cola o código de atualização"><button type="button" class="btn ghost" data-do="code"${ui.aLigar ? ' disabled' : ''}>${ui.aLigar ? 'A ligar…' : 'Ligar'}</button></div>`}
-          ${msg(ui.codMsg)}
-          <details><summary>Onde encontro o código?</summary><p>Quem te deu o login também tem o código. Se foste tu a configurar o servidor, é o valor de FOLIO_TOKEN, guardado no teu gestor de palavras-passe.</p></details></section>`, ok: has };
-    },
   };
 
   // ---------- drawing ----------
@@ -177,7 +168,7 @@ export function mountSetup(el, pane, app) {
     let main;
     if (at === 0) {
       main = `<h1 id="suH" tabindex="-1">Vamos preencher o teu perfil</h1>
-        <p class="lead">Sete passos, quase tudo a escolher de listas. Das tuas respostas saem o plano, a projeção, o calendário e as recomendações.</p>
+        <p class="lead">Seis passos, quase tudo a escolher de listas. Das tuas respostas saem o plano, a projeção, o calendário e as recomendações.</p>
         <div class="row"><button type="button" class="btn" data-ir="1">Começar</button><button type="button" class="btn ghost" data-do="copia">Restaurar uma cópia</button><input type="file" data-file="copia" accept=".json,application/json" hidden></div>${msg(ui.msg)}
         <p class="qn ini">Cada passo fica guardado, só neste navegador. Podes parar e voltar. <button type="button" class="textbtn" data-do="fechar">Agora não</button></p>`;
     } else if (at === FIM) {
@@ -262,24 +253,12 @@ export function mountSetup(el, pane, app) {
     if (D.do === 'csv' || D.do === 'copia') el.querySelector(`[data-file="${D.do}"]`).click();
     else if (D.do === 'aplicar') { app.setData(ui.imp.M); go(1); }
     else if (D.do === 'seguinte') {
-      const p = at > 1 && at < N ? app.setSettings(d) : [];
+      const p = at > 1 ? app.setSettings(d) : [];
       if (p.length) { ui.erro = { t: p[0], tone: 'bad' }; draw('[data-do="seguinte"]'); return; }
       go(at + 1);
     } else if (D.do === 'saltar') go(at + 1);
     else if (D.do === 'fechar') close();
     else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; close(); location.hash = to; }
-    else if (D.do === 'trocaCod') { ui.trocaCod = true; ui.codMsg = null; draw('#suCode'); }
-    else if (D.do === 'code') {
-      if (app.code.save(el.querySelector('#suCode').value.trim()) === 'bad') { ui.codMsg = { t: 'O código tem entre 20 e 200 letras, algarismos, - ou _, sem espaços. Copia-o outra vez.', tone: 'bad' }; draw('#suCode'); return; }
-      // The code is tried at once: with a portfolio, the refresh itself, quietly; without one, a request for the rate.
-      ui.aLigar = true; ui.codMsg = null; draw();
-      const a = await app.ligar();
-      ui.aLigar = false;
-      if (a && a.ok) { const n = Object.keys(a.ans.precos || {}).length; ui.trocaCod = false; ui.codMsg = { t: n ? `Ligado: os ${n} preços de hoje já cá estão.` : 'Ligado.', tone: 'ok' }; draw('[data-do="trocaCod"]'); return; }
-      app.code.clear();
-      ui.codMsg = { t: a && a.status === 401 ? 'O servidor não reconhece este código. Copia-o outra vez.' : a && a.status === 404 ? 'Esta morada não tem o servidor de atualização. Abre a página em antoniotorres.eu/folio.' : 'Não consegui falar com o servidor. Tenta daqui a pouco.', tone: 'bad' };
-      draw('#suCode');
-    }
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;

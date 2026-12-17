@@ -27,6 +27,10 @@ export function prepare(raw) {
 
 // The series of each holding. Known ETFs use their own index; otherwise shares use the FTSE All-World and, in the
 // defensive part, a bond ETF (known ISIN or by its name) uses the government bonds and the rest the overnight rate.
+// The fund behind each series, as Curvo Backtest names it: the page's server renews each series from it after the end of
+// each month (worker/site.js, colherHist; tools/etf-base.mjs publicar sends this map with the series).
+export const SERIES = { sp: 'IE00B5BMR087', aw: 'IE00BK5BQT80', wd: 'IE00B4L5Y983', eu: 'LU0908500753', ca: 'LU0290358497', ob: 'IE00B4WXJJ64' };
+
 export function histMap(isin, classe, nome) {
   const m = { IE00B5BMR087: 'sp', IE00BK5BQT80: 'aw', IE00B4L5Y983: 'wd', LU0908500753: 'eu', LU1190417599: 'ca', LU0290358497: 'ca', IE00B4WXJJ64: 'ob' };
   if (m[isin]) return { k: m[isin], own: true };

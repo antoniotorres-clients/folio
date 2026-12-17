@@ -44,18 +44,14 @@ export function mountDefinicoes(el, ctx) {
       ${msg(ui.msg.entrada)}`);
   };
 
-  // The refresh code (refresh.js), the same as the Worker's secret FOLIO_TOKEN. Never shown back once kept. Not in the
-  // demo, whose prices are invented.
+  // How the refresh reaches the page's server: by the login, with no code to type (refresh.js). Not in the demo, whose
+  // prices are invented.
   const atualizacao = () => {
-    const what = 'O botão de atualizar, ao lado do total, vai buscar os preços do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD) e a taxa de depósito do BCE através do servidor da página, que guarda a chave do EODHD.';
+    const what = 'O botão de atualizar, ao lado do total, traz os preços do dia (Xetra, pelo EODHD) e a taxa de depósito do BCE através do servidor da página.';
     if (ctx.demo || !ctx.code) return sec('Atualização', `<p class="hint">${what} Na demonstração os preços são inventados e não se atualizam.</p>`);
-    const has = ctx.code.has();
-    return sec('Atualização', `<p class="hint">${what} Para que só tu gastes os 20 pedidos por dia do plano gratuito, o servidor pede o código de atualização que escolheste ao configurá-lo.</p>
-      <label class="tokfld"><span>Código de atualização</span><input class="in" type="password" id="sCode" autocomplete="off" spellcheck="false" placeholder="${has ? 'guardado; escreve outro para o trocar' : 'cola aqui o código'}"></label>
-      <div class="row"><button class="btn" type="button" data-act="codeSave">Guardar</button>${has ? '<button class="btn ghost" type="button" data-act="codeDel">Remover</button>' : ''}</div>
-      ${kv([['Neste navegador', has ? 'código guardado' : 'sem código'], ['Última atualização', ctx.code.last()]])}
-      <p class="snote">${LOCK}<span>O código fica só neste navegador: não vai na cópia de segurança, e "Apagar tudo" apaga-o. Quem o tiver pode gastar os teus pedidos, mas não vê os teus números: a página só envia os ISIN, nunca unidades nem valores.</span></p>
-      ${msg(ui.msg.codigo)}`);
+    return sec('Atualização', `<p class="hint">${what} O servidor responde a quem entrou com um login desta página: não há código para escrever.</p>
+      ${kv([['Neste navegador', ctx.code.has() ? 'ligado pela tua entrada' : 'sem chave: sai e entra outra vez'], ['Preços', 'no máximo dois pedidos por ETF e por dia, guardados no servidor até ao fecho da bolsa e, depois dele, até à abertura seguinte'], ['Última atualização', ctx.code.last()]])}
+      <p class="snote">${LOCK}<span>Quem entra recebe também os dados do Histórico e das Recomendações. A página só envia os ISIN, nunca unidades nem valores.</span></p>`);
   };
 
   // The backup: save one file with everything, or restore one after seeing what it has. Not in the demo, which keeps
@@ -68,7 +64,7 @@ export function mountDefinicoes(el, ctx) {
         ${kv(R.resumo.concat(R.criado ? [['Cópia feita a', R.criado]] : []))}
         <p class="hint">Substitui tudo o que este navegador guarda para a página pelo que o ficheiro tem; o que o ficheiro não tiver é apagado daqui. O login fica como está.</p>
         <div class="row"><button class="btn" type="button" data-act="restore">Restaurar</button><button class="btn ghost" type="button" data-act="noRestore">Cancelar</button></div></div>` : '';
-    return sec('Cópia de segurança', `<p class="hint">Tudo o que este navegador guarda para a página, num só ficheiro: a carteira importada, as preferências de Dados, os dados de referência, os da última atualização e estas definições. Serve para mudar de computador ou para recuperar depois de limpar o navegador. O login e o código de atualização não vão na cópia.</p>
+    return sec('Cópia de segurança', `<p class="hint">Tudo o que este navegador guarda para a página, num só ficheiro: a carteira importada, as preferências de Dados, os dados de referência, os da última atualização e estas definições. Serve para mudar de computador ou para recuperar depois de limpar o navegador. O login e a chave do servidor, que nasce dele, não vão na cópia.</p>
       ${kv([['Última cópia', a.copia ? dt(a.copia) : 'nunca'], ['Neste navegador', has.length ? has.join(' · ') : 'nada guardado']])}
       <div class="row"><button class="btn" type="button" data-act="save"${has.length ? '' : ' disabled'}>Guardar uma cópia</button><button class="btn ghost" type="button" data-act="pick">Restaurar de um ficheiro</button><input type="file" id="sFile" accept=".json,application/json" hidden></div>
       <p class="msg warn">O ficheiro tem os números da tua carteira, sem cifra. Guarda-o num sítio só teu.</p>
@@ -79,10 +75,10 @@ export function mountDefinicoes(el, ctx) {
   const apagar = () => {
     if (ctx.demo) return '';
     const body = ui.confirm
-      ? `<div class="confirm" role="group" aria-label="Confirmar"><p>Apagar deste navegador a carteira, as preferências, os dados de referência, estas definições, o código de atualização e o login? Para voltar, restauras uma cópia ou importas o CSV outra vez.</p>
+      ? `<div class="confirm" role="group" aria-label="Confirmar"><p>Apagar deste navegador a carteira, as preferências, os dados de referência, estas definições e o login? Para voltar, restauras uma cópia ou importas o CSV outra vez.</p>
         <div class="row"><button class="btn danger" type="button" data-act="wipe">Apagar tudo</button><button class="btn ghost" type="button" data-act="noWipe">Cancelar</button></div></div>`
       : '<div class="row"><button class="btn danger-o" type="button" data-act="askWipe">Apagar tudo deste navegador</button></div>';
-    return sec('Apagar tudo', `<p class="hint">Apaga deste navegador a carteira, as preferências, os dados de referência, estas definições, o código de atualização e o login. Para apagar só uma parte, usa os botões de Dados.</p>${body}`);
+    return sec('Apagar tudo', `<p class="hint">Apaga deste navegador a carteira, as preferências, os dados de referência, estas definições e o login. Para apagar só uma parte, usa os botões de Dados.</p>${body}`);
   };
 
   function paint() {
@@ -118,12 +114,7 @@ export function mountDefinicoes(el, ctx) {
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       ctx.set({ copia: isoToday() });
       ui.msg.copia = { t: 'Cópia guardada no ficheiro ' + name + ', na pasta de transferências do navegador.', tone: 'ok' };
-    } else if (act === 'codeSave') {
-      const r = ctx.code.save(el.querySelector('#sCode').value.trim());
-      ui.msg.codigo = r === 'bad' ? { t: 'O código tem de ter entre 20 e 200 letras sem acentos, algarismos, - ou _: o mesmo que puseste no servidor.', tone: 'bad' }
-        : r === 'store' ? { t: 'Este navegador não deixou guardar: vale só para esta visita.', tone: 'warn' }
-        : { t: 'Código guardado neste navegador. O botão de atualizar já o usa.', tone: 'ok' };
-    } else if (act === 'codeDel') { ctx.code.clear(); ui.msg.codigo = { t: 'Código removido deste navegador.', tone: 'ok' }; }
+    }
     else if (act === 'pick') { el.querySelector('#sFile').click(); return; }
     else if (act === 'noRestore') { ui.restore = null; ui.msg.copia = null; }
     else if (act === 'restore') {
@@ -133,7 +124,7 @@ export function mountDefinicoes(el, ctx) {
     else if (act === 'noWipe') ui.confirm = false;
     else if (act === 'wipe') {
       for (const k of ALL_KEYS) try { localStorage.removeItem(k); } catch { /* nothing kept */ }
-      try { sessionStorage.removeItem('money.login'); } catch { /* nothing kept */ }
+      for (const k of ['money.login', 'money.acesso']) try { sessionStorage.removeItem(k); } catch { /* nothing kept */ }
       location.reload();
       return;
     } else return;

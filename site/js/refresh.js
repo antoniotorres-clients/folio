@@ -1,19 +1,20 @@
 // The refresh button (the icon beside the total, "Atualizar agora" in Dados): today's price of each position, the
-// monthly closes Evolução still needs (about a year back), the ECB deposit rate and the month's returns and risk of
-// the ETF base of Recomendações, through the page's own Worker (worker/site.js), which holds the keys and answers only
-// to the refresh code. The browser talks to its own address only, and sends ISINs and tickers, never units or
-// amounts. What comes back stays in this browser: the prices in the portfolio (store.js); the tickers, the monthly
-// closes, the ECB rate and the time of the last refresh in MKT_KEY (in the backup, so the history of closes grows
-// past the free plan's year); the ETF base with the reference data (refdata.js); the refresh code apart, in
-// TOKEN_KEY (never in the backup, like the login). The movements (CSV) are not refreshed: Trade Republic has no API
-// for them. The costs and fichas of the ETF base come only with the reference file (tools/etf-base.mjs). Pure
-// functions, the request, and the drawing of the report.
+// monthly closes Evolução still needs (about a year back) and the ECB deposit rate, through the page's own Worker
+// (worker/site.js), which holds the keys and answers only to the key derived from a login (login.js accessKey); then
+// the reference data of Histórico and Recomendações, which the page also asks for after each login (askRef). The
+// browser talks to its own address only, and sends ISINs and tickers, never units or amounts. What comes back stays
+// in this browser: the prices in the portfolio (store.js); the tickers, the monthly closes, the ECB rate and the time
+// of the last refresh in MKT_KEY (in the backup, so the history of closes grows past the free plan's year); the
+// reference data in refdata.js. The movements (CSV) are not refreshed: Trade Republic has no API for them. Pure
+// functions, the requests, and the drawing of the report.
 import { dt, fmt, days, addM } from './engine.js';
 import { unitsAt } from './evolucao.js';
 
 export const MKT_KEY = 'money.mkt.v1';
+// The refresh code typed in Definições before 2026-12-17, when the login became the key: removed where it is left.
 export const TOKEN_KEY = 'money.token.v1';
 export const API = './api/atualizar';
+export const REF_API = './api/referencia';
 // A quote that moves more than this from a price of the last 30 days is more likely a wrong listing than the market.
 export const JUMP = 0.3;
 // The monthly closes asked in one refresh: at most this many ETFs, the oldest month at most this many months back
@@ -57,14 +58,6 @@ export function saveMkt(o, store) {
   try { store.setItem(MKT_KEY, JSON.stringify({ ...o, v: 1 })); return true; } catch { return false; }
 }
 
-// The refresh code, as the owner set it in the Worker's secret FOLIO_TOKEN (tools/refresh-token.mjs makes one).
-export const tokenOk = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]{20,200}$/.test(t);
-export function loadToken(store) {
-  try { const t = store.getItem(TOKEN_KEY); return tokenOk(t) ? t : ''; } catch { return ''; }
-}
-export function saveToken(t, store) {
-  try { store.setItem(TOKEN_KEY, t); return true; } catch { return false; }
-}
 export function clearToken(store) {
   try { store.removeItem(TOKEN_KEY); } catch { /* nothing kept */ }
 }
@@ -82,9 +75,9 @@ export function whenTxt(d, h, today) {
   return (n === 0 ? 'hoje' : n === 1 ? 'ontem' : 'a ' + dt(d)) + ' às ' + h;
 }
 // The state of the refresh, in the name and tip of the button beside the total.
-export function whenLab({ demo, token, mkt, now }) {
+export function whenLab({ demo, key, mkt, now }) {
   if (demo) return 'Na demonstração os preços são inventados e não se atualizam.';
-  if (!token) return 'Falta o código de atualização, em Definições.';
+  if (!key) return 'Sai e entra outra vez para ligar o servidor.';
   if (!mkt.ultima) return 'Ainda não atualizado neste navegador.';
   const n = lisbon(now / 1000), u = lisbon(Date.parse(mkt.ultima) / 1000);
   return 'Última atualização: ' + whenTxt(u.d, u.h, n.d);
@@ -107,43 +100,34 @@ export function histAsk(txs, mkt, today) {
   return out;
 }
 
-// The ETF base of Recomendações, when Folio built it (tools/etf-base.mjs): { ISIN: Alpha Vantage symbol } of its
-// ETFs, for the Worker's scheduled task, which computes their returns and risk after the end of each month. Public
-// identifiers of the base, not of the portfolio. A justETF base sends nothing.
-export const MAX_ETFS = 60;
-export function etfAsk(raw) {
-  const out = {};
-  if (!raw || raw.metodo !== 'folio' || !Array.isArray(raw.etfs)) return out;
-  for (const e of raw.etfs) {
-    if (Object.keys(out).length >= MAX_ETFS) break;
-    if (e && ISIN.test(e.isin) && typeof e.simbolo === 'string' && TICKER.test(e.simbolo)) out[e.isin] = e.simbolo;
-  }
-  return out;
-}
-
-// What is sent: the ISINs held, the tickers already known, per ETF the oldest month of close missing, and the ETFs of
-// the base with their symbols. Nothing else.
-export function askBody(isins, mkt, hist = {}, etfs = {}) {
+// What is sent: the ISINs held, the tickers already known and, per ETF, the oldest month of close missing. Nothing
+// else.
+export function askBody(isins, mkt, hist = {}) {
   const list = [...new Set(isins)].filter((x) => ISIN.test(x));
   const h = {};
   Object.entries(hist).forEach(([i, m]) => { if (ISIN.test(i) && YM.test(m)) h[i] = m; });
   const tickers = {};
   [...list, ...Object.keys(h)].forEach((i) => { if (mkt.tickers && mkt.tickers[i]) tickers[i] = mkt.tickers[i]; });
-  const e = {};
-  Object.entries(etfs).forEach(([i, s]) => { if (ISIN.test(i) && typeof s === 'string' && TICKER.test(s) && Object.keys(e).length < MAX_ETFS) e[i] = s; });
-  return { isins: list, tickers, ...(Object.keys(h).length ? { hist: h } : {}), ...(Object.keys(e).length ? { etfs: e } : {}) };
+  return { isins: list, tickers, ...(Object.keys(h).length ? { hist: h } : {}) };
 }
 
-// { ok: true, ans } or { ok: false, status (0 without a connection), erro }.
-export async function ask(body, token, fetchFn = fetch) {
+// { ok: true, ans } or { ok: false, status (0 without a connection), erro }. key: the login's (login.js accessKey).
+export async function ask(body, key, fetchFn = fetch, url = API) {
   let r;
   try {
-    r = await fetchFn(API, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    r = await fetchFn(url, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
   } catch { return { ok: false, status: 0 }; }
   let o = null;
   try { o = await r.json(); } catch { /* not the Worker */ }
   if (r.ok && o && o.ok) return { ok: true, ans: o };
   return { ok: false, status: r.status, erro: o && o.erro };
+}
+
+// The reference data: the versions this browser keeps go with the request, and only what is newer comes back.
+// versoes: { etf, hist }. The answer: { etf: { pub, base?, fonte?, mes } | null, hist: { versao, ate, hicpAte, dados? }
+// | null } (worker/site.js, serveRef).
+export function askRef(versoes, key, fetchFn = fetch) {
+  return ask({ etf: (versoes && versoes.etf) || null, hist: (versoes && versoes.hist) || null }, key, fetchFn, REF_API);
 }
 
 // ---------- The answer ----------
@@ -208,26 +192,39 @@ export function mergeEtf(raw, etf) {
   return { base, n, total: raw.etfs.length, ref: etf.ref, fora };
 }
 
-// The row of Recomendações in the report. e: { reco (date of the base, or null), folio (built by Folio), sent (its
-// list went with the request), ans (the Worker's part), mg (mergeEtf), kept (the new base was kept), dataRef }.
-function recoRow(e) {
-  const k = 'Recomendações', a = e.ans, dados = '<a href="#dados">Dados</a>';
-  const was = iso(e.reco) ? `Base de ETF de ${esc(dt(e.reco))}. ` : '';
-  if (!iso(e.reco)) return { k, st: 'sem base', tone: 'none', html: `Sem base de ETF neste navegador: chega no ficheiro de dados de referência, que se importa em ${dados}.` };
-  if (!e.folio) return { k, st: 'manual', tone: 'none', html: was + `Esta base não se renova com este botão. A base do Folio, que chega no ficheiro de dados de referência (em ${dados}), renova sozinha os retornos e o risco depois do fecho de cada mês.` };
-  if (!e.sent) return { k, st: 'manual', tone: 'none', html: was + 'Esta base não tem os símbolos dos ETF e não se renova sozinha: refá-la com a ferramenta da base (<code>tools/etf-base.mjs</code>).' };
-  if (!a) return { k, st: 'sem resposta', tone: 'warn', html: was + 'O servidor ainda não renova a base: falta colar o Worker novo (<code>worker/site.js</code>) no Cloudflare.' };
-  if (a.config) return { k, st: 'por configurar', tone: 'warn', html: was + 'O servidor ainda não renova a base: faltam-lhe a chave da Alpha Vantage, o armazenamento ou a tarefa agendada (no Worker: o segredo com a chave da Alpha Vantage, a ligação FOLIO_KV e o Cron Trigger; ver o README).' };
-  if (a.erro) return { k, st: 'sem resposta', tone: 'warn', html: was + 'O armazenamento do servidor não respondeu: fica a base que tens. Tenta mais tarde.' };
-  if (e.mg) {
-    const g = e.mg;
-    let h = `<b>Retornos e risco até ${esc(dt(g.ref))}</b>, o fecho do mês, calculados pelo Folio com os fechos semanais da Alpha Vantage: ${g.n} de ${g.total} ETF.`;
-    g.fora.forEach((f) => { h += ` <b>${esc(f.tk)}</b>: ${esc(f.why)}; ficam os números anteriores.`; });
-    if (!e.kept) h += ' Não ficou guardada neste navegador: vale só para esta visita.';
-    return { k, st: 'renovada', tone: g.fora.length || !e.kept ? 'warn' : 'ok', html: h + ` Custos e fichas mudam pouco e chegam no ficheiro de dados de referência (em ${dados}).` };
+// The rows of the reference data in the report. e (main.js, the result of asking the server): { ok, status, hist: {
+// ate, hicpAte, inst } | null, reco: { n, ref (the figures' day), mes (the Worker's month: completo, feitos, total,
+// config), mg (mergeEtf, when a month came), kept, inst } | null }. inst: the part comes from this installation's files.
+const MES = (ym) => ym.slice(5) + '/' + ym.slice(0, 4);
+export function refRows(e) {
+  if (!e) return [];
+  if (!e.ok) {
+    const s = e.status;
+    const why = s === 401 ? 'O servidor não reconheceu a tua entrada: sai e entra outra vez.' : s === 503 ? 'O servidor ainda não está configurado para isto (no Worker: o segredo FOLIO_ACESSOS e a ligação FOLIO_KV; ver o README).' : s === 404 ? 'Esta morada não tem o servidor da página: abre-a em antoniotorres.eu/folio.' : s === 0 ? 'Sem ligação ao servidor da página.' : 'O servidor respondeu ' + esc(s) + '.';
+    return [{ k: 'Histórico e Recomendações', st: 'sem resposta', tone: 'warn', html: why + ' Ficam os dados que este navegador já tem.' }];
   }
-  if (!a.completo) return { k, st: a.feitos + ' de ' + a.total, tone: 'none', html: was + `Os números do último fecho de mês calculam-se no servidor, um ETF por hora: ${esc(a.feitos)} de ${esc(a.total)} prontos. Entram aqui quando estiverem todos.` };
-  return { k, st: 'em dia', tone: 'ok', html: (iso(e.dataRef) ? `Retornos e risco até ${esc(dt(e.dataRef))}, o último fecho de mês. ` : was) + 'Renovam-se sozinhos depois do fecho de cada mês.' };
+  const rows = [], h = e.hist, r = e.reco;
+  const nada = 'O servidor ainda não tem estes dados: quem gere a página publica-os uma vez com <code>tools/etf-base.mjs publicar</code>.';
+  if (h && h.inst) rows.push({ k: 'Histórico', st: 'ficheiro local', tone: 'none', html: 'Séries do ficheiro desta instalação.' });
+  else if (!h) rows.push({ k: 'Histórico', st: 'por publicar', tone: 'warn', html: nada });
+  else rows.push({ k: 'Histórico', st: 'em dia', tone: 'ok', html: `<b>Séries até ${esc(MES(h.ate))}</b> (Curvo Backtest) e inflação de Portugal até ${esc(h.hicpAte)} (Eurostat). O servidor junta o mês novo no início de cada mês.` });
+  const k = 'Recomendações';
+  if (r && r.inst) rows.push({ k, st: 'ficheiro local', tone: 'none', html: 'Base de ETF do ficheiro desta instalação.' });
+  else if (!r) rows.push({ k, st: 'por publicar', tone: 'warn', html: nada });
+  else if (r.mg) {
+    const g = r.mg;
+    let t = `<b>Retornos e risco até ${esc(dt(g.ref))}</b>, o fecho do mês, calculados pelo Folio com os fechos semanais da Alpha Vantage: ${g.n} de ${g.total} ETF.`;
+    g.fora.forEach((f) => { t += ` <b>${esc(f.tk)}</b>: ${esc(f.why)}; ficam os números anteriores.`; });
+    if (!r.kept) t += ' Não ficou guardada neste navegador: vale só para esta visita.';
+    rows.push({ k, st: 'renovada', tone: g.fora.length || !r.kept ? 'warn' : 'ok', html: t });
+  } else {
+    const base = `<b>${esc(r.n)} ETF, retornos e risco até ${esc(dt(r.ref))}</b>`;
+    const m = r.mes || {};
+    if (m.config) rows.push({ k, st: 'por configurar', tone: 'warn', html: base + '. O servidor ainda não renova os retornos e o risco: falta-lhe a chave da Alpha Vantage (um segredo do Worker; ver o README).' });
+    else if (!m.completo) rows.push({ k, st: m.feitos + ' de ' + m.total, tone: 'none', html: base + `. Os do último fecho de mês calculam-se no servidor, um ETF por hora: ${esc(m.feitos)} de ${esc(m.total)} prontos. Entram aqui quando estiverem todos.` });
+    else rows.push({ k, st: 'em dia', tone: 'ok', html: base + ', o último fecho de mês. O servidor renova-os depois do fim de cada mês.' });
+  }
+  return rows;
 }
 
 function whyTxt(r) {
@@ -244,17 +241,17 @@ function whyTxt(r) {
 }
 
 // The report after a refresh. ctx: { isins, res, ans, tk(isin), old(isin) -> { p, d } | undefined, conta (gross %, or
-// undefined), ref (last movement), reco (date of the ETF base, or null), etf (see recoRow), today, h (time of the
-// refresh) }.
+// undefined), ref (last movement), refe (the reference data, see refRows), today, h (time of the refresh), hist (the
+// monthly closes asked) }.
 export function reportVM(ctx) {
-  const { isins, res, ans, tk, old, conta, ref, reco, etf = {}, today, h, hist = {} } = ctx;
+  const { isins, res, ans, tk, old, conta, ref, refe = null, today, h, hist = {} } = ctx;
   const rows = [];
   const ok = isins.filter((i) => res[i] && res[i].ok), bad = isins.filter((i) => !(res[i] && res[i].ok));
   let pt = '';
   if (ok.length) {
     const vs = [...new Set(ok.map((i) => venue(res[i].bolsa)))];
     const first = ok.map((i) => res[i]).sort((a, b) => (a.d + a.h < b.d + b.h ? -1 : 1))[0];
-    pt += `<b>${esc(joinE(vs))} ${esc(whenTxt(first.d, first.h, today).replace(/^hoje /, ''))}</b>, com 15 a 20 min de atraso, pelo EODHD.`;
+    pt += `<b>${esc(joinE(vs))} ${esc(whenTxt(first.d, first.h, today).replace(/^hoje /, ''))}</b>, pelo EODHD, com 15 a 20 min de atraso: o servidor guarda cada preço até ao fecho da bolsa e, depois dele, até à abertura seguinte.`;
   }
   bad.forEach((i) => {
     const o = old(i);
@@ -285,7 +282,7 @@ export function reportVM(ctx) {
 
   const n = iso(ref) ? days(ref, today) : null;
   rows.push({ k: 'Movimentos', st: 'manual', tone: 'none', html: (iso(ref) ? `CSV até ${esc(dt(ref))} (${n === 0 ? 'de hoje' : 'há ' + n + (n === 1 ? ' dia' : ' dias')}). ` : '') + 'Os movimentos só entram importando o CSV em <a href="#dados">Dados</a>: a Trade Republic não tem uma API para isto.' });
-  rows.push(recoRow({ ...etf, reco }));
+  rows.push(...refRows(refe));
 
   const avisos = rows.filter((r) => r.tone === 'warn' || r.tone === 'bad').length;
   return {
@@ -293,20 +290,20 @@ export function reportVM(ctx) {
     tone: !ok.length ? 'bad' : avisos ? 'warn' : 'ok',
     chip: !ok.length ? 'nenhum preço novo' : avisos ? avisos + (avisos === 1 ? ' aviso' : ' avisos') : 'tudo o que dá para atualizar',
     rows,
-    foot: 'Um novo clique nos próximos 15 minutos não gasta pedidos ao EODHD (o plano gratuito dá 20 por dia). Os fechos mensais pedem-se uma vez por mês e por ETF.',
+    foot: 'Cada ETF gasta no máximo dois pedidos ao EODHD por dia, um antes do fecho da bolsa e outro depois, quantas vezes e quantas pessoas atualizarem: o plano gratuito dá 20 por dia. Os fechos mensais pedem-se uma vez por mês e por ETF.',
   };
 }
 
 // The report when nothing could be asked or the server refused. Nothing changed.
 export function failVM(r, h) {
   const s = r.status;
-  const html = r.noToken ? 'Falta o código de atualização: escreve-o em <a href="#definicoes">Definições</a>.'
+  const html = r.noKey ? 'Este navegador ainda não tem a chave do servidor, que nasce da tua entrada: sai e entra outra vez.'
     : s === 0 ? 'Sem ligação ao servidor da página. Tenta outra vez daqui a pouco.'
-    : s === 401 ? 'O código de atualização não confere com o do servidor. Vê-o em <a href="#definicoes">Definições</a>.'
+    : s === 401 ? 'O servidor não reconheceu a tua entrada (o login pode ter mudado): sai e entra outra vez.'
     : s === 404 ? 'Esta morada não tem o servidor de atualização (por exemplo, uma cópia local ou o endereço do GitHub Pages). Abre a página em antoniotorres.eu/folio.'
-    : s === 503 ? 'O servidor ainda não tem a chave do EODHD ou o código de atualização (os segredos EODHD_KEY e FOLIO_TOKEN do Worker).'
+    : s === 503 ? 'O servidor ainda não está configurado (os segredos EODHD_KEY e FOLIO_ACESSOS do Worker; ver o README).'
     : 'O servidor respondeu ' + esc(s) + '.';
-  return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noToken ? 'sem código' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }], foot: '' };
+  return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noKey ? 'sem chave' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }], foot: '' };
 }
 
 export function renderReport(vm) {
