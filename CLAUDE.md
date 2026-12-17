@@ -39,6 +39,13 @@ and commands. This repository is public and holds code only.
   o meu dinheiro?" (owner's choice of 2026-12-15, replacing "Quanto é que o teu dinheiro vale?"); no
   drawing, no frame, no microprint. The login card says that the numbers stay in this browser; the address
   antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
+- Demo and its guided visit (owner decision of 2026-12-17, demo-tour): the splash offers the demo as a second way in,
+  after "ou", an outlined button "Ver a demonstração" the size of Entrar, under the login card. The demo opens with a
+  visit of eight stops (`site/js/visita.js`, built only in the demo, keeps nothing): a card docked at the foot of the
+  page, as the stub of a cheque, which floats and so takes the tip's shadow, and a thin ring in the ink around the
+  block of each stop; nothing darkens the page. It can be skipped and seen again from the rail ("Rever a visita");
+  "Sair da demonstração" is in the rail, at the last stop and, on a narrow screen, in a band at the top of the page.
+  `tests/visita.test.mjs` checks that every stop, block and control named exists.
 - Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
   (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
   kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login
