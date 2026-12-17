@@ -114,7 +114,8 @@ async function modoProcurar() {
   if (!q) sair('Uso: node tools/etf-base.mjs procurar <ISIN, ticker ou nome>');
   const j = await pedir({ function: 'SYMBOL_SEARCH', keywords: q }, await chave());
   const m = (j && j.bestMatches) || [];
-  if (!m.length) { console.log(j && (j.Information || j.Note) ? 'Alpha Vantage: ' + (j.Information || j.Note) : 'Nada encontrado.'); return; }
+  const nota = j && (j.Information || j.Note || j['Error Message']);
+  if (!m.length) { console.log(nota ? 'Alpha Vantage: ' + nota : j ? 'Nada encontrado.' : 'Alpha Vantage: resposta que não é JSON.'); return; }
   for (const r of m) console.log([r['1. symbol'], r['3. type'], r['4. region'], r['8. currency'], r['2. name']].join('\t'));
   console.log('Para usar um, escreve-o no campo "simbolo" da ficha do ETF (de preferência .DEX, a Xetra, em EUR).');
 }
