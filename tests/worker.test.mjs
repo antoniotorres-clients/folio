@@ -33,6 +33,24 @@ test('redirects from GitHub Pages stay on the public address', () => {
   assert.equal(publicLocation('https://example.org/', 'https://antoniotorres.eu'), 'https://example.org/');
 });
 
+test('the share card image is served from GitHub Pages as it is, PNG type and bytes untouched', async (t) => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    asked.push([String(url), init]);
+    return new Response(png, { status: 200, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=600', 'Set-Cookie': 'x=1' } });
+  });
+  const r = await handle(new Request('https://antoniotorres.eu/folio/og-image.png', { headers: { Cookie: 'a=b', 'If-None-Match': '"e"' } }));
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Content-Type'), 'image/png');
+  assert.equal(r.headers.get('Cache-Control'), 'max-age=600');
+  assert.equal(r.headers.get('Set-Cookie'), null);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), png);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0][0], 'https://antoniotorres-clients.github.io/folio/og-image.png');
+  assert.deepEqual(asked[0][1].headers, { 'If-None-Match': '"e"' });
+});
+
 // ---------- The refresh (/folio/api/atualizar) ----------
 // The sources are stand-ins: EODHD's search and live quotes and the ECB's SDMX JSON, in the shapes read on
 // 2026-12-15. Cloudflare's cache is a Map.
