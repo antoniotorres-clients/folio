@@ -104,7 +104,7 @@ export function mountDados(el, app) {
     if (!c || !c.pos.length) { part('dPx').innerHTML = ''; return; }
     const today = isoToday();
     part('dPx').innerHTML = `<section class="step">${head(2, 'Preços do dia')}
-      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são inventados e não se atualizam; podes escrever outros para ver o efeito.' : 'O botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD). Também podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
+      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são inventados e não se atualizam; podes escrever outros para ver o efeito.' : 'Numa entrada autorizada no servidor, o botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD). Em qualquer entrada podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
       <table class="tbl px"><thead><tr><th>Produto</th><th>Preço em uso</th><th>Escrever à mão (€)</th></tr></thead><tbody>
       ${c.pos.map((p) => `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(p.nome)}</span></td>
         <td data-l="Preço em uso"><span class="n">${esc(fmt(p.preco, 2))} €</span><span class="sub n">${esc(dt(p.pd))}${p.ph ? ' ' + esc(p.ph) : ''} · ${esc(p.psrc)}${days(p.pd, today) > 7 ? ' · <b class="old">há mais de 7 dias</b>' : ''}</span></td>
