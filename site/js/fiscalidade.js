@@ -14,7 +14,7 @@ const tone = (v) => (v >= 0 ? 'ok' : 'bad');
 
 // The top bracket of the IRS (taxable income a year), for the rule on lots held under 365 days.
 const ESCALAO = '86.634 € em 2026; 89.995 € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
-const TOPO = { 2026: 86634, 2027: 89995 }; // the same, as numbers
+export const TOPO = { 2026: 86634, 2027: 89995 }; // the same, as numbers (also in Como se calcula)
 const num = (v) => typeof v === 'number' && isFinite(v);
 const TOL = 0.05; // a figure of the tax report matches the CSV within 5 cents
 // Trade Republic paid interest from its German entity (IBAN DE, declared in Anexo J); its Portuguese branch (IBAN PT)

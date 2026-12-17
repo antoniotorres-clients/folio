@@ -146,6 +146,14 @@ and commands. This repository is public and holds code only.
   each month's end: Curvo Backtest's MCP server (`get_series`, in euros) for the index series and the long history,
   Eurostat for Portugal's HICP, one call per hourly run once the ETF figures are done, a source tried at most once a
   day; the month joins only when every series has it.
+- Como se calcula (owner decision of 2026-12-17, ficha-tecnica): a 14th page, last in the menu (`#calculos`,
+  `site/js/calculos.js`), the same for everyone. Each page with numbers in plain pt-PT: what it shows, how it is
+  calculated, a worked example and its limits; the examples are computed from the demo by the pages' own functions,
+  never written by hand (`tests/calculos.test.mjs` checks them on several dates); where the demo has no data
+  (Histórico, Recomendações) the example says it uses round or invented numbers. Each source: what it gives, who it is,
+  why it can be trusted, its limits and how often Folio asks, as checked on the source's own pages on `VERIFICADO`. It
+  names no source's address (the smoke test) and is never masked (`data-nomask`). A change to a calculation, a source
+  or a limit updates this page in the same change, and `VERIFICADO` when the limits are checked again.
 - Positions table: 9 columns (ticker, short name, ISIN and class share one cell; gain in euros and percent share
   another; units without trailing zeros; full name in the cell's title); cards on a phone.
 

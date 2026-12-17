@@ -1,4 +1,4 @@
-// The page behind the splash: the rail with the total and the menu, and the 13 pages. Who comes in through the demo
+// The page behind the splash: the rail with the total and the menu, and the 14 pages. Who comes in through the demo
 // sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
 import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
@@ -27,6 +27,7 @@ import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit } from './visita.js';
+import { mountCalculos } from './calculos.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, clearToken, askBody, histAsk, mergeEtf, ask, askRef, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
@@ -395,6 +396,7 @@ function start(gone, demo) {
     last() { if (!mkt.ultima) return 'nunca neste navegador'; const u = lisbon(Date.parse(mkt.ultima) / 1000); return whenTxt(u.d, u.h, isoToday()); },
   };
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code });
+  mountCalculos($('#calculos .pb')); // the same for everyone: worked examples from the demo, never the user's data
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
   app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);
   setup = mountSetup($('#setup'), $('#perfil .pb'), app);
