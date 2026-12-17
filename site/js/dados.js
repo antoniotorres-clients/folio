@@ -44,10 +44,10 @@ function foraRow(x = {}) {
 // app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
 //   mkt() -> what the last refresh kept (refresh.js) }
 export function mountDados(el, app) {
-  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], saldo: '', prefMsgs: [], copy: '', confirm: '', held: '' };
+  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
     <p class="lede">Carrega o extrato de transações (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
-    <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dSaldo"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
+    <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
   const part = (id) => el.querySelector('#' + id);
   const inst = () => makeInst((app.S || {}).instrumentos);
   const C = () => (app.M ? calc(app.M, inst()) : null);
@@ -134,24 +134,7 @@ export function mountDados(el, app) {
     paintAll(false);
   }
 
-  // ---------- 3. Account balance ----------
-  function saldoMsg() {
-    const c = C(), v = typedNum(ui.saldo);
-    if (!c || v === null) return '';
-    const dif = Math.round((v - c.CASH) * 100) / 100;
-    return Math.abs(dif) < 0.005
-      ? `<p class="msg ok">Confere: o saldo calculado (${esc(fmt(c.CASH, 2))} €) é igual ao da app.</p>`
-      : `<p class="msg bad">Diferença de ${dif > 0 ? '+' : ''}${esc(fmt(dif, 2))} € (app menos calculado). Falta um movimento no CSV, há um juro ainda não lançado, ou a data do CSV é anterior à do saldo. Exporta o período até hoje e volta a importar.</p>`;
-  }
-  function paintSaldo() {
-    if (!app.M) { part('dSaldo').innerHTML = ''; return; }
-    part('dSaldo').innerHTML = `<section class="step">${head(3, 'Conferir o saldo da conta (opcional)')}
-      <p class="hint">O saldo é calculado a partir das transações. Se for diferente do que a app mostra, falta algum movimento no ficheiro.</p>
-      <label class="fld"><span>Saldo na app (€)</span><input class="in n" id="dSaldoIn" type="text" inputmode="decimal" autocomplete="off" value="${esc(ui.saldo)}" placeholder="ex.: 5.000,00"></label>
-      <div class="msgs" id="dSaldoMsg" role="status">${saldoMsg()}</div></section>`;
-  }
-
-  // ---------- 4. Preferences ----------
+  // ---------- 3. Preferences ----------
   function heldKey() { const c = C(); return c ? c.pos.map((p) => p.isin).join(',') : ''; }
 
   function etfOptions(list, extra, chosen) {
@@ -169,7 +152,7 @@ export function mountDados(el, app) {
     const inp = (name, v, label, ph = '', cls = '') => `<input class="in n ${cls}" type="text" inputmode="decimal" autocomplete="off" name="${name}" value="${esc(numVal(v))}" aria-label="${esc(label)}"${ph ? ` placeholder="${esc(ph)}"` : ''}>`;
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
-    part('dPref').innerHTML = `<section class="step">${head(4, 'As tuas preferências')}
+    part('dPref').innerHTML = `<section class="step">${head(3, 'As tuas preferências')}
       <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o que tens fora da Trade Republic, os valores do Relatório Fiscal, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
@@ -347,7 +330,7 @@ export function mountDados(el, app) {
     const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') : 'ainda não chegaram do servidor';
     const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : 'ainda não chegou do servidor';
     const what = 'As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes)';
-    part('dRef').innerHTML = `<section class="step">${head(5, 'Dados de referência')}
+    part('dRef').innerHTML = `<section class="step">${head(4, 'Dados de referência')}
       ${app.demo ? `<p class="hint">${what} chegam do servidor da página a quem entra com um login. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
         : `<p class="hint">${what} chegam do servidor da página quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>
       ${kv([['Histórico', hist], ['Recomendações', reco]])}`}</section>`;
@@ -390,7 +373,7 @@ export function mountDados(el, app) {
     return `<p class="ecb"><span>Taxa de depósito do BCE: <b>${esc(t)}</b> a ${esc(dt(r.data))}${has ? '. A tua: ' + esc(fmt(k.bruta, 2)) + '%.' : '.'}</span>${same ? '' : `<button class="btn ghost" type="button" data-act="useEcb">Usar ${esc(t)}</button>`}</p>`;
   }
   function paintAll(withPref) {
-    paintImp(); paintPrev(); paintPx(); paintSaldo(); paintRef(); paintInfo();
+    paintImp(); paintPrev(); paintPx(); paintRef(); paintInfo();
     if (withPref || ui.held !== heldKey()) paintPref();
   }
 
@@ -481,7 +464,6 @@ export function mountDados(el, app) {
     if (t.dataset.px) ui.draft[t.dataset.px] = t.value;
     else if (t.id === 'dTxt') ui.txt = t.value;
     else if (t.id === 'dNovos') { ui.novosOk = t.checked; const b = el.querySelector('[data-act="apply"]'); if (b) b.disabled = !t.checked; }
-    else if (t.id === 'dSaldoIn') { ui.saldo = t.value; el.querySelector('#dSaldoMsg').innerHTML = saldoMsg(); }
     else if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
   });
   el.addEventListener('submit', (e) => { e.preventDefault(); savePref(e.target); });

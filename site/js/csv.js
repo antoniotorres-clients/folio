@@ -214,7 +214,7 @@ export function preview(text, nome, base, inst, today = isoToday()) {
   if (C.short.length) log.push({ t: 'Há vendas sem lotes suficientes (' + C.short.map((s) => inst(s.isin, M.nomes[s.isin]).tk + ' a ' + dt(s.d)).join(', ') + '): falta histórico de compras. Exporta o período completo.', tone: 'bad' });
   const older = !!(ref0 && M.csv.full && P.ate < ref0);
   if (older) log.push({ t: 'O ficheiro termina a ' + dt(P.ate) + ', antes dos dados que a página já tem (até ' + dt(ref0) + '): aplicá-lo apagava os movimentos entre essas datas. Exporta da app o histórico até hoje.', tone: 'bad' });
-  if (ref0 && !M.csv.full && P.de > addY(ref0, 0, 1)) log.push({ t: 'O primeiro movimento do ficheiro é de ' + dt(P.de) + ' e a página tinha dados até ' + dt(ref0) + '. Se o export começou em ' + dt(ref0) + ' ou antes, está completo; se começou depois, exporta a partir de ' + dt(ref0) + '. O passo 3 (saldo da app) confirma.', tone: 'warn' });
+  if (ref0 && !M.csv.full && P.de > addY(ref0, 0, 1)) log.push({ t: 'O primeiro movimento do ficheiro é de ' + dt(P.de) + ' e a página tinha dados até ' + dt(ref0) + '. Se o export começou em ' + dt(ref0) + ' ou antes, está completo; se começou depois, exporta a partir de ' + dt(ref0) + '.', tone: 'warn' });
   if (P.novos.length) log.push({ t: 'Tipos de linha que esta página ainda não conhece: ' + P.novos.map((x) => x.tipo + ' (' + x.n + (x.n === 1 ? ' linha' : ' linhas') + ', ' + fmt(x.total, 2) + ' €)').join('; ') + '. Foram lidos pelo nome e pelo sinal. Confirma antes de aplicar.', tone: 'warn' });
   P.warn.slice(0, 8).forEach((w) => log.push({ t: w, tone: 'warn' }));
   if (P.warn.length > 8) log.push({ t: 'Mais ' + (P.warn.length - 8) + ' aviso(s) do mesmo tipo.', tone: 'warn' });
@@ -235,7 +235,7 @@ export function preview(text, nome, base, inst, today = isoToday()) {
     ['Depósitos / levantamentos', c.DEP + ' / ' + c.LEV],
     ['Juros / dividendos / outros', c.JUR + ' / ' + c.DIV + ' / ' + c.OUT],
     ['Ignoradas', ignTxt || 'nenhuma'],
-    ['Depois de aplicar', fmt(C.T, 2) + ' € · ' + C.openLots.length + ' lotes · conta ' + fmt(C.CASH, 2) + ' € (compara com o saldo da app no passo 3)'],
+    ['Depois de aplicar', fmt(C.T, 2) + ' € · ' + C.openLots.length + ' lotes · conta ' + fmt(C.CASH, 2) + ' €'],
   ];
   if (P.extraCols.length) stats.push(['Colunas novas no ficheiro', P.extraCols.join(', ') + ' (não usadas)']);
   if (c.dup) stats.push(['Repetidas (mesmo transaction_id)', String(c.dup)]);
