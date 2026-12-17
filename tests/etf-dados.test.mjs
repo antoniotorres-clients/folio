@@ -2,7 +2,7 @@
 // the shape of each source. The base it builds must pass the checks of Recomendações.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { xetra, avSerie, tapar, construir, fichasDe, comparar } from '../tools/etf-dados.mjs';
+import { xetra, avSerie, tapar, construir, fichasDe, comparar, filaFechos } from '../tools/etf-dados.mjs';
 import { norm, mmaxDesde } from '../site/js/recomendacoes.js';
 
 const HEAD = ['PRODUCT TYPE', 'PRODUCT NAME', 'ISIN', 'PRODUCT FAMILY', 'XETRA SYMBOL', 'REUTERS CODE', 'BLOOMBERG TICKER', 'ONGOING CHARGES', 'USE OF PROFITS', 'REPLICATION METHOD', 'FUND CURRENCY', 'TRADING CURRENCY', 'MQV', 'MAX SPREAD', 'iNAV (REUTERS)', 'iNAV (BLOOMBERG)', 'BENCHMARK', 'HOMEPAGE ISSUER'];
@@ -133,6 +133,21 @@ test('an ETF measured by the closes of another ISIN says so, and the worst fall 
   // A base without the first close (justETF) keeps the launch.
   assert.deepEqual(mmaxDesde({ inicio: '2016-06-29', desde: null }), { d: '2016-06-29', lanc: true });
   assert.equal(norm({ ...base, etfs: [{ ...base.etfs[1], fechos_de: { isin: 'x' }, desde: '27/02/2026' }] }, null).ds.etfs[0].fechosDe, null);
+});
+
+test('the closes asked: missing first, then the oldest; one asked this month again only with a new symbol', () => {
+  const X = xetra(ROWS);
+  const K = {
+    IE0000000BB2: { simbolo: 'BETA.DEX', pedido: '2026-12-02', serie: [] },
+    IE0000000AA1: { simbolo: 'ALFW.DEX', pedido: '2026-10-05', serie: [] },
+    LU0000000CC3: { simbolo: 'GAMA.DEX', pedido: '2026-12-02', serie: [] },
+  };
+  assert.deepEqual(filaFechos(X, F, K, '2026-11-30'), [
+    { isin: 'LU0000000ZZ9', pedido: '', sim: null },
+    { isin: 'IE0000000AA1', pedido: '2026-10-05', sim: 'ALFW.DEX' },
+  ]);
+  const F2 = { ...F, LU0000000CC3: { ...F.LU0000000CC3, simbolo: 'GAMB' } };
+  assert.deepEqual(filaFechos(X, F2, K, '2026-11-30').map((x) => [x.isin, x.sim]), [['LU0000000ZZ9', null], ['IE0000000AA1', 'ALFW.DEX'], ['LU0000000CC3', 'GAMB.DEX']]);
 });
 
 test('the first fichas come from the base kept before, with its source and date', () => {

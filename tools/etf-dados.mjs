@@ -47,6 +47,17 @@ export function simboloDe(f, x) {
   return s && !s.includes('.') ? s + '.DEX' : s;
 }
 
+// The ETFs to ask Alpha Vantage for, in order: those without closes first, then the one asked longest ago. One asked
+// after the end of the last whole month (fimMes) already has its close and is left alone, unless its ficha now gives
+// another symbol. [{ isin, pedido, sim }]; sim null when neither the list nor the ficha gives one.
+export function filaFechos(X, F, K, fimMes) {
+  return Object.keys(F).map((isin) => {
+    const k = K[isin] || {}, sim = simboloDe(F[isin], X.etfs[isin]);
+    return { isin, pedido: k.pedido || '', sim, novo: !!(sim && k.simbolo && k.simbolo !== sim) };
+  }).filter((x) => x.novo || !(x.pedido > fimMes)).sort((a, b) => (a.pedido < b.pedido ? -1 : a.pedido > b.pedido ? 1 : 0))
+    .map(({ isin, pedido, sim }) => ({ isin, pedido, sim }));
+}
+
 const ESCRITO = ['ticker', 'nome', 'categoria', 'foco', 'dimensao_meur', 'lancamento', 'posicoes', 'top10', 'eua'];
 const fmtDia = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 
