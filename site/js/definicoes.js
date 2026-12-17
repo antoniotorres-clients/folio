@@ -49,9 +49,9 @@ export function mountDefinicoes(el, ctx) {
   const atualizacao = () => {
     const what = 'O botão de atualizar, ao lado do total, traz os preços do dia (Xetra, pelo EODHD) e a taxa de depósito do BCE através do servidor da página.';
     if (ctx.demo || !ctx.code) return sec('Atualização', `<p class="hint">${what} Na demonstração os preços são inventados e não se atualizam.</p>`);
-    return sec('Atualização', `<p class="hint">${what} O servidor responde a quem entrou com um login desta página: não há código para escrever.</p>
-      ${kv([['Neste navegador', ctx.code.has() ? 'ligado pela tua entrada' : 'sem chave: sai e entra outra vez'], ['Preços', 'no máximo dois pedidos por ETF e por dia, guardados no servidor até ao fecho da bolsa e, depois dele, até à abertura seguinte'], ['Última atualização', ctx.code.last()]])}
-      <p class="snote">${LOCK}<span>Quem entra recebe também os dados do Histórico e das Recomendações. A página só envia os ISIN, nunca unidades nem valores.</span></p>`);
+    return sec('Atualização', `<p class="hint">${what} O servidor responde só às entradas autorizadas nele, porque as fontes dos preços só permitem uso pessoal: não há código para escrever.</p>
+      ${kv([['Neste navegador', !ctx.code.has() ? 'sem chave: sai e entra outra vez' : ctx.code.sem && ctx.code.sem() ? 'esta entrada não recebe os dados do servidor' : 'ligado pela tua entrada'], ['Preços', 'no máximo dois pedidos por ETF e por dia, guardados no servidor até ao fecho da bolsa e, depois dele, até à abertura seguinte'], ['Última atualização', ctx.code.last()]])}
+      <p class="snote">${LOCK}<span>Uma entrada autorizada recebe também os dados do Histórico e das Recomendações. A página só envia os ISIN, nunca unidades nem valores.</span></p>`);
   };
 
   // The backup: save one file with everything, or restore one after seeing what it has. Not in the demo, which keeps

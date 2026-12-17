@@ -6,8 +6,10 @@
 //   node tools/login-hash.mjs --acessos  only FOLIO_ACESSOS, for the logins already in site/js/config.js: each one typed
 //                                        is checked against its hash, so a typo is caught before it reaches the Worker
 //
-// FOLIO_ACESSOS holds, comma-separated, the SHA-256 of each login's key to the server (site/js/login.js accessKey),
-// never the key itself. Paste it in Cloudflare, in the Worker's secrets; it is printed, never saved.
+// FOLIO_ACESSOS holds, comma-separated, the SHA-256 of the key to the server (site/js/login.js accessKey) of each login
+// allowed to get the server's data, never the key itself. Only the owner's login is allowed (the price sources' terms
+// are for personal use): for the secret, type that login alone. Paste it in Cloudflare, in the Worker's secrets; it is
+// printed, never saved.
 import { randomBytes, createHash } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { digest, accessKey } from '../site/js/login.js';

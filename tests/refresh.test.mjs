@@ -2,7 +2,7 @@
 // report in words. Invented portfolio and invented answers in the Worker's shape.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askBody, mergeEtf, ask, askRef, refRows, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, clearToken, EMPTY, MKT_KEY, TOKEN_KEY, API, REF_API } from '../site/js/refresh.js';
+import { askBody, mergeEtf, ask, askRef, refRows, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, clearToken, EMPTY, MKT_KEY, TOKEN_KEY, API, REF_API, SEM_ACESSO } from '../site/js/refresh.js';
 import { demoModel } from '../site/js/demo.js';
 import { norm } from '../site/js/recomendacoes.js';
 import { calc } from '../site/js/engine.js';
@@ -103,6 +103,7 @@ test('the line under the button', () => {
   assert.match(whenLab({ demo: true, key: '', mkt: EMPTY, now }), /demonstração/);
   assert.match(whenLab({ demo: false, key: '', mkt: EMPTY, now }), /Sai e entra outra vez/);
   assert.equal(whenLab({ demo: false, key: 'k', mkt: EMPTY, now }), 'Ainda não atualizado neste navegador.');
+  assert.equal(whenLab({ demo: false, key: 'k', mkt: EMPTY, now, semAcesso: true }), 'Esta entrada não recebe os dados do servidor.');
   assert.equal(whenLab({ demo: false, key: 'k', mkt: { ...EMPTY, ultima: '2026-12-15T14:32:00.000Z' }, now }), 'Última atualização: hoje às 14:32');
   assert.equal(whenLab({ demo: false, key: 'k', mkt: { ...EMPTY, ultima: '2026-12-14T18:05:00.000Z' }, now }), 'Última atualização: ontem às 18:05');
   assert.equal(whenLab({ demo: false, key: 'k', mkt: { ...EMPTY, ultima: '2026-12-10T09:10:00.000Z' }, now }), 'Última atualização: a 10/12/2026 às 09:10');
@@ -167,7 +168,12 @@ test('an account that follows the ECB says that its rate followed, and from what
 
 test('a refused or failed request says why, and nothing changed', () => {
   assert.match(failVM({ noKey: true }, '10:00').rows[0].html, /sai e entra outra vez/);
-  assert.match(failVM({ status: 401 }).rows[0].html, /não reconheceu a tua entrada/);
+  // A login the server does not allow (or one that changed): it says so, and what to do, never only "log in again".
+  const sem = failVM({ status: 401 }).rows[0];
+  assert.equal(sem.html, SEM_ACESSO);
+  assert.equal(sem.st, 'sem acesso');
+  assert.match(sem.html, /só as entradas autorizadas/);
+  assert.match(sem.html, /escrever os preços em Dados/);
   assert.match(failVM({ status: 404 }).rows[0].html, /antoniotorres\.eu\/folio/);
   assert.match(failVM({ status: 503 }).rows[0].html, /EODHD_KEY e FOLIO_ACESSOS/);
   assert.match(failVM({ status: 0 }).rows[0].html, /Sem ligação/);
@@ -232,7 +238,7 @@ test('the report says where the reference data stand', () => {
   const by = (refe, k) => rows(refe).find((r) => r.k === k);
   assert.deepEqual(rows(null), []);
   // The server refused or could not be reached: one row, nothing changed.
-  for (const [status, re] of [[401, /sai e entra outra vez/], [503, /FOLIO_ACESSOS/], [0, /Sem ligação/], [500, /respondeu 500/]]) {
+  for (const [status, re] of [[401, /só as entradas autorizadas/], [503, /FOLIO_ACESSOS/], [0, /Sem ligação/], [500, /respondeu 500/]]) {
     const r = rows({ ok: false, status });
     assert.equal(r.length, 1);
     assert.equal(r[0].tone, 'warn');

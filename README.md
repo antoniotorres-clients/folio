@@ -100,7 +100,7 @@ As in Eco:
    with a permanent redirect to the same path under `/folio`).
 3. In the same Worker, Settings, Variables and Secrets, add four secrets (type Secret, never Text): `EODHD_KEY`, the
    API key of a free account at eodhd.com, `ALPHAVANTAGE_KEY`, the free key of Alpha Vantage (the one the ETF tool
-   uses), `FOLIO_ACESSOS`, from `node tools/login-hash.mjs --acessos` (or with the new `LOGIN` block), and
+   uses), `FOLIO_ACESSOS`, from `node tools/login-hash.mjs --acessos` with the owner's login alone (see Reference data), and
    `FOLIO_TOKEN`, the admin code, from `node tools/refresh-token.mjs`. None is ever written in the repository. A
    login added or changed later needs `FOLIO_ACESSOS` again.
 4. For the reference data and their monthly renewal: Storage and Databases, KV, create a namespace (for example `folio-kv`);
@@ -124,13 +124,16 @@ kept before the rename still loads.
 Histórico and Recomendações need third-party data: the index series (Curvo Backtest, Eurostat) and the ETF base
 (see below). They are never in git nor among the page's files, where a file would be open to anyone who knows its
 address, login or not. Locally the page reads `site/data/historico.js` and `site/data/reco.js` (git-ignored).
-Elsewhere the Worker gives them to who has a login (owner decision of 2026-12-17: private, non-commercial use among a
-few people), and nobody imports anything:
+Elsewhere the Worker gives them, with the prices, only to the logins allowed on it, today the owner's alone (owner
+decision of 2026-12-17: the EODHD and Alpha Vantage terms are for personal use and forbid sharing the data), and
+nobody imports anything:
 
 - The login derives a key from the user and password (`accessKey` in `site/js/login.js`: SHA-256 of
   `folio-acesso`, the user in lower case and the password) and keeps it beside the login (`money.acesso`, never in the
-  backup). The Worker keeps only the SHA-256 of each key (secret `FOLIO_ACESSOS`) and answers a key it does not know
-  with 401. A browser logged in before 2026-12-17 has no key: the page asks it to log in again.
+  backup). The Worker keeps only the SHA-256 of the key of each login allowed (secret `FOLIO_ACESSOS`) and answers any
+  other key with 401. The page then says that this login does not get the server's data and that prices can be typed
+  in Dados; Histórico and Recomendações say the same. A browser logged in before 2026-12-17 has no key: the page asks
+  it to log in again.
 - After the login and after each refresh the page asks `POST /folio/api/referencia` with the versions it keeps; the
   Worker sends a part only when it has a newer one (about 36 KB the first time, a few hundred bytes after), and always
   the state of the month's ETF figures. The page keeps them in the browser, like the portfolio.

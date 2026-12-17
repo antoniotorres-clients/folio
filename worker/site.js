@@ -11,7 +11,7 @@
 // monthly closes the page still lacks (about a year back) and the ECB deposit rate. At /folio/api/referencia it serves
 // the reference data of Histórico (index series and inflation) and Recomendações (the ETF base with the last month's
 // returns and risk), asked after each login and with each refresh. The Worker holds the EODHD key (secret EODHD_KEY)
-// and answers only to a key derived from a valid login (secret FOLIO_ACESSOS, see "Access" below), so the browser
+// and answers only to a key derived from a login allowed on it (secret FOLIO_ACESSOS, see "Access" below), so the browser
 // talks to its own address only and no one types a code. It talks to nothing but GitHub Pages and the SOURCES below,
 // receives ISINs and tickers only (never units or amounts), and keeps quotes, tickers and the rate in Cloudflare's
 // cache, so that a second click, or another person's, does not spend the free plan's calls.
@@ -90,7 +90,9 @@ const answer = (status, body) => new Response(JSON.stringify(body), {
 // ---------- Access ----------
 // At login the page derives a key from the user and password (site/js/login.js, accessKey: SHA-256 of
 // "folio-acesso", the user and the password) and keeps it beside the login. The secret FOLIO_ACESSOS holds the SHA-256
-// of each login's key, comma-separated (tools/login-hash.mjs prints it), so that the secret never gives the key. Every
+// of the key of each login allowed to get the server's data, comma-separated (tools/login-hash.mjs prints it), so that
+// the secret never gives the key. Only the owner's login is allowed: the EODHD and Alpha Vantage terms are for personal
+// use and forbid sharing the data (owner decision of 2026-12-17). Any other key gets 401, and the page says why. Every
 // call to the API sends the key. FOLIO_TOKEN is only the owner's admin code, to publish the reference data.
 const HEX64 = /^[0-9a-f]{64}$/;
 export async function sha256hex(text) {

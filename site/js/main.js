@@ -111,6 +111,10 @@ function start(gone, demo) {
   const app = { demo, invented: demo, M: null, S: {}, hasSettings: false };
   // The key to the page's server, derived at login (gate.js): prices and reference data. None in the demo.
   const key = demo ? '' : serverKey();
+  // The server refused that key (401): its data are only for the logins allowed on it. Known once it answers, kept in
+  // memory only; the pages then say so instead of waiting for data that will not come.
+  let semAcesso = false;
+  const acesso = (r) => { const was = semAcesso; if (r.status === 401) semAcesso = true; else if (r.ok) semAcesso = false; return was !== semAcesso; };
   let demoFechos = null; // the demo's invented monthly closes, for Evolução
   if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoModel());
   else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
@@ -140,7 +144,7 @@ function start(gone, demo) {
   const paintHist = () => {
     const el = $('#historico .pb');
     if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.'); return; }
-    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : Dstate === 'pedido' ? 'A pedir as séries históricas ao servidor da página.' : demo ? '<b>Na demonstração não há séries históricas.</b> O servidor da página só as dá a quem entra com um login.' : '<b>As séries históricas ainda não chegaram do servidor.</b> Chegam quando entras e em cada atualização.'); return; }
+    if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : Dstate === 'pedido' ? 'A pedir as séries históricas ao servidor da página.' : demo ? '<b>Na demonstração não há séries históricas.</b> O servidor da página só as dá às entradas autorizadas nele.' : semAcesso ? '<b>Esta entrada não recebe as séries históricas.</b> O servidor da página só as dá às entradas autorizadas nele.' : '<b>As séries históricas ainda não chegaram do servidor.</b> Chegam quando entras e em cada atualização.'); return; }
     const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
     renderHist(el, hist());
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
@@ -192,7 +196,9 @@ function start(gone, demo) {
   const paintReco = () => {
     if (!app.M || !C) return;
     const el = $('#recomendacoes .pb'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
-    renderReco(el, recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday()));
+    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday());
+    if (vm.faltaDados && semAcesso) vm.falta = 'Esta entrada não recebe a base de ETF: o servidor da página só a dá às entradas autorizadas nele.';
+    renderReco(el, vm);
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
   };
   $('#recomendacoes .pb').addEventListener('click', (e) => {
@@ -258,7 +264,7 @@ function start(gone, demo) {
   rep.addEventListener('click', (e) => { if (e.target.closest('[data-act="repClose"]')) { rep.hidden = true; shownBtn().focus(); } });
   function updState() {
     // No line under the total (the menu must fit a laptop): the state is in the button's name and tip.
-    const t = busy ? 'A atualizar os preços…' : 'Atualizar os preços. ' + whenLab({ demo, key, mkt, now: Date.now() });
+    const t = busy ? 'A atualizar os preços…' : 'Atualizar os preços. ' + whenLab({ demo, key, mkt, now: Date.now(), semAcesso });
     for (const b of [$('#updBtn'), $('#mUpd')]) {
       b.hidden = !app.M;
       b.disabled = demo || busy;
@@ -278,6 +284,7 @@ function start(gone, demo) {
     if (inst.hist && inst.reco) return { ok: true, hist: { inst: true }, reco: { inst: true } };
     const v = (loadRef() || {}).versoes || {};
     const r = await askRef({ etf: inst.reco ? null : v.etf, hist: inst.hist ? null : v.hist }, key);
+    const mudou = acesso(r);
     const out = { ok: r.ok, status: r.status, hist: inst.hist ? { inst: true } : null, reco: inst.reco ? { inst: true } : null };
     const save = { versoes: {}, recebido: {} }, hoje = isoToday();
     if (r.ok) {
@@ -297,7 +304,8 @@ function start(gone, demo) {
     let kept = true;
     if (save.historico || save.reco) kept = app.setRef(save);
     if (out.reco && !out.reco.inst) out.reco.kept = kept;
-    if (Dstate === 'pedido') { Dstate = 'missing'; paint(); }
+    if (Dstate === 'pedido' || mudou) { if (Dstate === 'pedido') Dstate = 'missing'; paint(); }
+    if (mudou) defs.paint();
     if (app.refChanged) app.refChanged();
     return out;
   }
@@ -311,7 +319,7 @@ function start(gone, demo) {
     busy = true;
     updState();
     const r = await ask(askBody(isins, mkt, hist), key);
-    if (!r.ok) { busy = false; updState(); showRep(failVM(r, h)); return r; }
+    if (!r.ok) { const mudou = acesso(r); busy = false; if (mudou) paint(); updState(); showRep(failVM(r, h)); if (mudou && app.refChanged) app.refChanged(); defs.paint(); return r; }
     const out = applyQuotes(app.M, r.ans, isins);
     mkt = nextMkt(mkt, r.ans, new Date().toISOString(), isoToday());
     saveMkt(mkt, localStorage);
@@ -355,7 +363,7 @@ function start(gone, demo) {
     clearSettings() { clearSettings(); app.S = {}; app.hasSettings = false; paint(); },
     refInfo() {
       const k = demo ? null : loadRef();
-      return { ...ref, kept: !!k, recebido: (k && k.recebido) || {}, D, reco: RB.raw && Array.isArray(RB.raw.etfs) ? { n: RB.raw.etfs.length, ref: RB.raw.data_ref } : null };
+      return { ...ref, kept: !!k, recebido: (k && k.recebido) || {}, D, semAcesso, reco: RB.raw && Array.isArray(RB.raw.etfs) ? { n: RB.raw.etfs.length, ref: RB.raw.data_ref } : null };
     },
     // data: the parts read by refdata.readRef. Returns false when this browser would not keep them.
     setRef(data) {
@@ -393,6 +401,7 @@ function start(gone, demo) {
   // The state of the refresh, for Definições.
   const code = {
     has: () => !!key,
+    sem: () => semAcesso,
     last() { if (!mkt.ultima) return 'nunca neste navegador'; const u = lisbon(Date.parse(mkt.ultima) / 1000); return whenTxt(u.d, u.h, isoToday()); },
   };
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code });
