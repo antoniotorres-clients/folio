@@ -54,6 +54,19 @@ function fontesDe(o) {
   return out;
 }
 
+// Another ISIN whose closes give an ETF's figures, as tools/etf-dados.mjs writes it: { isin, ticker }, or null.
+function fechosDe(o) {
+  if (!o || typeof o !== 'object' || !/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(String(o.isin || ''))) return null;
+  return { isin: String(o.isin), tk: String(o.ticker || o.isin).trim().slice(0, 12) };
+}
+
+// Where the worst fall (mmax) is measured from: the launch, or the first close when the closes start more than a year
+// after it (a listing that changed symbol). { d: YYYY-MM-DD or null, lanc: true when it is the launch }.
+export function mmaxDesde(e) {
+  if (e.desde && (!e.inicio || days(e.inicio, e.desde) > 366)) return { d: e.desde, lanc: false };
+  return { d: e.inicio, lanc: true };
+}
+
 // root: { fonte, data, hora, data_ref, etfs: [...] }, and from tools/etf-base.mjs also metodo: 'folio' and fontes:
 // { xetra, fechos, frequencia }; base: the embedded root, for the category and names of known ISIN.
 export function norm(root, base) {
@@ -79,6 +92,7 @@ export function norm(root, base) {
       n: recoInt(r.posicoes), top10: recoNum(r.top10), eua: recoNum(r.eua), fontes: fontesDe(r.fontes),
       r1: recoNum(r.ret_1a), r3: recoNum(r.ret_3a), r5: recoNum(r.ret_5a), r22: recoNum(r.ret_2022),
       v1: recoNum(r.vol_1a), v3: recoNum(r.vol_3a), v5: recoNum(r.vol_5a), m3: m(r.mdd_3a), m5: m(r.mdd_5a), mmax: m(r.mdd_max),
+      desde: /^\d{4}-\d{2}-\d{2}$/.test(String(r.desde || '')) ? String(r.desde) : null, fechosDe: fechosDe(r.fechos_de),
     });
   });
   if (!etfs.length) return { ok: false, msgs: msgs.concat([{ t: 'Nenhum ETF válido no JSON.', tone: 'bad' }]) };
@@ -202,7 +216,8 @@ function whyLines(p, ref, second, cat, planTxt) {
   const f = fmt, pc = (v, d) => f(v, d === undefined ? 1 : d) + '%', L = [];
   const rv = p.short ? ref.v3 : ref.v5, rm = p.short ? ref.m3 : ref.m5, yr = (d) => (d ? d.slice(0, 4) : 'n/d');
   const risk = 'A ' + (p.short ? '3' : '5') + ' anos oscilou ' + (p.v <= rv ? 'menos' : 'mais') + ' que o ' + ref.tk + ' (' + pc(p.v) + ' contra ' + pc(rv) + ') e a queda máxima foi ' + pc(p.m) + ' contra ' + pc(rm) + ' no mesmo período.';
-  const tail = p.mmax !== null && ref.mmax !== null ? 'Pior queda desde o lançamento (' + yr(p.inicio) + '): ' + pc(p.mmax) + '; ' + ref.tk + ' desde ' + yr(ref.inicio) + ': ' + pc(ref.mmax) + '. Períodos diferentes: compara com cuidado.' : null;
+  const pD = mmaxDesde(p), rD = mmaxDesde(ref);
+  const tail = p.mmax !== null && ref.mmax !== null ? 'Pior queda desde ' + (pD.lanc ? 'o lançamento' : 'o primeiro fecho') + ' (' + yr(pD.d) + '): ' + pc(p.mmax) + '; ' + ref.tk + ' desde ' + yr(rD.d) + ': ' + pc(ref.mmax) + '. Períodos diferentes: compara com cuidado.' : null;
   const cost = 'Custa ' + pc(p.ter, 2) + ' ao ano; fundo de ' + f(p.aum) + ' M€ com ' + Math.floor(p.anos) + ' anos' + (p.n !== null ? ' e ' + f(p.n) + ' posições' : '') + '.';
   let gap = '';
   if (second && p.contrib && second.contrib) {
@@ -297,7 +312,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     }
     const fo = it.fontes || {};
     if (fo.custos) l.push(['Custos e réplica', fo.custos]);
-    if (fo.risco) l.push(['Retornos e risco', fo.risco]);
+    if (fo.risco) l.push(['Retornos e risco', fo.risco + (it.fechosDe ? '; fechos do ' + it.fechosDe.tk + ' (' + it.fechosDe.isin + '), outro ISIN' : '')]);
     if (fo.ficha) l.push(['Dimensão, posições, EUA', fo.ficha]);
     return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'Pontos: contribuição de cada fator para a nota. Montante a simular editável por cima da comparação.');
   };
@@ -315,7 +330,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     if (/sint/i.test(p.repl)) tags.push({ t: 'Réplica sintética: ler swap e colateral no KID', tone: 'bad' });
     if (p.short) tags.push({ t: p.common3 ? 'Comparado a 3 anos (há um elegível só com 3)' : 'Só 3 anos de histórico', tone: 'bad' });
     return { ...o, tk: p.tk, nome: p.nome, isin: p.isin, foco: p.foco || '', tip: itTip(p, pk.cat), score: p.score,
-      stats: [['TER', f(p.ter, 2) + '%'], ['Dimensão', f(p.aum) + ' M€'], ['EUA', p.eua === null ? 'n/d' : f(p.eua, 1) + '%'], ['Vol. ' + (p.short ? '3a' : '5a'), f(p.v, 1) + '%'], ['Queda máx. ' + (p.short ? '3a' : '5a'), f(p.m, 1) + '%'], ['Ret. anual ' + (p.short ? '3a' : '5a'), f(p.cagr, 1) + '%'], ['Vol. 1a', p.v1 === null ? 'n/d' : f(p.v1, 1) + '%'], ['Queda máx. desde ' + (p.inicio ? p.inicio.slice(0, 4) : 'início'), p.mmax === null ? 'n/d' : f(p.mmax, 1) + '%'], ['Posições', p.n === null ? 'n/d' : f(p.n)]],
+      stats: [['TER', f(p.ter, 2) + '%'], ['Dimensão', f(p.aum) + ' M€'], ['EUA', p.eua === null ? 'n/d' : f(p.eua, 1) + '%'], ['Vol. ' + (p.short ? '3a' : '5a'), f(p.v, 1) + '%'], ['Queda máx. ' + (p.short ? '3a' : '5a'), f(p.m, 1) + '%'], ['Ret. anual ' + (p.short ? '3a' : '5a'), f(p.cagr, 1) + '%'], ['Vol. 1a', p.v1 === null ? 'n/d' : f(p.v1, 1) + '%'], ['Queda máx. desde ' + (mmaxDesde(p).d ? mmaxDesde(p).d.slice(0, 4) : 'início'), p.mmax === null ? 'n/d' : f(p.mmax, 1) + '%'], ['Posições', p.n === null ? 'n/d' : f(p.n)]],
       motivos: whyLines(p, an.ref, pk.second, pk.cat, inPlan ? (C.posBy[p.isin] ? 'Já está na carteira e no plano' : 'Já está no plano') + fase + ': reforçar não acrescenta um produto novo.' : ''),
       atencao: warnTxt(p, an.ref, pk.cat), amountFmt: f(amount),
       impacto: 'ações no património passam de ' + f(basePct, 1) + '% para ' + f(newPct, 1) + '%' + (pf ? ' (banda ' + pf.acoes.min + ' a ' + pf.acoes.max + '%)' : '') + '; EUA nas ações de ' + f(baseUS, 1) + '% para ' + f(newUS, 1) + '% (estimativa com a carteira de ' + dt(REF) + ', ' + eqPx + ').',

@@ -73,10 +73,16 @@ export function construir({ X, F, K, hoje, hora, ref }) {
     e.replicacao = f.replicacao ?? (x ? x.replicacao : null);
     const sim = (K[isin] && K[isin].simbolo) || simboloDe(f, x);
     if (sim) e.simbolo = sim;
+    // Closes of another ISIN on Xetra (an ETF that is not listed there, measured by a class of its own fund that is).
+    const dono = sim ? Object.keys(X.etfs).find((i) => i !== isin && simboloDe(null, X.etfs[i]) === sim) : null;
+    if (dono) {
+      e.fechos_de = { isin: dono, ticker: X.etfs[dono].simbolo };
+      avisos.push((e.ticker || isin) + ': fechos de ' + X.etfs[dono].simbolo + ' (' + dono + '), outro ISIN; a página diz-o.');
+    }
     let m = metricas([], dataRef || hoje);
     if (!s || !s.length) avisos.push((e.ticker || isin) + ': sem fechos; sem retornos nem risco.');
     else if (s[s.length - 1][0] < dataRef) avisos.push((e.ticker || isin) + ': fechos só até ' + s[s.length - 1][0] + '; sem retornos nem risco até ' + dataRef + '.');
-    else m = metricas(s, dataRef);
+    else { m = metricas(s, dataRef); e.desde = s[0][0]; }
     Object.assign(e, m);
     const xFonte = x ? 'Xetra, ' + fmtDia(X.data) : null;
     e.fontes = {

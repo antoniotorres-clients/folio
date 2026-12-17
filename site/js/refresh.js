@@ -197,6 +197,7 @@ export function mergeEtf(raw, etf) {
     }
     const o = { ...e };
     for (const k of CAMPOS) o[k] = typeof x[k] === 'number' && isFinite(x[k]) ? x[k] : null;
+    if (iso(x.desde)) o.desde = x.desde;
     o.fontes = { ...(e.fontes && typeof e.fontes === 'object' ? e.fontes : {}), risco: 'Folio, fechos semanais da Alpha Vantage até ' + dt(etf.ref) };
     return o;
   });
