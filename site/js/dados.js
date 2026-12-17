@@ -154,6 +154,7 @@ export function mountDados(el, app) {
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
     part('dPref').innerHTML = `<section class="step">${head(3, 'As tuas preferências')}
+      <div class="prog dperf"><p><b>Preferes responder passo a passo?</b> O perfil, o objetivo, a reserva, o plano e os hábitos também se preenchem em Perfil, uma pergunta de cada vez.</p><a class="btn ghost" href="#perfil">Abrir o Perfil</a></div>
       <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o que tens fora da Trade Republic, os valores do Relatório Fiscal, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
       <form id="dPrefForm" novalidate>
         <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>

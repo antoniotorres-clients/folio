@@ -1006,6 +1006,10 @@ body.su { overflow: hidden; }
 .prog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 28px; }
 .prog p { margin: 0; color: var(--ink2); }
 .prog b { color: var(--ink); }
+/* In Dados, under "As tuas preferências": the way to the same choices step by step, in Perfil. */
+.dperf { justify-content: flex-start; margin: 4px 0 18px; }
+.dperf p { flex: 0 1 62ch; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .prf { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
 /* The profile in words as a statement: the part, the sentence in the display face with the answers in ink, the link. */
 .prf li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 6px 28px; padding: 16px 0; border-bottom: 1px solid var(--line); }
