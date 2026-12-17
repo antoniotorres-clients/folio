@@ -82,27 +82,32 @@ const hide = () => {
   for (const b of document.querySelectorAll('.eye')) { b.setAttribute('aria-pressed', A.esconder); b.setAttribute('aria-label', t); b.title = t; }
 };
 
-// The total counts up the first time, once the splash is gone (tabular figures keep its width still), unless motion
-// is reduced. After a change in Dados it is simply written. Under it, the same amount in words, as on a cheque.
-let counted = false;
-function total(T, gone) {
-  const fig = $('#total');
-  const said = T === null ? '' : inWords(T);
-  $('#totalWords').textContent = said;
-  $('#mWords').textContent = said; // on a phone the rail is a sheet: Resumo shows the total too
-  const put = (v) => { fig.innerHTML = $('#mTotal').innerHTML = T === null ? '–' : `${fmt(v, 2)}<small>€</small>`; };
-  if (counted || T === null || matchMedia('(prefers-reduced-motion: reduce)').matches) { put(T); return; }
+// The total counts up the first time it is seen (tabular figures keep its width still), unless motion is reduced: once
+// the splash is gone, or, while the setup covers the page, as the setup closes (countUp). After a change in Dados it is
+// simply written; a change during the count only moves where it ends. Under it, the same amount in words, as on a cheque.
+let counted = false, target = null;
+const putTotal = (v) => { $('#total').innerHTML = $('#mTotal').innerHTML = v === null ? '–' : `${fmt(v, 2)}<small>€</small>`; };
+function countUp(when) {
   counted = true;
-  put(0);
-  gone.then(() => {
+  putTotal(0);
+  when.then(() => {
     const t0 = performance.now(), ms = 900;
     const step = (now) => {
       const k = Math.min(1, (now - t0) / ms);
-      put(T * (1 - Math.pow(1 - k, 3)));
+      putTotal(target === null ? null : target * (1 - Math.pow(1 - k, 3)));
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   });
+}
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function total(T, gone) {
+  target = T;
+  const said = T === null ? '' : inWords(T);
+  $('#totalWords').textContent = said;
+  $('#mWords').textContent = said; // on a phone the rail is a sheet: Resumo shows the total too
+  if (counted || T === null || still() || document.body.classList.contains('su')) { putTotal(T); return; }
+  countUp(gone);
 }
 
 // The state of the page: the portfolio (M) and the settings (S). The demo starts from the invented ones and keeps
@@ -273,7 +278,7 @@ function start(gone, demo) {
       b.setAttribute('aria-label', t);
     }
   }
-  const showRep = (vm) => { rep.innerHTML = renderReport(vm); rep.hidden = false; placeRep(); };
+  const showReport = (vm) => { rep.innerHTML = renderReport(vm); rep.hidden = false; placeRep(); };
   // The reference data from the server (refresh.js askRef): after the login and with each refresh, saying which
   // versions this browser keeps, so that only what is newer comes. A part this installation has in its files is not
   // asked. The month's returns and risk of the ETF base are merged here (mergeEtf). Returns what the report shows
@@ -309,8 +314,17 @@ function start(gone, demo) {
     if (app.refChanged) app.refChanged();
     return out;
   }
-  async function doRefresh() {
-    if (demo || busy || !app.M) return null;
+  // calado: the refresh the setup starts once a CSV is in, so that the first visit shows today's total. It draws no
+  // report; the age of the prices beside the total says how it went. A refresh under way is joined, never repeated.
+  let running = null;
+  function doRefresh({ calado = false } = {}) {
+    if (running) return running;
+    if (demo || !app.M) return null;
+    running = refreshNow(calado).finally(() => { running = null; });
+    return running;
+  }
+  async function refreshNow(calado) {
+    const showRep = calado ? () => {} : showReport;
     const h = lisbon(Date.now() / 1000).h;
     if (!key) { showRep(failVM({ noKey: true }, h)); return null; }
     const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst), isins = C0.pos.map((p) => p.isin);
@@ -335,7 +349,7 @@ function start(gone, demo) {
     defs.paint();
     return r;
   }
-  for (const b of [$('#updBtn'), $('#mUpd')]) b.addEventListener('click', doRefresh);
+  for (const b of [$('#updBtn'), $('#mUpd')]) b.addEventListener('click', () => doRefresh());
 
   // Once the visitor of the demo brings their own file or choices, the page no longer shows invented numbers only.
   const changed = () => { if (demo) { $('#demoNote').title = 'Na demonstração, o que mudas em Dados vale só para esta visita'; $('#demoNote .long').textContent = 'Demonstração: nada fica guardado'; $('#demoNote .short').textContent = 'Nada fica guardado'; } };
@@ -374,11 +388,15 @@ function start(gone, demo) {
       return ok;
     },
     refresh: doRefresh,
+    // The setup closing: the total it covered counts up as the page shows (see total).
+    contar() { if (!counted && target !== null && !still()) countUp(Promise.resolve()); },
     mkt: () => mkt,
-    // The ECB rate alone, for the setup's question on the account: no ETF is asked, so EODHD is not called.
+    // The ECB rate alone, for the setup's question on the account: no ETF is asked, so EODHD is not called. A refresh
+    // under way (the one the setup started) brings it: it is awaited, not asked twice.
     async bce() {
+      if (running) await running.catch(() => null);
       if (mkt.bce) return mkt.bce;
-      if (demo || !key) return null;
+      if (demo || !key || semAcesso) return null;
       const r = await ask({ isins: [], tickers: {} }, key);
       if (!r.ok || !r.ans.bce) return null;
       mkt = { ...mkt, bce: r.ans.bce };

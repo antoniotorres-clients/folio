@@ -933,6 +933,12 @@ fieldset.irs .frow { margin-top: 22px; }
    security tint prints itself as the parts are filled in. */
 body.su { overflow: hidden; }
 .setup { position: fixed; inset: 0; z-index: 45; overflow: hidden auto; background: var(--bg); color: var(--ink); }
+/* Under the splash (z-index 50), so that the splash fades onto it; it fades in over the page, each step fades in, and it
+   fades out onto the page (setup.js FADE). No movement, only opacity. */
+.setup.in { animation: sufade .3s ease both; }
+.setup.out { opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+.setup .sm.novo { animation: sufade .25s ease both; }
+@keyframes sufade { from { opacity: 0; } }
 .sh2 { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px 40px; padding: 18px clamp(20px, 4vw, 56px); background: var(--bg); border-bottom: 1px solid var(--line); }
 .sh2 > .textbtn { margin-left: auto; flex: none; font-size: var(--fs-ui); }
 .sbar2 { display: flex; flex: 1 1 auto; gap: 6px; max-width: 720px; margin: 0; padding: 0; list-style: none; }

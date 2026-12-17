@@ -33,7 +33,14 @@ export function mountSetup(el, pane, app) {
   // The setup opened by itself (the first login): when it closes, whatever way it closes, the first visit opens
   // (visita.js). Opened from Perfil it does not.
   let sozinho = false;
-  const inst = () => makeInst((d || app.S || {}).instrumentos);
+  // Today's prices, asked quietly once a CSV is in (main.js refresh): the first visit waits for them, at most ESPERA ms,
+  // so that it opens on today's total. fechando: the setup is closing, its buttons no longer act.
+  let precos = null, fechando = false;
+  const ESPERA = 8000, FADE = 350; // FADE as .setup.out in app.css
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const usa = (M) => { app.setData(M); const p = app.refresh({ calado: true }); if (p) precos = p; };
+  const inst =() => makeInst((d || app.S || {}).instrumentos);
   const feito = () => estado({ S: app.S || {}, M: app.M });
   const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos) });
 
@@ -187,9 +194,12 @@ export function mountSetup(el, pane, app) {
         <div class="foot"><div class="row"><button type="button" class="btn" data-do="seguinte"${p.ok ? '' : ' disabled'}>${at === N ? 'Terminar' : 'Continuar'}</button>${p.ok ? '' : '<button type="button" class="textbtn" data-do="saltar">Saltar por agora</button>'}</div>
         ${p.ok ? '' : `<p class="qn">${PARTES[at - 1][1]} Preenches depois em Perfil, no menu.</p>`}${msg(ui.erro)}</div>`;
     }
-    const top = el.scrollTop;
+    const top = el.scrollTop, abre = el.hidden;
+    // A new step fades in (foco === true: go), and so does the setup itself as it opens over the page.
     el.innerHTML = `<header class="sh2"><span class="brand">Folio</span>${bar}${dentro ? '<button type="button" class="textbtn" data-do="fechar">Continuar depois</button>' : ''}</header>
-      <div class="sg2${dentro ? '' : ' open'}"><div class="sm">${main}</div></div>`;
+      <div class="sg2${dentro ? '' : ' open'}"><div class="sm${foco === true ? ' novo' : ''}">${main}</div></div>`;
+    el.classList.remove('out');
+    if (abre) el.classList.add('in');
     el.hidden = false;
     if (foco === true) { el.scrollTop = 0; el.querySelector('#suH').focus({ preventScroll: true }); return; }
     el.scrollTop = top;
@@ -216,18 +226,32 @@ export function mountSetup(el, pane, app) {
     });
   }
   function go(n) { at = n; ui = {}; load(); draw(true); }
-  // Returns true when the first visit opens (see sozinho).
-  function close() {
+  // Returns true when the first visit opens (see sozinho). Before it does, the setup waits for today's prices (the
+  // button pressed says so), then fades onto the page, whose total counts up as it shows.
+  function close(b) {
     const visita = sozinho && !!app.firstVisit;
     sozinho = false;
-    el.hidden = true;
+    fechando = true;
+    if (!app.demo) try { localStorage.setItem(SEEN, '1'); } catch { /* opens again on the next visit */ }
+    fade(visita, b);
+    return visita;
+  }
+  async function fade(visita, b) {
+    if (visita && precos) {
+      if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); b.textContent = 'A atualizar os preços…'; }
+      await Promise.race([precos.catch(() => null), sleep(ESPERA)]);
+    }
+    precos = null;
     document.querySelector('.app').inert = false;
     document.body.classList.remove('su');
-    if (!app.demo) try { localStorage.setItem(SEEN, '1'); } catch { /* opens again on the next visit */ }
-    at = 0; d = null;
+    app.contar();
+    el.classList.add('out');
+    await sleep(still() ? 0 : FADE);
+    el.hidden = true;
+    el.classList.remove('in', 'out');
+    at = 0; d = null; fechando = false;
     changed();
     if (visita) app.firstVisit();
-    return visita;
   }
   function set(k, v) {
     const num = Number(v);
@@ -264,23 +288,24 @@ export function mountSetup(el, pane, app) {
 
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || fechando) return;
     const D = b.dataset;
     if (D.ir) { go(Number(D.ir)); return; }
     if (D.k) { delete ui['o:' + D.k]; set(D.k, D.v); draw(`[data-k="${D.k}"][data-v="${CSS.escape(D.v)}"]`); return; }
     if (D.outro) { ui['o:' + D.outro] = true; draw(`[data-own="${D.outro}"]`); return; }
     if (D.nivel) { d.perfil = perfilDe(NIVEIS[Number(D.nivel)], d.perfil); aplica(); draw(`[data-nivel="${D.nivel}"]`); return; }
     if (D.do === 'csv' || D.do === 'copia') el.querySelector(`[data-file="${D.do}"]`).click();
-    else if (D.do === 'aplicar') { app.setData(ui.imp.M); go(1); }
+    else if (D.do === 'aplicar') { usa(ui.imp.M); go(1); }
     else if (D.do === 'seguinte') {
       const p = at > 1 ? app.setSettings(d) : [];
       if (p.length) { ui.erro = { t: p[0], tone: 'bad' }; draw('[data-do="seguinte"]'); return; }
       go(at + 1);
     } else if (D.do === 'saltar') go(at + 1);
-    else if (D.do === 'fechar') close();
-    else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; if (!close()) location.hash = to; }
+    else if (D.do === 'fechar') close(b);
+    else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; if (!close(b)) location.hash = to; }
   });
   el.addEventListener('change', async (e) => {
+    if (fechando) return;
     const t = e.target;
     if (t.dataset.sel) { set(t.dataset.sel, t.value); draw(`[data-sel="${t.dataset.sel}"]`); return; }
     if (t.dataset.own) {
@@ -295,7 +320,7 @@ export function mountSetup(el, pane, app) {
     const txt = await f.text();
     if (t.dataset.file === 'csv') {
       const r = preview(txt, f.name, app.invented ? null : app.M, inst(), isoToday());
-      if (r.ok && !r.block && !r.tipos.length) { app.setData(r.M); go(1); return; }
+      if (r.ok && !r.block && !r.tipos.length) { usa(r.M); go(1); return; }
       ui.imp = r.ok ? r : null; ui.msg = r.msgs[0]; draw();
     } else {
       const r = readBackup(txt);
@@ -315,9 +340,10 @@ export function mountSetup(el, pane, app) {
   }
   pane.addEventListener('click', (e) => { const b = e.target.closest('[data-abre]'); if (b) go(Number(b.dataset.abre)); });
   changed();
-  // The first login, with nothing kept in this browser, opens on the setup once the splash is gone.
+  // The first login, with nothing kept in this browser, opens on the setup at once, under the splash (app.css): the
+  // splash then fades onto the setup, and the page behind never shows in between.
   let visto = false;
   try { visto = !!localStorage.getItem(SEEN); } catch { /* opens on every visit */ }
-  if (!app.demo && !app.M && !app.hasSettings && !visto) app.gone.then(() => { sozinho = true; go(0); });
+  if (!app.demo && !app.M && !app.hasSettings && !visto) { sozinho = true; go(0); }
   return { changed, go };
 }
