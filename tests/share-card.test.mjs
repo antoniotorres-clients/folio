@@ -25,6 +25,7 @@ test('the share card is complete, in pt-PT, with absolute addresses, and the tab
   assert.equal(meta('twitter:image'), meta('og:image'));
   assert.ok(meta('og:image:alt'));
   assert.equal(meta('twitter:image:alt'), meta('og:image:alt'));
+  assert.doesNotMatch(meta('og:image:alt'), /\d|€/, 'the card shows no amount, so its description names none');
 });
 
 test('the card image is the 1200x630 PNG it names, light enough for chat apps', () => {
