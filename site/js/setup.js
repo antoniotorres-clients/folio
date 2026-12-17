@@ -9,7 +9,7 @@ import { EQUITY, DEFENSIVE } from './instruments.js';
 import { preview, typedNum } from './csv.js';
 import { readBackup, applyBackup } from './backup.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
-import { contaLiq } from './settings.js';
+import { contaLiq, bcePossivel } from './settings.js';
 
 export const SEEN = 'money.setup.v1'; // the setup was opened once in this browser: it no longer opens by itself
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -45,14 +45,15 @@ export function mountSetup(el, pane, app) {
   const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos) });
 
   // ---------- the pieces ----------
-  // One answer out of a list: opts [[value, label, note?]]; outro: the unit of an amount written by hand.
+  // One answer out of a list: opts [[value, label, note?, off?]] (off: shown but not to be chosen now); outro: the unit
+  // of an amount written by hand.
   const pick = (key, label, opts, value, { outro = '', nota = '' } = {}) => {
     const on = (v) => v === value, own = outro && value !== undefined && value !== null && !opts.some(([v]) => on(v));
     const extra = !outro ? '' : own || ui['o:' + key]
       ? `<label class="op own"><input class="n" type="text" inputmode="decimal" autocomplete="off" data-own="${key}" value="${own ? esc(String(value).replace('.', ',')) : ''}" aria-label="${esc(label)}, outro valor"><span>${outro}</span></label>`
       : `<button type="button" class="op" data-outro="${key}">Outro valor</button>`;
     return `<div class="q" role="group" aria-labelledby="q-${key}"><p class="ql" id="q-${key}">${esc(label)}</p><div class="ops">
-      ${opts.map(([v, t, s]) => `<button type="button" class="op" data-k="${key}" data-v="${esc(v)}" aria-pressed="${on(v) && !ui['o:' + key]}">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</button>`).join('')}${extra}
+      ${opts.map(([v, t, s, off]) => `<button type="button" class="op" data-k="${key}" data-v="${esc(v)}" aria-pressed="${on(v) && !ui['o:' + key]}"${off ? ' disabled' : ''}>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</button>`).join('')}${extra}
     </div>${nota ? `<p class="qn">${nota}</p>` : ''}</div>`;
   };
   const sel = (key, label, opts, value, vazio) => `<label class="q"><span class="ql">${esc(label)}</span><select class="in" data-sel="${key}">${vazio && !value ? `<option value="">${esc(vazio)}</option>` : ''}${opts.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -158,15 +159,18 @@ export function mountSetup(el, pane, app) {
         ok: !!(pl.mensal > 0 && pl.acoesIsin && pl.defIsin && pl.inicio && pl.fase1 !== undefined) };
     },
     6: () => {
-      const b = app.mkt().bce, co = d.conta || {};
+      // Following the ECB needs a rate to keep meanwhile (settings.js bcePossivel): while it is asked, or when the ECB
+      // did not answer and no rate is kept, only a rate typed by hand completes the step.
+      const b = app.mkt().bce, co = d.conta || {}, pode = bcePossivel(b, co), segue = !!co.bce && pode;
       const bceSub = b ? 'hoje ' + fmt(b.taxa, 2) + '%' : app.demo ? 'não se atualiza na demonstração' : ui.semBce ? 'sem resposta do BCE' : 'a perguntar ao BCE…';
+      const bceNota = pode ? '' : ui.semBce ? ' Agora não há resposta do BCE: escreve a taxa em Outro valor. Em Dados passas a seguir o BCE quando uma atualização trouxer a taxa.' : '';
       const iban = ui.iban || (d.sucursal === 'alema' ? 'DE' : d.sucursal ? 'PT' : undefined);
       const nota = iban === 'PT' && hints.sucursal && d.sucursal === hints.sucursal ? `O teu CSV diz que mudou para Portugal a ${dt(hints.sucursal)}. Conta para o IRS dos juros.` : 'Conta para o IRS dos juros.';
       return { titulo: 'Os teus hábitos', corpo: pick('freq', 'De quanto em quanto tempo revês a carteira', [[1, 'Todos os meses'], [3, 'De 3 em 3 meses'], [6, 'De 6 em 6 meses'], [12, 'Uma vez por ano']], (d.revisao || {}).freq)
         + pick('acc', 'Que ETF queres ver nas Recomendações', [['1', 'Só de acumulação', 'reinvestem os dividendos'], ['0', 'Todos', 'também os que pagam dividendos']], d.filtros ? (d.filtros.acumulacao ? '1' : '0') : undefined, { nota: 'Sempre com custo até 0,25% ao ano, mais de 300 milhões e 3 anos de histórico.' })
-        + pick('taxa', 'Que taxa te paga a conta', [['bce', 'A taxa do BCE', bceSub]], co.bce ? 'bce' : co.bruta, { outro: '%', nota: 'Uma taxa anual bruta. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda: escolhida esta, cada atualização traz a nova.' })
+        + pick('taxa', 'Que taxa te paga a conta', [['bce', 'A taxa do BCE', bceSub, !pode]], segue ? 'bce' : co.bce ? undefined : co.bruta, { outro: '%', nota: 'Uma taxa anual bruta. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda: escolhida esta, cada atualização traz a nova.' + bceNota })
         + pick('iban', 'O IBAN da tua conta começa por', [['PT', 'PT'], ['DE', 'DE']], iban, { nota: esc(nota) }),
-        ok: !!(d.revisao && d.filtros && d.conta && iban) };
+        ok: !!(d.revisao && d.filtros && d.conta && typeof d.conta.bruta === 'number' && iban) };
     },
   };
 

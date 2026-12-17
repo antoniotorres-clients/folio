@@ -5,7 +5,7 @@ import { calc, fmt, dt, isoToday, days } from './engine.js';
 import { preview, typedNum, summary, oldReading, OLD_READING } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
-import { CLASSES, MAX_RELATORIO } from './settings.js';
+import { CLASSES, MAX_RELATORIO, bcePossivel } from './settings.js';
 import { lab } from './historico.js';
 import { TIPOS, MAX_FORA } from './fora.js';
 
@@ -193,7 +193,7 @@ export function mountDados(el, app) {
         <fieldset class="conta"><legend>Conta</legend>
           <p class="hint">A taxa anual bruta que a conta paga. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda.</p>
           <div role="radiogroup" aria-label="Taxa da conta">
-          <label class="chk"><input type="radio" name="k.modo" value="bce"${co.bce ? ' checked' : ''}><span>Segue a taxa do BCE<span class="ecbslot">${ecbLine()}</span></span></label>
+          <label class="chk"><input type="radio" name="k.modo" value="bce"${co.bce ? ' checked' : ''}${bcePossivel(app.mkt ? app.mkt().bce : null, co) ? '' : ' disabled'}><span>Segue a taxa do BCE<span class="ecbslot">${ecbLine()}</span></span></label>
           <label class="chk"><input type="radio" name="k.modo" value="propria"${co.bce ? '' : ' checked'}><span>Outra taxa, escrita por mim</span></label></div>
           <div class="frow" id="dTaxa"${co.bce ? ' hidden' : ''}>${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.bce ? '' : co.desde || '')}">`)}</div>
           <div class="frow suc">${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`, 'wide')}</div>
@@ -377,10 +377,12 @@ export function mountDados(el, app) {
   }
 
   // The ECB deposit rate of the last refresh, beside the choice of following it: each refresh brings the new one.
+  // With no rate known nor kept the choice is off (settings.js bcePossivel) until a refresh brings one.
   function ecbLine() {
     const r = app.mkt ? app.mkt().bce : null;
     if (r) return `: <b class="n">${esc(fmt(r.taxa, 2))}%</b> a ${esc(dt(r.data))}. Cada atualização traz a nova.`;
-    return app.demo ? '. Na demonstração não se atualiza.' : '. A primeira atualização traz a taxa.';
+    if (app.demo) return '. Na demonstração não se atualiza.';
+    return bcePossivel(r, (app.S || {}).conta) ? '. A primeira atualização traz a taxa.' : '. Ainda sem a taxa: podes escolher esta quando uma atualização a trouxer. Até lá, escreve a taxa em Outra taxa.';
   }
   // seen: the portfolio and the settings the steps and the form were last painted from (sync).
   const seen = { M: undefined, S: undefined };
@@ -479,5 +481,6 @@ export function mountDados(el, app) {
   // After the Atualizar button: the prices and the ECB line, without repainting the preferences being edited.
   // Repaints what the portfolio or the settings changed since, when they were changed elsewhere (the setup, Calendário).
   const sync = () => { if (app.S !== seen.S) paintAll(true); else if (app.M !== seen.M) paintAll(false); };
-  return { sync, refresh: () => { paintAll(false); const slot = el.querySelector('.ecbslot'); if (slot) slot.innerHTML = ecbLine(); } };
+  return { sync, refresh: () => { paintAll(false); const slot = el.querySelector('.ecbslot'); if (slot) slot.innerHTML = ecbLine();
+    const bce = el.querySelector('input[name="k.modo"][value="bce"]'); if (bce) bce.disabled = !bcePossivel(app.mkt ? app.mkt().bce : null, (app.S || {}).conta); } };
 }
