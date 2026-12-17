@@ -21,7 +21,7 @@ test('the share card is complete, in pt-PT, with absolute addresses, and the tab
   assert.equal(meta('og:url'), ADDRESS);
   assert.match(head, new RegExp(`<link rel="canonical" href="${ADDRESS.replace(/[./]/g, '\\$&')}">`));
   assert.equal(meta('twitter:card'), 'summary_large_image');
-  assert.equal(meta('og:image'), ADDRESS + 'og-image.png');
+  assert.match(meta('og:image'), new RegExp('^' + ADDRESS.replace(/[./]/g, '\\$&') + 'og-image\\.png\\?v=\\d+$'));
   assert.equal(meta('twitter:image'), meta('og:image'));
   assert.ok(meta('og:image:alt'));
   assert.equal(meta('twitter:image:alt'), meta('og:image:alt'));
