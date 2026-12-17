@@ -41,11 +41,21 @@ and commands. This repository is public and holds code only.
   antoniotorres.eu/folio as an imprint at the foot. No antoniotorres.eu brand layer.
 - Demo and its guided visit (owner decision of 2026-12-17, demo-tour): the splash offers the demo as a second way in,
   after "ou", an outlined button "Ver a demonstração" the size of Entrar, under the login card. The demo opens with a
-  visit of eight stops (`site/js/visita.js`, built only in the demo, keeps nothing): a card docked at the foot of the
+  visit of eight stops (`site/js/visita.js`, keeps nothing): a card docked at the foot of the
   page, as the stub of a cheque, which floats and so takes the tip's shadow, and a thin ring in the ink around the
   block of each stop; nothing darkens the page. It can be skipped and seen again from the rail ("Rever a visita");
   "Sair da demonstração" is in the rail, at the last stop and, on a narrow screen, in a band at the top of the page.
   `tests/visita.test.mjs` checks that every stop, block and control named exists.
+- First visit of a login (owner decision of 2026-12-17, first-visit-tour): the same card and ring, six stops (`PRIMEIRA`
+  in `visita.js`): the total and the eye, the menu's four areas, Resumo (within the profile), Risco (a strong fall),
+  Fiscalidade (the tax of a sale), Dados (import the extract every month); a short title and one sentence each. It
+  opens when the setup that opened by itself closes, whatever way it closes (even "Agora não", with no CSV), never
+  from the setup opened in Perfil; so it keeps nothing of its own: the setup's mark `money.setup.v1` stops it, and
+  "Apagar tudo" brings both back. Browsers that already had data do not get it by themselves. Without a portfolio the
+  first stop adds "Ainda sem dados teus" and the stops light each page's empty note; with one there is no note. The
+  setup's last button then says "Abrir o Folio". It can be skipped; the last stop has only "Anterior" and "Concluir",
+  which goes back to Resumo, or without a portfolio stays on Dados with the focus on the CSV button. Seen again from
+  Definições only ("Visita guiada", first section; not the rail, which must fit a laptop); not in the demo.
 - Definições (owner decision of 2026-12-14): a 12th page in the menu, under Dados, with its own address
   (`#definicoes`), for how the page behaves in this browser; the investment preferences stay in Dados. App settings are
   kept under `money.app.v1` (`site/js/app-settings.js`), apart from the preferences, because the theme and the login

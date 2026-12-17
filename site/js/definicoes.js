@@ -26,6 +26,10 @@ export function mountDefinicoes(el, ctx) {
       ${msg(ui.msg.aspeto)}`);
   };
 
+  // The first visit (visita.js), seen again. Not in the demo, which has its own in the rail.
+  const visita = () => (ctx.visita ? sec('Visita guiada', `<p class="hint">Seis paragens pelo essencial do Folio, as mesmas de depois do primeiro login.</p>
+      <div class="row"><button class="btn ghost" type="button" data-act="visita">Rever a visita</button></div>`) : '');
+
   const privacidade = () => sec('Privacidade', `<label class="stog"><input type="checkbox" role="switch" data-esconder="1"${ctx.app().esconder ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="swl"><b>Esconder os valores em euros e as unidades</b><span>Os montantes e as unidades aparecem como •••, e as percentagens continuam à vista. Útil em público ou a partilhar o ecrã. O olho ao lado do património faz o mesmo.</span></span></label>
       ${msg(ui.msg.privacidade)}`);
 
@@ -85,7 +89,7 @@ export function mountDefinicoes(el, ctx) {
     // The focus stays on the control that was used, as the page is drawn again.
     const a = document.activeElement, keep = a && el.contains(a) ? [...a.attributes].map((x) => x.name).find((n) => n.startsWith('data-')) : null;
     const sel = keep ? `[${keep}="${a.getAttribute(keep)}"]` : '';
-    el.innerHTML = (ctx.demo ? '<p class="msg info sdemo">Na demonstração, o que mudares aqui vale só para esta visita.</p>' : '') + aspeto() + privacidade() + entrada() + atualizacao() + copia() + apagar();
+    el.innerHTML = (ctx.demo ? '<p class="msg info sdemo">Na demonstração, o que mudares aqui vale só para esta visita.</p>' : '') + visita() + aspeto() + privacidade() + entrada() + atualizacao() + copia() + apagar();
     if (sel && el.querySelector(sel)) el.querySelector(sel).focus();
   }
 
@@ -104,6 +108,7 @@ export function mountDefinicoes(el, ctx) {
     const b = e.target.closest('button');
     if (!b) return;
     const act = b.dataset.act;
+    if (act === 'visita') { ctx.visita(); return; }
     if (b.dataset.tema) saved('aspeto', ctx.set({ tema: b.dataset.tema }));
     else if (act === 'save') {
       const name = 'folio-copia-' + isoToday() + '.json';
