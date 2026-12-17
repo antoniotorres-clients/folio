@@ -73,7 +73,14 @@ export function construir({ X, F, K, hoje, hora, ref }) {
   const etfs = [];
   for (const [isin, f] of Object.entries(F)) {
     if (!ISIN.test(isin)) { avisos.push(isin + ': ISIN inválido, ficou de fora.'); continue; }
-    const x = X.etfs[isin] || null, s = K[isin] && K[isin].serie;
+    const x = X.etfs[isin] || null;
+    // Closes from before the ETF's launch are another fund's (a ticker that had a predecessor): cut at the launch.
+    let s = K[isin] && K[isin].serie;
+    if (s && s.length && DIA.test(String(f.lancamento)) && s[0][0] < f.lancamento) {
+      const de = s[0][0];
+      s = s.filter((c) => c[0] >= f.lancamento);
+      avisos.push((f.ticker || (x && x.simbolo) || isin) + ': fechos de ' + de + ' a ' + f.lancamento + ' cortados, anteriores ao lançamento.');
+    }
     if (!x && f.ter === undefined) avisos.push(isin + ': não está na lista da Xetra e a ficha não dá o TER.');
     const e = { isin };
     for (const k of ESCRITO) if (f[k] !== undefined && f[k] !== null && f[k] !== '') e[k] = f[k];

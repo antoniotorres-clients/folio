@@ -138,6 +138,18 @@ test('an ETF measured by the closes of another ISIN says so, and the worst fall 
   assert.equal(norm({ ...base, etfs: [{ ...base.etfs[1], fechos_de: { isin: 'x' }, desde: '27/02/2026' }] }, null).ds.etfs[0].fechosDe, null);
 });
 
+test('closes from before the launch are cut at the launch, and said so', () => {
+  const X = xetra(ROWS);
+  const K = { IE0000000BB2: { serie: dias('2005-01-03', '2026-12-14', (i) => (i < 1400 ? 300 - i / 10 : 100 + i / 50)) } };
+  const { base, avisos } = construir({ X, F: { IE0000000BB2: F.IE0000000BB2 }, K, hoje: '2026-12-15' });
+  const b = base.etfs[0];
+  assert.equal(b.desde, '2010-05-19');
+  assert.deepEqual(avisos, ['BETA: fechos de 2005-01-03 a 2010-05-19 cortados, anteriores ao lançamento.']);
+  // The fall of the predecessor (2005 to 2010) is not the ETF's.
+  assert.ok(b.mdd_max > -5, String(b.mdd_max));
+  assert.equal(K.IE0000000BB2.serie[0][0], '2005-01-03', 'the kept closes are not changed');
+});
+
 test('the closes asked: missing first, then the oldest; one asked this month again only with a new symbol', () => {
   const X = xetra(ROWS);
   const K = {
