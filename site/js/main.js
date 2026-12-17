@@ -209,10 +209,14 @@ function start(gone, demo) {
     if (v !== null && v >= 0 && v <= 1000000) RUI.amount = v;
     paintReco();
   });
-  let setup = null;
+  let setup = null, dados = null;
+  // Dados keeps what the user is typing, so it is repainted only while out of sight: behind another page or under the
+  // setup. Its own changes repaint it themselves. Otherwise its form would keep what the page had when it opened, and
+  // saving it would erase what the setup kept.
   const paint = () => {
     paint0();
     if (setup) setup.changed();
+    if (dados && ($('#dados').hidden || document.body.classList.contains('su'))) dados.sync();
   };
   const paint0 = () => {
     const age = $('#age');
@@ -374,7 +378,7 @@ function start(gone, demo) {
     },
   });
   paint();
-  const dados = mountDados($('#dados .pb'), app);
+  dados = mountDados($('#dados .pb'), app);
   // Definições: every change applies at once and is kept in this browser; in the demo, for the visit only.
   const setApp = (patch) => {
     A = { ...A, ...patch };
