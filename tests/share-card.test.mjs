@@ -10,7 +10,7 @@ const ADDRESS = 'https://antoniotorres.eu/folio/';
 
 test('the share card is complete, in pt-PT, with absolute addresses, and the tab keeps the bare name', () => {
   assert.match(head, /<title>Folio<\/title>/);
-  const title = 'Folio - A tua carteira, por extenso.';
+  const title = 'Folio - Quanto vale o meu dinheiro?';
   assert.equal(meta('og:title'), title);
   assert.equal(meta('twitter:title'), title);
   const description = meta('description');
