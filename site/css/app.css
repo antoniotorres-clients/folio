@@ -128,7 +128,8 @@ body.locked > :not(#gate) { display: none !important; }
 .nav ul { margin: 0; padding: 0; list-style: none; }
 .grp + .grp { margin-top: 8px; }
 .grp.tools { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rail-line); }
-.gl { margin: 0 0 2px 12px; font-size: var(--fs-cap); font-weight: 600; color: var(--rail-ink3); }
+/* A group's name reads as a heading, not as a link: tracked capitals, flush left, with its pages indented below. */
+.gl { margin: 0 0 2px; font-size: var(--fs-cap); font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--rail-ink3); }
 .nl { position: relative; display: block; padding: 4px 12px; border-radius: var(--r-m); font-size: var(--fs-ui); line-height: 1.35; color: var(--rail-ink2); text-decoration: none; }
 .nl:hover { color: var(--rail-ink); background: var(--rail-hover); }
 /* The page open: bold, with the mark on the left; no ground. */
