@@ -79,6 +79,12 @@ export function contaLiq(S) {
   if (S.conta && num(S.conta.bruta)) return S.conta.bruta * 0.72;
   return S.cenario && num(S.cenario.conta) ? S.cenario.conta : 0;
 }
+// Whether the account can be set to follow the ECB: only with a rate to keep meanwhile, the ECB's last answer or the
+// account's own rate kept, since an account with no rate is refused (check). Without either, the page offers only a
+// rate typed by hand until a refresh brings the ECB's.
+export function bcePossivel(bce, conta) {
+  return !!((bce && num(bce.taxa)) || (conta && num(conta.bruta)));
+}
 // An account that follows the ECB deposit rate takes the rate of the last answer when it differs: the settings to
 // keep, or null when nothing changes.
 export function segueBce(S, bce) {

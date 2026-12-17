@@ -658,6 +658,7 @@ form legend { margin-bottom: 10px; padding: 0; font-size: var(--fs-text); font-w
 .sum.warn { color: var(--warn); }
 .chk { display: flex; gap: 10px; align-items: flex-start; max-width: 76ch; margin-top: 14px; font-size: var(--fs-text); color: var(--ink2); cursor: pointer; }
 .chk input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.chk input:disabled { cursor: not-allowed; }
 .confirm { max-width: 620px; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--down); border-radius: var(--r-m); background: var(--bad-bg); }
 .confirm p { margin: 0; font-size: var(--fs-text); }
 .confirm .row { margin-top: 10px; }
@@ -966,6 +967,7 @@ body.su { overflow: hidden; }
 .setup .op small { font-size: var(--fs-cap); font-weight: 400; color: var(--ink3); }
 .setup .op:hover { border-color: var(--ink3); }
 .setup .op[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.setup .op[disabled] { border-style: dashed; border-color: var(--line-strong); background: none; color: var(--ink3); cursor: not-allowed; }
 .setup .op[aria-pressed="true"] small { color: inherit; }
 .setup .op.own { flex-direction: row; align-items: center; gap: 6px; padding: 4px 14px; border-color: var(--accent); background: var(--field); cursor: text; }
 .setup .op.own input { width: 84px; padding: 4px 0; border: 0; background: none; outline: none; text-align: right; }

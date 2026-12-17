@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
-import { check, segueBce } from '../site/js/settings.js';
+import { check, segueBce, bcePossivel } from '../site/js/settings.js';
 import { NIVEIS, QUEDAS, OBJETIVOS, PRAZOS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, mensalDe, estado, contagem, porExtenso } from '../site/js/sugestao.js';
 
 const today = '2026-12-14';
@@ -147,6 +147,12 @@ test('an account that follows the ECB takes each new rate, and says so in words'
   assert.equal(segueBce({ ...S, conta: { bruta: 2.5, desde: null } }, { taxa: 1.75, data: '2026-12-16' }), null, 'a rate of ones own stays');
   assert.equal(segueBce(B, null), null);
   assert.notDeepEqual(check({ ...S, conta: { bce: true } }), [], 'following needs a rate kept');
+  // So the choice is offered only with a rate to keep: the ECB's last answer, or the account's own rate kept.
+  assert.equal(bcePossivel({ taxa: 2.5, data: '2026-12-17' }, undefined), true, 'the ECB answered');
+  assert.equal(bcePossivel(null, { bruta: 2, desde: null }), true, 'a rate kept stays until a refresh brings the ECB\'s');
+  assert.equal(bcePossivel(null, undefined), false, 'no answer and nothing kept: only a rate typed by hand');
+  assert.equal(bcePossivel(undefined, { bruta: undefined, desde: null, bce: true }), false);
+  assert.equal(bcePossivel({ taxa: NaN }, {}), false);
   const txt = porExtenso({ S: B, C, inst }).map((l) => l.map(([t]) => t).join(''));
   assert.match(txt[5], /A conta segue a taxa do BCE: 2% ao ano\.$/);
 });
