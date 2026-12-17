@@ -26,7 +26,7 @@ import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
-import { mountVisit } from './visita.js';
+import { mountVisit, PRIMEIRA } from './visita.js';
 import { mountCalculos } from './calculos.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, clearToken, askBody, histAsk, mergeEtf, ask, askRef, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
@@ -404,7 +404,10 @@ function start(gone, demo) {
     sem: () => semAcesso,
     last() { if (!mkt.ultima) return 'nunca neste navegador'; const u = lisbon(Date.parse(mkt.ultima) / 1000); return whenTxt(u.d, u.h, isoToday()); },
   };
-  const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code });
+  // The first visit of a login (visita.js): it opens when the setup that opened by itself closes, and Definições shows
+  // it again. The demo has its own, mounted in enter().
+  if (!demo) { const first = mountVisit({ stops: PRIMEIRA, empty: () => !app.M }); app.firstVisit = () => first.start(); }
+  const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code, visita: app.firstVisit });
   mountCalculos($('#calculos .pb')); // the same for everyone: worked examples from the demo, never the user's data
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
   app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);

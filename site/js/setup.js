@@ -30,6 +30,9 @@ const ficha = (F, L, attr) => `<ul class="prf">${L.map((l, i) => `<li${F[i] === 
 // el: the setup's own layer; pane: the body of the Perfil page; app: the page's state (main.js).
 export function mountSetup(el, pane, app) {
   let at = 0, d = null, hints = {}, ui = {};
+  // The setup opened by itself (the first login): when it closes, whatever way it closes, the first visit opens
+  // (visita.js). Opened from Perfil it does not.
+  let sozinho = false;
   const inst = () => makeInst((d || app.S || {}).instrumentos);
   const feito = () => estado({ S: app.S || {}, M: app.M });
   const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos) });
@@ -177,7 +180,7 @@ export function mountSetup(el, pane, app) {
       main = `<h1 id="suH" tabindex="-1">${falta ? (falta === 1 ? 'Falta uma parte' : 'Faltam ' + falta + ' partes') : 'O teu perfil está completo'}</h1>
         <p class="lead">${falta ? 'O Folio já funciona com o que deste. Completa o resto agora ou quando quiseres, em Perfil, no menu.' : 'Revê o que respondeste. Fica guardado só neste navegador, e mudas cada parte em Perfil, no menu.'}</p>
         ${ficha(F, texto(app.S || {}), 'ir')}
-        <div class="row fim"><button type="button" class="btn" data-do="plano">${app.M && F[4] ? 'Ver o meu plano' : 'Abrir o Folio'}</button></div>`;
+        <div class="row fim"><button type="button" class="btn" data-do="plano">${app.M && F[4] && !sozinho ? 'Ver o meu plano' : 'Abrir o Folio'}</button></div>`;
     } else {
       const p = passos[at]();
       main = `<p class="eb">Passo ${at} de ${N}</p><h1 id="suH" tabindex="-1">${esc(p.titulo)}</h1><div class="sb">${p.corpo}</div>
@@ -213,13 +216,18 @@ export function mountSetup(el, pane, app) {
     });
   }
   function go(n) { at = n; ui = {}; load(); draw(true); }
+  // Returns true when the first visit opens (see sozinho).
   function close() {
+    const visita = sozinho && !!app.firstVisit;
+    sozinho = false;
     el.hidden = true;
     document.querySelector('.app').inert = false;
     document.body.classList.remove('su');
     if (!app.demo) try { localStorage.setItem(SEEN, '1'); } catch { /* opens again on the next visit */ }
     at = 0; d = null;
     changed();
+    if (visita) app.firstVisit();
+    return visita;
   }
   function set(k, v) {
     const num = Number(v);
@@ -270,7 +278,7 @@ export function mountSetup(el, pane, app) {
       go(at + 1);
     } else if (D.do === 'saltar') go(at + 1);
     else if (D.do === 'fechar') close();
-    else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; close(); location.hash = to; }
+    else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; if (!close()) location.hash = to; }
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
@@ -310,6 +318,6 @@ export function mountSetup(el, pane, app) {
   // The first login, with nothing kept in this browser, opens on the setup once the splash is gone.
   let visto = false;
   try { visto = !!localStorage.getItem(SEEN); } catch { /* opens on every visit */ }
-  if (!app.demo && !app.M && !app.hasSettings && !visto) app.gone.then(() => go(0));
+  if (!app.demo && !app.M && !app.hasSettings && !visto) app.gone.then(() => { sozinho = true; go(0); });
   return { changed, go };
 }

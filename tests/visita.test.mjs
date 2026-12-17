@@ -1,9 +1,10 @@
-// The guided visit of the demo (site/js/visita.js) walks pages of the menu, lights one block of each and names
-// controls of the page: they must all exist, or a stop lights nothing or tells of a control that is gone.
+// The guided visits (site/js/visita.js), the demo's and the first visit of a login, walk pages of the menu, light one
+// block of each and name controls of the page: they must all exist, or a stop lights nothing or tells of a control
+// that is gone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STOPS } from '../site/js/visita.js';
+import { STOPS, PRIMEIRA, VAZIO } from '../site/js/visita.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const html = read('site/index.html');
@@ -13,38 +14,79 @@ const pageSource = (page) => html + read(`site/js/${page}.js`);
 const found = (source, selector) => selector.split(' ').every((part) => (part.startsWith('#')
   ? new RegExp(`id="${part.slice(1)}"`).test(source)
   : new RegExp(`class="(?:[\\w-]+ )*${part.slice(1)}[ "]`).test(source)));
+const VISITS = [['demo', STOPS, 8], ['first', PRIMEIRA, 6]];
 
 test('every stop is a page of the menu, in the order of the menu', () => {
   assert.ok(menu.length >= 13);
-  assert.equal(STOPS.length, 8);
-  const at = STOPS.map((s) => menu.indexOf(s.page));
-  for (const [i, k] of at.entries()) assert.ok(k >= 0, `${STOPS[i].page} is not in the menu`);
-  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  for (const [name, stops, n] of VISITS) {
+    assert.equal(stops.length, n, name);
+    const at = stops.map((s) => menu.indexOf(s.page));
+    for (const [i, k] of at.entries()) assert.ok(k >= 0, `${name}: ${stops[i].page} is not in the menu`);
+    assert.deepEqual(at, [...at].sort((a, b) => a - b), name);
+  }
 });
 
 test('the block each stop lights is drawn on its page', () => {
-  for (const s of STOPS) {
-    for (const selector of [s.at, s.narrow].filter(Boolean)) assert.ok(found(pageSource(s.page), selector), `${s.page}: ${selector}`);
+  for (const [name, stops] of VISITS) {
+    for (const s of stops) {
+      for (const selector of [s.at, s.narrow].filter(Boolean)) assert.ok(found(pageSource(s.page), selector), `${name} ${s.page}: ${selector}`);
+    }
+  }
+});
+
+test('without a portfolio, a stop of the first visit whose block is drawn with the data lights the page\'s empty note', () => {
+  for (const s of PRIMEIRA) {
+    if (found(html, s.at) || s.page === 'dados') continue;
+    assert.match(read(`site/js/${s.page}.js`), /class="empty"/, s.page);
   }
 });
 
 test('every control a stop names exists', () => {
-  // [the stop's page, words of its text, where the control is drawn, the control]
+  // [the visit, the stop's page, words of its text, where the control is drawn, the control]
   const named = [
-    ['resumo', 'O olho', 'site/index.html', /<button class="eye"/],
-    ['resumo', 'A frase por baixo', 'site/js/resumo.js', /class="verdict/],
-    ['risco', 'Arrasta a queda', 'site/js/risco.js', /type="range"/],
-    ['projecao', 'Muda as taxas', 'site/js/projecao.js', /<input/],
-    ['dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],
+    [STOPS, 'resumo', 'O olho', 'site/index.html', /<button class="eye"/],
+    [STOPS, 'resumo', 'A frase por baixo', 'site/js/resumo.js', /class="verdict/],
+    [STOPS, 'risco', 'Arrasta a queda', 'site/js/risco.js', /type="range"/],
+    [STOPS, 'projecao', 'Muda as taxas', 'site/js/projecao.js', /<input/],
+    [STOPS, 'dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],
+    [PRIMEIRA, 'resumo', 'O olho', 'site/index.html', /<button class="eye"/],
+    [PRIMEIRA, 'resumo', 'Como se calcula', 'site/index.html', /<a class="nl" href="#calculos">Como se calcula<\/a>/],
+    [PRIMEIRA, 'resumo', 'A frase por baixo', 'site/js/resumo.js', /class="verdict/],
+    [PRIMEIRA, 'risco', 'Arrasta a queda', 'site/js/risco.js', /type="range"/],
+    [PRIMEIRA, 'dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],
   ];
-  for (const [page, words, file, control] of named) {
-    assert.ok(STOPS.some((s) => s.page === page && s.p.includes(words)), `no stop of ${page} says "${words}"`);
+  for (const [stops, page, words, file, control] of named) {
+    assert.ok(stops.some((s) => s.page === page && s.p.includes(words)), `no stop of ${page} says "${words}"`);
     assert.match(read(file), control, `${file}: ${words}`);
   }
+  // The four areas the menu stop names are the menu's groups.
+  const groups = [...html.matchAll(/<p class="gl" id="g\d">([^<]+)<\/p>/g)].map((m) => m[1].toLowerCase());
+  assert.equal(groups.length, 4);
+  for (const g of groups) assert.ok(PRIMEIRA[1].p.toLowerCase().includes(g), `the menu stop does not name "${g}"`);
+  // The last stop ends on the button that picks the CSV.
+  assert.match(read('site/js/dados.js'), /data-act="pick"/);
 });
 
-test('the visit is built only in the demo, keeps nothing and contacts nothing', () => {
-  assert.match(read('site/js/main.js'), /if \(demo\) \{\s*const visit = mountVisit\(/);
+test('the note without a portfolio is short and says where to go', () => {
+  assert.match(VAZIO, /^<b>Ainda sem dados teus\.<\/b>/);
+  assert.match(VAZIO, /última paragem/);
+  assert.equal(PRIMEIRA.at(-1).page, 'dados');
+});
+
+test('the demo has its visit; a login has the first visit, opened by the setup that opened by itself', () => {
+  const main = read('site/js/main.js'), setup = read('site/js/setup.js'), defs = read('site/js/definicoes.js');
+  assert.match(main, /if \(demo\) \{\s*const visit = mountVisit\(\{ leave \}\)/);
+  assert.match(main, /if \(!demo\) \{ const first = mountVisit\(\{ stops: PRIMEIRA, empty: \(\) => !app\.M \}\)/);
+  // Only the setup that opens by itself sets sozinho, and only sozinho opens the visit when it closes.
+  assert.equal([...setup.matchAll(/sozinho = true/g)].length, 1);
+  assert.match(setup, /app\.gone\.then\(\(\) => \{ sozinho = true; go\(0\); \}\)/);
+  assert.match(setup, /const visita = sozinho && !!app\.firstVisit;\s*sozinho = false;/);
+  // Definições shows it again, for a login only (the demo passes no visit).
+  assert.match(defs, /ctx\.visita \? sec\('Visita guiada'/);
+  assert.match(defs, /data-act="visita">Rever a visita</);
+});
+
+test('the visit keeps nothing and contacts nothing', () => {
   const code = read('site/js/visita.js');
   assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest/);
 });
