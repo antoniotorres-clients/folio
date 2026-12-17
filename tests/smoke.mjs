@@ -44,7 +44,8 @@ if (!/salt: '[0-9a-f]{32}'/.test(config) || !/hashes: \[\s*'[0-9a-f]{64}'/.test(
 if (/\b(user|password|pass)\s*:/i.test(config)) failures.push('site/js/config.js names a user or a password: only the hash belongs there');
 
 // Anything the browser would fetch from another address: src/href attributes, CSS url() and @import, fetch() and
-// import from a full URL. A link the visitor clicks (<a href>) is allowed.
+// import from a full URL. A link the visitor clicks (<a href>) is allowed, and so is the canonical link to the page's
+// own public address: the browser never fetches it (the share card's og:image is a <meta content>, not a request).
 const remote = [
   /<(?!a\b)[a-z]+\b[^>]*\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i,
   /url\(\s*["']?(?:https?:)?\/\//i,
@@ -53,7 +54,7 @@ const remote = [
   /\bimport\b[^;]*["'](?:https?:)?\/\//i,
 ];
 for (const file of files('site', /\.(html|css|m?js)$/)) {
-  const text = readFileSync(file, 'utf8');
+  const text = readFileSync(file, 'utf8').replace('<link rel="canonical" href="https://antoniotorres.eu/folio/">', '');
   for (const rule of remote) {
     const hit = text.match(rule);
     if (hit) failures.push(`${file} asks a third party for something: ${hit[0].slice(0, 80)}`);
