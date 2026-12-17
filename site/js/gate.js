@@ -49,7 +49,7 @@ function clear(ms) {
 
 // Runs start(gone, demo) once the visitor is in. The page starts behind the splash, so the splash delays nothing;
 // "gone" is for what must wait for it. The browser remembers the hash, so new credentials ask everyone again; where and
-// for how long follows the mode chosen in Definições. "demo" is true for who came in through "Vê a demonstração":
+// for how long follows the mode chosen in Definições. "demo" is true for who came in through "Ver a demonstração":
 // nothing is remembered, and a reload asks again.
 export function enter(start) {
   const open = (ms, demo = false) => {

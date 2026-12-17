@@ -26,6 +26,7 @@ import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
+import { mountVisit } from './visita.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, loadToken, saveToken, clearToken, tokenOk, askBody, histAsk, etfAsk, mergeEtf, ask, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
@@ -367,6 +368,15 @@ enter((gone, demo) => {
   tips();
   start(gone, demo);
   $('#leaveBtn').addEventListener('click', leave);
+  // The demo opens with the guided visit (visita.js), once the splash is gone; the rail can show it again.
+  if (demo) {
+    const visit = mountVisit({ leave });
+    $('#leaveBtn').textContent = 'Sair da demonstração';
+    const again = Object.assign(document.createElement('button'), { className: 'textbtn', type: 'button', id: 'visitAgain', textContent: 'Rever a visita' });
+    again.addEventListener('click', () => { if (document.body.classList.contains('menu')) $('#navClose').click(); visit.start(); });
+    $('#csvBtn').after(again);
+    gone.then(() => visit.start());
+  }
   // The CSV button opens Dados and puts the focus on its file button. The page shows on the hashchange, in nav(),
   // whose listener comes first.
   $('#csvBtn').addEventListener('click', () => {

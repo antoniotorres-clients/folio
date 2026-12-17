@@ -83,7 +83,7 @@ server.
 
 `site/js/config.js` holds only a salt and one PBKDF2 hash per login (a million rounds of SHA-256). The login keeps passers-by out
 and nothing more: the code is public and runs in the browser. Who has no login can open the demo from the login screen
-("Vê a demonstração"); nothing is remembered, so a reload asks again.
+("Ver a demonstração"); nothing is remembered, so a reload asks again.
 
 ## Deploy
 
@@ -102,7 +102,7 @@ As in Eco:
 4. For the monthly renewal of the ETF base: Storage and Databases, KV, create a namespace (for example `folio-kv`);
    in the Worker, Settings, Bindings, add a KV namespace binding named `FOLIO_KV` to it; then Settings, Triggers, Cron
    Triggers, add `17 * * * *` (once an hour, in UTC; the free plan allows 5 per account). Deploy again.
-5. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the pages; and "Vê a demonstração". Check that
+5. Check `https://antoniotorres.eu/folio/`: the splash, the login, then the pages; and "Ver a demonstração" with its guided visit. Check that
    `https://antoniotorres.eu/money-viewer/` moves on to it.
 6. In Definições, Atualização, type the code of `FOLIO_TOKEN` once in each browser; then use the refresh icon
    beside the total. With a Folio ETF base imported, its row in the report gives the state of the renewal.
