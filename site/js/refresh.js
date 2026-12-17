@@ -17,6 +17,10 @@ export const API = './api/atualizar';
 export const REF_API = './api/referencia';
 // A quote that moves more than this from a price of the last 30 days is more likely a wrong listing than the market.
 export const JUMP = 0.3;
+// What the page says when the server refuses this login's key (401): the server gives its data only to the logins
+// allowed on it (the Worker secret FOLIO_ACESSOS), because the price sources allow personal use only; a login that
+// changed also gets it, so the second sentence covers that case.
+export const SEM_ACESSO = 'O servidor não dá os seus dados a esta entrada: só as entradas autorizadas nele os recebem, porque as fontes dos preços só permitem uso pessoal. Podes escrever os preços em Dados. Se o login mudou há pouco, sai e entra outra vez.';
 // The monthly closes asked in one refresh: at most this many ETFs, the oldest month at most this many months back
 // (EODHD's free plan goes about a year back). The Worker holds the same limits.
 export const MAX_HIST = 10, HIST_MONTHS = 12;
@@ -75,9 +79,10 @@ export function whenTxt(d, h, today) {
   return (n === 0 ? 'hoje' : n === 1 ? 'ontem' : 'a ' + dt(d)) + ' às ' + h;
 }
 // The state of the refresh, in the name and tip of the button beside the total.
-export function whenLab({ demo, key, mkt, now }) {
+export function whenLab({ demo, key, mkt, now, semAcesso }) {
   if (demo) return 'Na demonstração os preços são inventados e não se atualizam.';
   if (!key) return 'Sai e entra outra vez para ligar o servidor.';
+  if (semAcesso) return 'Esta entrada não recebe os dados do servidor.';
   if (!mkt.ultima) return 'Ainda não atualizado neste navegador.';
   const n = lisbon(now / 1000), u = lisbon(Date.parse(mkt.ultima) / 1000);
   return 'Última atualização: ' + whenTxt(u.d, u.h, n.d);
@@ -200,8 +205,8 @@ export function refRows(e) {
   if (!e) return [];
   if (!e.ok) {
     const s = e.status;
-    const why = s === 401 ? 'O servidor não reconheceu a tua entrada: sai e entra outra vez.' : s === 503 ? 'O servidor ainda não está configurado para isto (no Worker: o segredo FOLIO_ACESSOS e a ligação FOLIO_KV; ver o README).' : s === 404 ? 'Esta morada não tem o servidor da página: abre-a em antoniotorres.eu/folio.' : s === 0 ? 'Sem ligação ao servidor da página.' : 'O servidor respondeu ' + esc(s) + '.';
-    return [{ k: 'Histórico e Recomendações', st: 'sem resposta', tone: 'warn', html: why + ' Ficam os dados que este navegador já tem.' }];
+    const why = s === 401 ? SEM_ACESSO : s === 503 ? 'O servidor ainda não está configurado para isto (no Worker: o segredo FOLIO_ACESSOS e a ligação FOLIO_KV; ver o README).' : s === 404 ? 'Esta morada não tem o servidor da página: abre-a em antoniotorres.eu/folio.' : s === 0 ? 'Sem ligação ao servidor da página.' : 'O servidor respondeu ' + esc(s) + '.';
+    return [{ k: 'Histórico e Recomendações', st: s === 401 ? 'sem acesso' : 'sem resposta', tone: 'warn', html: why + ' Ficam os dados que este navegador já tem.' }];
   }
   const rows = [], h = e.hist, r = e.reco;
   const nada = 'O servidor ainda não tem estes dados: quem gere a página publica-os uma vez com <code>tools/etf-base.mjs publicar</code>.';
@@ -303,11 +308,11 @@ export function failVM(r, h) {
   const s = r.status;
   const html = r.noKey ? 'Este navegador ainda não tem a chave do servidor, que nasce da tua entrada: sai e entra outra vez.'
     : s === 0 ? 'Sem ligação ao servidor da página. Tenta outra vez daqui a pouco.'
-    : s === 401 ? 'O servidor não reconheceu a tua entrada (o login pode ter mudado): sai e entra outra vez.'
+    : s === 401 ? SEM_ACESSO
     : s === 404 ? 'Esta morada não tem o servidor de atualização (por exemplo, uma cópia local ou o endereço do GitHub Pages). Abre a página em antoniotorres.eu/folio.'
     : s === 503 ? 'O servidor ainda não está configurado (os segredos EODHD_KEY e FOLIO_ACESSOS do Worker; ver o README).'
     : 'O servidor respondeu ' + esc(s) + '.';
-  return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noKey ? 'sem chave' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }], foot: '' };
+  return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noKey ? 'sem chave' : s === 401 ? 'sem acesso' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }], foot: '' };
 }
 
 export function renderReport(vm) {

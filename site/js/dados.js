@@ -338,12 +338,12 @@ export function mountDados(el, app) {
   function paintRef() {
     const r = app.refInfo ? app.refInfo() : { hist: null, reco: null, recebido: {} };
     const em = (d, f) => (d ? ', ' + f + ' a ' + dt(d) : '');
-    const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') : 'ainda não chegaram do servidor';
-    const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : 'ainda não chegou do servidor';
+    const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') : r.semAcesso ? 'esta entrada não as recebe do servidor' : 'ainda não chegaram do servidor';
+    const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : r.semAcesso ? 'esta entrada não a recebe do servidor' : 'ainda não chegou do servidor';
     const what = 'As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes)';
     part('dRef').innerHTML = `<section class="step">${head(4, 'Dados de referência')}
-      ${app.demo ? `<p class="hint">${what} chegam do servidor da página a quem entra com um login. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
-        : `<p class="hint">${what} chegam do servidor da página quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>
+      ${app.demo ? `<p class="hint">${what} chegam do servidor da página às entradas autorizadas nele. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
+        : `<p class="hint">${what} chegam do servidor da página às entradas autorizadas nele, quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>
       ${kv([['Histórico', hist], ['Recomendações', reco]])}`}</section>`;
   }
 

@@ -68,7 +68,7 @@ and commands. This repository is public and holds code only.
   `site/js/backup.js`, or the backup and "Apagar tudo" miss it.
 - Refresh (owner decision of 2026-12-15): a refresh icon beside the total, next to the eye (and in the phone bar),
   brings today's prices and the ECB deposit rate, through the page's own Worker (`/folio/api/atualizar`), which holds
-  the EODHD key and answers only to a key derived from a valid login (owner decision of 2026-12-17,
+  the EODHD key and answers only to a key derived from a login allowed on it (owner decision of 2026-12-17,
   reference-from-worker: nobody types a code; see Reference data from the Worker). Sources: EODHD free plan (Xetra
   first, quotes 15 to 20 min late) and the ECB data API; no Yahoo, no justETF scraping (its terms forbid automated
   requests). The Worker keeps each quote until the day's close (17:55 in Frankfurt), then until the next opening, so an
@@ -135,14 +135,18 @@ and commands. This repository is public and holds code only.
   figures live in `worker/site.js`) and keeps them in KV (binding `FOLIO_KV`), for the ISINs and symbols of the base
   published. The login and each refresh bring the month's figures once every ETF has them; the page writes them into
   the base it keeps. The Xetra list and the fichas change rarely and stay manual: the owner publishes the base again.
-- Reference data from the Worker (owner decision of 2026-12-17, reference-from-worker): a user with only the login
-  gets prices, Histórico and Recomendações, with nothing to import nor any code to type. The login derives a key
+- Reference data from the Worker (owner decision of 2026-12-17, reference-from-worker): a login allowed on the server
+  gets prices, Histórico and Recomendações, with nothing to import nor any code to type. Only the owner's login is
+  allowed (owner decision of 2026-12-17, servidor-so-dono): the EODHD terms forbid sharing the data and Alpha Vantage
+  counts letting others access them as commercial use. The restriction is the secret `FOLIO_ACESSOS` holding the
+  owner's key hash alone, never a name or a rule in the code; any other login gets 401, and the page says that this
+  login does not get the server's data and that prices can be typed in Dados (`SEM_ACESSO` in `site/js/refresh.js`),
+  never only "log in again". The login derives a key
   (`accessKey`, SHA-256 of `folio-acesso`, the user in lower case and the password), kept beside the login in
   `money.acesso`, never in the backup; the Worker keeps only the hash of each key (secret `FOLIO_ACESSOS`, from
   `tools/login-hash.mjs`) and refuses any other with 401. A browser with the old login but no key is asked to log in
   again. `/folio/api/referencia`: `PUT` by the owner with the admin code (`FOLIO_TOKEN`, now only that) publishes the
-  ETF base and the Histórico series; `POST` by a login gives each part only when its version is newer. Sharing these
-  third-party data with the few login holders is accepted (private, non-commercial). Histórico renews by itself after
+  ETF base and the Histórico series; `POST` by an allowed login gives each part only when its version is newer. Histórico renews by itself after
   each month's end: Curvo Backtest's MCP server (`get_series`, in euros) for the index series and the long history,
   Eurostat for Portugal's HICP, one call per hourly run once the ETF figures are done, a source tried at most once a
   day; the month joins only when every series has it.
