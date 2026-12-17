@@ -2,8 +2,8 @@
 // the shape of each source. The base it builds must pass the checks of Recomendações.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { xetra, avSerie, tapar, construir, fichasDe, comparar } from '../tools/etf-dados.mjs';
-import { norm } from '../site/js/recomendacoes.js';
+import { xetra, avSerie, tapar, construir, fichasDe, comparar, filaFechos } from '../tools/etf-dados.mjs';
+import { norm, mmaxDesde } from '../site/js/recomendacoes.js';
 
 const HEAD = ['PRODUCT TYPE', 'PRODUCT NAME', 'ISIN', 'PRODUCT FAMILY', 'XETRA SYMBOL', 'REUTERS CODE', 'BLOOMBERG TICKER', 'ONGOING CHARGES', 'USE OF PROFITS', 'REPLICATION METHOD', 'FUND CURRENCY', 'TRADING CURRENCY', 'MQV', 'MAX SPREAD', 'iNAV (REUTERS)', 'iNAV (BLOOMBERG)', 'BENCHMARK', 'HOMEPAGE ISSUER'];
 const row = (o) => HEAD.map((h) => o[h] ?? '');
@@ -93,6 +93,9 @@ test('the base takes the costs from the Xetra list, the figures from the closes 
   assert.equal(a.ticker, 'ALFW');
   assert.equal(a.ter, 0.12);
   assert.equal(a.fontes.custos, 'Emitente, 02/12/2026');
+  // A TER taken from elsewhere than the rest of the ficha names its own source and date.
+  const outra = construir({ X, F: { IE0000000AA1: { ...F.IE0000000AA1, custos_fonte: 'Emitente (sítio)', custos_data: '2026-12-17' } }, K, hoje: '2026-12-15' }).base;
+  assert.equal(outra.etfs[0].fontes.custos, 'Emitente (sítio), 17/12/2026');
   // An ETF the list lacks keeps the ficha's costs; without closes it has no figures.
   assert.deepEqual([z.ter, z.politica, z.domicilio, z.ret_1a, z.vol_5a, z.fontes.risco], [0.18, 'acumulacao', 'LU', null, null, null]);
   // Closes that stop before the reference month give no figures rather than stale ones.
@@ -108,6 +111,58 @@ test('the base takes the costs from the Xetra list, the figures from the closes 
   assert.equal(r.ds.fonte, 'Folio');
   assert.equal(r.ds.dataRef, '2026-11-30');
   assert.deepEqual(r.ds.etfs.map((e) => [e.tk, e.cat, e.acc, e.dom]), [['BETA', 'ref', true, 'IE'], ['ALFW', 'nucleo', true, 'IE'], ['ZETA', 'degrau', true, 'LU'], ['GAMA', 'degrau', false, 'LU']]);
+});
+
+test('an ETF measured by the closes of another ISIN says so, and the worst fall is dated from the first close', () => {
+  const X = xetra(ROWS);
+  const F2 = { IE0000000BB2: F.IE0000000BB2, LU0000000ZZ9: { ...F.LU0000000ZZ9, simbolo: 'GAMA.DEX', lancamento: '2010-01-04' } };
+  const K = {
+    IE0000000BB2: { serie: dias('2010-05-24', '2026-12-14', (i) => 100 + i / 50 + (i % 7)) },
+    LU0000000ZZ9: { simbolo: 'GAMA.DEX', serie: dias('2026-02-27', '2026-12-14', (i) => 50 + (i % 4)) },
+  };
+  const { base, avisos } = construir({ X, F: F2, K, hoje: '2026-12-15' });
+  const [b, z] = base.etfs;
+  assert.equal(b.desde, '2010-05-24');
+  assert.equal(b.fechos_de, undefined);
+  assert.deepEqual(z.fechos_de, { isin: 'LU0000000CC3', ticker: 'GAMA' });
+  assert.equal(z.desde, '2026-02-27');
+  assert.ok(z.mdd_max < 0 && z.ret_1a === null);
+  assert.deepEqual(avisos, ['ZETA: fechos de GAMA (LU0000000CC3), outro ISIN; a página diz-o.']);
+  const ds = norm(base, null).ds;
+  assert.deepEqual(ds.etfs[1].fechosDe, { isin: 'LU0000000CC3', tk: 'GAMA' });
+  // Closes from the launch: the worst fall is since the launch; closes that start years later: since the first close.
+  assert.deepEqual(mmaxDesde(ds.etfs[0]), { d: '2010-05-19', lanc: true });
+  assert.deepEqual(mmaxDesde(ds.etfs[1]), { d: '2026-02-27', lanc: false });
+  // A base without the first close (justETF) keeps the launch.
+  assert.deepEqual(mmaxDesde({ inicio: '2016-06-29', desde: null }), { d: '2016-06-29', lanc: true });
+  assert.equal(norm({ ...base, etfs: [{ ...base.etfs[1], fechos_de: { isin: 'x' }, desde: '27/02/2026' }] }, null).ds.etfs[0].fechosDe, null);
+});
+
+test('closes from before the launch are cut at the launch, and said so', () => {
+  const X = xetra(ROWS);
+  const K = { IE0000000BB2: { serie: dias('2005-01-03', '2026-12-14', (i) => (i < 1400 ? 300 - i / 10 : 100 + i / 50)) } };
+  const { base, avisos } = construir({ X, F: { IE0000000BB2: F.IE0000000BB2 }, K, hoje: '2026-12-15' });
+  const b = base.etfs[0];
+  assert.equal(b.desde, '2010-05-19');
+  assert.deepEqual(avisos, ['BETA: fechos de 2005-01-03 a 2010-05-19 cortados, anteriores ao lançamento.']);
+  // The fall of the predecessor (2005 to 2010) is not the ETF's.
+  assert.ok(b.mdd_max > -5, String(b.mdd_max));
+  assert.equal(K.IE0000000BB2.serie[0][0], '2005-01-03', 'the kept closes are not changed');
+});
+
+test('the closes asked: missing first, then the oldest; one asked this month again only with a new symbol', () => {
+  const X = xetra(ROWS);
+  const K = {
+    IE0000000BB2: { simbolo: 'BETA.DEX', pedido: '2026-12-02', serie: [] },
+    IE0000000AA1: { simbolo: 'ALFW.DEX', pedido: '2026-10-05', serie: [] },
+    LU0000000CC3: { simbolo: 'GAMA.DEX', pedido: '2026-12-02', serie: [] },
+  };
+  assert.deepEqual(filaFechos(X, F, K, '2026-11-30'), [
+    { isin: 'LU0000000ZZ9', pedido: '', sim: null },
+    { isin: 'IE0000000AA1', pedido: '2026-10-05', sim: 'ALFW.DEX' },
+  ]);
+  const F2 = { ...F, LU0000000CC3: { ...F.LU0000000CC3, simbolo: 'GAMB' } };
+  assert.deepEqual(filaFechos(X, F2, K, '2026-11-30').map((x) => [x.isin, x.sim]), [['LU0000000ZZ9', null], ['IE0000000AA1', 'ALFW.DEX'], ['LU0000000CC3', 'GAMB.DEX']]);
 });
 
 test('the first fichas come from the base kept before, with its source and date', () => {

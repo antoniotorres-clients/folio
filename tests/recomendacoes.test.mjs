@@ -102,6 +102,15 @@ test('a base built by Folio names its sources, its method and where each figure 
   assert.ok(tipLines.includes('Custos e réplica: Xetra, 16/12/2026'), tipLines.join(' | '));
   assert.ok(tipLines.includes('Retornos e risco: Folio, fechos semanais da Alpha Vantage até 30/11/2026'));
   assert.ok(tipLines.includes('Dimensão, posições, EUA: Emitente, 01/12/2026'));
+  // Closes of another ISIN are named in the tip; closes that start years after the launch date the worst fall.
+  const proxy = { ...root, etfs: root.etfs.map((e) => (e.ticker === 'NUC1' ? { ...e, fechos_de: { isin: 'IE0000000ZZ0', ticker: 'NUCX' }, desde: '2021-03-05' } : e)) };
+  const vp = recoVM(C, M, S, inst, { raw: proxy, base: norm(proxy, null).ds, fonte: 'Base de ETF do Folio.' }, UI0, TODAY);
+  const nuc1 = vp.picks.find((p) => p.tk === 'NUC1');
+  assert.ok(nuc1, JSON.stringify(vp.picks.map((p) => p.tk)));
+  const pl = nuc1.tip.lines.map((l) => l[0] + ': ' + l[1]);
+  assert.ok(pl.includes('Retornos e risco: Folio, fechos semanais da Alpha Vantage até 30/11/2026; fechos do NUCX (IE0000000ZZ0), outro ISIN'), pl.join(' | '));
+  assert.ok(nuc1.stats.some((s) => s[0] === 'Queda máx. desde 2021'), JSON.stringify(nuc1.stats));
+  assert.match(JSON.stringify(nuc1), /Pior queda desde o primeiro fecho \(2021\)/);
   // A justETF base keeps its words.
   const old = recoVM(C, M, S, inst, RB, UI0, TODAY);
   assert.match(old.dataLab, /^Dados do justETF: fecho de 30\/11\/2026 · recolhidos a 01\/12\/2026/);

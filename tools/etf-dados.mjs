@@ -5,7 +5,8 @@
 //   the returns and the risk;
 // - the fichas, written by hand per ETF from the issuer's factsheet (category, focus, fund size, launch, holdings,
 //   top 10, US weight), each with its source and date; a ficha may also give ter, politica, replicacao and simbolo,
-//   which then prevail over the Xetra list (an ETF the list lacks, or a figure the issuer has changed since).
+//   which then prevail over the Xetra list (an ETF the list lacks, or a figure the issuer has changed since), with
+//   custos_fonte and custos_data when the costs come from elsewhere than the rest of the ficha.
 // The figures and the reading of Alpha Vantage's answers are the Worker's own (worker/site.js), which computes them
 // every month; the tool builds the first base with the same code.
 import { metricas, referencia, avSerie, avLer, tapar } from '../worker/site.js';
@@ -47,6 +48,17 @@ export function simboloDe(f, x) {
   return s && !s.includes('.') ? s + '.DEX' : s;
 }
 
+// The ETFs to ask Alpha Vantage for, in order: those without closes first, then the one asked longest ago. One asked
+// after the end of the last whole month (fimMes) already has its close and is left alone, unless its ficha now gives
+// another symbol. [{ isin, pedido, sim }]; sim null when neither the list nor the ficha gives one.
+export function filaFechos(X, F, K, fimMes) {
+  return Object.keys(F).map((isin) => {
+    const k = K[isin] || {}, sim = simboloDe(F[isin], X.etfs[isin]);
+    return { isin, pedido: k.pedido || '', sim, novo: !!(sim && k.simbolo && k.simbolo !== sim) };
+  }).filter((x) => x.novo || !(x.pedido > fimMes)).sort((a, b) => (a.pedido < b.pedido ? -1 : a.pedido > b.pedido ? 1 : 0))
+    .map(({ isin, pedido, sim }) => ({ isin, pedido, sim }));
+}
+
 const ESCRITO = ['ticker', 'nome', 'categoria', 'foco', 'dimensao_meur', 'lancamento', 'posicoes', 'top10', 'eua'];
 const fmtDia = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 
@@ -61,7 +73,14 @@ export function construir({ X, F, K, hoje, hora, ref }) {
   const etfs = [];
   for (const [isin, f] of Object.entries(F)) {
     if (!ISIN.test(isin)) { avisos.push(isin + ': ISIN inválido, ficou de fora.'); continue; }
-    const x = X.etfs[isin] || null, s = K[isin] && K[isin].serie;
+    const x = X.etfs[isin] || null;
+    // Closes from before the ETF's launch are another fund's (a ticker that had a predecessor): cut at the launch.
+    let s = K[isin] && K[isin].serie;
+    if (s && s.length && DIA.test(String(f.lancamento)) && s[0][0] < f.lancamento) {
+      const de = s[0][0];
+      s = s.filter((c) => c[0] >= f.lancamento);
+      avisos.push((f.ticker || (x && x.simbolo) || isin) + ': fechos de ' + de + ' a ' + f.lancamento + ' cortados, anteriores ao lançamento.');
+    }
     if (!x && f.ter === undefined) avisos.push(isin + ': não está na lista da Xetra e a ficha não dá o TER.');
     const e = { isin };
     for (const k of ESCRITO) if (f[k] !== undefined && f[k] !== null && f[k] !== '') e[k] = f[k];
@@ -73,14 +92,20 @@ export function construir({ X, F, K, hoje, hora, ref }) {
     e.replicacao = f.replicacao ?? (x ? x.replicacao : null);
     const sim = (K[isin] && K[isin].simbolo) || simboloDe(f, x);
     if (sim) e.simbolo = sim;
+    // Closes of another ISIN on Xetra (an ETF that is not listed there, measured by a class of its own fund that is).
+    const dono = sim ? Object.keys(X.etfs).find((i) => i !== isin && simboloDe(null, X.etfs[i]) === sim) : null;
+    if (dono) {
+      e.fechos_de = { isin: dono, ticker: X.etfs[dono].simbolo };
+      avisos.push((e.ticker || isin) + ': fechos de ' + X.etfs[dono].simbolo + ' (' + dono + '), outro ISIN; a página diz-o.');
+    }
     let m = metricas([], dataRef || hoje);
     if (!s || !s.length) avisos.push((e.ticker || isin) + ': sem fechos; sem retornos nem risco.');
     else if (s[s.length - 1][0] < dataRef) avisos.push((e.ticker || isin) + ': fechos só até ' + s[s.length - 1][0] + '; sem retornos nem risco até ' + dataRef + '.');
-    else m = metricas(s, dataRef);
+    else { m = metricas(s, dataRef); e.desde = s[0][0]; }
     Object.assign(e, m);
     const xFonte = x ? 'Xetra, ' + fmtDia(X.data) : null;
     e.fontes = {
-      custos: f.ter !== undefined || !x ? (f.fonte || 'ficha') + ', ' + fmtDia(f.data) : xFonte,
+      custos: f.ter !== undefined || !x ? (f.custos_fonte || f.fonte || 'ficha') + ', ' + fmtDia(f.custos_data || f.data) : xFonte,
       risco: m.ret_1a !== null || m.mdd_max !== null ? 'Folio, fechos semanais da Alpha Vantage até ' + fmtDia(dataRef) : null,
       ficha: f.fonte ? f.fonte + ', ' + fmtDia(f.data) : null,
     };

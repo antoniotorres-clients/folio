@@ -203,6 +203,7 @@ test('the month\'s figures replace those of the base; an ETF the month did not b
   assert.equal(g.base.data, '2026-12-03');
   assert.equal(g.base.hora, undefined);
   assert.equal(g.base.etfs[0].ret_1a, 10);
+  assert.equal(g.base.etfs[0].desde, '2010-06-04', 'the first close comes with the figures');
   assert.equal(g.base.etfs[0].ter, 0.07, 'the costs stay');
   assert.deepEqual(g.base.etfs[0].fontes, { custos: 'Xetra, 01/12/2026', risco: 'Folio, fechos semanais da Alpha Vantage até 27/11/2026' });
   assert.equal(g.base.etfs[1].ret_1a, 2);

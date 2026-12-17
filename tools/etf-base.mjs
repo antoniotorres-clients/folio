@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rows } from './xlsx.mjs';
-import { xetra, avLer, tapar, simboloDe, construir, fichasDe, comparar, CAMPOS } from './etf-dados.mjs';
+import { xetra, avLer, tapar, simboloDe, construir, fichasDe, comparar, filaFechos, CAMPOS } from './etf-dados.mjs';
 
 const AV = 'https://www.alphavantage.co/query';
 const args = process.argv.slice(2), modo = args[0];
@@ -87,11 +87,11 @@ async function modoFechos() {
   // An ETF without closes first, then the one asked longest ago; one asked after the end of the last whole month
   // already has its close and is left alone. Each call brings the whole history, so nothing is joined.
   const fimMes = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
-  const fila = Object.keys(F).map((isin) => {
+  for (const isin of Object.keys(F)) {
     const x = X.etfs[isin];
     if (x && x.moeda && x.moeda !== 'EUR' && !F[isin].simbolo) console.log(`${isin}: a lista da Xetra dá ${x.moeda} como moeda de negociação; confirmar.`);
-    return { isin, pedido: (K[isin] && K[isin].pedido) || '', sim: simboloDe(F[isin], x) };
-  }).filter((x) => !(x.pedido > fimMes)).sort((a, b) => (a.pedido < b.pedido ? -1 : a.pedido > b.pedido ? 1 : 0));
+  }
+  const fila = filaFechos(X, F, K, fimMes);
   if (!fila.length) { console.log(`Todos os ETF já foram pedidos depois de ${fimMes}.`); return; }
   const key = await chave();
   let feitas = 0;
@@ -114,7 +114,8 @@ async function modoProcurar() {
   if (!q) sair('Uso: node tools/etf-base.mjs procurar <ISIN, ticker ou nome>');
   const j = await pedir({ function: 'SYMBOL_SEARCH', keywords: q }, await chave());
   const m = (j && j.bestMatches) || [];
-  if (!m.length) { console.log(j && (j.Information || j.Note) ? 'Alpha Vantage: ' + (j.Information || j.Note) : 'Nada encontrado.'); return; }
+  const nota = j && (j.Information || j.Note || j['Error Message']);
+  if (!m.length) { console.log(nota ? 'Alpha Vantage: ' + nota : j ? 'Nada encontrado.' : 'Alpha Vantage: resposta que não é JSON.'); return; }
   for (const r of m) console.log([r['1. symbol'], r['3. type'], r['4. region'], r['8. currency'], r['2. name']].join('\t'));
   console.log('Para usar um, escreve-o no campo "simbolo" da ficha do ETF (de preferência .DEX, a Xetra, em EUR).');
 }
