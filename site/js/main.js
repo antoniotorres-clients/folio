@@ -1,5 +1,5 @@
 // The page behind the splash: the rail with the total and the menu, and the 14 pages. Who comes in through the demo
-// sees the invented portfolio; who comes in with the login sees what they imported, with their own settings, both from
+// sees the fictional portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
 import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
@@ -110,17 +110,17 @@ function total(T, gone) {
   countUp(gone);
 }
 
-// The state of the page: the portfolio (M) and the settings (S). The demo starts from the invented ones and keeps
+// The state of the page: the portfolio (M) and the settings (S). The demo starts from the fictional ones and keeps
 // every change in memory; with the login, both come from this browser and every change is saved there.
 function start(gone, demo) {
-  const app = { demo, invented: demo, M: null, S: {}, hasSettings: false };
+  const app = { demo, sample: demo, M: null, S: {}, hasSettings: false };
   // The key to the page's server, derived at login (gate.js): prices and reference data. None in the demo.
   const key = demo ? '' : serverKey();
   // The server refused that key (401): its data are only for the logins allowed on it. Known once it answers, kept in
   // memory only; the pages then say so instead of waiting for data that will not come.
   let semAcesso = false;
   const acesso = (r) => { const was = semAcesso; if (r.status === 401) semAcesso = true; else if (r.ok) semAcesso = false; return was !== semAcesso; };
-  let demoFechos = null; // the demo's invented monthly closes, for Evolução
+  let demoFechos = null; // the demo's fictional monthly closes, for Evolução
   if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoModel());
   else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
@@ -254,7 +254,7 @@ function start(gone, demo) {
   };
   // The refresh (refresh.js): the icon beside the eye and in the phone bar asks the page's own Worker for
   // today's prices and the ECB rate; the report shows at the top of the page shown until it is closed. Not in the demo,
-  // whose prices are invented.
+  // whose prices are fictional.
   let mkt = demo ? { ...MKT0, fechos: demoFechos } : loadMkt(localStorage);
   if (!demo) clearToken(localStorage); // the refresh code typed before the login became the key
   let busy = false;
@@ -351,7 +351,7 @@ function start(gone, demo) {
   }
   for (const b of [$('#updBtn'), $('#mUpd')]) b.addEventListener('click', () => doRefresh());
 
-  // Once the visitor of the demo brings their own file or choices, the page no longer shows invented numbers only.
+  // Once the visitor of the demo brings their own file or choices, the page no longer shows fictional numbers only.
   const changed = () => { if (demo) { $('#demoNote').title = 'Na demonstração, o que mudas em Dados vale só para esta visita'; $('#demoNote .long').textContent = 'Demonstração: nada fica guardado'; $('#demoNote .short').textContent = 'Nada fica guardado'; } };
 
   // Calendário: confirming a point (or undoing it) is a setting, kept with the others.
@@ -366,7 +366,7 @@ function start(gone, demo) {
   });
 
   Object.assign(app, {
-    setData(M) { app.M = M; app.invented = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
+    setData(M) { app.M = M; app.sample = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
     setSettings(S) {
       const problems = check(S);
       if (problems.length) return problems;

@@ -1,4 +1,4 @@
-// The findings of the second calculations audit (2026-12-16), A3 to A23, each on an invented portfolio: what the page
+// The findings of the second calculations audit (2026-12-16), A3 to A23, each on a fictional portfolio: what the page
 // said wrong, and what it says now.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

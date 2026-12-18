@@ -1,5 +1,5 @@
 // The profile of the setup (site/js/sugestao.js): the table of model profiles, the suggestion, the reserve in the
-// account, what the CSV answers, and the six parts, on the invented demo portfolio.
+// account, what the CSV answers, and the six parts, on the fictional demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';

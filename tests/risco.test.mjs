@@ -1,4 +1,4 @@
-// The Risco tab (site/js/risco.js), on the invented demo portfolio.
+// The Risco tab (site/js/risco.js), on the fictional demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';

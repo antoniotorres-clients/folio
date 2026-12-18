@@ -1,4 +1,4 @@
-// The Evolução tab (site/js/evolucao.js), on the invented demo portfolio: every number of the past comes from the
+// The Evolução tab (site/js/evolucao.js), on the fictional demo portfolio: every number of the past comes from the
 // movements, so the last month must agree with the engine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

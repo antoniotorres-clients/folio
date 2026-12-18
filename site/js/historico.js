@@ -1,7 +1,7 @@
 // The Histórico tab: how the portfolio would have done in the crises since 1999, from the monthly returns of the
 // indices each ETF follows (data/historico.js). The calculations are those of the "Carteira TR" tool, unchanged; what
 // was its owner's (the 60/25/15 target, 15% in the account, the 20 to 25% and 15% limits, its rules and its projection
-// scenarios) comes from the user's settings, and a part not set yet is left out rather than invented.
+// scenarios) comes from the user's settings, and a part not set yet is left out rather than guessed.
 import { fmt, dt } from './engine.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

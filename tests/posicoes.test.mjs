@@ -1,4 +1,4 @@
-// The Posições tab (site/js/posicoes.js), on the invented demo portfolio.
+// The Posições tab (site/js/posicoes.js), on the fictional demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';

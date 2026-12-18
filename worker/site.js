@@ -23,7 +23,7 @@
 // admin code), and again only when the Xetra list or the fichas change.
 //
 // Deploy: paste this file into a Worker in the Cloudflare dashboard, add its four routes, its four secrets, its KV
-// binding and its Cron Trigger (see README).
+// binding and its Cron Trigger.
 
 export const PAGES_ORIGIN = 'https://antoniotorres-clients.github.io';
 export const BASE = '/folio';

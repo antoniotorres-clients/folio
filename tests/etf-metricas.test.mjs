@@ -1,5 +1,5 @@
 // The return and risk figures of the ETF base (worker/site.js, also used by tools/etf-base.mjs) and the reader of the
-// Xetra list (tools/xlsx.mjs), on invented series and an invented workbook built here.
+// Xetra list (tools/xlsx.mjs), on fictional series and a fictional workbook built here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';

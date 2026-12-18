@@ -182,7 +182,7 @@ export const FONTES = [
 
 // ---------- the examples, from the demo ----------
 
-// The "Recomendações" example: one invented ETF with round numbers against an invented reference, scored by the page's
+// The "Recomendações" example: one fictional ETF with round numbers against a fictional reference, scored by the page's
 // own method (analyse) with the demo's filters.
 function recoExemplo(F, today) {
   const y = (n) => addY(today, -n);
@@ -372,7 +372,7 @@ export function calcVM(now = new Date()) {
         'Os fechos mensais pedem-se uma vez por mês por ETF, até ' + HIST_MONTHS + ' meses para trás e no máximo ' + MAX_HIST + ' ETF de cada vez. Ficam neste navegador.',
         'A taxa do BCE fica guardada 6 horas. Se escolheste que a conta segue o BCE, passa a ser a taxa bruta da conta.',
       ],
-      exemplo: atualizar, exemploNota: 'A demonstração tem preços inventados e o botão desligado: este exemplo usa números redondos.',
+      exemplo: atualizar, exemploNota: 'A demonstração tem preços fictícios e o botão desligado: este exemplo usa números redondos.',
       limites: ['Só funciona numa entrada autorizada no servidor: nas outras, o botão diz que a entrada não recebe os dados, e os preços escrevem-se em Dados.', 'Os feriados da bolsa não são conhecidos: num feriado repete-se a última cotação.', 'Os movimentos não se atualizam com este botão: vêm só do CSV.'],
       fontes: ['eodhd', 'bce', 'cloudflare'],
     },
@@ -522,7 +522,7 @@ export function calcVM(now = new Date()) {
         'Em "Diversificar com mais risco", um ETF não pode oscilar mais de 4 pontos acima do ETF de referência nem cair mais 5 pontos do que ele.',
         'Retorno a 1, 3 e 5 anos: do fecho na mesma data 1, 3 ou 5 anos antes até ao último fecho do mês anterior. Volatilidade: desvio padrão dos retornos semanais vezes a raiz de 52. Queda máxima: a maior descida desde um pico, de fecho a fecho.',
       ],
-      exemplo: reco, exemploNota: 'A demonstração não tem a base de ETF (o servidor só a dá às entradas autorizadas nele): este exemplo usa um ETF inventado e os filtros da demonstração.',
+      exemplo: reco, exemploNota: 'A demonstração não tem a base de ETF (o servidor só a dá às entradas autorizadas nele): este exemplo usa um ETF fictício e os filtros da demonstração.',
       pesos,
       limites: ['Fechos semanais escondem quedas dentro da semana: a volatilidade e a queda saem um pouco menores do que com fechos diários.', 'Os números são do fim do mês anterior.', 'A nota é um método, não um conselho: confirma o fundo na app e lê o KID antes de comprar.'],
       fontes: ['alpha', 'xetra', 'emitentes'],
@@ -593,8 +593,8 @@ ${list([
     'Quase tudo parte do extrato de transações da Trade Republic: compras, vendas, depósitos, levantamentos, juros e dividendos.',
     'O que o extrato não tem (os preços de hoje e do passado, a inflação, os dados dos ETF) vem do servidor da página, que o pede a fontes públicas. O servidor só recebe os ISIN dos fundos, nunca quantidades nem valores.',
     'Só as entradas autorizadas no servidor recebem esses dados, porque as fontes dos preços só permitem uso pessoal. Numa entrada sem acesso, escreves os preços em Dados.',
-    'O que é uma escolha tua (perfil, plano, fundo de emergência, cenários) escreves no perfil ou em Dados. O Folio não o inventa.',
-    'Os exemplos usam a carteira inventada da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
+    'O que é uma escolha tua (perfil, plano, fundo de emergência, cenários) escreves no perfil ou em Dados. O Folio não o adivinha.',
+    'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
 <nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>

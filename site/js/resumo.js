@@ -1,6 +1,6 @@
 // The Resumo tab and the header: the total, the age of the data, four tiles, the allocation against the user's
 // profile, and five notes. resumoVM is pure (numbers and sentences, as in the "Carteira TR" tool); renderResumo draws
-// it. Every personal value comes from the settings S; a part the user has not set yet is named, never invented.
+// it. Every personal value comes from the settings S; a part the user has not set yet is named, never guessed.
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
 import { CLASSES, contaLiq } from './settings.js';
 import { oldReading, OLD_READING } from './csv.js';

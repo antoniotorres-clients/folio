@@ -1,5 +1,5 @@
 // The user's own choices. None of them is in the code: the user enters them in Dados and they stay in this browser,
-// next to the imported CSV. The demo uses DEMO, invented for a person who does not exist.
+// next to the imported CSV. The demo uses DEMO, fictional for a person who does not exist.
 //
 // Settings, version 1 (every part may be missing until the user fills it in):
 //   perfil:  { acoes, defensivo, liquidez: { alvo, min, max (% of the total), funcao (free text) } }
@@ -48,8 +48,8 @@ export const DEMO = {
   plano: { inicio: null, mensal: 800, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: true }, // inicio: set by demo.js
   cenario: { acoes: 7, defensivo: 2.3, prudente: { acoes: 4.5, defensivo: 1.5 }, favoravel: { acoes: 9.5, defensivo: 3 } },
   conta: { bruta: 2, desde: null },
-  sobre: { objetivo: 'liberdade', prazo: 'p20' }, // invented, like the rest
-  sucursal: '2026-09-01', // invented: the day the demo account moved to the Portuguese branch
+  sobre: { objetivo: 'liberdade', prazo: 'p20' }, // fictional, like the rest
+  sucursal: '2026-09-01', // fictional: the day the demo account moved to the Portuguese branch
   risco: { min: 15, max: 22, ano: 12 },
   regras: ['Reforçar todos os meses, no mesmo dia.', 'Rever a carteira uma vez por mês, com o CSV.', 'Não usar o fundo de emergência para investir.'],
   revisao: { freq: 3, desde: null }, // desde: set by demo.js
@@ -57,7 +57,7 @@ export const DEMO = {
   concentracao: { max: 30 },
   filtros: { terMax: 0.25, terRisco: 0.45, aumMin: 300, anosMin: 3, acumulacao: true, domicilios: ['IE', 'LU'] },
   instrumentos: {},
-  // Invented, like the rest; the dates are set by demo.js.
+  // Fictional, like the rest; the dates are set by demo.js.
   fora: [
     { nome: 'Conta à ordem (outro banco)', tipo: 'conta', v: 6000, d: null, fundo: true },
     { nome: 'Depósito a prazo', tipo: 'conta', v: 10000, d: null },

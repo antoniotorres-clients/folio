@@ -1,5 +1,5 @@
 // The Histórico tab (site/js/historico.js). The index series stay out of the repository, so these tests use an
-// invented series of the same shape: 335 months from 01/1999.
+// fictional series of the same shape: 335 months from 01/1999.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
@@ -60,7 +60,7 @@ test('shares and liquidity never pass 100%: no negative weight, the slider and t
 
 test('the share of shares that fits the limits, and no verdict without them', () => {
   const d = D();
-  // The invented 2008 takes about 38,5% of the shares, all in one calendar year: 40% of shares lose 15,3%, 50% lose
+  // The fictional 2008 takes about 38,5% of the shares, all in one calendar year: 40% of shares lose 15,3%, 50% lose
   // 19,4% and 55% lose 21,5%. With 20% for both limits, up to 50% fits.
   const T = allocTable(d, { aw: 1 }, 0.15, { max: 0.20, ano: 0.20 });
   assert.equal(T.rows.length, 6);

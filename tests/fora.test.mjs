@@ -1,4 +1,4 @@
-// Wealth outside Trade Republic (site/js/fora.js) and where it shows: Resumo, Risco and Plano, on the invented demo.
+// Wealth outside Trade Republic (site/js/fora.js) and where it shows: Resumo, Risco and Plano, on the fictional demo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
