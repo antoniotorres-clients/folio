@@ -41,7 +41,7 @@ function foraRow(x = {}) {
     <td class="c"><button type="button" class="textbtn" data-act="foraDel">Apagar</button></td></tr>`;
 }
 
-// app: { demo, invented, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
+// app: { demo, sample, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
 //   mkt() -> what the last refresh kept (refresh.js) }
 export function mountDados(el, app) {
   const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], prefMsgs: [], copy: '', confirm: '', held: '' };
@@ -51,7 +51,7 @@ export function mountDados(el, app) {
   const part = (id) => el.querySelector('#' + id);
   const inst = () => makeInst((app.S || {}).instrumentos);
   const C = () => (app.M ? calc(app.M, inst()) : null);
-  const base = () => (app.invented ? null : app.M); // a file is never merged with the invented demo portfolio
+  const base = () => (app.sample ? null : app.M); // a file is never merged with the fictional demo portfolio
 
   // ---------- 1. Import ----------
   function paintImp() {
@@ -104,7 +104,7 @@ export function mountDados(el, app) {
     if (!c || !c.pos.length) { part('dPx').innerHTML = ''; return; }
     const today = isoToday();
     part('dPx').innerHTML = `<section class="step">${head(2, 'Preços do dia')}
-      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são inventados e não se atualizam; podes escrever outros para ver o efeito.' : 'Numa entrada autorizada no servidor, o botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD). Em qualquer entrada podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
+      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são fictícios e não se atualizam; podes escrever outros para ver o efeito.' : 'Numa entrada autorizada no servidor, o botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD). Em qualquer entrada podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
       <table class="tbl px"><thead><tr><th>Produto</th><th>Preço em uso</th><th>Escrever à mão (€)</th></tr></thead><tbody>
       ${c.pos.map((p) => `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(p.nome)}</span></td>
         <td data-l="Preço em uso"><span class="n">${esc(fmt(p.preco, 2))} €</span><span class="sub n">${esc(dt(p.pd))}${p.ph ? ' ' + esc(p.ph) : ''} · ${esc(p.psrc)}${days(p.pd, today) > 7 ? ' · <b class="old">há mais de 7 dias</b>' : ''}</span></td>
@@ -355,7 +355,7 @@ export function mountDados(el, app) {
     if (!M) body = '<p class="hint">Ainda sem carteira neste navegador.</p>';
     else {
       const rows = [
-        ['Fonte', app.invented ? 'Demonstração: carteira inventada' : M.csv ? 'CSV "' + M.csv.nome + '", importado a ' + dt(M.csv.em) : 'Importada neste navegador'],
+        ['Fonte', app.sample ? 'Demonstração: carteira fictícia' : M.csv ? 'CSV "' + M.csv.nome + '", importado a ' + dt(M.csv.em) : 'Importada neste navegador'],
         ['Data de referência', dt(c.ref) + ' (último movimento conhecido)'],
         ['Último ficheiro', M.csv ? dt(M.csv.de) + ' a ' + dt(M.csv.ate) + (M.csv.full ? ', histórico completo' : ', parcial') : 'nenhum importado'],
         ['Transações', M.tx.length + ' compras e vendas · ' + M.mov.length + ' movimentos de caixa · ' + c.openLots.length + ' lotes abertos'],
@@ -364,7 +364,7 @@ export function mountDados(el, app) {
       if (c.short.length) rows.push(['Atenção', 'vendas sem lotes suficientes: falta histórico de compras']);
       if (oldReading(M)) rows.push(['Atenção', OLD_READING]);
       body = kv(rows) + `<div class="row"><button class="btn ghost" type="button" data-act="copy">Copiar o resumo em texto</button><span class="msg ${ui.copy === 'ko' ? 'bad' : 'ok'}" role="status">${ui.copy === 'ok' ? 'Resumo copiado.' : ui.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
-        ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.invented))}</textarea>` : ''}`;
+        ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.sample))}</textarea>` : ''}`;
     }
     let del = '';
     if (!app.demo && (app.M || app.hasSettings)) {
@@ -437,7 +437,7 @@ export function mountDados(el, app) {
     } else if (act === 'prices') savePrices();
     else if (act === 'refresh') app.refresh();
     else if (act === 'copy') {
-      const txt = summary(C(), app.M, app.invented);
+      const txt = summary(C(), app.M, app.sample);
       const done = (r) => { ui.copy = r; paintInfo(); };
       try { navigator.clipboard.writeText(txt).then(() => done('ok'), () => done('ko')); } catch { done('ko'); }
     } else if (act === 'askData' || act === 'askPrefs') { ui.confirm = act === 'askData' ? 'data' : 'prefs'; paintInfo(); el.querySelector('[data-act="noDel"]').focus(); }

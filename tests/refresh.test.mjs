@@ -1,5 +1,5 @@
 // The "Atualizar" button (site/js/refresh.js): what is sent, how the answer changes the prices, what is kept, and the
-// report in words. Invented portfolio and invented answers in the Worker's shape.
+// report in words. Fictional portfolio and fictional answers in the Worker's shape.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { askBody, mergeEtf, ask, askRef, refRows, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, lisbon, checkMkt, loadMkt, saveMkt, clearToken, EMPTY, MKT_KEY, TOKEN_KEY, API, REF_API, SEM_ACESSO } from '../site/js/refresh.js';
@@ -34,7 +34,7 @@ test('only ISINs and known tickers are sent, never units or amounts', () => {
 
 test('the request goes to the page\'s own address with the login\'s key, and a refusal comes back as a status', async () => {
   let seen;
-  const KEY = 'f6'.repeat(32); // invented
+  const KEY = 'f6'.repeat(32); // fictional
   const ok = await ask({ isins: [SXR8] }, KEY, async (url, init) => { seen = { url, init }; return new Response(JSON.stringify(ANS)); });
   assert.ok(ok.ok);
   assert.equal(seen.url, API);
@@ -93,7 +93,7 @@ test('what is kept: tickers merged, the rate (or the one before), the time; chec
 
 test('the refresh code of before the login became the key is removed', () => {
   const s = memory();
-  s.setItem(TOKEN_KEY, 'x'.repeat(26)); // invented
+  s.setItem(TOKEN_KEY, 'x'.repeat(26)); // fictional
   clearToken(s);
   assert.equal(s.getItem(TOKEN_KEY), null);
 });

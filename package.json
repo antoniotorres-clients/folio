@@ -2,7 +2,7 @@
   "name": "folio",
   "version": "0.1.0",
   "private": true,
-  "description": "Folio: a portfolio viewer for Trade Republic exports, with an invented demo portfolio",
+  "description": "Portfolio viewer for Trade Republic exports",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -1,4 +1,4 @@
-// Hiding the amounts and the units (site/js/mask.js): what the text pass finds, on invented numbers.
+// Hiding the amounts and the units (site/js/mask.js): what the text pass finds, on fictional numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hideText, HIDDEN } from '../site/js/mask.js';

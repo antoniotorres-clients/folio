@@ -1,6 +1,6 @@
 // The ETF figures of Recomendações in the Worker (worker/site.js): the scheduled task that asks Alpha Vantage for one
 // ETF an hour and keeps the figures in KV, the owner's publishing of the base, and the reference data the page asks
-// for, with the month's figures once every ETF has them. Alpha Vantage and KV are stand-ins; invented keys built at
+// for, with the month's figures once every ETF has them. Alpha Vantage and KV are stand-ins; fictional keys built at
 // run time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,7 +113,7 @@ test('the figures are given back only when every ETF of the published list has t
   assert.equal((await etfAnswer(store, new Date('2027-01-02T10:00:00Z'))).completo, false);
 });
 
-// A login's key and the secret with its SHA-256; the base as tools/etf-base.mjs publishes it (invented figures).
+// A login's key and the secret with its SHA-256; the base as tools/etf-base.mjs publishes it (fictional figures).
 const ACESSO = 'c3'.repeat(32);
 const ENV = { ...ENV0, FOLIO_ACESSOS: await sha256hex(ACESSO) };
 const BASE = { fonte: 'Folio', metodo: 'folio', data: '2026-12-17', data_ref: '2026-11-27', etfs: [{ isin: SXR8, ticker: 'SXR8', simbolo: 'SXR8.DEX', ret_1a: 10 }, { isin: VWCE, ticker: 'VWCE', simbolo: 'VWCE.DEX' }, { isin: EUNL, ticker: 'EUNL' }] };

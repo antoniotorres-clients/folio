@@ -1,4 +1,4 @@
-// The CSV import (site/js/csv.js), on invented files only.
+// The CSV import (site/js/csv.js), on fictional files only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { csvNum, csvRows, csvParse, merge, preview, typedNum, oldReading } from '../site/js/csv.js';
@@ -82,7 +82,7 @@ test('the preview blocks a file with errors or sells without lots', () => {
   assert.equal(notCsv.ok, false);
 });
 
-// The layout of the official Transaction export (23 columns), with invented rows.
+// The layout of the official Transaction export (23 columns), with fictional rows.
 const COLS = ['datetime', 'date', 'account_type', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency',
   'original_amount', 'original_currency', 'fx_rate', 'description', 'transaction_id', 'counterparty_name', 'counterparty_iban', 'payment_reference', 'mcc_code'];
 const ROWS = [
@@ -91,7 +91,7 @@ const ROWS = [
   { date: '2026-01-07', category: 'TRADING', type: 'BUY', asset_class: 'FUND', name: 'FTSE All-World USD (Acc)', symbol: 'IE00BK5BQT80', shares: '20.0000000000', price: '140.000000', amount: '-2800.00', fee: '-1.00', tax: '-0.04', transaction_id: 'o3' },
   { date: '2026-03-02', category: 'TRADING', type: 'SELL', asset_class: 'FUND', name: 'FTSE All-World USD (Acc)', symbol: 'IE00BK5BQT80', shares: '-5.0000000000', price: '150.000000', amount: '750.00', fee: '-1.00', tax: '-0.04', transaction_id: 'o4' },
   { date: '2026-04-01', category: 'CASH', type: 'INTEREST_PAYMENT', amount: '10.000000', tax: '-2.80', transaction_id: 'o5' },
-  { date: '2026-04-15', category: 'CASH', type: 'DIVIDEND', name: 'Invented Dist ETF', symbol: 'IE00TEST0001', amount: '12.00', tax: '-3.36', transaction_id: 'o6' },
+  { date: '2026-04-15', category: 'CASH', type: 'DIVIDEND', name: 'Fictional Dist ETF', symbol: 'IE00TEST0001', amount: '12.00', tax: '-3.36', transaction_id: 'o6' },
   { date: '2026-05-01', category: 'CASH', type: 'CARD_TRANSACTION', name: 'Café', amount: '-4.50', transaction_id: 'o7' },
   { date: '2026-05-02', category: 'CASH', type: 'TRANSFER_DIRECT_DEBIT_INBOUND', amount: '-30.00', transaction_id: 'o8' },
   { date: '2026-06-01', category: 'CASH', type: 'TRANSFER_INSTANT_OUTBOUND', amount: '-1000.000000', transaction_id: 'o9' },
@@ -159,7 +159,7 @@ test('an amount that is not units × price is said: the costs must come apart', 
 });
 
 test('a negative dividend (a reversal) keeps its sign', () => {
-  const rows = ROWS.concat([{ date: '2026-04-20', category: 'CASH', type: 'DIVIDEND', name: 'Invented Dist ETF', symbol: 'IE00TEST0001', amount: '-12.00', tax: '3.36', transaction_id: 'r1' }]);
+  const rows = ROWS.concat([{ date: '2026-04-20', category: 'CASH', type: 'DIVIDEND', name: 'Fictional Dist ETF', symbol: 'IE00TEST0001', amount: '-12.00', tax: '3.36', transaction_id: 'r1' }]);
   assert.deepEqual(csvParse(official(rows)).mov.filter((m) => m.t === 'DIV').map((m) => m.v), [8.64, -8.64]);
 });
 

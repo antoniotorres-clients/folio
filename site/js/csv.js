@@ -249,7 +249,7 @@ export function preview(text, nome, base, inst, today = isoToday()) {
 // A plain text summary of the data in use, to keep or paste elsewhere.
 export function summary(C, M, demo = false) {
   const f = fmt, L = [];
-  L.push('Carteira: dados de ' + dt(C.ref) + (M.csv ? ' (CSV "' + M.csv.nome + '" importado a ' + dt(M.csv.em) + ', ' + dt(M.csv.de) + ' a ' + dt(M.csv.ate) + ')' : demo ? ' (demonstração, dados inventados)' : '') + '.');
+  L.push('Carteira: dados de ' + dt(C.ref) + (M.csv ? ' (CSV "' + M.csv.nome + '" importado a ' + dt(M.csv.em) + ', ' + dt(M.csv.de) + ' a ' + dt(M.csv.ate) + ')' : demo ? ' (demonstração, dados fictícios)' : '') + '.');
   L.push('Património ' + f(C.T, 2) + ' €: ações ' + f(C.AC, 2) + ' € (' + f(C.T ? C.AC / C.T * 100 : 0, 1) + '%), defensivo ' + f(C.DV, 2) + ' € (' + f(C.T ? C.DV / C.T * 100 : 0, 1) + '%), conta ' + f(C.CASH, 2) + ' € (' + f(C.T ? C.CASH / C.T * 100 : 0, 1) + '%).');
   L.push('Depósitos ' + f(C.dep, 2) + ' €, levantamentos ' + f(C.lev, 2) + ' €, juros creditados ' + f(C.jur, 2) + ' €' + (C.div ? ', dividendos ' + f(C.div, 2) + ' €' : '') + (C.out ? ', outros ' + f(C.out, 2) + ' €' : '') + '. Ganho não realizado ' + f(C.gain, 2) + ' €; IRS latente ' + f(C.irs, 2) + ' € (avaliação a ' + dt(C.av) + ').');
   L.push('Posições:');

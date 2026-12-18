@@ -1,4 +1,4 @@
-// The Fiscalidade tab (site/js/fiscalidade.js), on the invented demo portfolio.
+// The Fiscalidade tab (site/js/fiscalidade.js), on the fictional demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, fmt } from '../site/js/engine.js';
@@ -43,7 +43,7 @@ test('sales grouped by year, and the yearly obligations from the CSV', () => {
 
 test('the move to the Portuguese branch comes from Dados, else from the MIGRATION rows, else it is asked for', () => {
   const o = (S2, M2 = M) => fiscVM(calc(M2, inst), M2, S2, { tax: 0 }).obrig;
-  // The demo's invented date, set in Dados: interest until the day before goes to Anexo J.
+  // The demo's fictional date, set in Dados: interest until the day before goes to Anexo J.
   assert.match(o(S), /entidade alemã da Trade Republic \(até 31\/08\/2026\)/);
   assert.match(o(S), /Desde 01\/09\/2026 \(indicado em Dados\) a sucursal portuguesa retém 28%/);
   const all = M.mov.filter((m) => m.t === 'JUR' && m.d.startsWith('2026')).reduce((a, m) => a + m.v, 0);

@@ -1,4 +1,4 @@
-// Names that never change (the hub README, "Names that never change"): browsers keep the portfolio, the settings and the
+// Names that never change (the private hub, "Names that never change"): browsers keep the portfolio, the settings and the
 // reference data under them, and saved files carry the reference type, so renaming one hides what is already there,
 // with no error. The page was renamed from Money Viewer to Folio; these names were not, and may not be.
 // If one of these assertions fails, the change is wrong, not the test.

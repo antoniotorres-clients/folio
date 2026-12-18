@@ -109,8 +109,8 @@ export function mountSetup(el, pane, app) {
       const C = app.C(), M = app.M, I = ui.imp, R = respostas();
       const antes = `<p class="lead">Basta um ficheiro da Trade Republic. É lido aqui e não sai deste navegador.</p>
         <ol class="how"><li>Na app Trade Republic, toca no teu <b>perfil</b>.</li><li>Abre <b>Extratos</b> e depois <b>Extratos de transações</b>.</li><li>Escolhe <b>Todas as transações</b>, toca em <b>Criar</b> e guarda o ficheiro CSV.</li></ol>`;
-      const lido = !M ? '' : `<p class="lead">${app.invented ? 'A carteira inventada da demonstração' : 'Lido até ' + esc(dt(M.ref))}: ${M.tx.length} compras e vendas, ${C.pos.length} fundos.</p>
-        ${R.length ? `<p class="ql">${app.invented ? 'Daqui já se sabe isto' : 'O ficheiro já respondeu a isto'}</p><dl class="got">${R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="qn">Confirmas ou mudas nos passos seguintes.</p>` : ''}`;
+      const lido = !M ? '' : `<p class="lead">${app.sample ? 'A carteira fictícia da demonstração' : 'Lido até ' + esc(dt(M.ref))}: ${M.tx.length} compras e vendas, ${C.pos.length} fundos.</p>
+        ${R.length ? `<p class="ql">${app.sample ? 'Daqui já se sabe isto' : 'O ficheiro já respondeu a isto'}</p><dl class="got">${R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="qn">Confirmas ou mudas nos passos seguintes.</p>` : ''}`;
       const pend = !I ? '' : `${I.log.map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}${I.block ? '' : '<div class="row"><button type="button" class="btn ghost" data-do="aplicar">Usar o ficheiro assim</button></div>'}`;
       return { titulo: M ? 'A tua carteira está cá' : 'Traz a tua carteira', corpo: `${M ? lido : antes}
         <div class="row"><button type="button" class="${M ? 'textbtn' : 'btn'}" data-do="csv">${M ? 'Escolher outro ficheiro' : 'Escolher o ficheiro CSV'}</button><input type="file" data-file="csv" accept=".csv,text/csv,text/plain" hidden></div>${msg(ui.msg)}${pend}`, ok: !!M };
@@ -323,7 +323,7 @@ export function mountSetup(el, pane, app) {
     t.value = '';
     const txt = await f.text();
     if (t.dataset.file === 'csv') {
-      const r = preview(txt, f.name, app.invented ? null : app.M, inst(), isoToday());
+      const r = preview(txt, f.name, app.sample ? null : app.M, inst(), isoToday());
       if (r.ok && !r.block && !r.tipos.length) { usa(r.M); go(1); return; }
       ui.imp = r.ok ? r : null; ui.msg = r.msgs[0]; draw();
     } else {

@@ -1,5 +1,5 @@
 // The plan's execution (planExec in engine.js) and how Plano, Resumo and Calendário tell it: who follows the plan reads
-// so, in every phase, and who does not reads the difference. Invented portfolios at steady prices.
+// so, in every phase, and who does not reads the difference. Fictional portfolios at steady prices.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, planExec } from '../site/js/engine.js';

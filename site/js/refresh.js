@@ -80,7 +80,7 @@ export function whenTxt(d, h, today) {
 }
 // The state of the refresh, in the name and tip of the button beside the total.
 export function whenLab({ demo, key, mkt, now, semAcesso }) {
-  if (demo) return 'Na demonstração os preços são inventados e não se atualizam.';
+  if (demo) return 'Na demonstração os preços são fictícios e não se atualizam.';
   if (!key) return 'Sai e entra outra vez para ligar o servidor.';
   if (semAcesso) return 'Esta entrada não recebe os dados do servidor.';
   if (!mkt.ultima) return 'Ainda não atualizado neste navegador.';
@@ -205,7 +205,7 @@ export function refRows(e) {
   if (!e) return [];
   if (!e.ok) {
     const s = e.status;
-    const why = s === 401 ? SEM_ACESSO : s === 503 ? 'O servidor ainda não está configurado para isto (no Worker: o segredo FOLIO_ACESSOS e a ligação FOLIO_KV; ver o README).' : s === 404 ? 'Esta morada não tem o servidor da página: abre-a em antoniotorres.eu/folio.' : s === 0 ? 'Sem ligação ao servidor da página.' : 'O servidor respondeu ' + esc(s) + '.';
+    const why = s === 401 ? SEM_ACESSO : s === 503 ? 'O servidor ainda não está configurado para isto (no Worker: o segredo FOLIO_ACESSOS e a ligação FOLIO_KV).' : s === 404 ? 'Esta morada não tem o servidor da página: abre-a em antoniotorres.eu/folio.' : s === 0 ? 'Sem ligação ao servidor da página.' : 'O servidor respondeu ' + esc(s) + '.';
     return [{ k: 'Histórico e Recomendações', st: s === 401 ? 'sem acesso' : 'sem resposta', tone: 'warn', html: why + ' Ficam os dados que este navegador já tem.' }];
   }
   const rows = [], h = e.hist, r = e.reco;
@@ -225,7 +225,7 @@ export function refRows(e) {
   } else {
     const base = `<b>${esc(r.n)} ETF, retornos e risco até ${esc(dt(r.ref))}</b>`;
     const m = r.mes || {};
-    if (m.config) rows.push({ k, st: 'por configurar', tone: 'warn', html: base + '. O servidor ainda não renova os retornos e o risco: falta-lhe a chave da Alpha Vantage (um segredo do Worker; ver o README).' });
+    if (m.config) rows.push({ k, st: 'por configurar', tone: 'warn', html: base + '. O servidor ainda não renova os retornos e o risco: falta-lhe a chave da Alpha Vantage (um segredo do Worker).' });
     else if (!m.completo) rows.push({ k, st: m.feitos + ' de ' + m.total, tone: 'none', html: base + `. Os do último fecho de mês calculam-se no servidor, um ETF por hora: ${esc(m.feitos)} de ${esc(m.total)} prontos. Entram aqui quando estiverem todos.` });
     else rows.push({ k, st: 'em dia', tone: 'ok', html: base + ', o último fecho de mês. O servidor renova-os depois do fim de cada mês.' });
   }
@@ -310,7 +310,7 @@ export function failVM(r, h) {
     : s === 0 ? 'Sem ligação ao servidor da página. Tenta outra vez daqui a pouco.'
     : s === 401 ? SEM_ACESSO
     : s === 404 ? 'Esta morada não tem o servidor de atualização (por exemplo, uma cópia local ou o endereço do GitHub Pages). Abre a página em antoniotorres.eu/folio.'
-    : s === 503 ? 'O servidor ainda não está configurado (os segredos EODHD_KEY e FOLIO_ACESSOS do Worker; ver o README).'
+    : s === 503 ? 'O servidor ainda não está configurado (os segredos EODHD_KEY e FOLIO_ACESSOS do Worker).'
     : 'O servidor respondeu ' + esc(s) + '.';
   return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noKey ? 'sem chave' : s === 401 ? 'sem acesso' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }], foot: '' };
 }

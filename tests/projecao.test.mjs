@@ -1,4 +1,4 @@
-// The Projeção tab (site/js/projecao.js), on the invented demo portfolio.
+// The Projeção tab (site/js/projecao.js), on the fictional demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';

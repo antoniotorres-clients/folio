@@ -1,6 +1,6 @@
 // The series of Histórico in the Worker (worker/site.js): Curvo Backtest's MCP answer and Eurostat's JSON-stat read,
 // the month appended once every series has it, the long history recomputed, and the page given only what is newer.
-// Curvo, Eurostat and KV are stand-ins with invented values, in the shapes read on 2026-12-17.
+// Curvo, Eurostat and KV are stand-ins with fictional values, in the shapes read on 2026-12-17.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, curvoLer, retornos, longoLinha, hicpLer, colherHist, tarefa, readPub, sha256hex, mOf, ymOf, SOURCES, KV_HIST, KV_HTAREFA } from '../worker/site.js';

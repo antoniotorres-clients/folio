@@ -1,12 +1,12 @@
-// The demo: an invented portfolio of a person who does not exist, in the same shape as a CSV import (engine.js).
+// The demo: a fictional portfolio of a person who does not exist, in the same shape as a CSV import (engine.js).
 // Dates count back from today, so the demo never looks out of date: about two years of buys, deposits and interest,
-// and a savings plan that started two months before the last movement. At today's invented prices the total is
+// and a savings plan that started two months before the last movement. At today's fictional prices the total is
 // 39.867,00 €: shares 24.801,00 €, defensive 8.766,00 €, account 6.300,00 €.
 import { DEMO } from './settings.js';
 import { addM, addY, isoToday } from './engine.js';
 
 const SXR8 = 'IE00B5BMR087', VWCE = 'IE00BK5BQT80', IWDA = 'IE00B4L5Y983', XEON = 'LU0290358497';
-const SRC = 'preço inventado da demonstração';
+const SRC = 'preço fictício da demonstração';
 
 export function demoModel(now = new Date()) {
   const today = isoToday(now);
@@ -58,7 +58,7 @@ export function demoModel(now = new Date()) {
   settings.rendimento.ano = +today.slice(0, 4);
   // The move to the Portuguese branch, as the export records it (MIGRATION rows): Calendário asks to confirm it.
   model.mig = [SXR8, VWCE, IWDA, XEON].map((isin) => ({ d: settings.sucursal, isin, px: null }));
-  // Monthly closes of the last 12 whole months, as the refresh would bring them: invented, through a few anchor
+  // Monthly closes of the last 12 whole months, as the refresh would bring them: fictional, through a few anchor
   // prices (months back: price) with a small wobble. Older months stay at cost.
   const anchors = { [SXR8]: [[14, 685], [8, 598], [0, 640.2]], [VWCE]: [[12, 135], [4, 145], [0, 148.9]], [IWDA]: [[9, 113.3], [5, 104.6], [0, 112.35]], [XEON]: [[12, 142.6], [8, 143.2], [0, 146.1]] };
   const at = (pts, k) => { for (let i = 0; i < pts.length - 1; i++) { const [k0, p0] = pts[i], [k1, p1] = pts[i + 1]; if (k <= k0 && k >= k1) return p0 + (p1 - p0) * (k0 - k) / (k0 - k1); } return pts[0][1]; };

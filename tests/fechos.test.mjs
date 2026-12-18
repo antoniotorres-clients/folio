@@ -1,5 +1,5 @@
 // The monthly closes (evolucao-mercado): what the page asks, what the Worker brings from EODHD, what is kept, the
-// report, and Evolução at market value. Invented portfolio, invented closes and answers in EODHD's shape.
+// report, and Evolução at market value. Fictional portfolio, fictional closes and answers in EODHD's shape.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, r2 } from '../site/js/engine.js';
@@ -101,7 +101,7 @@ test('the report says how many closes came, of which ETFs, and why the others di
 });
 
 // ---------- The Worker ----------
-// A login's key (login.js accessKey) and the secret with its SHA-256; invented.
+// A login's key (login.js accessKey) and the secret with its SHA-256; fictional.
 const KEY = 'e5'.repeat(32);
 const ENV = { EODHD_KEY: 'k'.repeat(24), FOLIO_ACESSOS: await sha256hex(KEY) };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });

@@ -1,4 +1,4 @@
-// Reference data (site/js/refdata.js): the JSON file imported in Dados, on invented numbers.
+// Reference data (site/js/refdata.js): the JSON file imported in Dados, on fictional numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readRef, saveRef, loadRef, clearRef, TIPO } from '../site/js/refdata.js';
@@ -7,7 +7,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
 const HIST = { m0: 23987, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: [100, -200, 300], ca: [10, 10, 10] }, h: [10000, 10010, 10020, 10030], longo: [['AAA', 'Índice', '01/2000', '7%', '15%', '-50%', '2008: -40%', '']] };
-const RECO = { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte inventada.' };
+const RECO = { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte fictícia.' };
 const file = (o) => JSON.stringify({ v: 1, tipo: TIPO, ...o });
 
 test('a valid file gives its parts, and each part is optional', () => {

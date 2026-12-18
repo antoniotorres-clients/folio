@@ -1,5 +1,5 @@
 // The backup (site/js/backup.js): made from what the browser keeps, read back with the page's own checks, and restored
-// all or nothing. Invented data only.
+// all or nothing. Fictional data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TIPO, PARTS, ALL_KEYS, kept, makeBackup, readBackup, applyBackup } from '../site/js/backup.js';
@@ -11,10 +11,10 @@ const memory = (init = {}) => {
   return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 };
 const { model, settings } = demoModel();
-const REF = { v: 1, tipo: REF_TIPO, reco: { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte inventada.' } };
+const REF = { v: 1, tipo: REF_TIPO, reco: { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte fictícia.' } };
 const APP = { v: 1, tema: 'escuro', esconder: true, login: 'tempo', minutos: 30, copia: '2026-12-01' };
 const MKT = { v: 1, tickers: { IE00B4L5Y983: 'EUNL.XETRA' }, bce: { taxa: 2.5, data: '2026-12-15' }, ultima: '2026-12-15T10:08:26.000Z' };
-const CODE = 'codigo-inventado-0123456789';
+const CODE = 'codigo-ficticio-0123456789';
 const full = () => memory({
   'money.data.v1': JSON.stringify({ ...model, v: 1 }),
   'money.settings.v1': JSON.stringify({ ...settings, v: 1 }),

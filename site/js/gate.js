@@ -1,6 +1,6 @@
 // The splash, shown on every load, and the login screen that is part of it.
 // The login keeps passers-by out, and nothing more: this code is public and runs in the visitor's browser, so it can
-// be bypassed. No portfolio sits behind it: the page ships an invented one, and real numbers enter only through the
+// be bypassed. No portfolio sits behind it: the page ships a fictional one, and real numbers enter only through the
 // CSV import and stay in this browser.
 import { LOGIN } from './config.js';
 import { digest, stillIn, accessKey, keyOk } from './login.js';

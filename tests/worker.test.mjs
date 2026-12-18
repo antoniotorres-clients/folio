@@ -54,7 +54,7 @@ test('the share card image is served from GitHub Pages as it is, PNG type and by
 // ---------- The refresh (/folio/api/atualizar) ----------
 // The sources are stand-ins: EODHD's search and live quotes and the ECB's SDMX JSON, in the shapes read on
 // 2026-12-15. Cloudflare's cache is a Map.
-// Invented values, built at run time so that no secret scanner mistakes them for real ones.
+// Fictional values, built at run time so that no secret scanner mistakes them for real ones.
 // KEY stands for a login's key (login.js accessKey); FOLIO_ACESSOS holds its SHA-256, as tools/login-hash.mjs prints it.
 const KEY = 'a1'.repeat(32), OTHER = 'b2'.repeat(32);
 const ENV = { EODHD_KEY: 'k'.repeat(24), FOLIO_TOKEN: 't'.repeat(30), FOLIO_ACESSOS: (await sha256hex(OTHER)) + ', ' + (await sha256hex(KEY)) };

@@ -1,4 +1,4 @@
-// The ETF base built from the Xetra list, Alpha Vantage closes and fichas (tools/etf-dados.mjs), on invented data in
+// The ETF base built from the Xetra list, Alpha Vantage closes and fichas (tools/etf-dados.mjs), on fictional data in
 // the shape of each source. The base it builds must pass the checks of Recomendações.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,9 +48,9 @@ test('Alpha Vantage weekly answers become a series of adjusted closes, or say wh
 });
 
 test('the key never shows: Alpha Vantage repeats it in its notes, and the tool takes it out', () => {
-  const nota = '{"Information": "We have detected your API key as KEY123INVENTED and our standard API rate limit is 25 requests per day. KEY123INVENTED"}';
-  const t = tapar(nota, 'KEY123INVENTED');
-  assert.doesNotMatch(t, /KEY123INVENTED/);
+  const nota = '{"Information": "We have detected your API key as KEY123FICTIONAL and our standard API rate limit is 25 requests per day. KEY123FICTIONAL"}';
+  const t = tapar(nota, 'KEY123FICTIONAL');
+  assert.doesNotMatch(t, /KEY123FICTIONAL/);
   assert.match(JSON.parse(t).Information, /^We have detected your API key as \(a tua chave\) and/);
   assert.ok(avSerie(JSON.parse(t)).limite);
   assert.equal(tapar('sem chave', ''), 'sem chave');

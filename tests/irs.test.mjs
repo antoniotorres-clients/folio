@@ -1,5 +1,5 @@
 // The tax check (data-gaps): the Trade Republic tax report against the CSV, the mandatory aggregation rule decided
-// with the year's taxable income, and the points to confirm in Calendário. On the invented demo.
+// with the year's taxable income, and the points to confirm in Calendário. On the fictional demo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';

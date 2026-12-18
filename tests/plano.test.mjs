@@ -1,4 +1,4 @@
-// The Plano tab (site/js/plano.js) and the rules setting, on the invented demo portfolio.
+// The Plano tab (site/js/plano.js) and the rules setting, on the fictional demo portfolio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
@@ -29,7 +29,7 @@ test('the slider walks the base scenario month by month, from the reference date
   assert.equal(planoVM(C, M, S, inst, today, 99).prog.mes, 12);
 });
 
-test('without the plan or the scenario the tab names what is missing and invents nothing', () => {
+test('without the plan or the scenario the tab names what is missing and guesses nothing', () => {
   const v = planoVM(C, M, { ...S, plano: undefined, cenario: undefined, regras: undefined }, inst, today, 3);
   assert.equal(v.fases, null);
   assert.equal(v.exec, null);

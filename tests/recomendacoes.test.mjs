@@ -1,4 +1,4 @@
-// The Recomendações tab (site/js/recomendacoes.js), on the invented demo portfolio and an invented ETF base (the real
+// The Recomendações tab (site/js/recomendacoes.js), on the fictional demo portfolio and a fictional ETF base (the real
 // base is third-party data and is not in git).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const inst = makeInst({});
 const C = calc(M, inst);
 const TODAY = '2026-12-14';
 
-// Invented funds: the numbers only need to be plausible.
+// Fictional funds: the numbers only need to be plausible.
 const etf = (isin, ticker, categoria, o) => ({ isin, ticker, nome: 'Fundo ' + ticker, categoria, foco: 'Ações', ter: 0.2, dimensao_meur: 2000, lancamento: '2015-01-01', domicilio: 'IE', politica: 'acumulacao', replicacao: 'Física (integral)', posicoes: 1000, top10: 20, eua: 60, ret_1a: 10, ret_3a: 40, ret_5a: 60, ret_2022: -12, vol_1a: 13, vol_3a: 14, vol_5a: 15, mdd_3a: -18, mdd_5a: -20, mdd_max: -30, ...o });
 const ROOT = { fonte: 'justETF', data: '2026-12-01', hora: '10:00', data_ref: '2026-11-30', etfs: [
   etf('IE0000000AA1', 'REF1', 'ref', { eua: 97, vol_5a: 18, mdd_5a: -23, vol_3a: 16, mdd_3a: -22 }),
@@ -28,7 +28,7 @@ const ROOT = { fonte: 'justETF', data: '2026-12-01', hora: '10:00', data_ref: '2
   etf('IE0000000AJ9', 'NEW1', 'nucleo', { lancamento: '2025-06-01', dimensao_meur: 200 }),
 ]};
 const R = norm(ROOT, null);
-const RB = { raw: ROOT, base: R.ds, fonte: 'Fonte inventada.' };
+const RB = { raw: ROOT, base: R.ds, fonte: 'Fonte fictícia.' };
 const UI0 = { ds: null, msgs: [], amount: null, ter: false, rest: false };
 
 test('a base is read with both decimal conventions, and bad lines are named', () => {

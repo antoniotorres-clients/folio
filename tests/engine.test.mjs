@@ -1,4 +1,4 @@
-// The calculations (site/js/engine.js), the demo and the settings check, on invented data only.
+// The calculations (site/js/engine.js), the demo and the settings check, on fictional data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fmt, excl, calc, projM, planExec, mLab, saldoAte } from '../site/js/engine.js';
@@ -126,8 +126,8 @@ test('the tax note of the Resumo follows the funds held and the dividends', () =
   assert.match(note(model), /^sem imposto até à venda \(ETF de acumulação\)\. /);
   const withDiv = { ...model, mov: model.mov.concat([{ d: '2026-06-01', t: 'DIV', v: 12 }]) };
   assert.match(note(withDiv), /^os dividendos pagam IRS \(28%\) no ano em que são recebidos; as mais-valias, só na venda\. /);
-  const dist = { ...model, nomes: { ...model.nomes, IE00TEST0001: 'Invented World UCITS ETF (Dist)' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0001', un: 1, amt: 100, fee: 0, tax: 0 }]) };
+  const dist = { ...model, nomes: { ...model.nomes, IE00TEST0001: 'Fictional World UCITS ETF (Dist)' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0001', un: 1, amt: 100, fee: 0, tax: 0 }]) };
   assert.match(note(dist), /^os dividendos pagam IRS/);
-  const unknown = { ...model, nomes: { ...model.nomes, IE00TEST0002: 'Invented World UCITS ETF' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0002', un: 1, amt: 100, fee: 0, tax: 0 }]) };
+  const unknown = { ...model, nomes: { ...model.nomes, IE00TEST0002: 'Fictional World UCITS ETF' }, tx: model.tx.concat([{ d: '2026-11-02', t: 'B', isin: 'IE00TEST0002', un: 1, amt: 100, fee: 0, tax: 0 }]) };
   assert.match(note(unknown), /confirma em Posições a política dos outros fundos/);
 });

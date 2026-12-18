@@ -49,10 +49,10 @@ export function mountDefinicoes(el, ctx) {
   };
 
   // How the refresh reaches the page's server: by the login, with no code to type (refresh.js). Not in the demo, whose
-  // prices are invented.
+  // prices are fictional.
   const atualizacao = () => {
     const what = 'O botão de atualizar, ao lado do total, traz os preços do dia (Xetra, pelo EODHD) e a taxa de depósito do BCE através do servidor da página.';
-    if (ctx.demo || !ctx.code) return sec('Atualização', `<p class="hint">${what} Na demonstração os preços são inventados e não se atualizam.</p>`);
+    if (ctx.demo || !ctx.code) return sec('Atualização', `<p class="hint">${what} Na demonstração os preços são fictícios e não se atualizam.</p>`);
     return sec('Atualização', `<p class="hint">${what} O servidor responde só às entradas autorizadas nele, porque as fontes dos preços só permitem uso pessoal: não há código para escrever.</p>
       ${kv([['Neste navegador', !ctx.code.has() ? 'sem chave: sai e entra outra vez' : ctx.code.sem && ctx.code.sem() ? 'esta entrada não recebe os dados do servidor' : 'ligado pela tua entrada'], ['Preços', 'no máximo dois pedidos por ETF e por dia, guardados no servidor até ao fecho da bolsa e, depois dele, até à abertura seguinte'], ['Última atualização', ctx.code.last()]])}
       <p class="snote">${LOCK}<span>Uma entrada autorizada recebe também os dados do Histórico e das Recomendações. A página só envia os ISIN, nunca unidades nem valores.</span></p>`);

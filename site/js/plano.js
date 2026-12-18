@@ -1,7 +1,7 @@
 // The Plano tab: the classes against the profile, the phases of the monthly plan, how the plan has gone (from the
 // CSV), the defensive class month by month in the base scenario, and the user's rules. The calculations are those of
 // the "Carteira TR" tool; every amount, ticker, target and rule comes from the settings (S), and a part not set yet
-// is named, never invented.
+// is named, never guessed.
 import { fmt, pct, mLab, dt, planExec } from './engine.js';
 import { resumoVM, baseScenario } from './resumo.js';
 import { contaLiq } from './settings.js';
