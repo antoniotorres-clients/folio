@@ -147,7 +147,7 @@ function dca(D, st) {
   return res;
 }
 
-function corr(a, b) {
+export function corr(a, b) {
   let ma = 0, mb = 0, c = 0, va = 0, vb = 0;
   for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i]; }
   ma /= a.length; mb /= b.length;

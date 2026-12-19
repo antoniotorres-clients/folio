@@ -525,6 +525,13 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .pn { padding: 16px 0 0; border-top: 1px solid var(--line); }
 .pn p { margin: 6px 0 10px; padding: 0; border: 0; font-size: var(--fs-text); line-height: 1.55; }
 
+/* ---------- Semelhanças ---------- */
+.smr ul { max-width: 76ch; margin: 0; padding-left: 20px; font-size: var(--fs-text); line-height: 1.55; }
+.smr li + li { margin-top: 6px; }
+.smr li::marker { color: var(--ink3); }
+#semelhancas .htbl tr.hi td { background: var(--row-sel); font-weight: 600; }
+#semelhancas .hmsg b { color: var(--ink); }
+
 /* ---------- Calendário ---------- */
 .cal { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-width: 860px; }
 .cv { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid transparent; }

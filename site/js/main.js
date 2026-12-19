@@ -1,4 +1,4 @@
-// The page behind the splash: the rail with the total and the menu, and the 14 pages. Who comes in through the demo
+// The page behind the splash: the rail with the total and the menu, and the 15 pages. Who comes in through the demo
 // sees the fictional portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
 import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
@@ -28,6 +28,7 @@ import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
 import { mountCalculos } from './calculos.js';
+import { semVM, renderSem, renderSemEmpty, UI as SUI } from './semelhancas.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, clearToken, askBody, histAsk, mergeEtf, ask, askRef, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
 const $ = (s) => document.querySelector(s);
@@ -198,6 +199,20 @@ function start(gone, demo) {
     if (k !== null && el.querySelector(`[data-tax="${k}"]`)) el.querySelector(`[data-tax="${k}"]`).focus();
   };
   $('#fiscalidade .pb').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
+  // Semelhanças: the ETF to join into and the horizon are kept for the visit; the pressed button keeps the focus.
+  const paintSem = () => {
+    if (!app.M || !C) return;
+    const el = $('#semelhancas .pb'), a = document.activeElement, on = a && el.contains(a) ? a.dataset : {};
+    const keep = on.dest ? `[data-dest="${CSS.escape(on.dest)}"]` : on.anos ? `[data-anos="${CSS.escape(on.anos)}"]` : '';
+    renderSem(el, semVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB.base, D, SUI));
+    if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
+  };
+  $('#semelhancas .pb').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dest],[data-anos]');
+    if (!b) return;
+    if (b.dataset.dest) SUI.dest = b.dataset.dest; else SUI.anos = Number(b.dataset.anos);
+    paintSem();
+  });
   const paintReco = () => {
     if (!app.M || !C) return;
     const el = $('#recomendacoes .pb'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
@@ -232,12 +247,13 @@ function start(gone, demo) {
   };
   const paint0 = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
+    if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderSemEmpty($('#semelhancas .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
     const inst = makeInst(app.S.instrumentos);
     C = calc(app.M, inst);
     const vm = resumoVM(C, app.M, app.S, inst, isoToday());
     renderResumo($('#resumo .pb'), vm);
     renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst));
+    paintSem();
     if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
     renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos));
     paintPlano();
