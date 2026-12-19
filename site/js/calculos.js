@@ -15,6 +15,7 @@ import { NIVEIS, PRAZOS, OBJETIVOS, QUEDAS, sugere, mensalDe } from './sugestao.
 import { WEIGHTS, CAT_LAB, norm, analyse } from './recomendacoes.js';
 import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
 import { TOPO } from './fiscalidade.js';
+import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const eur = (v, d = 2) => fmt(v, d) + ' €';
@@ -156,6 +157,17 @@ export const FONTES = [
     limite: 'Pedidos automáticos proibidos.', uso: 'Nunca.',
   },
   {
+    id: 'indices', nome: 'Fichas dos índices (MSCI e FTSE Russell)',
+    da: 'A repartição aproximada de cada tipo de índice por regiões (Europa, outros países desenvolvidos, emergentes), para as Semelhanças.',
+    quem: 'As empresas que definem os índices que os ETF seguem: a MSCI (World, ACWI, Emerging Markets) e a FTSE Russell (All-World, Developed).',
+    fiavel: 'São quem calcula os índices: as fichas mensais de cada um dizem o peso de cada país.',
+    limites: [
+      'Os pesos foram arredondados e escritos à mão em dezembro de 2026 (MSCI World a 30/06/2026: 72,45% nos EUA) e só mudam quando o código muda.',
+      'Servem só para estimar o que dois ETF têm em comum: a composição exata de um fundo está na ficha do emitente.',
+    ],
+    limite: 'Escrito à mão.', uso: 'Nunca.',
+  },
+  {
     id: 'cloudflare', nome: 'Cloudflare (o servidor da página)',
     da: 'Não dá dados: é onde corre o servidor que guarda as chaves das fontes, lhes faz os pedidos e guarda as respostas.',
     quem: 'Uma das maiores redes de servidores do mundo. O Folio usa o plano gratuito.',
@@ -234,6 +246,21 @@ export function calcVM(now = new Date()) {
     ['Ganho', sg(g) + ' € (' + (g >= 0 ? '+' : '') + pct(g / p.custo * 100) + ' sobre o custo)'],
     ['Peso no património', eur(p.valor) + ' ÷ ' + eur(T) + ' = ' + pct(p.valor / T * 100)],
   ];
+
+  // Semelhanças: the two pairs of the demo with the most in common, and the ETF closest to the plan's sold into it.
+  const SV = semVM(C, M, S, inst, null, null, { dest: null, anos: 10 }), SF = fichas(C, M, inst, null), sBy = Object.fromEntries(SF.map((x) => [x.tk, x]));
+  const p1 = (v) => pct(v, 1), parEx = (q) => { const a = sBy[q.a], b = sBy[q.b], c = comum(a.v, b.v); return [a.tk + ' e ' + b.tk, Object.entries({ us: 'EUA', eu: 'Europa', od: 'outros desenvolvidos', em: 'emergentes' }).filter(([k]) => c.por[k] >= 0.05).map(([k, nome]) => nome + ': o menor de ' + p1(a.v[k]) + ' e ' + p1(b.v[k])).join('; ') + ' = ' + p1(c.o) + ' em comum']; };
+  const sl = SV.linhas.slice().sort((x, y) => y.o - x.o)[0], sm = sl.m, sd = sBy[SV.dest.tk];
+  const semelhancas = [
+    ...SV.pares.slice(0, 2).map(parEx),
+    ['Vender o ' + sl.tk + ' hoje', 'vale ' + eur(sm.V) + ', custou ' + eur(sm.custo) + ': mais-valia de ' + sg(sm.ganho) + ' €, ' + eur(sm.tr0) + ' depois das isenções'],
+    ['IRS dessa venda', eur(sm.tr0) + ' × 28% = ' + eur(sm.irs0)],
+    ['TER poupado por ano no ' + sd.tk, eur(sm.V) + ' × (' + f(sl.x.ter, 2) + '% − ' + f(sd.ter, 2) + '%) = ' + eur(sm.poupTer)],
+    ['Manter, ao fim de 10 anos', eur(sm.fica) + ' depois de IRS (ações a ' + f(ce.acoes, 1).replace(/,0$/, '') + '% ao ano)'],
+    ['Juntar, ao fim de 10 anos', eur(sm.junta) + ' depois de IRS: ' + sg(sm.delta) + ' € face a manter'],
+    ['Compensa?', sm.be === null ? 'não nos próximos ' + MAX_ANOS + ' anos' : 'a partir do ano ' + sm.be],
+  ];
+  const tipos = Object.values(UNIVERSOS).filter((u) => Object.keys(u.resto).length).map((u) => ({ nome: u.nome, v: ['eu', 'od', 'em'].map((k) => (u.resto[k] ? u.resto[k] + '%' : '')) }));
 
   // Evolução: the newest whole month at market value (the rows run from the newest), the newest one left at cost for
   // want of a close, and today.
@@ -408,6 +435,32 @@ export function calcVM(now = new Date()) {
       fontes: ['tr', 'eodhd', 'justetf'],
     },
     {
+      id: 'semelhancas', titulo: 'Semelhanças', pagina: 'semelhancas',
+      mostra: 'Os fundos de ações que se repetem, e quanto custa e quanto rende juntá-los num só.',
+      como: [
+        'Cada ETF de ações tem um tipo de índice (EUA, mundo desenvolvido, mundo com emergentes, Europa, e outros) e é repartido por regiões. O peso dos EUA é o da lista de ETF; o que fica fora dos EUA divide-se pela repartição aproximada desse tipo de índice (tabela abaixo). Num índice que também tem small caps, ' + SMALL_IMI + '% de cada região conta como small caps.',
+        'Em comum entre dois ETF = a soma, região a região, do menor dos dois pesos. Acima de ' + PARECIDO + '% são muito parecidos; acima de ' + IGUAL + '%, quase o mesmo fundo.',
+        'As tuas ações por região = as regiões de cada ETF, pesadas pelo valor de cada um. "Iguais a um só" compara essa mistura com cada ETF que tens.',
+        'IRS de juntar = o IRS de vender hoje todos os lotes do ETF, lote a lote (ver Fiscalidade), somado às vendas já feitas no ano.',
+        'TER poupado por ano = valor do ETF × (o TER dele − o TER do ETF onde juntas).',
+        'Manter: os lotes crescem ao retorno das ações do teu cenário base, menos (ou mais) a diferença de TER, e vendem-se no fim do horizonte, cada um à taxa da sua antiguidade.',
+        'Juntar: o valor de hoje, menos ' + eur(ORDEM, 0) + ' da ordem de venda e o IRS da venda, compra um lote novo (outra ordem de ' + eur(ORDEM, 0) + '), que cresce ao retorno do cenário base e se vende no fim do horizonte, à taxa de um lote com essa idade.',
+        'Compensa a partir do ano N: o primeiro ano, até ' + MAX_ANOS + ', em que juntar vale pelo menos tanto como manter, depois de IRS.',
+        'Quando custa menos: os dias em que um lote passa 2 anos e 1 dia, 5 anos ou 8 anos, e o IRS da venda nesse dia, aos valores de hoje.',
+        'Com as séries do Histórico: a correlação dos retornos mensais dos índices e em quantos períodos de 10 anos um rendeu mais do que o outro.',
+      ],
+      exemplo: semelhancas, exemploNota: 'O plano da demonstração reforça as ações no ' + sd.tk + ': é nele que o exemplo junta.',
+      tipos,
+      limites: [
+        'O que dois ETF têm em comum é estimado pelas regiões, não título a título: na mesma região, índices de fornecedores diferentes não têm exatamente as mesmas empresas, por isso o número real é um pouco menor.',
+        'A repartição por regiões é arredondada, de fichas de 2026, e muda com os mercados.',
+        'A simulação assume que os dois ETF rendem o mesmo antes de custos. Não conta a diferença entre o preço de compra e o de venda nem o desvio de cada fundo face ao seu índice.',
+        'Um ETF fora da lista que a página conhece fica por classificar.',
+        'É uma estimativa: não decide por ti e não substitui o Relatório Fiscal da Trade Republic.',
+      ],
+      fontes: ['tr', 'justetf', 'indices', 'lei'],
+    },
+    {
       id: 'evolucao', titulo: 'Evolução', pagina: 'evolucao',
       mostra: 'Como o património cresceu mês a mês, entre o que depositaste e o que os títulos valem.',
       como: [
@@ -560,12 +613,13 @@ function secao(s, F) {
   const ex = `<div class="cs-ex"><h3>Exemplo da demonstração</h3><dl class="cs-dl">${s.exemplo.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>${s.exemploNota ? `<p class="fine">${esc(s.exemploNota)}</p>` : ''}</div>`;
   const niveis = s.niveis ? `<h3>Os cinco perfis-modelo</h3>${table(['Perfil', 'Ações', 'Defensivo', 'Conta', 'Pior queda desde 1999', 'Prazo mínimo'], s.niveis.map((n) => [n.nome, n.a, n.d, n.l, n.queda, n.rec]), 'cs-t')}` : '';
   const pesos = s.pesos ? `<h3>Peso de cada fator na nota</h3>${table(['Fator', CAT_LAB.nucleo, CAT_LAB.diversificar, CAT_LAB.degrau], s.pesos.map((p) => [p.fator, ...p.v]), 'cs-t')}` : '';
+  const tipos = s.tipos ? `<h3>Fora dos EUA, por tipo de índice</h3>${table(['Tipo de índice', 'Europa', 'Outros desenvolvidos', 'Emergentes'], s.tipos.map((t) => [t.nome, ...t.v]), 'cs-t')}` : '';
   const fontes = s.fontes.map((id) => F.find((x) => x.id === id)).filter(Boolean).map((x) => x.nome);
   return `<section class="cs" aria-labelledby="cs-${s.id}">
 <div class="hh"><h2 id="cs-${s.id}" tabindex="-1">${esc(s.titulo)}</h2>${s.pagina ? `<a class="cs-go" href="#${s.pagina}">${esc(s.paginaLab || 'Abrir ' + s.titulo)}</a>` : ''}</div>
 <p class="cs-what">${esc(s.mostra)}</p>
 <h3>Como se calcula</h3>${list(s.como)}
-${niveis}${pesos}${ex}
+${niveis}${pesos}${tipos}${ex}
 <h3>Limites</h3>${list(s.limites)}
 <p class="cs-src"><b>Dados:</b> ${esc(fontes.join(', '))}.</p>
 </section>`;

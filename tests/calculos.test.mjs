@@ -18,7 +18,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const html = read('site/index.html');
 const menu = [...html.matchAll(/<a class="nl" href="#(\w+)"/g)].map((m) => m[1]);
 // The pages that show numbers of their own; Dados and Definições are covered by "O extrato" and "Preços de hoje".
-const PAGES = ['resumo', 'posicoes', 'evolucao', 'risco', 'historico', 'perfil', 'plano', 'projecao', 'calendario', 'recomendacoes', 'fiscalidade'];
+const PAGES = ['resumo', 'posicoes', 'semelhancas', 'evolucao', 'risco', 'historico', 'perfil', 'plano', 'projecao', 'calendario', 'recomendacoes', 'fiscalidade'];
 const SOURCES = ['tr', 'eodhd', 'bce', 'alpha', 'curvo', 'eurostat', 'xetra', 'emitentes', 'justetf', 'cloudflare'];
 const eur = (v, d = 2) => fmt(v, d) + ' €';
 const ex = (vm, id) => Object.fromEntries(vm.secoes.find((s) => s.id === id).exemplo);
