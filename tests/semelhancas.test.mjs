@@ -14,6 +14,8 @@ const inst = makeInst({}), C = calc(M, inst);
 const SXR8 = 'IE00B5BMR087', VWCE = 'IE00BK5BQT80', IWDA = 'IE00B4L5Y983';
 const UI = { dest: null, anos: 10 };
 const tot = (v) => Object.values(v).reduce((a, b) => a + b, 0);
+// A portfolio made by hand: buys ([day, ISIN, units, amount with costs]) and today's prices, all fictional.
+const mk = (av, buys, precos, nomes = {}) => ({ ref: av, nomes, mov: [], tx: buys.map(([d, isin, un, amt]) => ({ d, t: 'B', isin, un, amt, fee: 1, tax: 0 })), precos: Object.fromEntries(Object.entries(precos).map(([k, p]) => [k, { p, d: av, src: 'teste' }])) });
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, a + ' is not ' + b);
 
 test('every equity ETF of the public list has a kind of index and regions that add up to the fund', () => {
@@ -32,6 +34,14 @@ test('every equity ETF of the public list has a kind of index and regions that a
   assert.equal(universoDe('Ações, small caps da Europa'), 'sce');
   assert.equal(universoDe(''), null);
   for (const u of Object.values(UNIVERSOS)) if (Object.keys(u.resto).length) assert.equal(tot(u.resto), 100, u.nome);
+});
+
+test('a focus the page does not know is no kind of index: a sector, a single country, a note of its own', () => {
+  for (const f of ['Ações, EUA, tecnologia', 'Ações, EUA (Nasdaq 100)', 'Ações, Japão', 'Ações, mundo desenvolvido (dividendos)', 'Ações, Europa, bancos', 'Ações', '', null, 'Obrigações, mundo']) assert.equal(universoDe(f), null, String(f));
+  assert.equal(universoDe('Ações, EUA'), 'us');
+  assert.equal(universoDe('Ações, mundo (desenvolvidos e emergentes)'), 'gl');
+  assert.equal(universoDe('Ações, mercados emergentes (inclui small caps)'), 'em');
+  assert.equal(universoDe('constructor'), null);
 });
 
 test('in common: the smaller weight of each region, the same both ways, all of a fund with itself, nothing across regions', () => {
@@ -81,7 +91,7 @@ test('the IRS of joining is the sale of every lot of the ETF today, as Fiscalida
   const soma = v.linhas.reduce((a, l) => a + l.m.irs0, 0);
   assert.equal(v.tiles[2].fig, fmt(soma) + ' €');
   assert.ok(v.notas[0][1].includes(fmt(soma, 2) + ' € de IRS'));
-  assert.match(v.notas[0][1], /Anexo J, até 30\/06\/2027\) e pagas com a nota de cobrança, em regra até 31\/08\/2027/);
+  assert.match(v.notas[0][1], /Anexo J, quadro 9\.2A, até 30\/06\/2027\) e pagas com a nota de cobrança, em regra até 31\/08\/2027/);
 });
 
 test('a dearer ETF to join into never pays, a cheaper one says from which year, and the visitor chooses both', () => {
@@ -181,8 +191,19 @@ test('one equity ETF, or one the page does not know, is said and not guessed', (
   assert.equal(v.pares.length, 6);
   assert.equal(v.pares.filter((p) => p.st === 'por classificar').length, 3);
   assert.equal(v.pares[v.pares.length - 1].o, 'n/d');
-  assert.match(v.semTipo, /^IE00XXXXXXX1 não está na lista/);
-  assert.equal(v.linhas.find((l) => l.tk === X).st, 'sem TER');
+  assert.match(v.semTipo, /^IE00XXXXXXX1 fica fora da estimativa/);
+  assert.ok(!/peso dos EUA/.test(v.semTipo)); // nothing the visitor could indicate would classify it
+  const lx = v.linhas.find((l) => l.tk === X);
+  assert.equal(lx.st, 'por classificar');
+  assert.match(lx.txt, /Sem o TER dos dois ETF.*a página não estima quanto têm em comum\. A conta supõe que os dois rendem o mesmo antes de custos/);
+  assert.match(v.umSo, /^Sem contar o IE00XXXXXXX1, as tuas ações são /);
+  assert.match(v.tiles[1].p, /todas juntas \(sem o IE00XXXXXXX1\)/);
+  // The kind of index is known and only the US weight is missing: the page says what to indicate.
+  const semPeso = semVM(calc(m2, inst), m2, S, inst, { etfs: [{ isin: X, foco: 'Ações, mundo desenvolvido', eua: null, ter: 0.12 }] }, null, UI);
+  assert.match(semPeso.semTipo, /Ao IE00XXXXXXX1 só falta o peso dos EUA: indica-o em Dados/);
+  // A focus that is not a broad index is not taken for one.
+  const setor = semVM(calc(m2, inst), m2, S, inst, { etfs: [{ isin: X, foco: 'Ações, EUA (Nasdaq 100)', eua: 100, ter: 0.3 }] }, null, UI);
+  assert.equal(setor.pares.filter((q) => q.st === 'por classificar').length, 3);
   // The ETF base of Recomendações gives what the public list lacks.
   const base = { etfs: [{ isin: X, foco: 'Ações, Europa desenvolvida', eua: 0, ter: 0.12 }] };
   const b = semVM(calc(m2, inst), m2, S, inst, base, null, UI);
@@ -221,4 +242,80 @@ test('the page is drawn whole: the choices as buttons, no stray value, no long d
   assert.ok(!/NaN|undefined|Infinity|\bnull\b/.test(h));
   assert.ok(!/[\u2013\u2014]/.test(h));
   assert.match(h, /estimativa, não é aconselhamento financeiro/);
+});
+
+test('the year from which joining pays is the one after which it always does, and the horizon is said as it is', () => {
+  // One lot of 2 years and 9 months: at 5 years the new lot reaches the 20% of the one kept, at 6 the one kept is at
+  // 30% and the new one is not, at 8 both are.
+  const av = '2026-12-14', lots = [{ d: '2024-03-10', custo: 13785, valor: 14104 }], o = { av, r: 6.5 };
+  const d = (H) => fusao(lots, 0.53, 0.30, { ...o, anos: H }).delta;
+  assert.ok(d(4) < 0 && d(5) > 0 && d(6) < 0 && d(8) > 0);
+  for (let H = 8; H <= MAX_ANOS; H++) assert.ok(d(H) >= 0, 'year ' + H);
+  const be = fusao(lots, 0.53, 0.30, o).be;
+  assert.ok(be > 6 && be <= 8);
+  assert.ok(d(be - 1) < 0);
+  // On the page: 5 years is a year in which it pays, but not for good.
+  const X = 'IE00XXXXXXX1', Y = 'IE00YYYYYYY2';
+  const m = mk(av, [['2024-03-10', X, 100, 13785], ['2026-12-01', Y, 100, 10000]], { [X]: 141.04, [Y]: 100 }, { [X]: 'Fundo X', [Y]: 'Fundo Y' });
+  const base = { etfs: [{ isin: X, foco: 'Ações, mundo desenvolvido', eua: 71, ter: 0.53 }, { isin: Y, foco: 'Ações, mundo desenvolvido', eua: 71, ter: 0.30 }] };
+  const c = calc(m, inst);
+  near(c.posBy[X].valor, 14104, 0.01);
+  near(c.posBy[X].custo, 13785, 0.01);
+  const v5 = semVM(c, m, { cenario: { acoes: 6.5, defensivo: 2 } }, inst, base, null, { dest: Y, anos: 5 }).linhas[0];
+  assert.equal(v5.st, 'só a partir do ano ' + be);
+  assert.equal(v5.tone, 'warn');
+  assert.match(v5.txt, /juntar vale sempre mais do que manter: ao fim de 5 anos dá mais [\d.,]+ €, mas volta a dar menos nos anos seguintes\./);
+  assert.ok(!/menos -|mais -/.test(v5.txt));
+  const v10 = semVM(c, m, { cenario: { acoes: 6.5, defensivo: 2 } }, inst, base, null, { dest: Y, anos: 10 }).linhas[0];
+  assert.equal(v10.st, 'compensa a partir do ano ' + be);
+  const v4 = semVM(c, m, { cenario: { acoes: 6.5, defensivo: 2 } }, inst, base, null, { dest: Y, anos: 5 });
+  assert.match(v4.resumo[2], /A 5 anos, não compensa\./);
+});
+
+test('funds that are not much alike get no verdict from the costs', () => {
+  // Emerging markets at 0,18% into the S&P 500 at 0,07%: cheaper, and another exposure altogether.
+  const EM = 'IE00BTJRMP35', av = '2026-12-14';
+  const m = mk(av, [['2020-01-10', EM, 500, 5000], ['2021-01-10', SXR8, 50, 5000]], { [EM]: 10.1, [SXR8]: 110 });
+  const c = calc(m, inst);
+  assert.equal(c.pos.length, 2);
+  const v = semVM(c, m, { cenario: { acoes: 7, defensivo: 2 } }, inst, null, null, { dest: SXR8, anos: 10 });
+  const l = v.linhas[0];
+  assert.equal(l.comum, '0,0%');
+  assert.ok(l.m.poupTer > 0 && l.m.be !== null && l.m.be <= 10); // by the costs alone it would say that it pays
+  assert.equal(l.st, 'outra exposição');
+  assert.equal(l.tone, 'none');
+  assert.match(l.txt, /Só 0,0% em comum com o SXR8: não é juntar dois fundos iguais, é trocar de exposição \(EUA nas ações de .* para .*\)\. A conta supõe que os dois rendem o mesmo antes de custos, o que só vale entre fundos parecidos: essa escolha é do teu perfil, não dos custos\.$/);
+  assert.match(v.resumo[2], /^Impostos: nenhum dos outros ETF tem mais de 50% em comum com o SXR8/);
+});
+
+test('a loss lowers the year\'s IRS only as far as the year has gains, and the rows are each sale alone', () => {
+  const A = 'IE00B4L5Y983', B = 'IE00BFY0GT14', D = 'IE00B5BMR087', av = '2026-12-14'; // IWDA, SPPW, SXR8
+  const m = mk(av, [['2026-01-10', A, 100, 10000], ['2026-01-10', B, 100, 10000], ['2026-01-10', D, 100, 10000]], { [A]: 110, [B]: 95, [D]: 100 });
+  const c = calc(m, inst), s = { cenario: { acoes: 7, defensivo: 2 } };
+  const v = semVM(c, m, s, inst, null, null, { dest: A, anos: 10 });
+  const lb = v.linhas.find((l) => l.tk === 'SPPW');
+  // No other sale in the year: the loss of the SPPW abates nothing by itself.
+  assert.equal(lb.irs, '0,00');
+  assert.match(lb.txt, /sem IRS agora/);
+  assert.match(lb.txt, /A menos-valia do SPPW só abate mais-valias de vendas do mesmo ano/);
+  // Into the SXR8, the IWDA (a gain) and the SPPW (a loss) are sold in the same year: the tile nets them, the rows do not.
+  const w = semVM(c, m, s, inst, null, null, { dest: D, anos: 10 });
+  const ga = c.posBy[A].valor - c.posBy[A].custo, gb = c.posBy[B].valor - c.posBy[B].custo;
+  assert.ok(ga > 0 && gb < 0);
+  assert.equal(w.linhas.find((l) => l.tk === 'IWDA').irs, fmt(IRS * ga, 2));
+  assert.equal(w.linhas.find((l) => l.tk === 'SPPW').irs, '0,00');
+  assert.equal(w.tiles[2].fig, fmt(IRS * (ga + gb)) + ' €');
+  assert.match(w.simNota, new RegExp('^Cada linha é a venda desse ETF sozinha \\(vendidos no mesmo ano, o IWDA e o SPPW somam as mais e as menos-valias com as do ano: ' + fmt(IRS * (ga + gb), 2).replace('.', '\\.') + ' € de IRS no conjunto\\)\\. Pressupostos'));
+  // On the demo the rows add up to the tile, and the note says no more than that.
+  assert.match(semVM(C, M, S, inst, null, null, UI).simNota, /^Cada linha é a venda desse ETF sozinha\. Pressupostos/);
+});
+
+test('a fund that distributes joined into one that accumulates: the tax on the dividends is said, not counted', () => {
+  const X = 'IE00XXXXXXX1', av = '2026-12-14';
+  const m = mk(av, [['2025-01-10', X, 100, 10000], ['2025-01-10', IWDA, 100, 10000]], { [X]: 110, [IWDA]: 100 }, { [X]: 'Some World UCITS ETF USD (Dist)' });
+  const base = { etfs: [{ isin: X, foco: 'Ações, mundo desenvolvido', eua: 70, ter: 0.3 }] };
+  const v = semVM(calc(m, inst), m, { cenario: { acoes: 7, defensivo: 2 } }, inst, base, null, { dest: IWDA, anos: 10 });
+  assert.match(v.linhas[0].txt, /O IE00XXXXXXX1 distribui dividendos e o IWDA acumula: deixas de pagar 28% de IRS sobre os dividendos em cada ano, o que a conta não inclui\./);
+  const w = semVM(calc(m, inst), m, { cenario: { acoes: 7, defensivo: 2 } }, inst, base, null, { dest: X, anos: 10 });
+  assert.match(w.linhas[0].txt, /O IE00XXXXXXX1 distribui dividendos e o IWDA acumula: os dividendos pagam 28% de IRS no ano em que chegam/);
 });

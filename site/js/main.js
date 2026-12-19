@@ -203,7 +203,7 @@ function start(gone, demo) {
   const paintSem = () => {
     if (!app.M || !C) return;
     const el = $('#semelhancas .pb'), a = document.activeElement, on = a && el.contains(a) ? a.dataset : {};
-    const keep = on.dest ? `[data-dest="${on.dest}"]` : on.anos ? `[data-anos="${on.anos}"]` : '';
+    const keep = on.dest ? `[data-dest="${CSS.escape(on.dest)}"]` : on.anos ? `[data-anos="${CSS.escape(on.anos)}"]` : '';
     renderSem(el, semVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB.base, D, SUI));
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
   };

@@ -44,17 +44,19 @@ export const UNIVERSOS = {
 export const SMALL_IMI = 14; // % of small caps in an index of every size (MSCI: about 14% of each market's value)
 const COLS = [['us', 'EUA'], ['eu', 'Europa'], ['od', 'Outros desenvolvidos'], ['em', 'Emergentes'], ['sc', 'Small caps']];
 
-// The kind of index, from the focus the public list gives each ETF (instruments.js); null when it says none.
+// The kind of index, from the focus the public list gives each ETF (instruments.js): the text after "Ações," and
+// without its notes in brackets has to be one of these, whole, and each note one the page knows (NOTAS). A focus it
+// does not know (a sector, a factor, a single country, an index inside brackets) gives null, and the ETF stays out
+// of the estimate instead of passing for a broad index.
+const TIPOS = new Map(Object.entries({
+  'eua': 'us', 'mundo desenvolvido': 'dm', 'mundo': 'gl', 'mundo, todas as dimensões': 'gl', 'europa': 'eu', 'europa desenvolvida': 'eu',
+  'mundo desenvolvido sem eua': 'xus', 'mercados emergentes': 'em', 'emergentes': 'em', 'small caps do mundo desenvolvido': 'scw', 'small caps da europa': 'sce',
+}));
+const NOTAS = /^\((?:desenvolvidos e emergentes|inclui small caps|600 empresas, inclui médias|índice ftse: exclui a coreia do sul)\)$/;
 export function universoDe(foco) {
-  const f = String(foco || '').toLowerCase();
-  if (/small caps/.test(f) && !/inclui small caps/.test(f)) return /europa/.test(f) ? 'sce' : 'scw';
-  if (/emergentes/.test(f) && !/desenvolvidos e emergentes/.test(f)) return 'em';
-  if (/sem eua/.test(f)) return 'xus';
-  if (/europa/.test(f)) return 'eu';
-  if (/mundo desenvolvido/.test(f)) return 'dm';
-  if (/mundo/.test(f)) return 'gl';
-  if (/\beua\b/.test(f)) return 'us';
-  return null;
+  const t = String(foco || '').toLowerCase(), f = t.replace(/\([^)]*\)/g, ' ').replace(/^\s*ações\s*,/, '').replace(/\s+/g, ' ').trim();
+  if (!(t.match(/\([^)]*\)/g) || []).every((n) => NOTAS.test(n))) return null;
+  return TIPOS.get(f) || null;
 }
 const comSmall = (foco) => /inclui small caps|todas as dimensões/i.test(String(foco || ''));
 
@@ -102,7 +104,7 @@ export function fichas(C, M, inst, base) {
     const foco = I.foco || (b && b.foco) || '', u = universoDe(foco), imi = comSmall(foco);
     const eua = p.eua !== null ? p.eua : b && typeof b.eua === 'number' ? b.eua : null;
     const ter = typeof I.terN === 'number' ? I.terN : b && typeof b.ter === 'number' ? b.ter : null;
-    return { isin: p.isin, tk: p.tk, nome: p.nome, valor: p.valor, custo: p.custo, lots: p.lots, foco, u, imi, eua, ter, v: regioes(u, eua, imi) };
+    return { isin: p.isin, tk: p.tk, nome: p.nome, valor: p.valor, custo: p.custo, lots: p.lots, foco, u, imi, eua, ter, pol: I.pol || null, v: regioes(u, eua, imi) };
   });
 }
 
@@ -114,8 +116,10 @@ export function fichas(C, M, inst, base) {
 // lot at the rate of its holding period (the lot bought today starts from zero).
 //   irs0: the IRS the sale adds to the year's (negative when a loss lowers it); irsSo: the IRS of the sale alone;
 //   poupTer: euros a year saved in costs, at today's value; fica, junta: the value after tax at the horizon, keeping
-//   and joining; delta: junta less fica; be: the first year from which joining is worth at least as much (null: none
-//   in MAX_ANOS); datas: the days on which a lot changes rate and the sale alone, at today's values, costs less.
+//   and joining; delta: junta less fica; be: the first year from which joining is worth at least as much in every
+//   year up to MAX_ANOS (null: none; a year in which it pays may be followed by one in which it does not, when a lot
+//   kept reaches a rate the new lot has not yet); datas: the days on which a lot changes rate and the sale alone, at
+//   today's values, costs less.
 export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0 }) {
   let V = 0, custo = 0, tr0 = 0;
   lots.forEach((l) => { V += l.valor; custo += l.custo; tr0 += (l.valor - l.custo) * (1 - excl(l.d, av)); });
@@ -141,7 +145,9 @@ export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0 }) 
     const junta = fimV - Math.max(0, IRS * (fimV - compra) * (1 - excl(av, fim)));
     return { fica, junta, delta: junta - fica };
   };
-  for (let H = 1; H <= MAX_ANOS; H++) if (em(H).delta >= 0) { out.be = H; break; }
+  let ult = 0; // the last year in which keeping is worth more
+  for (let H = 1; H <= MAX_ANOS; H++) if (em(H).delta < 0) ult = H;
+  out.be = ult < MAX_ANOS ? ult + 1 : null;
   return Object.assign(out, em(anos));
 }
 
@@ -153,7 +159,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
   if (F.length < 2) return { falta: F.length ? 'Só tens um ETF de ações (' + F[0].tk + '): não há fundos repetidos a apontar.' : 'Não tens ETF de ações: não há fundos repetidos a apontar.' };
   const by = Object.fromEntries(F.map((x) => [x.isin, x]));
   const p1 = (v) => pct(v, 1), terTxt = (t) => (t === null ? 'n/d' : f(t, 2) + '%');
-  const semTipo = F.filter((x) => !x.v).map((x) => x.tk);
+  const semTipo = F.filter((x) => !x.v).map((x) => x.tk), semEua = F.filter((x) => !x.v && x.u).map((x) => x.tk); // semEua: the kind is known, the US weight is not
 
   // Histórico: the index of each kind, once, since the first month of the series.
   const hist = {};
@@ -208,15 +214,27 @@ export function semVM(C, M, S, inst, base, D, ui) {
     const expo = 'EUA nas ações de ' + p1(usA) + ' para ' + p1(usDepois);
     const custos = m.dTer === null ? 'TER por indicar em Dados' : m.dTer > 0.0005 ? 'poupa ' + eur(m.poupTer) + ' por ano de TER (' + terTxt(x.ter) + ' contra ' + terTxt(dest.ter) + ')' : m.dTer < -0.0005 ? 'paga mais ' + eur(-m.poupTer) + ' por ano de TER (' + terTxt(x.ter) + ' contra ' + terTxt(dest.ter) + ')' : 'o TER é o mesmo (' + terTxt(dest.ter) + ')';
     const irsTxt = m.irs0 > 0.005 ? eur(m.irs0) + ' de IRS agora' : m.irs0 < -0.005 ? 'menos ' + eur(-m.irs0) + ' no IRS do ano (a menos-valia abate as vendas já feitas)' : 'sem IRS agora';
+    const fim = 'ao fim de ' + anos + ' anos';
     let st, tone, txt;
     if (m.dTer === null) { st = 'sem TER'; tone = 'none'; txt = 'Vender o ' + x.tk + ' hoje: ' + irsTxt + '. Sem o TER dos dois ETF não há poupança a comparar: indica-o em Dados, nos instrumentos.'; }
     else if (m.dTer <= 0.0005) { st = 'não compensa'; tone = 'bad'; txt = 'O ' + dest.tk + ' não é mais barato: ' + custos + '. Vender o ' + x.tk + ' hoje: ' + irsTxt + ', e a antiguidade dos lotes volta a zero. Juntar só simplifica a carteira.'; }
     else if (r === null) { st = 'falta o cenário'; tone = 'none'; txt = 'Vender o ' + x.tk + ' hoje: ' + irsTxt + '; ' + custos + '. Com o cenário base das ações, a página diz ao fim de quantos anos a poupança paga a venda.'; }
-    else if (m.be === null) { st = 'não compensa'; tone = 'bad'; txt = 'A poupança não paga a venda em ' + MAX_ANOS + ' anos: ' + irsTxt + ', a antiguidade dos lotes volta a zero, e só ' + custos + '. Ao fim de ' + anos + ' anos ficas com menos ' + eur(-m.delta) + ' do que mantendo o ' + x.tk + '.'; }
-    else if (m.be <= anos) { st = 'compensa a partir do ano ' + m.be; tone = 'ok'; txt = 'Vender o ' + x.tk + ' hoje: ' + irsTxt + '; ' + custos + '. A partir do ano ' + m.be + ' juntar vale mais do que manter: ao fim de ' + anos + ' anos, mais ' + eur(m.delta) + ' depois de IRS.'; }
-    else { st = 'só a partir do ano ' + m.be; tone = 'warn'; txt = 'Vender o ' + x.tk + ' hoje: ' + irsTxt + '; ' + custos + '. Só a partir do ano ' + m.be + ' juntar vale mais do que manter: ao fim de ' + anos + ' anos ainda ficas com menos ' + eur(-m.delta) + '.'; }
-    if (!parecido) txt += (o === null ? ' Sem o tipo de índice do ' + (x.v ? dest.tk : x.tk) + ', não sei quanto têm em comum.' : ' Só ' + p1(o) + ' em comum com o ' + dest.tk + ': não é juntar dois fundos iguais, é trocar de exposição') + (o === null ? '' : ' (' + expo + '). Essa escolha é do teu perfil, não dos custos.');
-    else if (Math.abs(usDepois - usA) >= 0.05) txt += ' Muda a exposição: ' + expo + '.';
+    else if (m.be !== null && m.be <= anos) { st = 'compensa a partir do ano ' + m.be; tone = 'ok'; txt = 'Vender o ' + x.tk + ' hoje: ' + irsTxt + '; ' + custos + '. A partir do ano ' + m.be + ' juntar vale mais do que manter: ' + fim + ', mais ' + eur(m.delta) + ' depois de IRS.'; }
+    else {
+      // The horizon may fall on a year in which joining pays before it pays for good: said as it is.
+      const noFim = m.delta >= 0 ? fim + ' dá mais ' + eur(m.delta) + ', mas volta a dar menos nos anos seguintes' : fim + (m.be === null ? '' : ' ainda') + ' ficas com menos ' + eur(-m.delta) + ' do que mantendo o ' + x.tk;
+      if (m.be === null) { st = 'não compensa'; tone = 'bad'; txt = 'A poupança não paga a venda em ' + MAX_ANOS + ' anos: ' + irsTxt + ', a antiguidade dos lotes volta a zero, e só ' + custos + '. ' + noFim[0].toUpperCase() + noFim.slice(1) + '.'; }
+      else { st = 'só a partir do ano ' + m.be; tone = 'warn'; txt = 'Vender o ' + x.tk + ' hoje: ' + irsTxt + '; ' + custos + '. Só a partir do ano ' + m.be + ' juntar vale sempre mais do que manter: ' + noFim + '.'; }
+    }
+    if (m.tr0 < -0.005 && m.irs0 > IRS * m.tr0 + 0.005) txt += ' A menos-valia do ' + x.tk + ' só abate mais-valias de vendas do mesmo ano: o que sobrar não passa para os anos seguintes, a não ser com englobamento.';
+    if (x.pol && dest.pol && x.pol !== dest.pol) txt += dest.pol === 'distribuicao' ? ' O ' + dest.tk + ' distribui dividendos e o ' + x.tk + ' acumula: os dividendos pagam 28% de IRS no ano em que chegam, o que a conta não inclui.' : ' O ' + x.tk + ' distribui dividendos e o ' + dest.tk + ' acumula: deixas de pagar 28% de IRS sobre os dividendos em cada ano, o que a conta não inclui.';
+    // Not much alike: the simulation's premise (the same return before costs) does not hold, so the costs give no verdict.
+    const premissa = 'A conta supõe que os dois rendem o mesmo antes de custos, o que só vale entre fundos parecidos';
+    if (!parecido) {
+      st = o === null ? 'por classificar' : 'outra exposição'; tone = 'none';
+      txt += o === null ? ' Sem o tipo de índice do ' + (x.v ? dest.tk : x.tk) + ', a página não estima quanto têm em comum. ' + premissa + '.'
+        : ' Só ' + p1(o) + ' em comum com o ' + dest.tk + ': não é juntar dois fundos iguais, é trocar de exposição (' + expo + '). ' + premissa + ': essa escolha é do teu perfil, não dos custos.';
+    } else if (Math.abs(usDepois - usA) >= 0.05) txt += ' Muda a exposição: ' + expo + '.';
     const lin = [['Em comum com o ' + dest.tk, o === null ? 'n/d' : p1(o)], ['Valor', eur(m.V)], ['Custo', eur(m.custo)], ['Mais-valia latente', sg(m.ganho) + ' €', m.ganho >= 0 ? 'ok' : 'bad'], ['Mais-valia tributável (com as exclusões)', eur(m.tr0)], ['IRS da venda hoje', eur(m.irs0)], ['Ordens (venda e compra)', eur(2 * ORDEM)]];
     if (m.poupTer !== null) lin.push(['TER poupado por ano', sg(m.poupTer) + ' €', m.poupTer >= 0 ? 'ok' : 'bad']);
     if (m.delta !== null) lin.push(['Manter, ao fim de ' + anos + ' anos, depois de IRS', eur(m.fica)], ['Juntar, ao fim de ' + anos + ' anos, depois de IRS', eur(m.junta)], ['Diferença', sg(m.delta) + ' €', m.delta >= 0 ? 'ok' : 'bad']);
@@ -230,14 +248,15 @@ export function semVM(C, M, S, inst, base, D, ui) {
   const par = linhas.filter((l) => l.parecido), alvo = par.length ? par : linhas, tks = alvo.map((l) => l.tk);
   const trJ = alvo.reduce((s, l) => s + l.m.tr0, 0), irsJ = Math.max(0, IRS * (trAno + trJ)) - Math.max(0, IRS * trAno);
   const poupJ = alvo.every((l) => l.m.poupTer !== null) ? alvo.reduce((s, l) => s + l.m.poupTer, 0) : null;
-  const vJ = alvo.reduce((s, l) => s + l.m.V, 0), gJ = alvo.reduce((s, l) => s + l.m.ganho, 0);
+  const vJ = alvo.reduce((s, l) => s + l.m.V, 0), gJ = alvo.reduce((s, l) => s + l.m.ganho, 0), irsLinhas = alvo.reduce((s, l) => s + l.m.irs0, 0);
   const os = (a) => joinE(a.map((t) => 'o ' + t));
+  const juntas = (semTipo.length ? 'Sem contar ' + os(semTipo) + ', as tuas ações são ' : 'Juntas, as tuas ações são ') + (umSo ? p1(umSo.o) + ' iguais a um só ' + umSo.x.tk : '');
   const ano1 = +anoAV + 1;
 
   // In short: the answers to the three questions of the page.
   const muito = pares.filter((q) => q.oN !== null && q.oN >= PARECIDO);
   const resumo = [];
-  resumo.push(muito.length ? 'Semelhança: ' + joinE(muito.slice(0, 3).map((q) => q.a + ' e ' + q.b + ' têm ' + q.o + ' em comum')) + (muito.length > 3 ? ', entre outros pares' : '') + '. ' + (umSo ? 'Juntas, as tuas ações são ' + p1(umSo.o) + ' iguais a um só ' + umSo.x.tk + '.' : '')
+  resumo.push(muito.length ? 'Semelhança: ' + joinE(muito.slice(0, 3).map((q) => q.a + ' e ' + q.b + ' têm ' + q.o + ' em comum')) + (muito.length > 3 ? ', entre outros pares' : '') + '. ' + (umSo ? juntas + '.' : '')
     : topo ? 'Semelhança: os teus ETF de ações repetem-se pouco. O par mais parecido, ' + topo.a + ' e ' + topo.b + ', tem ' + topo.o + ' em comum.' : 'Semelhança: sem o tipo de índice destes ETF, a página não estima o que têm em comum.');
   resumo.push('Retorno: dois fundos com as mesmas empresas rendem o mesmo antes de custos. Juntar não muda o retorno esperado; muda o custo anual (TER) e, quando os índices diferem, a exposição a cada região.');
   if (par.length) {
@@ -249,12 +268,12 @@ export function semVM(C, M, S, inst, base, D, ui) {
 
   // 4. How much and when.
   const pagar = 'Juntar é vender um ETF e comprar outro, e a venda paga IRS: 28% da mais-valia de cada lote, menos a parte isenta pela antiguidade. Vender hoje ' + os(tks) + ' (' + eur(vJ) + ', mais-valia de ' + sg(gJ) + ' €): ' + (irsJ > 0.005 ? eur(irsJ) + ' de IRS' : irsJ < -0.005 ? 'menos ' + eur(-irsJ) + ' no IRS do ano' : 'sem IRS') +
-    (Math.abs(trAno) >= 0.005 ? ', contando com o saldo das vendas já feitas em ' + anoAV + ' (' + sg(trAno) + ' €)' : '') + '. O imposto não sai na venda: recebes o valor todo, declaras a venda no IRS de ' + anoAV + ' (Anexo J, até 30/06/' + ano1 + ') e pagas com a nota de cobrança, em regra até 31/08/' + ano1 + '. A simulação tira-o do que reinvestes, para a comparação ser justa.';
+    (Math.abs(trAno) >= 0.005 ? ', contando com o saldo das vendas já feitas em ' + anoAV + ' (' + sg(trAno) + ' €)' : '') + '. O imposto não sai na venda: recebes o valor todo, declaras a venda no IRS de ' + anoAV + ' (Anexo J, quadro 9.2A, até 30/06/' + ano1 + ') e pagas com a nota de cobrança, em regra até 31/08/' + ano1 + '. A simulação tira-o do que reinvestes, para a comparação ser justa.';
   const curtos = alvo.filter((l) => l.m.curtos);
   const zero = 'O ETF comprado com o dinheiro da venda é um lote novo: só tem 10% da mais-valia isenta daqui a 2 anos e 1 dia, 20% aos 5 anos e 30% aos 8. Os lotes vendidos perdem a antiguidade que já tinham.' +
     (curtos.length ? ' Atenção aos lotes com menos de 365 dias (' + curtos.map((l) => l.m.curtos + ' no ' + l.tk + ', até ' + dt(l.m.ate365)).join('; ') + '): vendê-los com mais-valia pode obrigar ao englobamento se o teu rendimento coletável chegar ao último escalão (ver Fiscalidade).' : '');
   const comData = alvo.filter((l) => l.m.datas.length);
-  const quando = (comData.length ? 'Aos valores de hoje, o IRS da venda baixa quando um lote muda de taxa: ' + comData.map((l) => l.tk + ', ' + l.m.datas.slice(0, 2).map((d) => eur(d.irs) + ' a partir de ' + dt(d.d)).join(' e ') + ' (hoje ' + eur(l.m.irsSo) + ')').join('; ') + '. '
+  const quando = (comData.length ? 'Aos valores de hoje, o IRS da venda baixa quando um lote muda de taxa: ' + comData.map((l) => l.tk + ', ' + l.m.datas.slice(0, 2).map((d) => eur(d.irs) + ' a partir de ' + dt(d.d)).join(' e ') + ' (hoje ' + eur(l.m.irsSo) + ')').join('; ') + (Math.abs(trAno) >= 0.005 ? ', cada venda sozinha, sem o saldo das vendas já feitas em ' + anoAV : '') + '. '
     : alvo.some((l) => l.m.irsSo > 0.005) ? 'Nenhum destes lotes muda de taxa nos próximos anos. ' : '') +
     'Um ETF sem mais-valia vende-se sem IRS, e uma menos-valia abate as mais-valias de outras vendas do mesmo ano. Esperar por uma queda para vender não é um plano: o que compras caiu o mesmo.';
   const custoFicar = alvo.filter((l) => l.m.poupTer !== null && l.m.poupTer > 0.005);
@@ -266,17 +285,17 @@ export function semVM(C, M, S, inst, base, D, ui) {
   const histVM = hs.length ? { desde, rows: hs.map((h) => ({ nome: h.nome, tks: h.tks.join(', '), cagr: p1(h.st.cagr * 100), sd: p1(h.st.sd * 100), mdd: p1(h.st.mdd.dd * 100) })), pares: [...new Set(pares.map((q) => q.passado).filter(Boolean))] } : null;
 
   return {
-    falta: '', resumo, semTipo: semTipo.length ? joinE(semTipo) + (semTipo.length > 1 ? ' não estão' : ' não está') + ' na lista de ETF que a página conhece, ou falta o peso dos EUA: sem o tipo de índice, não há estimativa do que ' + (semTipo.length > 1 ? 'têm' : 'tem') + ' em comum com os outros. Indica o peso dos EUA em Dados, nos instrumentos.' : '',
+    falta: '', resumo, semTipo: semTipo.length ? joinE(semTipo) + (semTipo.length > 1 ? ' ficam' : ' fica') + ' fora da estimativa: a página só compara índices gerais de ações (EUA, Europa, mundo, emergentes, small caps) dos ETF que conhece, e não adivinha os outros.' + (semEua.length ? ' Ao ' + joinE(semEua) + ' só falta o peso dos EUA: indica-o em Dados, nos instrumentos.' : '') : '',
     tiles: [
       { fig: topo ? pct(topo.oN, 0) : 'n/d', b: topo ? topo.a + ' e ' + topo.b + ': o par mais parecido' : 'Sem pares por comparar', p: 'A parte de cada fundo que é igual à do outro, estimada pelas regiões que cada índice cobre.' },
-      { fig: umSo ? pct(umSo.o, 0) : 'n/d', b: umSo ? 'iguais a um só ' + umSo.x.tk : 'Sem estimativa', p: 'As tuas ações, todas juntas, face a esse fundo sozinho' + (terMed !== null && umSo && umSo.x.ter !== null ? ': pagas ' + f(terMed, 2) + '% de TER em média, ele custa ' + f(umSo.x.ter, 2) + '%.' : '.') },
+      { fig: umSo ? pct(umSo.o, 0) : 'n/d', b: umSo ? 'iguais a um só ' + umSo.x.tk : 'Sem estimativa', p: 'As tuas ações, todas juntas' + (semTipo.length ? ' (sem ' + os(semTipo) + ')' : '') + ', face a esse fundo sozinho' + (terMed !== null && umSo && umSo.x.ter !== null ? ': pagas ' + f(terMed, 2) + '% de TER em média, ele custa ' + f(umSo.x.ter, 2) + '%.' : '.') },
       { fig: f(Math.max(0, irsJ)) + ' €', b: 'de IRS para juntar hoje no ' + dest.tk, p: 'Vendendo ' + os(tks) + '.' + (poupJ === null ? '' : poupJ > 0.005 ? ' Poupança de TER: ' + eur(poupJ) + ' por ano.' : ' Sem poupança de TER.') },
     ],
     pares, colsLab: COLS.map((c) => c[1]), regRows, regTot,
-    umSo: umSo ? 'Juntas, as tuas ações são ' + p1(umSo.o) + ' iguais a um só ' + umSo.x.tk + (umSo.x.ter !== null && terMed !== null ? ', que custa ' + f(umSo.x.ter, 2) + '% por ano; hoje pagas em média ' + f(terMed, 2) + '%' : '') + '.' : '',
+    umSo: umSo ? juntas + (umSo.x.ter !== null && terMed !== null ? ', que custa ' + f(umSo.x.ter, 2) + '% por ano; hoje pagas em média ' + f(terMed, 2) + '%' : '') + '.' : '',
     dest: { isin: dest.isin, tk: dest.tk }, dests: F.map((x) => ({ isin: x.isin, tk: x.tk, sel: x === dest, plano: !!pl && pl.acoesIsin === x.isin })),
     anos, anosOpts: ANOS.map((a) => ({ a, sel: a === anos })), linhas, temCenario: r !== null,
-    simNota: 'Pressupostos: os dois ETF rendem o mesmo antes de custos' + (r === null ? '' : ' (' + f(r, 1) + '% ao ano no ' + dest.tk + ', o cenário base das ações; o que vendes rende a diferença de TER a menos ou a mais)') + '; o IRS da venda sai do que reinvestes; ' + eur(ORDEM, 0) + ' por ordem; no fim do horizonte vende-se tudo nos dois casos, cada lote à taxa da sua antiguidade. Diferença: o valor depois de IRS ao juntar menos o de manter. IRS à data de avaliação (' + dt(AV) + ', a dos preços em uso).',
+    simNota: 'Cada linha é a venda desse ETF sozinha' + (alvo.length > 1 && Math.abs(irsLinhas - irsJ) > 0.005 ? ' (vendidos no mesmo ano, ' + os(tks) + ' somam as mais e as menos-valias com as do ano: ' + (irsJ > 0.005 ? eur(irsJ) + ' de IRS' : irsJ < -0.005 ? 'menos ' + eur(-irsJ) + ' no IRS do ano' : 'sem IRS') + ' no conjunto)' : '') + '. Pressupostos: os dois ETF rendem o mesmo antes de custos' + (r === null ? '' : ' (' + f(r, 1) + '% ao ano no ' + dest.tk + ', o cenário base das ações; o que vendes rende a diferença de TER a menos ou a mais)') + '; o IRS da venda sai do que reinvestes; ' + eur(ORDEM, 0) + ' por ordem; no fim do horizonte vende-se tudo nos dois casos, cada lote à taxa da sua antiguidade. Diferença: o valor depois de IRS ao juntar menos o de manter. IRS à data de avaliação (' + dt(AV) + ', a dos preços em uso).',
     notas: [['Quanto pagas e quando', pagar], ['A antiguidade volta a zero', zero], ['Quando custa menos', quando], ['Juntar sem vender', semVender]],
     hist: histVM, semHist: !D,
   };
