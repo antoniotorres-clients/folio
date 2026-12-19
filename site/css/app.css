@@ -526,6 +526,12 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .pn p { margin: 6px 0 10px; padding: 0; border: 0; font-size: var(--fs-text); line-height: 1.55; }
 
 /* ---------- Semelhanças ---------- */
+/* The decision: the sentence in the serif with a dot of its state, then the figures that make it. */
+.smr .verdict { margin-bottom: 12px; }
+.smr .verdict.ok::before, .smr .verdict.warn::before, .smr .verdict.bad::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; vertical-align: 2px; }
+.smr .verdict.ok::before { background: var(--up); }
+.smr .verdict.warn::before { background: var(--warn-dot); }
+.smr .verdict.bad::before { background: var(--down); }
 .smr ul { max-width: 76ch; margin: 0; padding-left: 20px; font-size: var(--fs-text); line-height: 1.55; }
 .smr li + li { margin-top: 6px; }
 .smr li::marker { color: var(--ink3); }
