@@ -91,7 +91,7 @@ test('the IRS of joining is the sale of every lot of the ETF today, as Fiscalida
   const soma = v.linhas.reduce((a, l) => a + l.m.irs0, 0);
   assert.equal(v.tiles[2].fig, fmt(soma) + ' €');
   assert.ok(v.notas[0][1].includes(fmt(soma, 2) + ' € de IRS'));
-  assert.match(v.notas[0][1], /Anexo J, quadro 9\.2A, até 30\/06\/2027\) e pagas com a nota de cobrança, em regra até 31\/08\/2027/);
+  assert.match(v.notas[0][1], /declaras a venda no IRS de 2026, até 30\/06\/2027 \(o anexo e o quadro estão na Fiscalidade\), e pagas com a nota de cobrança, em regra até 31\/08\/2027/);
 });
 
 test('a dearer ETF to join into never pays, a cheaper one says from which year, and the visitor chooses both', () => {
@@ -305,6 +305,9 @@ test('a loss lowers the year\'s IRS only as far as the year has gains, and the r
   assert.equal(w.linhas.find((l) => l.tk === 'IWDA').irs, fmt(IRS * ga, 2));
   assert.equal(w.linhas.find((l) => l.tk === 'SPPW').irs, '0,00');
   assert.equal(w.tiles[2].fig, fmt(IRS * (ga + gb)) + ' €');
+  // Sold together into the IWDA, the SPPW and the SXR8 are a loss: said as one, with no sign after the word.
+  const x = semVM(calc(mk(av, [['2026-01-10', A, 100, 10000], ['2026-01-10', B, 100, 10000], ['2026-01-10', D, 100, 10000]], { [A]: 110, [B]: 95, [D]: 98 }), inst), m, s, inst, null, null, { dest: A, anos: 10 });
+  assert.match(x.notas[0][1], /Vender hoje o SPPW e o SXR8 \(19\.300,00 €, menos-valia de 700,00 €\): sem IRS\./);
   assert.match(w.simNota, new RegExp('^Cada linha é a venda desse ETF sozinha \\(vendidos no mesmo ano, o IWDA e o SPPW somam as mais e as menos-valias com as do ano: ' + fmt(IRS * (ga + gb), 2).replace('.', '\\.') + ' € de IRS no conjunto\\)\\. Pressupostos'));
   // On the demo the rows add up to the tile, and the note says no more than that.
   assert.match(semVM(C, M, S, inst, null, null, UI).simNota, /^Cada linha é a venda desse ETF sozinha\. Pressupostos/);
