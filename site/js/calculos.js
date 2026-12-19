@@ -181,7 +181,7 @@ export const FONTES = [
   },
   {
     id: 'lei', nome: 'Lei portuguesa (IRS)',
-    da: 'As regras dos impostos: a taxa de 28%, a exclusão pela antiguidade, o englobamento e o último escalão.',
+    da: 'As regras dos impostos: a taxa de 28%, a exclusão pela antiguidade, o englobamento, o último escalão e o anexo de cada venda.',
     quem: 'O Código do IRS e o Orçamento do Estado de cada ano.',
     fiavel: 'É a lei. O Folio aplica-a a números que vês e podes conferir.',
     limites: [
@@ -592,10 +592,11 @@ export function calcVM(now = new Date()) {
         'IRS latente = soma, lote a lote, de (valor − custo) × (1 − parte isenta) × 28%, à data dos preços em uso. A perda de um lote abate o ganho de outro.',
         'Uma venda hoje soma-se às vendas já feitas no mesmo ano: o IRS da venda é o que ela acrescenta ao imposto do ano.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
+        'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
         'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. Quando diferem, prevalece o relatório.',
       ],
       exemplo: fiscalidade,
-      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia só se aproveita com o englobamento, no ano da perda.'],
+      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
       fontes: ['tr', 'lei'],
     },
   ];
