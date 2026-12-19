@@ -78,3 +78,16 @@ test('the new settings are checked', () => {
   assert.equal(check({ lembretes: [{ t: '' }] }).length, 1);
   assert.equal(check({ concentracao: { max: 0 } }).length, 1);
 });
+
+test('the IRS deadline names the annex of the year\'s sales by the date of the move', () => {
+  const at = (sucursal, sales) => {
+    const m = JSON.parse(JSON.stringify(M));
+    m.ref = '2027-02-01';
+    sales.forEach((d) => m.tx.push({ d, t: 'S', isin: 'IE00B5BMR087', un: 1, amt: 650, fee: 1, tax: 0 }));
+    const s = { ...S, sucursal };
+    return calVM(calc(m, inst), m, s, inst).cal.find((c) => /^Fim do prazo do IRS 2026/.test(c.texto)).texto;
+  };
+  assert.match(at('2026-09-01', ['2026-10-01']), /vendas no Anexo G, quadro 9\.$/);
+  assert.match(at('alema', ['2026-10-01']), /vendas no Anexo J, quadro 9\.2A\.$/);
+  assert.match(at('2026-09-01', ['2026-06-01', '2026-10-01']), /vendas no Anexo J, quadro 9\.2A, até 31\/08\/2026, e no Anexo G, quadro 9, desde 01\/09\/2026\.$/);
+});

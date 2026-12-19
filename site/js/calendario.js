@@ -4,7 +4,7 @@
 // tool; its owner's one-off notes are not here: each user writes their own as reminders in Dados.
 import { fmt, pct, dt, mLab, addM, addY, saldoAte, planExec } from './engine.js';
 import { baseScenario } from './resumo.js';
-import { ptDesde, naAlema, anosAlema } from './fiscalidade.js';
+import { ptDesde, naAlema, anosAlema, anexosTxt } from './fiscalidade.js';
 import { fundoNaTR } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -119,7 +119,7 @@ export function calVM(C, M, S, inst) {
     }
   }
 
-  // The IRS deadline, with what the CSV says goes into Anexo J for that year.
+  // The IRS deadline, with what the CSV says goes into Anexo J (and, for the sales through the branch, Anexo G) for that year.
   const irsY = REF <= REF.slice(0, 4) + '-06-30' ? +REF.slice(0, 4) : +REF.slice(0, 4) + 1, Y = String(irsY - 1);
   const datas = M.mov.map((m) => m.d).concat(M.tx.map((t) => t.d));
   // Interest and the account of the German entity, by the date of the move to the Portuguese branch (when known).
@@ -132,7 +132,7 @@ export function calVM(C, M, S, inst) {
   if (jurY) irsP.push(!P ? 'juros da entidade alemã no Anexo J, quadro 8A (indica em Dados desde quando a conta está na sucursal portuguesa)' : (!P.alema && P.d.slice(0, 4) === Y ? 'juros até ' + dt(addY(P.d, 0, -1)) : 'juros') + ' no Anexo J, quadro 8A');
   if (divY) irsP.push(jurY ? 'dividendos no mesmo quadro' : 'dividendos no Anexo J, quadro 8A');
   if (contaY) irsP.push(P ? 'conta no quadro 11' : 'conta na entidade alemã no quadro 11');
-  if (vendY) irsP.push('vendas no quadro 9.2A');
+  if (vendY) irsP.push('vendas no ' + anexosTxt(P, C.realized.filter((r) => String(r.ano) === Y).map((r) => r.d)));
   items.push([irsY + '-06-30', '30/06/' + irsY, '', 'Fim do prazo do IRS ' + Y + ' (abr. a jun.)' + (irsP.length ? ': ' + irsP.join('; ') + '.' : '.')]);
 
   // Concentration: when the largest equity ETF other than the plan's falls to the user's limit (no more buys in it).

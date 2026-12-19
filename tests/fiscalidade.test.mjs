@@ -64,3 +64,33 @@ test('the move to the Portuguese branch comes from Dados, else from the MIGRATIO
   assert.deepEqual(check({ sucursal: '2026-02-30' }), ['Conta: indica a data em que passou para a sucursal portuguesa, ou que ainda está na entidade alemã.']);
   assert.deepEqual(check({ sucursal: 'alema' }), []);
 });
+
+test('the annex of each sale comes from the date of the move: Anexo G through the branch, Anexo J through the German entity', () => {
+  // A sale today, in the demo moved on 01/09/2026 (fictional, set in Dados): Anexo G.
+  const v = fiscVM(C, M, S, { tax: 0 });
+  assert.match(v.fisc365, /^Desde 01\/09\/2026 as vendas são feitas pela sucursal portuguesa: as mais-valias declaram-se no Anexo G, quadro 9 \(código G22\), e a sucursal comunica-as à AT\. O englobamento/);
+  // Still in the German entity: Anexo J, with the country of each fund.
+  const de = fiscVM(C, M, { ...S, sucursal: 'alema' }, { tax: 0 }).fisc365;
+  assert.match(de, /^A conta ainda está na entidade alemã: as mais-valias declaram-se no Anexo J, quadro 9\.2A \(código G20; país da fonte 372 para /);
+  // The move not known: both, and where to say it.
+  const m0 = { ...M, mig: [] }, s0 = { ...S, sucursal: undefined };
+  assert.match(fiscVM(calc(m0, inst), m0, s0, { tax: 0 }).fisc365, /^As mais-valias declaram-se no Anexo J, quadro 9\.2A \(código G20; .*\) se a venda for feita pela entidade alemã, ou no Anexo G, quadro 9 \(código G22\) se for feita pela sucursal portuguesa: indica em Dados, em Conta, desde quando a conta está na sucursal\./);
+  // A year with a sale before the move and one after: one balance, two annexes, each with its figures.
+  const m = JSON.parse(JSON.stringify(M));
+  m.tx.push({ d: '2026-06-01', t: 'S', isin: 'IE00B5BMR087', un: 1, amt: 650, fee: 1, tax: 0 }, { d: '2026-12-01', t: 'S', isin: 'IE00B5BMR087', un: 1, amt: 640, fee: 1, tax: 0 });
+  const w = fiscVM(calc(m, inst), m, S, { tax: 0 });
+  assert.equal(w.vendas.length, 1);
+  assert.equal(w.vendas[0].anexo, 'Anexo J, quadro 9.2A, até 31/08/2026, e no Anexo G, quadro 9, desde 01/09/2026');
+  const lines = w.vendas[0].tip.lines.map((l) => l[0]);
+  assert.deepEqual(lines.slice(0, 2), ['Anexo J: realização · aquisição', 'Anexo G: realização · aquisição']);
+  assert.match(w.vendas[0].tip.lines[0][1], /^650,00 € · /);
+  assert.match(w.vendas[0].tip.lines[1][1], /^640,00 € · /);
+  assert.match(w.fisc365, /; as feitas antes, pela entidade alemã, no Anexo J, quadro 9\.2A \(código G20; país da fonte /);
+  // Only after the move: one annex, and the row says it.
+  const g = JSON.parse(JSON.stringify(M));
+  g.tx.push({ d: '2026-12-01', t: 'S', isin: 'IE00B5BMR087', un: 1, amt: 640, fee: 1, tax: 0 });
+  const wg = fiscVM(calc(g, inst), g, S, { tax: 0 });
+  assert.equal(wg.vendas[0].anexo, 'Anexo G, quadro 9');
+  assert.ok(!wg.vendas[0].tip.lines.some((l) => /^Anexo/.test(l[0])));
+  assert.doesNotMatch(wg.fisc365, /as feitas antes/);
+});

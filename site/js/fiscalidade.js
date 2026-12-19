@@ -1,6 +1,6 @@
 // The Fiscalidade tab: Portuguese tax on the portfolio (public law: 28% autonomous rate, exclusion by holding
-// period, FIFO), the timeline of the open lots, a total sale today and in years 2 to 10, the sales of the CSV for
-// Anexo J, and the yearly obligations. The calculations are those of the "Carteira TR" tool. Personal parts come from
+// period, FIFO), the timeline of the open lots, a total sale today and in years 2 to 10, the sales of the CSV with
+// the annex of each, and the yearly obligations. The calculations are those of the "Carteira TR" tool. Personal parts come from
 // the settings (the plan's amount, the account's rate) or from the CSV (the years with interest or with the account);
 // what the tool said about its owner's income is left out.
 import { fmt, pct, sg, dt, mLab, addY, days, excl, r2, IRS } from './engine.js';
@@ -28,6 +28,20 @@ export function ptDesde(M, S) {
 }
 // Paid by the German entity on that day: true, false, or null when the date of the move is not known.
 export const naAlema = (P, d) => (!P ? null : P.alema || d < P.d);
+// The annex of a sale (CIRS, art. 18.º, n.º 1, i)): a gain on a fund of a foreign issuer counts as obtained in
+// Portugal when it is paid through a permanent establishment there, so a sale through the Portuguese branch goes in
+// Anexo G and one through the German entity, abroad, in Anexo J (its instructions: income obtained outside
+// Portugal). 'J', 'G', or null when the date of the move is not known.
+export const ANEXOS = { J: 'Anexo J, quadro 9.2A (código G20)', G: 'Anexo G, quadro 9 (código G22)' };
+export const anexoDe = (P, d) => { const a = naAlema(P, d); return a === null ? null : a ? 'J' : 'G'; };
+// The annexes of the sales of a year, in words to follow "no": one annex, both with the day of the move, or either
+// while the move is not known.
+export function anexosTxt(P, ds) {
+  const a = new Set(ds.map((d) => anexoDe(P, d)));
+  if (a.has(null)) return 'Anexo J, quadro 9.2A, se foram feitas pela entidade alemã, ou no Anexo G, quadro 9, se pela sucursal portuguesa';
+  if (a.size > 1) return 'Anexo J, quadro 9.2A, até ' + dt(addY(P.d, 0, -1)) + ', e no Anexo G, quadro 9, desde ' + dt(P.d);
+  return a.has('G') ? 'Anexo G, quadro 9' : 'Anexo J, quadro 9.2A';
+}
 // The years of the German account: every year from its first movement to the year it was left (to ate while it is
 // still there or the move is not known), with or without movements; it is declared in each of them.
 export function anosAlema(M, P, ate) {
@@ -78,7 +92,7 @@ export function fiscVM(C, M, S, ui) {
     lotBox = 'Nenhum lote tem ainda mais de 2 anos. ' + (kk === 1 ? 'O primeiro passa a ' : 'Os primeiros ' + (words[kk] || kk) + ' passam a ') + dt(lots2[0]) + '.';
   } else lotBox = n2 + (n2 === 1 ? ' lote já tem' : ' lotes já têm') + ' mais de 2 anos (exclusão de 10% ou mais).' + (lots2.length ? ' Próximo a passar os 2 anos: ' + dt(lots2[0]) + '.' : '');
 
-  // The year of a sale: lots held under 365 days, and the country of each fund for Anexo J.
+  // The year of a sale: lots held under 365 days, the annex of a sale today and, in Anexo J, the country of each fund.
   const g365 = {};
   C.openLots.forEach((l) => { const e = addY(l.d, 0, 365); if (e > AV) (g365[e] = g365[e] || []).push(l.n); });
   const l365 = Object.keys(g365).sort().map((e) => { const a = g365[e]; return (a.length > 1 ? 'os lotes ' + a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : 'o lote ' + a[0]) + ' até ' + dt(e); });
@@ -86,7 +100,12 @@ export function fiscVM(C, M, S, ui) {
   C.pos.forEach((p) => { const pc = { IE: '372', LU: '442' }[p.isin.slice(0, 2)]; if (pc) (paisTk[pc] = paisTk[pc] || []).push(p.tk); });
   const paisTxt = Object.keys(paisTk).sort().map((pc) => pc + ' para ' + paisTk[pc].join(', ')).join('; ');
   const plano = S.plano ? ', e cada compra do plano durante um ano' : '';
-  const fisc365 = 'As mais-valias são declaradas no Anexo J, quadro 9.2A (código G20' + (paisTxt ? '; país da fonte ' + paisTxt : '') + '). O englobamento só é obrigatório se se juntarem duas condições: venda no ano de lotes com menos de 365 dias e rendimento coletável do ano, com o saldo dessas vendas, igual ou acima do último escalão (' + ESCALAO + '). ' +
+  const P = ptDesde(M, S), aHoje = anexoDe(P, AV), jTxt = 'Anexo J, quadro 9.2A (código G20' + (paisTxt ? '; país da fonte ' + paisTxt : '') + ')';
+  const antes = P && !P.alema && C.realized.some((r) => r.d < P.d);
+  const anexoTxt = aHoje === 'G' ? 'Desde ' + dt(P.d) + ' as vendas são feitas pela sucursal portuguesa: as mais-valias declaram-se no ' + ANEXOS.G + ', e a sucursal comunica-as à AT' + (antes ? '; as feitas antes, pela entidade alemã, no ' + jTxt : '') + '. '
+    : aHoje === 'J' ? (P.alema ? 'A conta ainda está na entidade alemã: as' : 'Até ' + dt(addY(P.d, 0, -1)) + ', pela entidade alemã, as') + ' mais-valias declaram-se no ' + jTxt + '. '
+    : 'As mais-valias declaram-se no ' + jTxt + ' se a venda for feita pela entidade alemã, ou no ' + ANEXOS.G + ' se for feita pela sucursal portuguesa: indica em Dados, em Conta, desde quando a conta está na sucursal. ';
+  const fisc365 = anexoTxt + 'O englobamento só é obrigatório se se juntarem duas condições: venda no ano de lotes com menos de 365 dias e rendimento coletável do ano, com o saldo dessas vendas, igual ou acima do último escalão (' + ESCALAO + '). ' +
     (l365.length ? 'Têm menos de 365 dias: ' + l365.join('; ') + plano + '.' : 'Nenhum lote tem menos de 365 dias' + (S.plano ? '; cada compra do plano fica assim durante um ano.' : '.'));
 
   // A total sale: today and, with the plan and the base scenario, in years 2, 5, 8 and 10.
@@ -110,17 +129,18 @@ export function fiscVM(C, M, S, ui) {
     (Math.abs(trAno) >= 0.005 ? ', somada ao saldo tributável das vendas já feitas em ' + anoHoje + ' (' + sg(trAno) + ' €): o IRS da venda é o que ela acrescenta ao do ano.' : '.') +
     (canSim ? ' Anos 2 a 10: IRS estimado lote a lote (FIFO), com a taxa de cada antiguidade, a partir dos valores de ' + dt(REF) + '. Não recalcula com os controlos da projeção.' : '');
 
-  // Sales in the CSV, by year (Anexo J, quadro 9.2A).
+  // Sales in the CSV, by year, with the annex of each (the year's balance is one, whatever the annex).
   const vAno = {};
-  C.realized.forEach((r) => { const a = vAno[r.ano] = vAno[r.ano] || { rea: 0, aq: 0, g: 0, tr: 0 }; const g = r.rea - r.fee - r.aq; a.rea += r.rea; a.aq += r.aq + r.fee; a.g += g; a.tr += g * (1 - r.excl); });
+  C.realized.forEach((r) => { const a = vAno[r.ano] = vAno[r.ano] || { rea: 0, aq: 0, g: 0, tr: 0, ds: [], por: {} }; const g = r.rea - r.fee - r.aq, k = anexoDe(P, r.d) || '?', q = a.por[k] = a.por[k] || { rea: 0, aq: 0 }; a.rea += r.rea; a.aq += r.aq + r.fee; a.g += g; a.tr += g * (1 - r.excl); a.ds.push(r.d); q.rea += r.rea; q.aq += r.aq + r.fee; });
   const vendas = Object.keys(vAno).sort().map((a) => {
     const o = vAno[a], ir = Math.max(0, IRS * o.tr);
-    return { ano: a, rea: f(o.rea, 2), aq: f(o.aq, 2), g: sg(o.g), tr: f(o.tr, 2), irs: f(ir, 2),
-      tip: tip('Vendas de ' + a, [['Mais-valia', sg(o.g) + ' €', tone(o.g)], ['Parte excluída pela antiguidade', o.g > 0 ? pct((o.g - o.tr) / o.g * 100) : 'n/d'], ['IRS estimado', f(ir, 2) + ' €'], ['Taxa efetiva sobre a mais-valia', o.g > 0 ? pct(ir / o.g * 100) : 'n/d']], o.g < 0 ? 'Menos-valia: só reporta com opção pelo englobamento no ano da perda.' : 'Confirmar com o Relatório Fiscal da Trade Republic.') };
+    const por = Object.keys(o.por).length > 1 ? ['J', 'G'].map((k) => ['Anexo ' + k + ': realização · aquisição', f(o.por[k].rea, 2) + ' € · ' + f(o.por[k].aq, 2) + ' €']) : [];
+    return { ano: a, anexo: anexosTxt(P, o.ds), rea: f(o.rea, 2), aq: f(o.aq, 2), g: sg(o.g), tr: f(o.tr, 2), irs: f(ir, 2),
+      tip: tip('Vendas de ' + a, [...por, ['Mais-valia', sg(o.g) + ' €', tone(o.g)], ['Parte excluída pela antiguidade', o.g > 0 ? pct((o.g - o.tr) / o.g * 100) : 'n/d'], ['IRS estimado', f(ir, 2) + ' €'], ['Taxa efetiva sobre a mais-valia', o.g > 0 ? pct(ir / o.g * 100) : 'n/d']], o.g < 0 ? 'Menos-valia: só reporta com opção pelo englobamento no ano da perda.' : 'Confirmar com o Relatório Fiscal da Trade Republic.') };
   });
 
   // Yearly obligations: the years come from the CSV, the account's rate from the settings.
-  const P = ptDesde(M, S), jurDe = {};
+  const jurDe = {};
   M.mov.forEach((m) => { if (m.t === 'JUR' && naAlema(P, m.d)) jurDe[m.d.slice(0, 4)] = (jurDe[m.d.slice(0, 4)] || 0) + m.v; });
   const anosConta = P ? anosAlema(M, P, REF) : [];
   const lst = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -208,9 +228,9 @@ export function renderFisc(el, vm) {
   const tl = vm.lotes.map((l) => `<div class="lrow"${tipAttr(l.tip)}><span class="n">L${l.n} ${esc(l.tk)}</span><div class="lt">${seg(l.x0, l.x1, 'b28')}${seg(l.x1, l.x2, 'b25')}${seg(l.x2, l.x3, 'b22')}${seg(l.x3, 100, 'b19')}<div class="lh" style="left:${vm.hx.toFixed(2)}%"></div></div></div>`).join('');
   const rows = vm.lotes.map((l) => `<tr${tipAttr(l.tip)}><td>${l.n}</td><td>${l.data}</td><td>${esc(l.tk)}</td><td class="r" data-mask="•••">${l.un}</td><td class="r">${l.custo} €</td><td>${l.d2}</td><td>${l.d5}</td><td>${l.d8}</td></tr>`).join('');
   const s = vm.sim;
-  const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h2>Vendas registadas no CSV (Anexo J, quadro 9.2A)</h2></div>
-<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a 28% (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
-<p class="fine">FIFO por ISIN, custo da ordem de venda repartido pelos lotes, exclusão de cada lote à data da venda. Confirmar com o Relatório Fiscal da Trade Republic, que prevalece.</p></section>` : '';
+  const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h2>Vendas registadas no CSV</h2></div>
+<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Onde se declaram</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a 28% (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="wrap">${esc(v.anexo)}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
+<p class="fine">FIFO por ISIN, custo da ordem de venda repartido pelos lotes, exclusão de cada lote à data da venda. O anexo vem da data da venda: pela sucursal portuguesa, Anexo G (código G22); pela entidade alemã, Anexo J (código G20). O saldo do ano é um só, nos dois anexos. Confirmar com o Relatório Fiscal da Trade Republic, que prevalece.</p></section>` : '';
   el.innerHTML = `
 <div class="ftiles">
 ${vm.dividendos ? '<div class="ft"><div class="fig d n">28%</div><b>Dividendos no ano em que chegam</b><p>O CSV tem dividendos: pagam IRS a 28% no ano em que são recebidos e declaram-se no Anexo J (ver as obrigações anuais). Os ETF de acumulação não pagam nada até à venda.</p></div>' : '<div class="ft"><div class="fig d n ok">0 €</div><b>Sem imposto até à venda</b><p>ETF de acumulação: os dividendos são reinvestidos no fundo. Não há rendimento a declarar enquanto não houver venda.</p></div>'}
