@@ -2,7 +2,7 @@
 // data in use. The import, the prices and the check are ported from the "Carteira TR" tool; the preferences are new,
 // because nothing personal is in the code: every choice of the user is entered here and stays in this browser.
 import { calc, fmt, dt, isoToday, days } from './engine.js';
-import { preview, typedNum, summary, oldReading, OLD_READING } from './csv.js';
+import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum, summary, oldReading, oldReadingMsg } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
 import { CLASSES, MAX_RELATORIO, bcePossivel } from './settings.js';
@@ -10,7 +10,6 @@ import { lab } from './historico.js';
 import { TIPOS, MAX_FORA } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const MAX_FILE = 5000000;
 const CLASS_COLOR = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 const SHOWN = 40;
 
@@ -67,9 +66,10 @@ export function mountDados(el, app) {
       ${msgs(ui.impMsgs)}</section>`;
   }
 
-  function run(text, nome) {
-    ui.imp = null; ui.novosOk = false;
-    const r = preview(text, nome, base(), inst(), isoToday());
+  // src: the file read, to read it again for another account.
+  function run(text, nome, enc = 'utf-8', conta) {
+    ui.imp = null; ui.novosOk = false; ui.src = { text, nome, enc };
+    const r = preview(text, nome, base(), inst(), isoToday(), { enc, ...(conta !== undefined ? { conta } : {}) });
     ui.impMsgs = r.msgs;
     if (r.ok) ui.imp = r;
     paintImp(); paintPrev();
@@ -86,14 +86,15 @@ export function mountDados(el, app) {
       : n + ' movimento(s) no ficheiro';
     const rows = I.novos.slice(-SHOWN);
     part('dPrev').innerHTML = `<section class="step prev">${head('', 'Pré-visualização: ' + I.nome, '<span class="state warn">ainda não aplicado</span>')}
+      ${I.contas.length > 1 ? `<label class="fld csvconta"><span>Conta a importar</span><select class="in" id="dConta"><option value=""${I.conta ? '' : ' selected'}>Todas, juntas</option>${I.contas.map((c) => `<option value="${esc(c.id)}"${I.conta === c.id ? ' selected' : ''}>${esc(c.id)} (${c.n} ${c.n === 1 ? 'linha' : 'linhas'})</option>`).join('')}</select></label>` : ''}
       ${kv(I.stats)}
       ${msgs(I.log, false)}
       <p class="hint">${esc(lab)}${n > SHOWN ? ' (os ' + SHOWN + ' mais recentes)' : ''}${n ? ':' : ''}</p>
       ${n ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Produto</th><th class="r">Unidades</th><th class="r">Efeito na conta</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td class="n">${esc(r.data)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tk)}</td><td class="r n"${r.un ? ' data-mask="•••"' : ''}>${esc(r.un)}</td><td class="r n">${esc(r.val)}</td></tr>`).join('')}
       </tbody></table></div>` : ''}
-      ${I.tipos.length && !I.block ? `<label class="chk"><input type="checkbox" id="dNovos"${ui.novosOk ? ' checked' : ''}><span>Revi os tipos de linha novos e quero aplicar o ficheiro assim.</span></label>` : ''}
-      <div class="row"><button class="btn" type="button" data-act="apply"${I.block || (I.tipos.length && !ui.novosOk) ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
+      ${I.rever ? `<label class="chk"><input type="checkbox" id="dNovos"${ui.novosOk ? ' checked' : ''}><span>${I.tipos.length ? 'Revi os tipos de linha novos e os avisos, e quero aplicar o ficheiro assim.' : 'Revi os avisos e quero aplicar o ficheiro assim.'}</span></label>` : ''}
+      <div class="row"><button class="btn" type="button" data-act="apply"${I.block || (I.rever && !ui.novosOk) ? ' disabled' : ''}>Aplicar à carteira</button><button class="btn ghost" type="button" data-act="cancel">Cancelar</button></div>
     </section>`;
     part('dPrev').querySelector('h2').tabIndex = -1;
   }
@@ -362,7 +363,7 @@ export function mountDados(el, app) {
         ['Calculado', fmt(c.T, 2) + ' € de património · conta ' + fmt(c.CASH, 2) + ' €'],
       ];
       if (c.short.length) rows.push(['Atenção', 'vendas sem lotes suficientes: falta histórico de compras']);
-      if (oldReading(M)) rows.push(['Atenção', OLD_READING]);
+      if (oldReading(M)) rows.push(['Atenção', oldReadingMsg(M)]);
       body = kv(rows) + `<div class="row"><button class="btn ghost" type="button" data-act="copy">Copiar o resumo em texto</button><span class="msg ${ui.copy === 'ko' ? 'bad' : 'ok'}" role="status">${ui.copy === 'ok' ? 'Resumo copiado.' : ui.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
         ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.sample))}</textarea>` : ''}`;
     }
@@ -404,7 +405,7 @@ export function mountDados(el, app) {
     else if (act === 'cancel') { ui.imp = null; ui.impMsgs = []; paintImp(); paintPrev(); el.querySelector('[data-act="pick"]').focus(); }
     else if (act === 'apply') {
       const I = ui.imp;
-      if (!I || I.block || (I.tipos.length && !ui.novosOk)) return;
+      if (!I || I.block || (I.rever && !ui.novosOk)) return;
       const saved = app.setData(I.M);
       ui.imp = null; ui.txt = ''; ui.draft = {}; ui.copy = '';
       ui.impMsgs = [{ t: 'Carteira atualizada com o CSV (dados até ' + dt(I.M.ref) + ').' + (app.demo ? ' Na demonstração não fica guardada.' : saved ? ' Guardada neste navegador.' : ' Não foi possível guardar neste navegador: ao reabrir, volta aos dados anteriores.'), tone: saved || app.demo ? 'ok' : 'warn' }];
@@ -452,6 +453,7 @@ export function mountDados(el, app) {
     }
   });
   el.addEventListener('change', (e) => {
+    if (e.target.id === 'dConta' && ui.src) { run(ui.src.text, ui.src.nome, ui.src.enc, e.target.value); return; }
     if (e.target.name === 'k.modo') { el.querySelector('#dTaxa').hidden = e.target.value === 'bce'; return; }
     if (e.target.dataset && e.target.dataset.f === 'tipo') {
       const c = e.target.closest('tr').querySelector('[data-f="fundo"]');
@@ -463,11 +465,11 @@ export function mountDados(el, app) {
     const fl = e.target.files && e.target.files[0];
     if (!fl) return;
     e.target.value = '';
-    if (fl.size > MAX_FILE) { ui.imp = null; ui.impMsgs = [{ t: 'Ficheiro com mais de 5 MB: não parece o extrato de transações.', tone: 'bad' }]; paintImp(); paintPrev(); return; }
+    if (fl.size > MAX_CSV) { ui.imp = null; ui.impMsgs = [{ t: TOO_BIG, tone: 'bad' }]; paintImp(); paintPrev(); return; }
     const rd = new FileReader();
-    rd.onload = () => run(String(rd.result || ''), fl.name);
+    rd.onload = () => { const r = decodeCsv(rd.result); run(r.text, fl.name, r.enc); };
     rd.onerror = () => { ui.impMsgs = [{ t: 'Não consegui ler o ficheiro. Usa a opção de colar o conteúdo.', tone: 'bad' }]; paintImp(); };
-    rd.readAsText(fl, 'utf-8');
+    rd.readAsArrayBuffer(fl);
   });
   el.addEventListener('input', (e) => {
     const t = e.target;

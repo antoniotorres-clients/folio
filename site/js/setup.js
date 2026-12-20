@@ -6,7 +6,7 @@
 import { fmt, dt, isoToday, addM, mLab } from './engine.js';
 import { makeInst } from './inst.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
-import { preview, typedNum } from './csv.js';
+import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum } from './csv.js';
 import { readBackup, applyBackup } from './backup.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
 import { contaLiq, bcePossivel } from './settings.js';
@@ -111,7 +111,8 @@ export function mountSetup(el, pane, app) {
         <ol class="how"><li>Na app Trade Republic, toca no teu <b>perfil</b>.</li><li>Abre <b>Extratos</b> e depois <b>Extratos de transações</b>.</li><li>Escolhe <b>Todas as transações</b>, toca em <b>Criar</b> e guarda o ficheiro CSV.</li></ol>`;
       const lido = !M ? '' : `<p class="lead">${app.sample ? 'A carteira fictícia da demonstração' : 'Lido até ' + esc(dt(M.ref))}: ${M.tx.length} compras e vendas, ${C.pos.length} fundos.</p>
         ${R.length ? `<p class="ql">${app.sample ? 'Daqui já se sabe isto' : 'O ficheiro já respondeu a isto'}</p><dl class="got">${R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="qn">Confirmas ou mudas nos passos seguintes.</p>` : ''}`;
-      const pend = !I ? '' : `${I.log.map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}${I.block ? '' : '<div class="row"><button type="button" class="btn ghost" data-do="aplicar">Usar o ficheiro assim</button></div>'}`;
+      const contas = !I || I.contas.length < 2 ? '' : `<label class="fld csvconta"><span>Conta a importar</span><select class="in" data-conta><option value=""${I.conta ? '' : ' selected'}>Todas, juntas</option>${I.contas.map((c) => `<option value="${esc(c.id)}"${I.conta === c.id ? ' selected' : ''}>${esc(c.id)} (${c.n} ${c.n === 1 ? 'linha' : 'linhas'})</option>`).join('')}</select></label>`;
+      const pend = !I ? '' : `${contas}${I.log.map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}${I.block ? '' : '<div class="row"><button type="button" class="btn ghost" data-do="aplicar">Usar o ficheiro assim</button></div>'}`;
       return { titulo: M ? 'A tua carteira está cá' : 'Traz a tua carteira', corpo: `${M ? lido : antes}
         <div class="row"><button type="button" class="${M ? 'textbtn' : 'btn'}" data-do="csv">${M ? 'Escolher outro ficheiro' : 'Escolher o ficheiro CSV'}</button><input type="file" data-file="csv" accept=".csv,text/csv,text/plain" hidden></div>${msg(ui.msg)}${pend}`, ok: !!M };
     },
@@ -308,6 +309,17 @@ export function mountSetup(el, pane, app) {
     else if (D.do === 'fechar') close(b);
     else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; if (!close(b)) location.hash = to; }
   });
+  // A file is applied at once only when it has nothing to read first (no error, no warning beyond the notes on new
+  // products); otherwise its messages show, with the button to use it as it is.
+  function le(src, conta) {
+    ui.src = src;
+    const r = preview(src.text, src.nome, app.sample ? null : app.M, inst(), isoToday(), { enc: src.enc, ...(conta !== undefined ? { conta } : {}) });
+    if (r.ok && !r.block && !r.aviso) { usa(r.M); go(1); return; }
+    // The messages of preview speak of the Dados page; here the file's messages show below, with the button to use it.
+    ui.imp = r.ok ? r : null;
+    ui.msg = !r.ok ? r.msgs[0] : r.block ? { t: 'O ficheiro tem erros, explicados abaixo, e não pode ser usado assim.', tone: 'bad' } : { t: 'Ficheiro lido, com avisos: lê-os abaixo e, se estiver tudo certo, carrega em Usar o ficheiro assim.', tone: 'warn' };
+    draw();
+  }
   el.addEventListener('change', async (e) => {
     if (fechando) return;
     const t = e.target;
@@ -318,15 +330,17 @@ export function mountSetup(el, pane, app) {
       draw('[data-do="seguinte"]');
       return;
     }
+    // Another account of the same file: read it again.
+    if (t.dataset.conta !== undefined && ui.src) { le(ui.src, t.value); return; }
     if (!t.dataset.file || !t.files.length) return;
     const f = t.files[0];
     t.value = '';
-    const txt = await f.text();
     if (t.dataset.file === 'csv') {
-      const r = preview(txt, f.name, app.sample ? null : app.M, inst(), isoToday());
-      if (r.ok && !r.block && !r.tipos.length) { usa(r.M); go(1); return; }
-      ui.imp = r.ok ? r : null; ui.msg = r.msgs[0]; draw();
+      if (f.size > MAX_CSV) { ui.imp = null; ui.msg = { t: TOO_BIG, tone: 'bad' }; draw(); return; }
+      const { text, enc } = decodeCsv(await f.arrayBuffer());
+      le({ text, enc, nome: f.name });
     } else {
+      const txt = await f.text();
       const r = readBackup(txt);
       if (!r.ok) { ui.msg = r.msgs[0]; draw(); return; }
       if (applyBackup(r, localStorage)) { try { localStorage.setItem(SEEN, '1'); } catch { /* asks again */ } location.reload(); return; }

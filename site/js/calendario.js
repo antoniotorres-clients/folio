@@ -49,7 +49,7 @@ export function calVM(C, M, S, inst) {
     });
     // The savings plan: its first buy shows whether it runs (a buy by the plan has no order cost).
     const isin = pl.fase1 ? pl.defIsin : pl.acoesIsin, tk = tkOf(isin);
-    const first = C.tx.find((t) => t.t === 'B' && t.isin === isin && t.d >= pl.inicio);
+    const first = C.tx.find((t) => t.t === 'B' && !t.ent && t.isin === isin && t.d >= pl.inicio);
     if (first && !first.fee) items.push([pl.inicio, dt(pl.inicio), 'feito', 'Plano de poupança em ' + tk + ': o CSV mostra a compra de ' + dt(first.d) + ' sem custo de ordem. Confirmar na app que fica mensal.']);
     else if (first) items.push([pl.inicio, dt(pl.inicio), 'seguinte', 'A compra de ' + tk + ' de ' + dt(first.d) + ' teve ' + f(first.fee, 2) + ' € de custo de ordem: parece manual, não do plano. Confirmar na app se o plano de poupança existe (sem custo).']);
     else items.push([pl.inicio, dt(pl.inicio), 'seguinte', 'Confirmar na app que o plano de poupança de ' + f(pl.mensal) + ' € por mês em ' + tk + ' foi criado e executou, sem custo de ordem: o CSV não mostra nenhuma compra de ' + tk + ' desde ' + dt(pl.inicio) + '. Se o ' + tk + ' não aceitar plano de poupança, cada reforço manual custa 1 €.']);
