@@ -315,7 +315,10 @@ export function mountSetup(el, pane, app) {
     ui.src = src;
     const r = preview(src.text, src.nome, app.sample ? null : app.M, inst(), isoToday(), { enc: src.enc, ...(conta !== undefined ? { conta } : {}) });
     if (r.ok && !r.block && !r.aviso) { usa(r.M); go(1); return; }
-    ui.imp = r.ok ? r : null; ui.msg = r.msgs[0]; draw();
+    // The messages of preview speak of the Dados page; here the file's messages show below, with the button to use it.
+    ui.imp = r.ok ? r : null;
+    ui.msg = !r.ok ? r.msgs[0] : r.block ? { t: 'O ficheiro tem erros, explicados abaixo, e não pode ser usado assim.', tone: 'bad' } : { t: 'Ficheiro lido, com avisos: lê-os abaixo e, se estiver tudo certo, carrega em Usar o ficheiro assim.', tone: 'warn' };
+    draw();
   }
   el.addEventListener('change', async (e) => {
     if (fechando) return;

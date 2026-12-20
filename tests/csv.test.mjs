@@ -1,8 +1,9 @@
 // The CSV import (site/js/csv.js), on fictional files only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvNum, csvRows, csvParse, merge, preview, typedNum, oldReading, decodeCsv, isoDate } from '../site/js/csv.js';
-import { calc } from '../site/js/engine.js';
+import { csvNum, csvRows, csvParse, merge, preview, typedNum, oldReading, oldReadingMsg, OLD_READING_2, decodeCsv, isoDate } from '../site/js/csv.js';
+import { calc, planExec } from '../site/js/engine.js';
+import { mensalDe } from '../site/js/sugestao.js';
 import { makeInst } from '../site/js/inst.js';
 import { check } from '../site/js/settings.js';
 
@@ -165,7 +166,7 @@ test('a negative dividend (a reversal) keeps its sign', () => {
 });
 
 test('a file read now carries the mark of this reading; data kept from an earlier one keeps its own', () => {
-  assert.equal(merge(null, csvParse(official()), 'a.csv', '2026-12-15').imp, 2);
+  assert.equal(merge(null, csvParse(official()), 'a.csv', '2026-12-15').imp, 3);
   const old = { tx: [], mov: [{ d: '2026-01-05', t: 'DEP', v: 5000 }], precos: {}, nomes: {}, ref: '2026-01-05' };
   const later = official([{ date: '2026-02-01', category: 'CASH', type: 'CUSTOMER_INBOUND', amount: '10.00', transaction_id: 'p1' }]);
   assert.equal(merge(old, csvParse(later), 'b.csv', '2026-12-15').imp, 1);
@@ -269,8 +270,10 @@ test('bonds quoted in % of the nominal, their coupons, and crypto that moves the
   const crypto = { date: '2026-03-03', category: 'TRADING', type: 'BUY', asset_class: 'CRYPTO', name: 'Fictional Coin', symbol: 'XF000TEST0C3', shares: '0.01', price: '8000', amount: '-80.00', fee: '-1.00' };
   const P = csvParse(official([D0, bond, coupon, crypto]));
   assert.deepEqual(P.bad, []); // 1.000 × 99,50% = 995 €, plus 8,10 € of interest accrued: not a decimal error
-  assert.equal(P.lastPx.DE000TEST0B1.p, 0.995);
-  assert.match(P.warn.join(' '), /DE000TEST0B1: obrigações, cotadas em percentagem do valor nominal/);
+  // In units of 100 € of nominal, so that the price is the quote the app shows and the refresh brings.
+  assert.equal(P.tx[0].un, 10);
+  assert.equal(P.lastPx.DE000TEST0B1.p, 99.5);
+  assert.match(P.warn.join(' '), /DE000TEST0B1: obrigações\. Cotadas em percentagem do valor nominal, contam em unidades de 100 € de nominal/);
   assert.match(P.warn.join(' '), /juros de um título \(DE000TEST0B1, 18,00 €\) contam como rendimento do título/);
   assert.match(P.warn.join(' '), /1 linha\(s\) de cripto ficam fora das posições, mas o dinheiro que moveram \(-81,00 €\) conta no saldo/);
   const C = calc(merge(null, P, 't.csv', '2026-12-15'), inst);
@@ -305,7 +308,7 @@ test('units that come without a trade become lots; splits and same-day moves sta
   // From another bank, without value nor price: a lot at 0 €, and said.
   const tin = { date: '2026-03-02', category: 'DELIVERY', type: 'TRANSFER_IN_SECURITIES', asset_class: 'FUND', name: 'Fictional World ETF', symbol: 'IE00TEST0003', shares: '5' };
   const P = csvParse(official([D0, B0, tin]));
-  assert.deepEqual(P.tx[1], { d: '2026-03-02', t: 'B', isin: 'IE00TEST0003', un: 5, amt: 0, fee: 0, tax: 0 });
+  assert.deepEqual(P.tx[1], { d: '2026-03-02', t: 'B', isin: 'IE00TEST0003', un: 5, amt: 0, fee: 0, tax: 0, ent: 'TRANSFER_IN_SECURITIES' });
   assert.match(P.warn.join(' '), /Entradas de títulos sem compra \(TRANSFER_IN_SECURITIES de 5 un\. de IE00TEST0003 a 02\/03\/2026, 0,00 €\).*1 sem valor nem preço ficam a custo 0 €/);
   assert.deepEqual(P.novos.map((x) => x.tipo), ['TRANSFER_IN_SECURITIES']);
   // A dividend paid in units.
@@ -353,4 +356,193 @@ test('the preview says what to read before applying; the notes on new products a
   const cp = preview(official([D0, B0]), 'a.csv', null, inst, '2026-12-15', { enc: 'windows-1252' });
   assert.ok(cp.log.some((l) => /lido em WINDOWS-1252/.test(l.t)));
   assert.ok(cp.stats.some(([k]) => k === 'Codificação'));
+});
+
+test('a bond keeps one scale for all its rows: a redemption without amount, in a file from the newest row', () => {
+  const bond = { date: '2026-02-02', category: 'TRADING', type: 'BUY', asset_class: 'BOND', name: 'Fictional Bond 2026', symbol: 'DE000TEST0B1', shares: '1000', price: '99.50', amount: '-995.00', fee: '-1.00' };
+  const end = { date: '2026-11-02', category: 'CORPORATE_ACTION', type: 'FINAL_MATURITY', asset_class: 'BOND', name: 'Fictional Bond 2026', symbol: 'DE000TEST0B1', shares: '-1000', price: '100.00', amount: '1000.00' };
+  for (const rows of [[D0, bond, end], [end, bond, D0]]) {
+    const v = preview(official(rows), 'a.csv', null, inst, '2026-12-15');
+    assert.equal(v.block, false);
+    const C = calc(v.M, inst);
+    assert.deepEqual(C.short, []);
+    assert.deepEqual(C.pos, []);
+    assert.equal(C.CASH, 5004); // 5000 - 996 + 1000
+  }
+  const noAmount = { ...end, price: '', amount: '' }; // a redemption written without the amount: a sale at 0 €, said
+  const C = calc(merge(null, csvParse(official([D0, bond, noAmount])), 't.csv', '2026-12-15'), inst);
+  assert.deepEqual(C.short, []);
+  assert.equal(C.realized[0].un, 10);
+});
+
+test('units that came without a buy are no contribution to the plan nor to the monthly amount', () => {
+  const months = ['2026-07-01', '2026-08-03', '2026-09-01', '2026-10-01'];
+  const rows = [D0].concat(months.map((d) => VW({ date: d, type: 'BENEFITS_SAVEBACK', shares: '0.12', price: '125', amount: '-15.00' })));
+  const M = merge(null, csvParse(official(rows)), 't.csv', '2026-12-15'), C = calc(M, inst);
+  assert.equal(C.posBy.IE00BK5BQT80.un, 0.48);
+  assert.equal(mensalDe(C.tx, '2026-12-15'), null);
+  const pf = { acoes: { alvo: 100, min: 90, max: 100 }, defensivo: { alvo: 0, min: 0, max: 10 }, liquidez: { alvo: 0, min: 0, max: 10 } };
+  const r = planExec(C, M, { inicio: '2026-07-01', mensal: 100, defIsin: 'LU0290358497', acoesIsin: 'IE00BK5BQT80', fase1: false }, inst, pf);
+  assert.equal(r.eqTot, 0);
+});
+
+test('a file of another account than the portfolio is said and must be confirmed; the account of a one-account file is kept', () => {
+  const main = (r) => ({ ...r, account_type: 'DEFAULT' }), kid = (r) => ({ ...r, account_type: 'CHILD' });
+  const M = preview(official([main(D0), main(B0)]), 'a.csv', null, inst, '2026-12-15').M;
+  assert.equal(M.csv.conta, 'DEFAULT');
+  const v = preview(official([kid({ ...D0, date: '2026-03-01', amount: '300.00' })]), 'b.csv', M, inst, '2026-12-15');
+  assert.ok(v.log.some((l) => /importada da conta DEFAULT e este ficheiro é da conta CHILD: aplicá-lo junta as duas contas/.test(l.t)));
+  assert.equal(v.rever, true);
+  assert.equal(preview(official([main({ ...D0, date: '2026-03-01', amount: '300.00' })]), 'c.csv', M, inst, '2026-12-15').rever, false);
+});
+
+test('exports pasted one after the other: the repeated header is left out, the repeated rows count once, line numbers hold', () => {
+  const a = official([{ ...D0, transaction_id: 'h1' }, { ...B0, transaction_id: 'h2' }]);
+  const b = official([{ ...B0, transaction_id: 'h2' }, { ...D0, date: '2026-02-05', amount: '10.00', transaction_id: 'h3' }, { ...D0, date: 'nope', transaction_id: 'h4' }]);
+  const P = csvParse(a + b);
+  assert.equal(P.cnt.dup, 1);
+  assert.match(P.warn[0], /O cabeçalho repete-se 1 vez\(es\)/);
+  assert.deepEqual(P.bad, ['Linha 7: data inválida (nope).']);
+});
+
+test('ids written in scientific notation are not used to drop rows', () => {
+  const P = csvParse(official([{ ...D0, transaction_id: '1.23E+17' }, { ...D0, date: '2026-02-05', amount: '10.00', transaction_id: '1.23E+17' }]));
+  assert.equal(P.cnt.dup, 0);
+  assert.equal(P.mov.length, 2);
+  assert.match(P.warn.join(' '), /notação científica/);
+});
+
+test('a reward bought in crypto moves the account only when its credit is in the file', () => {
+  const sbc = { date: '2026-02-02', category: 'TRADING', type: 'BENEFITS_SAVEBACK', asset_class: 'CRYPTO', name: 'Fictional Coin', symbol: 'XF000TEST0C3', shares: '0.0002', price: '75000', amount: '-15.00' };
+  const credit = { date: '2026-02-02', category: 'CASH', type: 'BENEFITS_SAVEBACK', amount: '15.00' };
+  const cash = (rows) => calc(merge(null, csvParse(official(rows)), 't.csv', '2026-12-15'), inst).CASH;
+  assert.equal(cash([D0, sbc]), 5000);
+  assert.match(csvParse(official([D0, sbc])).warn.join(' '), /1 prémio\(s\) em cripto \(15,00 €\) não mexem no saldo/);
+  assert.equal(cash([D0, credit, sbc]), 5000); // + 15 of credit - 15 of the coin
+});
+
+test('the tax base of a fund is never money: without the tax the row moves nothing, and that is said', () => {
+  const base = (o) => VW({ date: '2026-01-09', category: 'CORPORATE_ACTION', type: 'PRE_DETERMINED_TAX_BASE', asset_class: '', amount: '40.00', ...o });
+  for (const [o, cash] of [[{}, 3999], [{ tax: '0.00' }, 3999], [{ fee: '-0.10' }, 3998.9]]) {
+    const P = csvParse(official([D0, B0, base(o)]));
+    assert.equal(cashOf(official([D0, B0, base(o)])).CASH, cash);
+    if (cash === 3999) assert.match(P.warn.join(' '), /Linha 4: PRE_DETERMINED_TAX_BASE de 40,00 € sem imposto: o valor é a base do imposto/);
+  }
+});
+
+test('a reward in units is paid by the account only with its own credit: the same value, within 35 days, each credit once', () => {
+  const sb = (d) => VW({ date: d, type: 'BENEFITS_SAVEBACK', shares: '0.15', price: '100', amount: '-15.00' });
+  const referral = { date: '2026-01-20', category: 'CASH', type: 'REFERRAL_BONUS', amount: '20.00' };
+  const credit = { date: '2026-02-02', category: 'CASH', type: 'BENEFITS_SAVEBACK', amount: '15.00' };
+  assert.equal(cashOf(official([D0, B0, referral, sb('2026-02-02'), sb('2026-03-02')])).CASH, 4019); // the 20 € of the referral, and nothing else
+  assert.equal(cashOf(official([D0, B0, credit, sb('2026-02-02'), sb('2026-03-02')])).CASH, 3999); // one credit pays one reward
+  assert.equal(cashOf(official([D0, B0, credit, sb('2026-06-02')])).CASH, 4014); // too far from its credit: paid from outside
+});
+
+test('units that leave for money are a sale (a takeover); units that stay with money coming in are a payout', () => {
+  for (const type of ['TAKEOVER', 'CASH_MERGER', 'TENDER_OFFER', 'SQUEEZE_OUT']) {
+    const r = VW({ date: '2026-05-04', category: 'CORPORATE_ACTION', type, shares: '-10', price: '120', amount: '1200.00' });
+    const P = csvParse(official([D0, B0, r])), C = calc(merge(null, P, 't.csv', '2026-12-15'), inst);
+    assert.equal(C.CASH, 5199);
+    assert.deepEqual(C.pos, []);
+    assert.match(P.warn.join(' '), new RegExp('Linha 4: ' + type + ' com 10 unidades de IE00BK5BQT80 que saem e 1\\.200,00 € que entram: lida como venda'));
+    assert.deepEqual(P.novos.map((x) => x.tipo), [type]);
+  }
+  // Units out with money, and units in the same day (a merger paid in part with money): out of the positions, and said.
+  const out = VW({ date: '2026-05-04', category: 'CORPORATE_ACTION', type: 'MERGER', shares: '-10', amount: '200.00' });
+  const inn = { ...out, symbol: 'IE00TEST0003', shares: '5', amount: '' };
+  assert.match(csvParse(official([D0, B0, out, inn])).warn.join(' '), /MERGER com 10 unidades de IE00BK5BQT80 não entra nas posições.*O valor da linha \(200,00 €\) não conta no saldo/);
+  for (const type of ['RETURN_OF_CAPITAL', 'CAPITAL_REPAYMENT']) {
+    const r = VW({ date: '2026-05-04', category: 'CORPORATE_ACTION', type, shares: '10', price: '1.2', amount: '12.00' });
+    const P = csvParse(official([D0, B0, r])), C = calc(merge(null, P, 't.csv', '2026-12-15'), inst);
+    assert.deepEqual([C.CASH, C.posBy.IE00BK5BQT80.un, P.tx.length], [4011, 10, 1]);
+    assert.match(P.warn.join(' '), /as unidades são as que já tens, e o valor conta como outro movimento/);
+  }
+});
+
+test('a dividend in units counts its value as a dividend, with or without an amount', () => {
+  for (const amount of ['', '55.00']) {
+    const P = csvParse(official([D0, B0, VW({ date: '2026-06-01', category: 'CORPORATE_ACTION', type: 'STOCK_DIVIDEND', shares: '0.5', price: '110', amount })]));
+    const C = calc(merge(null, P, 't.csv', '2026-12-15'), inst);
+    assert.deepEqual([C.CASH, C.posBy.IE00BK5BQT80.un, C.div], [3999, 10.5, 55]);
+  }
+});
+
+test('the decimal sign comes from the numbers of the file, also with tabs or a comma separator', () => {
+  const rows = [D0, VW({ date: '2026-01-07', type: 'BUY', shares: '8.125', price: '120', amount: '-975.00', fee: '-1.00' })];
+  for (const sep of ['\t', ';', ',']) {
+    const P = csvParse(official(rows, { sep, dec: ',' }));
+    assert.deepEqual([P.bad, P.tx[0].un, P.decimal], [[], 8.125, ',']);
+  }
+  assert.equal(csvParse(official(rows, { sep: ';' })).tx[0].un, 8.125); // dots in a semicolon file
+  const v = preview(official(rows, { sep: '\t', dec: ',' }), 'a.csv', null, inst, '2026-12-15');
+  assert.match(v.stats[0][1], /separador tabulação, vírgula decimal/);
+});
+
+test('a cancellation or a new type with units against the amount follows the amount, and says so', () => {
+  const sell = VW({ date: '2026-03-02', type: 'SELL', shares: '-2', price: '110', amount: '220.00', fee: '-1.00' });
+  const undo = { ...B0, date: '2026-01-08', type: 'BUY_CANCELLATION', shares: '10', amount: '1000.00', fee: '' };
+  const P = csvParse(official([D0, B0, undo, sell])), C = calc(merge(null, P, 't.csv', '2026-12-15'), inst);
+  assert.equal(C.CASH, 5218);
+  assert.match(P.warn.join(' '), /Linha 4: tipo BUY_CANCELLATION tratado como venda: as unidades \(10\) têm o sinal contrário ao do valor \(1\.000,00 €\)/);
+});
+
+test('a security that ends at 0 € is no gap between units × price and the amount', () => {
+  const ko = { date: '2026-02-02', category: 'TRADING', type: 'BUY', asset_class: 'DERIVATIVE', name: 'Fictional Knock-out', symbol: 'DE000TEST0K2', shares: '100', price: '1', amount: '-100.00', fee: '-1.00' };
+  const gone = { ...ko, date: '2026-03-02', category: 'CORPORATE_ACTION', type: 'KNOCK_OUT', shares: '-100', price: '0.85', amount: '', fee: '' };
+  assert.doesNotMatch(csvParse(official([D0, ko, gone])).warn.join(' '), /difere de unidades × preço/);
+});
+
+test('dates written 03/07/2026 take their order from the datetime beside them, or else are said', () => {
+  const us = (d) => { const [y, m, x] = d.split('-'); return m + '/' + x + '/' + y; };
+  const rows = [D0, VW({ date: '2026-03-07', type: 'BUY', shares: '10', price: '100', amount: '-1000.00' })];
+  const ord = (o) => csvParse(official(rows, o));
+  // datetime kept in ISO, date rewritten month first: the two name the same day.
+  const both = official(rows, { day: us }).split('\n').map((l, k) => (k && l ? l.replace(/^"[^"]*"/, '"' + rows[k - 1].date + 'T10:00:00Z"') : l)).join('\n');
+  const P = csvParse(both);
+  assert.deepEqual([P.ordem, P.tx[0].d], ['md', '2026-03-07']);
+  const alone = ord({ day: us });
+  assert.equal(alone.ordem, 'dm');
+  assert.match(alone.warn.join(' '), /Nenhuma data do ficheiro tem o dia acima de 12/);
+});
+
+test('a header like the export but without one of its columns names it; "type" is no foreign name', () => {
+  const no = (text) => csvParse(text).msgs[0].t;
+  assert.match(no(official([D0], { cols: COLS.filter((c) => c !== 'amount') })), /^Parece o extrato de transações da Trade Republic, mas falta a coluna amount/);
+  assert.match(no(official([D0], { cols: COLS.filter((c) => c !== 'amount' && c !== 'type') })), /faltam as colunas type, amount/);
+});
+
+test('line numbers are those of the file: a sep= line, blank lines and quotes over two lines count', () => {
+  const txt = official([D0, { ...B0, date: '2026-13-45' }], { sep: ';', dec: ',' });
+  assert.equal(csvParse(txt).bad[0], 'Linha 3: data inválida (2026-13-45).');
+  assert.equal(csvParse('sep=;\n' + txt).bad[0], 'Linha 4: data inválida (2026-13-45).');
+  const blank = txt.split('\n'); blank.splice(1, 0, '');
+  assert.equal(csvParse(blank.join('\n')).bad[0], 'Linha 4: data inválida (2026-13-45).');
+  assert.match(csvParse('sep=,\n' + official([D0]) + '2026-01-07,"BUY\n').msgs[0].t, /aspas que abrem na linha 4/);
+  assert.deepEqual(csvRows('a,b\n"x\ny",1\n2,3').nums, [1, 2, 4]);
+});
+
+test('a sale short of lots confirmed before does not block the next partial file', () => {
+  const split = [VW({ date: '2026-04-01', category: 'CORPORATE_ACTION', type: 'STOCK_SPLIT', shares: '-10' }), VW({ date: '2026-04-01', category: 'CORPORATE_ACTION', type: 'STOCK_SPLIT', shares: '40' })];
+  const sell = VW({ date: '2026-05-04', type: 'SELL', shares: '-40', price: '30', amount: '1200.00', fee: '-1.00' });
+  const base = preview(official([D0, B0, ...split, sell]), 'a.csv', null, inst, '2026-12-15').M;
+  const later = preview(official([{ ...D0, date: '2026-06-01', amount: '100.00' }]), 'b.csv', base, inst, '2026-12-15');
+  assert.deepEqual([later.block, later.rever], [false, false]);
+});
+
+test('data of the reading of 2026-12-15 is flagged, also under a partial file, to load the full file again', () => {
+  const M2 = { ...merge(null, csvParse(official([D0, B0])), 'a.csv', '2026-03-01'), imp: 2 };
+  assert.equal(oldReading(M2), true);
+  assert.equal(oldReadingMsg(M2), OLD_READING_2);
+  const v = preview(official([{ ...D0, date: '2026-04-01', amount: '100.00' }]), 'b.csv', M2, inst, '2026-12-15');
+  assert.equal(v.M.imp, 2);
+  assert.ok(v.log.some((l) => l.t === OLD_READING_2));
+  assert.equal(preview(official([D0, B0]), 'c.csv', M2, inst, '2026-12-15').M.imp, 3);
+});
+
+test('rows without an account, when one account is chosen, are read with it and said', () => {
+  const kid = (r) => ({ ...r, account_type: 'CHILD' }), main = (r) => ({ ...r, account_type: 'DEFAULT' });
+  const P = csvParse(official([main(D0), main(B0), kid({ ...D0, amount: '300.00' }), { ...D0, date: '2026-02-01', amount: '7.00' }]), { conta: 'DEFAULT' });
+  assert.equal(P.mov.length, 2);
+  assert.match(P.warn.join(' '), /1 linha\(s\) sem conta \(account_type vazio\) foram lidas com a conta DEFAULT/);
 });

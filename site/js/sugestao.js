@@ -82,7 +82,7 @@ export function comReserva(perfil, fe, T) {
 export function mensalDe(tx, today) {
   const de = addM(today, -6), by = {};
   for (const t of tx || []) {
-    if (t.t !== 'B' || t.d < de) continue;
+    if (t.t !== 'B' || t.ent || t.d < de) continue;
     const o = by[t.isin] = by[t.isin] || {}, m = t.d.slice(0, 7);
     o[m] = (o[m] || 0) + t.amt;
   }

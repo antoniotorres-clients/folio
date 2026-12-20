@@ -5,7 +5,8 @@
 //
 // The model M, as the CSV import and the demo build it:
 //   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, h? (HH:MM of a quote), src } }, nomes: { ISIN: name },
-//     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax }],
+//     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax, ent? (the type of a row that brought
+//           units without a buy: saveback, an offer, a transfer in) }],
 //     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros) }] }
 //   depLiq, the money put in: deposits less withdrawals, plus every other movement of the account (a card payment takes
 //   money out, a refund puts it back), so that only the investments and the interest make the return.
@@ -154,7 +155,7 @@ export function planExec(C, M, plano, inst, pf) {
   const a = C.ref.split('-'), b = plano.inicio.split('-'), by = {};
   r.nMes = (+a[0] - +b[0]) * 12 + (+a[1] - +b[1]) + 1;
   C.tx.forEach((t) => {
-    if (t.t !== 'B' || t.d < plano.inicio) return;
+    if (t.t !== 'B' || t.ent || t.d < plano.inicio) return; // units that came without a buy are no contribution
     const I = inst(t.isin, (M.nomes || {})[t.isin]), k = t.d.slice(0, 7), m = (by[k] = by[k] || { d: 0, e: 0 });
     if (t.isin === plano.defIsin) { r.def += t.amt; m.d += t.amt; }
     else if (I.classe === 'Ações') { r.eq[I.tk] = (r.eq[I.tk] || 0) + t.amt; r.eqTot += t.amt; m.e += t.amt; if (t.isin !== plano.acoesIsin && r.fora.indexOf(I.tk) < 0) r.fora.push(I.tk); }

@@ -2,7 +2,7 @@
 // data in use. The import, the prices and the check are ported from the "Carteira TR" tool; the preferences are new,
 // because nothing personal is in the code: every choice of the user is entered here and stays in this browser.
 import { calc, fmt, dt, isoToday, days } from './engine.js';
-import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum, summary, oldReading, OLD_READING } from './csv.js';
+import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum, summary, oldReading, oldReadingMsg } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
 import { CLASSES, MAX_RELATORIO, bcePossivel } from './settings.js';
@@ -363,7 +363,7 @@ export function mountDados(el, app) {
         ['Calculado', fmt(c.T, 2) + ' € de património · conta ' + fmt(c.CASH, 2) + ' €'],
       ];
       if (c.short.length) rows.push(['Atenção', 'vendas sem lotes suficientes: falta histórico de compras']);
-      if (oldReading(M)) rows.push(['Atenção', OLD_READING]);
+      if (oldReading(M)) rows.push(['Atenção', oldReadingMsg(M)]);
       body = kv(rows) + `<div class="row"><button class="btn ghost" type="button" data-act="copy">Copiar o resumo em texto</button><span class="msg ${ui.copy === 'ko' ? 'bad' : 'ok'}" role="status">${ui.copy === 'ok' ? 'Resumo copiado.' : ui.copy === 'ko' ? 'Não deu para copiar: seleciona o texto abaixo.' : ''}</span></div>
         ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.sample))}</textarea>` : ''}`;
     }

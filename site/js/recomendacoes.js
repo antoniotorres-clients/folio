@@ -280,7 +280,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
       }
       antes += ' O plano reforça as ações em ' + tkA + ': escolher outro ETF desta página é uma mudança ao plano, a decidir antes.';
       const fora = {}, ord = [];
-      C.tx.forEach((t) => { if (t.t !== 'B' || t.d < pl.inicio || t.isin === pl.acoesIsin) return; const I = inst(t.isin, (M.nomes || {})[t.isin]); if (I.classe !== 'Ações') return; if (!fora[I.tk]) { fora[I.tk] = []; ord.push(I.tk); } fora[I.tk].push(dt(t.d)); });
+      C.tx.forEach((t) => { if (t.t !== 'B' || t.ent || t.d < pl.inicio || t.isin === pl.acoesIsin) return; const I = inst(t.isin, (M.nomes || {})[t.isin]); if (I.classe !== 'Ações') return; if (!fora[I.tk]) { fora[I.tk] = []; ord.push(I.tk); } fora[I.tk].push(dt(t.d)); });
       if (ord.length) antes += ' Compras de ações fora do ETF de reforço desde ' + dt(pl.inicio) + ': ' + ord.map((k) => k + ' a ' + joinE(fora[k])) .join('; ') + '.';
     }
   }

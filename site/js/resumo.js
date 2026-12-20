@@ -3,7 +3,7 @@
 // it. Every personal value comes from the settings S; a part the user has not set yet is named, never guessed.
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
 import { CLASSES, contaLiq } from './settings.js';
-import { oldReading, OLD_READING } from './csv.js';
+import { oldReading, oldReadingMsg } from './csv.js';
 import { fundoFora, patrimonioVM } from './fora.js';
 
 const COLORS = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
@@ -42,7 +42,7 @@ export function resumoVM(C, M, S, inst, today) {
     : 'Movimentos com ' + dias(idade) + ' (mais de 35): faz a atualização mensal, importando o CSV na página Dados.');
   if (pxVelho) velho.push('Há preços de ' + dt(pxD) + (pxD < REF ? ', anteriores ao último movimento (' + dt(REF) + ')' : ', com mais de 7 dias') +
     ': valores, pesos, exposição aos EUA e IRS latente estão desatualizados. Carrega no botão de atualizar, ao lado do total, ou escreve os preços na página Dados.');
-  if (oldReading(M)) velho.push(OLD_READING);
+  if (oldReading(M)) velho.push(oldReadingMsg(M));
 
   const w = { acoes: T ? AC / T * 100 : 0, defensivo: T ? DV / T * 100 : 0, liquidez: T ? CASH / T * 100 : 0 };
   const valor = { acoes: AC, defensivo: DV, liquidez: CASH };
