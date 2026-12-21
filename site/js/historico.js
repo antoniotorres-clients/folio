@@ -274,14 +274,14 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const worstM = (cmp) => { let w = 0; St.r.forEach((x, i) => { if (cmp(x, St.r[w])) w = i; }); return L(w + 1) + ': ' + pc(St.r[w]); };
   const kpis = [
     { t: 'Retorno por ano, ' + L(0) + ' a ' + L(N), v: pc(St.cagr, 2), s: 'Depois da inflação portuguesa: ' + pc(St.real, 2) + ' por ano',
-      tip: tip('Retorno anual composto: ' + labs[sel], [['10.000 € em ' + L(0), f(St.V[N] * 10000) + ' € em ' + L(N)], ['Retorno por ano (nominal)', pc(St.cagr, 2)], ['Retorno por ano depois da inflação', pc(St.real, 2) + ' (até ' + D.hicpAte + ')'], ['Meses simulados', String(N)]], 'Pesos de hoje repostos uma vez por ano; antes de IRS e de custos de ordem.') },
+      tip: tip('Retorno anual composto: ' + labs[sel], [['10.000 € em ' + L(0), f(St.V[N] * 10000) + ' € em ' + L(N)], ['Retorno por ano (nominal)', pc(St.cagr, 2)], ['Retorno por ano depois da inflação', pc(St.real, 2) + ' (até ' + D.hicpAte + ')'], ['Meses simulados', String(N)]], '') },
     { t: 'Pior queda', v: pc(m.dd), s: L(m.p) + ' a ' + L(m.t) + '; ' + recTxt(m),
       tip: tip('Pior queda: ' + labs[sel], [['Pico', L(m.p)], ['Mínimo', L(m.t) + ', ' + dur(m.t - m.p) + ' depois'], ['Queda', pc(m.dd), 'bad'], ['De volta ao pico', m.rec !== null ? L(m.rec) : 'não'], ['Tempo abaixo do pico', m.rec !== null ? dur(m.rec - m.p) : 'n/d']], R0 ? 'Perfil: queda temporária aceite de ' + R0.min + ' a ' + R0.max + '%.' : '') },
     { t: 'Pior ano civil', v: worstY.y + ': ' + pc(worstY.r),
       s: lim && lim.ano !== null ? (bad.length ? 'Anos abaixo de -' + R0.ano + '% (perda anual tolerada pelo perfil): ' + bad.map((y) => y.y + ' (' + pc(y.r) + ')').join(', ') : 'Nenhum ano abaixo de -' + R0.ano + '%, a perda anual tolerada pelo perfil') : 'Perda anual tolerada: por definir em Dados',
       tip: tip('Anos civis com perda: ' + labs[sel], yrs.filter((y) => y.r < 0).map((y) => [String(y.y), pc(y.r), yTone(y.r) || null].filter((x) => x !== null)), lim && lim.ano !== null ? 'Perfil: perda máxima tolerável num ano civil de cerca de ' + R0.ano + '%.' : '') },
     { t: 'Volatilidade anual', v: f(St.sd * 100, 1) + '%', s: 'Anos com perda: ' + yrs.filter((y) => y.r < 0).length + ' de ' + yrs.length + ' (' + yrs[0].y + ' a ' + yrs[yrs.length - 1].y + ')',
-      tip: tip('Volatilidade: ' + labs[sel], [['Desvio padrão anualizado', f(St.sd * 100, 2) + '%'], ['Pior mês', worstM((x, y) => x < y)], ['Melhor mês', worstM((x, y) => x > y)]], 'Desvio padrão dos retornos mensais vezes a raiz de 12, como no Curvo.') },
+      tip: tip('Volatilidade: ' + labs[sel], [['Desvio padrão anualizado', f(St.sd * 100, 2) + '%'], ['Pior mês', worstM((x, y) => x < y)], ['Melhor mês', worstM((x, y) => x > y)]], '') },
   ];
 
   // Crises.
@@ -321,7 +321,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
     if (rA) allocMsg += ' ' + (!rA.ca.ok && !rA.ob.ok ? 'O alvo de ' + alvoA + '% ultrapassa os limites com os dois defensivos.' : rA.ca.ok && rA.ob.ok ? 'O alvo de ' + alvoA + '% fica dentro dos limites com os dois defensivos.' : 'O alvo de ' + alvoA + '% só fica dentro dos limites com ' + (rA.ca.ok ? 'o monetário.' : 'as obrigações.'));
   } else allocMsg = 'Define em Dados a queda que aceitas e a perda num ano civil, para ver quanto em ações cabe nesses limites.';
   allocMsg += ' As obrigações amorteceram as quedas das ações, mas perderam ' + f(-obY.r * 100, 1) + '% em ' + obY.y + ' e caíram ' + f(-OBS.mdd.dd * 100, 1) + '% de ' + L(OBS.mdd.p) + ' a ' + L(OBS.mdd.t) + (OBS.mdd.rec === null ? ', sem voltar ao pico até ' + L(N) : '') + ': não protegem da inflação com subida de juros.';
-  const allocNota = 'Cada linha: ações na mistura de hoje, ' + liqTxt + ' na conta' + (S.perfil ? ' (o teu alvo de liquidez)' : ' (alvo de liquidez por definir)') + ' e o resto no defensivo (com o monetário, o defensivo e a conta juntam-se).' + (lim ? ' Verde: dentro do limite; âmbar: queda entre ' + R0.min + ' e ' + R0.max + '%; vermelho: acima do limite.' : '') + ' Pior ano: só anos civis completos.';
+  const allocNota = 'Na conta: ' + liqTxt + (S.perfil ? ', o teu alvo de liquidez.' : ', com o alvo de liquidez por definir.') + (lim ? ' Verde: dentro do limite; âmbar: queda entre ' + R0.min + ' e ' + R0.max + '%; vermelho: acima do limite.' : '');
 
   // Bars by calendar year.
   const allY = St.years;
@@ -343,7 +343,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const horiz = [1, 2, 3, 5, 8, 10].map((n) => {
     const R = St.roll[n], pl = R.loss / R.n;
     return { lab: n + (n === 1 ? ' ano' : ' anos'), n: String(R.n), perda: f(pl * 100, 0) + '%', real: f(R.lossR / R.nR * 100, 0) + '%', pior: pc(R.worst), p10: pc(R.p10), med: pc(R.med), tone: pl > 0.15 ? 'bad' : '',
-      tip: tip('Períodos de ' + n + (n === 1 ? ' ano' : ' anos') + ': ' + labs[sel], [['Períodos (um por mês de início)', String(R.n)], ['Com perda', R.loss + ' (' + f(pl * 100, 1) + '%)', pl > 0 ? 'bad' : 'ok'], ['Com perda depois da inflação', R.lossR + ' de ' + R.nR + ' (' + f(R.lossR / R.nR * 100, 1) + '%)'], ['Pior, por ano', pc(R.worst) + ' (início em ' + L(R.wk) + ')', 'bad'], ['25% / mediana / 75%', pc(R.p25) + ' / ' + pc(R.med) + ' / ' + pc(R.p75)], ['Melhor, por ano', pc(R.best), 'ok']], 'Retornos por ano, antes de IRS.') };
+      tip: tip('Períodos de ' + n + (n === 1 ? ' ano' : ' anos') + ': ' + labs[sel], [['Períodos (um por mês de início)', String(R.n)], ['Com perda', R.loss + ' (' + f(pl * 100, 1) + '%)', pl > 0 ? 'bad' : 'ok'], ['Com perda depois da inflação', R.lossR + ' de ' + R.nR + ' (' + f(R.lossR / R.nR * 100, 1) + '%)'], ['Pior, por ano', pc(R.worst) + ' (início em ' + L(R.wk) + ')', 'bad'], ['25% / mediana / 75%', pc(R.p25) + ' / ' + pc(R.med) + ' / ' + pc(R.p75)], ['Melhor, por ano', pc(R.best), 'ok']], '') };
   });
 
   // Monthly contributions through a crisis.
@@ -352,7 +352,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
   DC.forEach((d, i) => { if (d.worst < DC[wsI].worst) wsI = i; });
   const endTxt = (d, n) => (d.ends[n] === undefined ? 'n/d' : pc(d.ends[n]));
   const dcaRow = (lb, d) => ({ lab: lb, pior: pc(d.worst), meses: String(d.under), a5: endTxt(d, 60), a8: endTxt(d, 96), a10: endTxt(d, 120),
-    tip: tip('Reforços desde ' + L(d.s), [['Pior momento', pc(d.worst) + ' face ao investido, em ' + L(d.wk), 'bad'], ['Meses abaixo do investido', d.under + ' de ' + (N - d.s)], ['Ao fim de 5 / 8 / 10 anos', endTxt(d, 60) + ' / ' + endTxt(d, 96) + ' / ' + endTxt(d, 120)]], 'Valor da carteira face à soma dos reforços; o mesmo valor todos os meses.') });
+    tip: tip('Reforços desde ' + L(d.s), [['Pior momento', pc(d.worst) + ' face ao investido, em ' + L(d.wk), 'bad'], ['Meses abaixo do investido', d.under + ' de ' + (N - d.s)], ['Ao fim de 5 / 8 / 10 anos', endTxt(d, 60) + ' / ' + endTxt(d, 96) + ' / ' + endTxt(d, 120)]], '') });
   const dcaRows = [dcaRow('Pico de ' + L(c0.p) + ' (' + c0.nome.toLowerCase() + ')', DC[c0.p]), dcaRow('Pico de ' + L(c1.p) + ' (' + c1.nome.toLowerCase() + ')', DC[c1.p]), dcaRow('Pior mês para começar (' + L(wsI) + ')', DC[wsI])];
   const e10 = DC.filter((d) => d.ends[120] !== undefined), b10 = e10.filter((d) => d.ends[120] < 0);
   const e5 = DC.filter((d) => d.ends[60] !== undefined), b5 = e5.filter((d) => d.ends[60] < 0);
@@ -375,8 +375,8 @@ export function histVM(C, S, inst, D, ui, ctx) {
   };
   const proj = [
     row('Parte em ações (mistura atual)', Ac, thA, 'Cenários das tuas preferências (página Dados).'),
-    row('Monetário (defensivo monetário e conta)', Ca, thD, 'Antes de 02/2003, EONIA menos 0,10% por ano; de 06/2014 a 07/2022 a taxa de depósito do BCE foi negativa.'),
-    row('Obrigações do Estado da zona euro', Ob, null, 'Serve de comparação. Todas as maturidades, em euros.'),
+    row('Monetário (defensivo monetário e conta)', Ca, thD, 'Cenários das tuas preferências (página Dados).'),
+    row('Obrigações do Estado da zona euro', Ob, null, 'Serve de comparação.'),
   ];
   // "menos de 4,0% por ano em 30% deles, menos de 7,0% em 55% e menos de 9,0% em 70%"
   const belowTxt = (tail) => {
@@ -386,18 +386,18 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const projMsg = (ce
     ? 'Em ' + Ac.length + ' períodos de 10 anos entre ' + L(0) + ' e ' + L(N) + ', a parte em ações rendeu ' + belowTxt(' deles') + ' (mediana ' + pc(quantile(Ac, 0.5)) + '). O monetário rendeu ' + pc(quantile(Ca, 0.5)) + ' por ano na mediana, ' + (quantile(Ca, 0.5) < ce.defensivo / 100 ? 'abaixo' : 'acima') + ' dos ' + f(ce.defensivo, 1) + '% do cenário base'
     : 'Em ' + Ac.length + ' períodos de 10 anos entre ' + L(0) + ' e ' + L(N) + ', a parte em ações rendeu ' + pc(quantile(Ac, 0.5)) + ' por ano na mediana e o monetário ' + pc(quantile(Ca, 0.5)) + ' (define os cenários em Dados para os comparar)') +
-    '; as obrigações do Estado da zona euro, ' + pc(quantile(Ob, 0.5)) + '. A amostra começa perto do pico de 2000, o que pesa nos piores períodos.';
+    '; as obrigações do Estado da zona euro, ' + pc(quantile(Ob, 0.5)) + '.';
   const projeta = ce ? 'Histórico (' + L(0) + ' a ' + L(N) + '): em 10 anos, a parte em ações rendeu ' + belowTxt(' dos períodos') + ' (mediana ' + pc(quantile(Ac, 0.5)) + '). Detalhe na página Histórico.' : '';
 
   // The fall of each index in each crisis.
   const R = D.r, cr = corr(R.sp, R.eu), crOb = corr(R.aw, R.ob);
   const etf = RP.map((x) => ({ nome: x.nome, v: ['sp', 'aw', 'wd', 'eu', 'ca', 'ob'].map((k) => pc(x.comp[k])),
-    tip: tip(x.nome + ': ' + L(x.p) + ' a ' + L(x.t), ['sp', 'aw', 'wd', 'eu', 'ca', 'ob'].map((k) => [SN[k] + (k === 'ca' ? ' (defensivo monetário e conta)' : k === 'ob' ? ' do Estado da zona euro' : ''), pc(x.comp[k]), x.comp[k] < 0 ? 'bad' : 'ok']).concat([['Carteira atual, sem vender', f(x.eur) + ' € (' + pc(x.dd) + ')', 'bad']]), 'Período: pico e mínimo das posições de hoje dentro da janela da crise.') }));
+    tip: tip(x.nome + ': ' + L(x.p) + ' a ' + L(x.t), ['sp', 'aw', 'wd', 'eu', 'ca', 'ob'].map((k) => [SN[k] + (k === 'ca' ? ' (defensivo monetário e conta)' : k === 'ob' ? ' do Estado da zona euro' : ''), pc(x.comp[k]), x.comp[k] < 0 ? 'bad' : 'ok']).concat([['Carteira atual, sem vender', f(x.eur) + ' € (' + pc(x.dd) + ')', 'bad']]), '') }));
   const cf = RP[1], cl = RP[RP.length - 1], ci = RP.find((x) => /juros/.test(x.nome)) || cl;
-  const corrMsg = 'Correlação dos retornos mensais entre o S&P 500 e o STOXX Europe 600, em euros, de ' + L(1) + ' a ' + L(N) + ': ' + f(cr, 2) + '. Nas quedas grandes caíram juntos (' + cf.nome.toLowerCase() + ': S&P 500 ' + pc(cf.comp.sp) + ', STOXX Europe 600 ' + pc(cf.comp.eu) + '); nas mais curtas e localizadas a diferença foi grande (' + cl.nome.toLowerCase() + ': S&P 500 ' + pc(cl.comp.sp) + ', STOXX Europe 600 ' + pc(cl.comp.eu) + '). Ações europeias reduzem a concentração nos EUA, não o risco de uma crise global. Obrigações do Estado da zona euro face ao FTSE All-World: correlação de ' + f(crOb, 2) + '; subiram ou caíram pouco nas quedas das ações e caíram com elas de ' + L(ci.p) + ' a ' + L(ci.t) + ' (' + ci.nome.toLowerCase() + ': ' + pc(ci.comp.ob) + '). Na ' + RP[0].nome.toLowerCase() + ', a coluna do monetário é a EONIA menos 0,10% por ano: o XEON só tem dados desde 2003.';
+  const corrMsg = 'Correlação dos retornos mensais entre o S&P 500 e o STOXX Europe 600, em euros, de ' + L(1) + ' a ' + L(N) + ': ' + f(cr, 2) + '. Nas quedas grandes caíram juntos (' + cf.nome.toLowerCase() + ': S&P 500 ' + pc(cf.comp.sp) + ', STOXX Europe 600 ' + pc(cf.comp.eu) + '); nas mais curtas e localizadas a diferença foi grande (' + cl.nome.toLowerCase() + ': S&P 500 ' + pc(cl.comp.sp) + ', STOXX Europe 600 ' + pc(cl.comp.eu) + '). Ações europeias reduzem a concentração nos EUA, não o risco de uma crise global. Obrigações do Estado da zona euro face ao FTSE All-World: correlação de ' + f(crOb, 2) + '; subiram ou caíram pouco nas quedas das ações e caíram com elas de ' + L(ci.p) + ' a ' + L(ci.t) + ' (' + ci.nome.toLowerCase() + ': ' + pc(ci.comp.ob) + ').';
 
   const longo = D.longo.map((x) => ({ tk: x[0], ind: x[1], desde: x[2], cagr: x[3], vol: x[4], dd: x[5], ano: x[6],
-    tip: tip(x[0] + ': ' + x[1], [['Desde', x[2] + (x[0] === 'LYOR' ? ' (primeiro mês com preços do fundo)' : ' (índice, antes do lançamento do fundo)')], ['Retorno por ano', x[3]], ['Volatilidade', x[4]], ['Pior queda', x[5]], ['Piores anos', x[6] + '; ' + x[7]]], x[0] === 'LYOR' ? 'Preços do próprio fundo, não do índice.' : 'Índice menos o TER do fundo, em euros, dividendos reinvestidos.') }));
+    tip: tip(x[0] + ': ' + x[1], [['Desde', x[2] + (x[0] === 'LYOR' ? ' (primeiro mês com preços do fundo)' : ' (índice, antes do lançamento do fundo)')], ['Retorno por ano', x[3]], ['Volatilidade', x[4]], ['Pior queda', x[5]], ['Piores anos', x[6] + '; ' + x[7]]], '') }));
 
   const H = D.h, n = H.length - 1, avg = Math.pow(H[n] / H[0], 12 / n) - 1, yoy = H[n] / H[n - 12] - 1;
   const best = AL.best, t = (b) => (b === null ? 'menos de 40%' : b === 65 ? '65% ou mais' : 'até ' + b + '%');
@@ -407,30 +407,22 @@ export function histVM(C, S, inst, D, ui, ctx) {
   if (limSent) risco += ' Dentro dos dois limites do perfil, ' + limSent + '.';
 
   return {
-    intro: 'Simulação com os retornos mensais dos índices que cada ETF acompanha, de ' + L(0) + ' a ' + L(N) + ', em euros, com o TER descontado e os dividendos reinvestidos (Curvo Backtest, dados pedidos a ' + dt(D.recolha) + '). Pesos de hoje, calculados a partir das posições, repostos uma vez por ano; o perfil personalizado escolhe a percentagem de ações e o defensivo. Inflação: HICP de Portugal (Eurostat). Antes de IRS e sem reforços, salvo no bloco dos reforços.',
+    intro: 'De ' + L(0) + ' a ' + L(N) + ', com os pesos que a tua carteira tem hoje; o perfil personalizado escolhe a percentagem de ações e o defensivo. Antes de IRS. Séries pedidas a ' + dt(D.recolha) + '; inflação até ' + D.hicpAte + '.',
     profs: ['atual', 'alvo', 'acoes', 'pers'].filter((k) => ST[k]).map((k) => ({ k, lab: labs[k], sel: k === sel })),
     sel, selLab: labs[sel], profDesc: labs[sel] + ': ' + wTxt(P[sel]) + '.' + semAcTxt, alvoLab: P.alvoLab,
     isPers: sel === 'pers', persEq: eqPct, persMax: eqMax, persDef: def,
-    persNota: 'Ações ' + eqPct + '% (na mistura de hoje) · ' + (def === 'ob' ? 'obrigações do Estado da zona euro ' : 'monetário ') + f(100 - eqPct - liq * 100, 0) + '% · liquidez ' + liqTxt + ' (conta' + (S.perfil ? ', o teu alvo' : ', alvo por definir') + '). Pesos repostos uma vez por ano.',
+    persNota: 'Ações ' + eqPct + '% (na mistura de hoje) · ' + (def === 'ob' ? 'obrigações do Estado da zona euro ' : 'monetário ') + f(100 - eqPct - liq * 100, 0) + '% · liquidez ' + liqTxt + ' (conta' + (S.perfil ? ', o teu alvo' : ', alvo por definir') + ').',
     lateMsg: [late.series && 'As séries vão até ' + L(N) + ' e já deviam incluir ' + late.series + ': os números desta página param aí.',
       late.inflacao && 'A inflação vai até ' + D.hicpAte + ' e já devia incluir ' + late.inflacao + ': os retornos depois da inflação param aí.'].filter(Boolean).join(' '),
     flagMsg: P.flags.length ? 'Sem série histórica própria: ' + P.flags.join(', ') + '. Confirma a classificação na página Posições.' : '',
     kpis, crises, cmpMsg, cmpTone: lim ? (acima ? 'bad' : 'ok') : '',
-    crisesNota: 'Colunas de perfil: pior queda dentro da janela de cada crise, com os pesos repostos uma vez por ano. Hoje, sem vender: as mesmas datas de mercado aplicadas aos euros de cada posição de hoje, sem rebalancear.' + (limTxt ? ' ' + limTxt : ''),
+    crisesNota: limTxt,
     alloc, allocMsg, allocNota, allocTone: allocLim ? (best.ca !== null && alvoA !== null && best.ca >= alvoA ? 'ok' : 'warn') : '',
     bars, topH: topF * 100, limY, anosChip: lim && lim.ano !== null ? bad.length + (bad.length === 1 ? ' ano' : ' anos') + ' abaixo de -' + R0.ano + '%' : '', anosTone: bad.length ? 'bad' : 'ok',
     anosNota: (limY !== null ? 'Tracejado: -' + R0.ano + '%, a perda anual tolerada pelo perfil. ' : '') + allY[allY.length - 1].y + ': até ' + L(N) + '.',
-    horiz, horizNota: 'Cada linha olha para todos os períodos dessa duração entre ' + L(0) + ' e ' + L(N) + ', um por mês de início (os períodos sobrepõem-se). Inflação de Portugal até ' + D.hicpAte + '.',
+    horiz,
     dca: dcaRows, dcaMsg, proj, projMsg, etf, corrMsg, longo,
-    longoNota: 'Números das páginas do Curvo Backtest de cada fundo, desde o primeiro mês do índice até ' + L(N) + ', sem rebalanceamento nem impostos. Pior queda: do pico até voltar ao pico.',
-    lims: [
-      ['Dados mensais.', 'As quedas dentro do mês não aparecem: em março de 2020 o mínimo diário foi mais fundo do que o valor de fim de mês.'],
-      ['Índices, não fundos.', 'Cada ETF é o seu índice menos o TER, desde antes do lançamento; ignora o resto da diferença de acompanhamento. O VWCE antes de 10/2003 é o MSCI ACWI IMI; o monetário é o XEON (correlação mensal de 0,97 com o LYOR desde 2015, retorno 0,2 pontos por ano abaixo); antes de 02/2003, a EONIA menos 0,10% por ano. As obrigações são o iBoxx € Sovereigns até 04/2009 e o Bloomberg Euro Aggregate Treasury depois (correlação mensal de 0,998 entre os dois de 05/2009 a 01/2023), menos o TER de um ETF de cada índice.'],
-      ['Sem impostos nem custos.', 'Não há IRS, custos de ordem nem vendas; o rebalanceamento anual é uma aproximação de quem rebalanceia com os reforços.'],
-      ['Passado não é previsão.', 'A amostra tem 28 anos e começa perto do pico de 2000. Não diz qual será a próxima crise nem quando; serve para calibrar o perfil.'],
-    ],
-    fonte: 'Curvo Backtest (curvo.eu/backtest): séries mensais em euros pedidas a ' + dt(D.recolha) + '; Eurostat, HICP de Portugal (prc_hicp_minr, total, 2015=100), até ' + D.hicpAte + ', e EONIA (irt_st_m, taxa overnight da área do euro), de 01/1999 a 01/2003.',
-    infl: 'Os euros de hoje contam com 2% de inflação por ano, o objetivo do BCE. Em Portugal, a média de ' + L(0) + ' a ' + D.hicpAte + ' foi de ' + f(avg * 100, 2) + '% por ano (HICP do Eurostat) e a dos últimos 12 meses, até ' + D.hicpAte + ', de ' + f(yoy * 100, 1) + '%.',
+    infl: 'Em Portugal, a inflação média de ' + L(0) + ' a ' + D.hicpAte + ' foi de ' + f(avg * 100, 2) + '% por ano e a dos últimos 12 meses, até ' + D.hicpAte + ', de ' + f(yoy * 100, 1) + '%.',
     risco, projeta, limSent,
   };
 }
@@ -471,13 +463,11 @@ ${vm.flagMsg ? msg(vm.flagMsg, 'warn') : ''}
 ${card('Queda máxima em cada crise', tbl(['Crise', 'Pico a mínimo (' + esc(vm.selLab) + ')', 'Carteira atual'].concat(hasAlvo ? [esc(vm.alvoLab)] : []).concat(['Só ações', 'Hoje, sem vender']), crises) + note(vm.crisesNota) + msg(vm.cmpMsg, vm.cmpTone))}
 ${card('Quanto em ações cabe nos limites do perfil', tbl(['Ações', 'Monetário: pior queda', 'Pior ano', 'Retorno por ano', 'Obrigações: pior queda', 'Pior ano', 'Retorno por ano'], alloc) + note(vm.allocNota) + msg(vm.allocMsg, vm.allocTone))}
 ${card('Retorno por ano civil: ' + esc(vm.selLab), `<div class="ybars">${bars}${vm.limY !== null ? `<div class="ylim" style="top:${vm.limY.toFixed(2)}%"></div>` : ''}</div>` + note(vm.anosNota), vm.anosChip ? `<span class="state ${vm.anosTone}">${esc(vm.anosChip)}</span>` : '')}
-${card('Quanto tempo foi preciso ficar investido: ' + esc(vm.selLab), tbl(['Período', 'Períodos analisados', 'Com perda', 'Com perda depois da inflação', 'Pior, por ano', '10% piores, até', 'Mediana, por ano'], horiz) + note(vm.horizNota))}
+${card('Quanto tempo foi preciso ficar investido: ' + esc(vm.selLab), tbl(['Período', 'Períodos analisados', 'Com perda', 'Com perda depois da inflação', 'Pior, por ano', '10% piores, até', 'Mediana, por ano'], horiz))}
 ${card('Reforços mensais ao longo de uma crise: ' + esc(vm.selLab), tbl(['Começar a reforçar em', 'Pior momento face ao investido', 'Meses abaixo do investido', 'Ao fim de 5 anos', '8 anos', '10 anos'], dcaR) + msg(vm.dcaMsg))}
 ${card('A projeção face ao histórico (períodos de 10 anos)', tbl(['Retorno por ano em 10 anos', 'Pior', '10%', '25%', 'Mediana', '75%', '90%', 'Melhor', 'Cenários'], proj) + msg(vm.projMsg))}
 ${card('Queda de cada índice nas crises', tbl(['Crise', 'S&amp;P 500', 'FTSE All-World', 'MSCI World', 'STOXX Europe 600', 'Monetário', 'Obrigações'], etf) + msg(vm.corrMsg))}
-${card('Histórico longo de cada ETF', tbl(['ETF', 'Desde', 'Retorno por ano', 'Volatilidade', 'Pior queda', 'Pior ano'], longo) + note(vm.longoNota))}
-<div class="lims">${vm.lims.map(([t, x]) => `<p><b>${esc(t)}</b> ${esc(x)}</p>`).join('')}</div>
-<p class="fine"><b>Fontes:</b> ${esc(vm.fonte)}</p>`;
+${card('Histórico longo de cada ETF', tbl(['ETF', 'Desde', 'Retorno por ano', 'Volatilidade', 'Pior queda', 'Pior ano'], longo))}`;
 }
 
 export function renderHistMissing(el, why) {

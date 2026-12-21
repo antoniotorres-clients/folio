@@ -67,6 +67,5 @@ export function opcaoVM(C, S, AV) {
     return { chip: '28% sai mais barato', tone: 'none', txt: conta + ', mais ' + eur(-x.poupa) + '. ' + (R >= lim ? 'Com um rendimento coletável de ' + eur(lim, 0) + ' ou mais, nunca compensa.' : 'Só compensaria até ' + eur(max, 0) + ' de mais-valia tributável no ano.') };
   });
   if (!linhas.length) return null;
-  return { linhas, nota: 'Conta com o rendimento coletável de ' + ano + ' que indicaste (' + eur(R, 0) + ') e os escalões de ' + ano + (POR_PUBLICAR.includes(ano) ? ', votados no Orçamento e ainda por publicar' : '') + ', numa declaração individual; numa conjunta, o limite acima do qual nunca compensa é de ' + eur(2 * lim, 0) + ' para o casal. A opção junta todos os rendimentos da categoria G, também os de outras corretoras. ' +
-    'Não conto esses, perdas de anos anteriores, deduções, mínimo de existência, IRS Jovem nem as taxas dos Açores e da Madeira: confirma no simulador do Portal das Finanças antes de entregar a declaração.' };
+  return { linhas, nota: 'Conta com o rendimento coletável de ' + ano + ' que indicaste (' + eur(R, 0) + '), numa declaração individual' + (POR_PUBLICAR.includes(ano) ? ', e com os escalões de ' + ano + ', votados no Orçamento e ainda por publicar' : '') + '. Só conhece esta carteira, e a opção junta também as vendas noutras corretoras: confirma no simulador do Portal das Finanças antes de entregar a declaração.' };
 }

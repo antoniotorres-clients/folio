@@ -224,6 +224,6 @@ export function renderVenda(vm) {
 <div role="status">${vm.erro ? `<p class="hmsg warn" id="fvErr">${esc(vm.erro)}</p>` : ''}${vm.frase ? `<p class="hmsg ${vm.tom}" id="fvFrase">${esc(vm.frase)}</p>` : ''}</div>
 ${vm.linhas ? `<div class="htbl"><table class="n"><thead><tr><th>Vender</th><th class="r">IRS a pôr de lado</th><th class="r">Unidades</th><th class="r">Valor da venda</th><th class="r">Ações depois</th><th class="r">Defensivo depois</th><th>Se esperares</th></tr></thead><tbody>${rows}</tbody></table></div>
 ${vm.curtas.length ? `<p class="fine">Sozinhos não chegam: ${esc(vm.curtas.map((c) => c.tk + ' (até ' + eur(c.max) + ')').join(', '))}.</p>` : ''}${vm.notas.map((n) => `<p class="fine">${esc(n)}</p>`).join('')}
-<p class="fine">O valor da venda junta o que queres, o IRS e ${eur(ORDEM)} por ordem. O IRS não é retido: paga-se com a declaração do ano seguinte. Os pesos são depois de gastares o dinheiro e pagares o IRS. Esperar é aos preços de hoje. Não conta vendas noutras corretoras nem o englobamento por opção, que está em «No ano da venda», no fim da página.</p>` : ''}
+<p class="fine">O IRS não é retido na venda: paga-se com a declaração do ano seguinte. Não conta vendas noutras corretoras nem o englobamento por opção, que está em «No ano da venda», no fim da página.</p>` : ''}
 ${vm.conta ? `<p class="fine">${esc(vm.conta)}</p>` : ''}</section>`;
 }

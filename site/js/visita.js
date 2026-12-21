@@ -34,7 +34,7 @@ export const PRIMEIRA = [
   { page: 'resumo', at: '.worth', narrow: '#resumo .mworth', t: 'O teu total',
     p: 'Quanto vale a carteira hoje, em números e por extenso. O olho ao lado esconde os valores.' },
   { page: 'resumo', at: '.nav', narrow: '#navBtn', t: 'O menu, em quatro áreas',
-    p: 'A carteira hoje, risco e passado, plano e futuro, impostos. No fim, Como se calcula explica cada número.' },
+    p: 'A carteira hoje, risco e passado, plano e futuro, impostos. No fim, a Ficha Técnica explica cada número e diz de onde vem.' },
   { page: 'resumo', at: '#resumo .alloc', t: 'Dentro do teu perfil?',
     p: 'Cada classe face à banda que o teu perfil aceita. A frase por baixo diz o que fazer.' },
   { page: 'risco', at: '#risco .crash', t: 'Numa queda forte',

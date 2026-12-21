@@ -170,8 +170,7 @@ export function projVM(C, S, ui, hist) {
   // Notes. The fall two years before the end and the tax use the plan's own amount and the base scenario of the settings.
   const yq = N - 2, b8 = yearly(C, cfgOf(S, pl.mensal, ce.acoes, ce.defensivo), yq)[yq];
   const rates = (sel) => [pru0, ce, fav0].filter(Boolean).map((c) => f(sel(c), 1) + '%').join(' / ');
-  const intro = 'Sem alterações ao plano e com retornos médios constantes. Retorno do defensivo: ' + rates((c) => c.defensivo) + '; conta: ' + f(contaLiq(S), 1) + '% líquido' + (pru0 || fav0 ? ' nos ' + (1 + !!pru0 + !!fav0) + ' cenários' : '') + '. Valores ' + moeda + (hoje ? ' (' + INFL + '% de inflação por ano)' : '') + '. ' +
-    (pl.fase1 ? 'Pressuposto do modelo: no mês em que o defensivo fica abaixo de ' + pf.defensivo.alvo + '%, o reforço vai todo para o defensivo.' : 'O reforço divide-se pelos alvos do perfil (' + pf.acoes.alvo + '/' + pf.defensivo.alvo + '/' + pf.liquidez.alvo + ').') +
+  const intro = 'Retorno do defensivo: ' + rates((c) => c.defensivo) + '; conta: ' + f(contaLiq(S), 1) + '% líquido' + (pru0 || fav0 ? ' nos ' + (1 + !!pru0 + !!fav0) + ' cenários' : '') + '. Valores ' + moeda + '.' +
     (pru0 && fav0 ? '' : ' Define os cenários prudente e favorável em Dados para os comparar com o base.');
   const tax = taxSim(C, S, VENDAS[N]);
   return {
@@ -179,7 +178,7 @@ export function projVM(C, S, ui, hist) {
     chart, tabela, comp,
     metaLab: cabe ? 'objetivo (' + f(meta.v) + ' € de hoje)' : '',
     partidaLab: 'partida (património de ' + dt(REF) + ', ' + f(T, 2) + ' €) mais reforços',
-    projNota: 'Valorização = valor menos (património de ' + dt(REF) + ' + reforços' + (hoje ? ', cada um em euros de hoje a partir da sua data' : '') + '), ' + moeda + '. Não inclui os ' + f(Math.abs(T - C.depLiq), 2) + ' € já ' + (T - C.depLiq < 0 ? 'perdidos' : 'ganhos') + ' até ' + dt(REF) + '; a página Fiscalidade mede o ganho face aos depósitos líquidos.',
+    projNota: 'A valorização conta a partir de ' + dt(REF) + '. Não inclui os ' + f(Math.abs(T - C.depLiq), 2) + ' € já ' + (T - C.depLiq < 0 ? 'perdidos' : 'ganhos') + ' até ' + dt(REF) + '; a página Fiscalidade mede o ganho face aos depósitos líquidos.',
     projQueda: 'Queda de ' + CRASH_Y8 + '% nas ações no ano ' + yq + ' (base): cerca de -' + f(r100(val(CRASH_Y8 / 100 * b8.A, yq))) + ' € (' + f(b8.T ? CRASH_Y8 / 100 * b8.A / b8.T * 100 : 0) + '% do património); o defensivo vale então cerca de ' + f(r100(val(b8.D, yq))) + ' €.',
     irsLab: 'IRS se vendesse tudo (base, ' + f(pl.mensal) + ' €/mês):', projIrs: tax.slice(1).map((t) => 'ano ' + t.n + ': ' + f(Math.round(val(t.irs, t.n) / 10) * 10) + ' €').join('; '), // to tens, as in the tool
     projReforco: ref > 0 ? 'O reforço fica sempre em ' + f(ref) + ' € por mês: em ' + mLab(REF, 12 * N) + ' compra o que hoje compram ' + f(deHoje(ref, N)) + ' €.' : '',

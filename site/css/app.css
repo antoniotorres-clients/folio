@@ -177,6 +177,7 @@ body.demo .rfoot .safe { display: none; }
 .phead { margin: 0 0 40px; }
 .phead h1 { margin: 0; font-family: var(--f-display); font-weight: var(--d-w); letter-spacing: var(--d-ls); font-size: clamp(32px, 3vw, 42px); line-height: 1.12; }
 .intro { max-width: 60ch; margin: 12px 0 0; font-size: var(--fs-lede); line-height: 1.5; color: var(--ink2); }
+.ftl { display: inline-block; margin-top: 10px; font-size: var(--fs-ui); font-weight: 600; } /* each page's link to its section of the Ficha Técnica */
 .pb .lede { max-width: 76ch; margin: 0 0 12px; color: var(--ink2); }
 .hhead { margin: -24px 0 28px; } /* the page's status (estimativa, simulação), right under the head */
 .pane h2 { margin: 0; font-family: var(--f-display); font-size: var(--fs-h2); font-weight: 600; letter-spacing: -.005em; line-height: 1.3; }
@@ -379,9 +380,6 @@ td .state.bad, .band .state.bad, td .state.ref { background: var(--bad-bg); colo
 .yb span { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 11.5px; color: var(--ink3); white-space: nowrap; }
 .yb:hover i { filter: brightness(.92); }
 .ylim { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--down); pointer-events: none; }
-.lims { max-width: 76ch; margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--line); font-size: var(--fs-text); color: var(--ink2); }
-.lims p { margin: 0 0 8px; }
-.lims b { color: var(--ink); }
 
 /* ---------- Evolução ---------- */
 .hcard.first { margin-top: 8px; }
@@ -622,7 +620,6 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .rtbl tr.rr:has(+ tr.rw) td { border-bottom: 0; padding-bottom: 2px; }
 .rtbl tr.rw td { padding-top: 0; font-size: var(--fs-ui); color: var(--ink2); white-space: normal; }
 .rrest { margin-top: 12px; }
-.rmet { max-width: 76ch; margin: 0 0 8px; font-size: var(--fs-text); line-height: 1.55; }
 .rbtns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
 .in.mono { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-cap); line-height: 1.45; }
 .rmsg { margin: 6px 0; font-size: var(--fs-ui); font-weight: 600; }
@@ -904,7 +901,6 @@ body.menu .vring, body.menu .visit { display: none; }
 .rep dt { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; font-weight: 650; }
 .rep dd { margin: 0; font-size: var(--fs-text); color: var(--ink2); }
 .rep dd b { color: var(--ink); }
-.rep .foot { margin: 10px 0 0; font-size: var(--fs-text); color: var(--ink3); }
 @media (max-width: 700px) {
   .rep dl { grid-template-columns: 1fr; }
   .rep dt { flex-direction: row; align-items: center; gap: 10px; padding-bottom: 2px; }
@@ -1096,12 +1092,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .rfoot p { margin-bottom: 4px; }
 }
 
-/* ---------- Como se calcula ---------- */
+/* ---------- Ficha Técnica ---------- */
 /* One section a page or a topic, set as a printed note: the title, what it shows, then labelled parts. The worked
    example reads as a stub, label and figure on a ruled line, under the table rule of the other pages. */
 .cs { max-width: 860px; margin-top: 64px; }
 .cs.first { margin-top: 0; }
-.cs h2 { scroll-margin-top: 24px; }
+.cs h2, .cs h3 { scroll-margin-top: 24px; }
 .cs > h2 { margin-bottom: 12px; }
 .cs .hh { justify-content: space-between; margin-bottom: 8px; }
 .cs-go { font-size: var(--fs-ui); font-weight: 600; }
@@ -1116,8 +1112,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .cs-dl dt { font-size: var(--fs-ui); font-weight: 600; line-height: 1.45; color: var(--ink2); }
 .cs-dl dd { margin: 0; font-size: var(--fs-text); line-height: 1.45; color: var(--ink); }
 .cs-dl dd .cs-list { padding-left: 18px; }
-.cs-src { max-width: 76ch; margin: 18px 0 0; font-size: var(--fs-text); color: var(--ink2); }
-.cs-src b { color: var(--ink); }
+.cs-src { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; font-size: var(--fs-text); }
+.cs-docs { columns: 2; column-gap: 40px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-text); line-height: 1.45; }
+.cs-docs li { break-inside: avoid; padding: 3px 0; }
 .cs-t { max-width: 860px; }
 .cs-t td { white-space: normal; }
 .cs-t td:first-child { min-width: 130px; font-weight: 600; }
@@ -1131,16 +1128,20 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .cs-words > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
 .cs-words dt { font-family: var(--f-display); font-size: var(--fs-body); font-weight: 600; }
 .cs-words dd { margin: 0; font-size: var(--fs-text); color: var(--ink2); }
+.cs h3.bib-t { margin: 40px 0 8px; font-family: var(--f-display); font-size: var(--fs-lede); font-weight: 600; letter-spacing: -.005em; text-transform: none; color: var(--ink); }
+.bib { margin-top: 12px; border-top: 1px solid var(--line); }
+.bib dt a { overflow-wrap: anywhere; }
+.bib dt span, .bib dd span { display: block; margin-top: 3px; font-size: var(--fs-ui); font-weight: 400; color: var(--ink3); }
 .fonte { margin-top: 36px; }
 .fonte h3 { margin: 0 0 8px; font-family: var(--f-display); font-size: var(--fs-lede); font-weight: 600; letter-spacing: -.005em; text-transform: none; color: var(--ink); }
 .fonte .cs-dl { border-top: 1px solid var(--line); }
 @media (max-width: 1199px) {
   .cs { margin-top: 48px; }
-  .cs h2 { scroll-margin-top: 76px; } /* under the bar on top */
+  .cs h2, .cs h3 { scroll-margin-top: 76px; } /* under the bar on top */
 }
 @media (max-width: 640px) {
   .cs-dl > div, .cs-words > div { grid-template-columns: 1fr; gap: 2px; }
-  .cs-toc ol { columns: 1; }
+  .cs-toc ol, .cs-docs { columns: 1; }
   .cs .hh { justify-content: flex-start; }
   .cs-sum { display: none; } /* three columns of words do not fit: each source below says the same */
 }

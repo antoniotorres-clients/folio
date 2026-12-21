@@ -50,7 +50,7 @@ test('every control a stop names exists', () => {
     [STOPS, 'projecao', 'Muda as taxas', 'site/js/projecao.js', /<input/],
     [STOPS, 'dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],
     [PRIMEIRA, 'resumo', 'O olho', 'site/index.html', /<button class="eye"/],
-    [PRIMEIRA, 'resumo', 'Como se calcula', 'site/index.html', /<a class="nl" href="#calculos">Como se calcula<\/a>/],
+    [PRIMEIRA, 'resumo', 'Ficha Técnica', 'site/index.html', /<a class="nl" href="#calculos">Ficha Técnica<\/a>/],
     [PRIMEIRA, 'resumo', 'A frase por baixo', 'site/js/resumo.js', /class="verdict/],
     [PRIMEIRA, 'risco', 'Arrasta a queda', 'site/js/risco.js', /type="range"/],
     [PRIMEIRA, 'dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],

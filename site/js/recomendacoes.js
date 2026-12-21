@@ -285,7 +285,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     }
   }
 
-  const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds, fonte: ui.ds ? '' : R.fonte || '' };
+  const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds };
   if (!ds) return { ...vm, falta: 'A base de ETF ainda não chegou do servidor da página. Chega quando entras e em cada atualização; na demonstração não há.', faltaDados: true };
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const feitos = ds.folio ? 'calculados a ' : 'recolhidos a ';
@@ -314,7 +314,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     if (fo.custos) l.push(['Custos e réplica', fo.custos]);
     if (fo.risco) l.push(['Retornos e risco', fo.risco + (it.fechosDe ? '; fechos do ' + it.fechosDe.tk + ' (' + it.fechosDe.isin + '), outro ISIN' : '')]);
     if (fo.ficha) l.push(['Dimensão, posições, EUA', fo.ficha]);
-    return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'Pontos: contribuição de cada fator para a nota. Montante a simular editável por cima da comparação.');
+    return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'O montante a simular muda-se por cima da comparação.');
   };
   const eqPx = 'ações a preços de ' + ([...new Set(C.pos.filter((p) => p.classe === 'Ações').map((p) => dt(p.pd)))].join(', ') || 'n/d');
   vm.picks = an.picks.map((pk, i) => {
@@ -363,27 +363,14 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   vm.showRest = ui.rest;
   vm.terToggle = F.terRisco > F.terMax ? { on: !!ui.ter, lab: ui.ter ? 'Exceção ativa: mais risco com TER até ' + f(F.terRisco, 2) + '%' : 'TER até ' + f(F.terMax, 2) + '% (os teus filtros)' } : null;
 
-  const wl = (cat) => { const nm = { eficiencia: 'retorno por risco', risco: 'risco (volatilidade e queda máxima)', custo: 'custo', solidez: 'dimensão', divers: 'menos EUA' }; return Object.keys(WEIGHTS[cat]).map((k) => nm[k] + ' ' + Math.round(WEIGHTS[cat][k] * 100) + '%').join(', '); };
+  // What the picks went by: the user's filters, what they leave out and today's limit of risk. The rest of the method is
+  // in the Ficha Técnica (calculos.js).
   const r1 = (x) => Math.round(x * 10 + 1e-9) / 10;
-  const lim3V = R0.v3 === null ? null : R0.v3 + 4, lim3M = R0.m3 === null ? null : R0.m3 - 5;
-  const degPer = an.picks[2].best ? an.picks[2].best.per : 5;
+  const degPer = an.picks[2].best ? an.picks[2].best.per : 5, tres = degPer === 3 && R0.v3 !== null;
   const doms = F.domicilios && F.domicilios.length ? F.domicilios : null;
-  vm.metodo = [
-    'Os teus filtros (página Dados): UCITS' + (doms ? ', domicílio ' + doms.map((c) => domName(c, 1)).join(' ou ') : '') + (F.acumulacao ? ', acumulação' : '') + ', TER até ' + f(F.terMax, 2) + '%, mais de ' + f(F.aumMin) + ' M€ e ' + f(F.anosMin) + ' anos de histórico.' + (exclTk.length ? ' ' + joinE(exclTk) + (exclTk.length > 1 ? ' ficam' : ' fica') + ' de fora: já ' + (exclTk.length > 1 ? 'estão' : 'está') + ' na carteira e o plano reforça as ações em ' + tkA + '.' : '') + ' ETF de réplica sintética (swap) entram e são pontuados como os físicos: ficam assinalados na coluna Réplica e no cartão.',
-    'Base global (ações): ' + wl('nucleo') + '.',
-    'Diversificar: ' + wl('diversificar') + '.',
-    'Diversificar com mais risco: ' + wl('degrau') + '. Limite: volatilidade do ' + R0.tk + ' mais 4 pontos e queda máxima do ' + R0.tk + ' menos 5 pontos, no período usado: a 5 anos, ' + f(r1(an.limV), 1) + '% e ' + f(r1(an.limM), 1) + '%; a 3 anos, ' + (lim3V === null ? 'n/d' : f(r1(lim3V), 1) + '% e ' + f(r1(lim3M), 1) + '%') + '. Período em uso nesta categoria: ' + degPer + ' anos.',
-    'Custo e dimensão contam a partir dos teus limites: a nota do custo é zero na TER máxima, a da dimensão sobe até 100 vezes a dimensão mínima.',
-    'Usa dados de 5 anos (3 anos se não houver 5, comparando sempre com o ' + R0.tk + ' no mesmo período) e ignora o retorno do último ano, para não correr atrás de modas.',
-    'Exposição atual aos EUA: a mesma estimativa do Resumo (' + f(baseUS, 1) + '% das ações, com os pesos dos EUA do justETF a 30/09/2026: ' + C.pos.filter((p) => p.classe === 'Ações').map((p) => (p.eua === null ? 'n/d' : (p.eua % 1 === 0 ? String(p.eua) : f(p.eua, 1)) + '%') + ' no ' + p.tk).join(', ') + (C.usEst ? '; produtos sem peso conhecido contam com 60%' : '') + '). Carteira de ' + dt(REF) + ', ' + eqPx + '.',
-    ds.folio
-      ? 'Retornos, volatilidade e quedas máximas são calculados pelo Folio com os fechos ' + (ds.semanal ? 'semanais' : 'diários') + ' da Xetra, em euros e ajustados aos dividendos' + (ds.fechos ? ' (' + ds.fechos + ')' : '') + ', até ' + (ds.dataRef ? dt(ds.dataRef) : 'n/d') + ': o retorno vai do fecho de há 1, 3 ou 5 anos ao desse dia; a volatilidade é a das variações ' + (ds.semanal ? 'semanais' : 'diárias') + ', anualizada; a queda máxima é a maior descida desde um máximo anterior' + (ds.semanal ? ', de fecho a fecho de cada semana (uma descida que recupera na mesma semana não conta)' : '') + '. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.'
-      : 'Retornos, volatilidade e quedas máximas são calculados pelo justETF com o fecho do dia útil anterior à recolha, em euros. A janela de 5 anos não inclui as quedas de 2020 nem de 2008: por isso os cartões mostram também a pior queda desde o lançamento de cada ETF.',
-    ds.folio
-      ? 'TER, política e réplica: lista de ETF da Xetra (Deutsche Börse)' + (ds.xetra ? ' de ' + dt(ds.xetra) : '') + '. Dimensão, lançamento, posições, top 10 e peso dos EUA: fichas dos emitentes, escritas à mão; a fonte e a data de cada uma estão na dica de cada ETF. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.'
-      : 'O justETF só mostra os 4 maiores países. Para ETF de índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes), o peso dos EUA é 0 pela regra do índice.',
-    'Notas próximas entre ETF de índices parecidos (por exemplo VWCE, SPYY e IUSQ) refletem sobretudo dimensão e custo, não exposições diferentes. O "porquê" de cada ETF diz qual o fator que mais pesou na diferença.',
-  ];
+  vm.filtros = 'Os teus filtros (página Dados): UCITS' + (doms ? ', domicílio ' + doms.map((c) => domName(c, 1)).join(' ou ') : '') + (F.acumulacao ? ', acumulação' : '') + ', TER até ' + f(F.terMax, 2) + '%, mais de ' + f(F.aumMin) + ' M€ e ' + f(F.anosMin) + ' anos de histórico.' +
+    (exclTk.length ? ' ' + joinE(exclTk) + (exclTk.length > 1 ? ' ficam' : ' fica') + ' de fora: já ' + (exclTk.length > 1 ? 'estão' : 'está') + ' na carteira e o plano reforça as ações em ' + tkA + '.' : '') +
+    ' Limite de hoje em «' + CAT_LAB.degrau + '», a ' + (tres ? 3 : 5) + ' anos: volatilidade de ' + f(r1(tres ? R0.v3 + 4 : an.limV), 1) + '% e queda máxima de ' + f(r1(tres ? R0.m3 - 5 : an.limM), 1) + '%.';
   return vm;
 }
 
@@ -434,7 +421,7 @@ export function renderReco(el, vm) {
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
   const colados = vm.hasBase && vm.pasted ? '<div class="rbtns"><button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button></div>' : '';
   const upd = msgs || colados ? `<section class="hcard">${msgs}${colados}</section>` : '';
-  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco. A lista de ETF, os custos, as fichas e os números de cada ETF chegam do servidor da página, que os renova depois do fim de cada mês.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
+  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
   if (vm.falta) {
     el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} ${vm.faltaDados ? '<a href="#dados">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>${upd}`;
     return;
@@ -448,10 +435,9 @@ ${compare}
 <div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rows.map(row).join('')}</tbody></table></div>
 <button type="button" class="btn ghost rrest" id="rcRest" aria-expanded="${vm.showRest}">${vm.showRest ? 'Esconder os restantes' : 'Ver os restantes ' + vm.rest.length + ' (referência, excluídos e abaixo do 3.º lugar)'}</button>
 ${vm.showRest ? `<div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rest.map(row).join('')}</tbody></table></div>` : ''}
-<p class="fine">Período: anos usados na nota (5, ou 3 quando algum elegível da categoria só tem 3; nesse caso toda a categoria é comparada a 3 anos, janela que não inclui a queda de 2022). Vol., queda máx. e ret. anual (média anual composta) são desse período. Réplica sintética (swap): antes de comprar, ler no KID o swap, a contraparte e o colateral. EUA: 0% nos índices que excluem os EUA por construção.${vm.terToggle ? ' A exceção de TER só se aplica a diversificar com mais risco.' : ''}</p></section>
-<section class="hcard"><div class="hh"><h2>Como a nota é calculada</h2></div>${vm.metodo.map((t) => `<p class="rmet">${esc(t)}</p>`).join('')}</section>
+<p class="fine">${esc(vm.filtros)} Réplica sintética (swap): antes de comprar, ler no KID o swap, a contraparte e o colateral.${vm.terToggle ? ' A exceção de TER só se aplica a diversificar com mais risco.' : ''}</p></section>
 ${upd}
-<p class="fine">${vm.fonte ? esc(vm.fonte) + ' ' : ''}A nota é um critério de seleção, não uma previsão. Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>`;
+<p class="fine">A nota é um critério de seleção, não uma previsão. Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>`;
 }
 
 export function renderRecoEmpty(el) {

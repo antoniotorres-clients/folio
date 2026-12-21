@@ -1,10 +1,13 @@
-// The "Como se calcula" page (site/js/calculos.js): its worked examples must give the numbers the pages give for the
-// demo, on any day (the demo's dates count back from today); every page with numbers must have its section, and every
-// source its who, why and limits.
+// The Ficha Técnica (site/js/calculos.js, site/js/bibliografia.js): its worked examples must give the numbers the pages
+// give for the demo, on any day (the demo's dates count back from today); every page with numbers must have its section
+// and a link to it, and no note of its own on method or sources; every source its who, why and limits; and every
+// document its link, what it supports, where it is used and the day it was opened.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { calcVM, renderCalculos, FONTES, VERIFICADO } from '../site/js/calculos.js';
+import { BIBLIOGRAFIA, citadas } from '../site/js/bibliografia.js';
+import { SOURCES as PEDIDAS } from '../worker/site.js';
 import { calc, fmt, pct, sg, excl, IRS, dt, addY, planExec } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
@@ -108,13 +111,62 @@ test('every source says what it gives, who it is, why it can be trusted, its lim
   assert.match(all('cloudflare'), /100\.000 pedidos por dia/);
 });
 
-test('the page is drawn whole, never masked, and names no address of a source', () => {
+test('every page with numbers links to its section, and every section names its sources and documents', () => {
+  const vm = calcVM(new Date('2026-12-14T12:00:00Z')), ids = vm.secoes.map((s) => s.id);
+  assert.match(html, /<h1 id="h-calculos">Ficha Técnica<\/h1>/);
+  assert.doesNotMatch(html, /Como se calcula/);
+  for (const id of [...PAGES, 'dados']) {
+    const pane = html.match(new RegExp('<section class="pane" id="' + id + '".*?</header>'))[0], to = pane.match(/<a class="ftl" href="#calculos\/(\w+)">/);
+    assert.ok(to, id + ' has no link to the Ficha Técnica');
+    assert.equal(vm.secoes.find((s) => s.id === to[1]).pagina, id, id + ' links to the section of another page');
+  }
+  for (const id of ids) {
+    assert.ok(vm.secoes.find((s) => s.id === id).fontes.length, id + ' has no source');
+    assert.ok(citadas(id).length, id + ' has no document');
+  }
+});
+
+test('no page keeps a note on its sources: they are in the Ficha Técnica', () => {
+  // The names of the sources in what a page writes, comments aside. Left out: the lists of facts, the Ficha Técnica
+  // itself and refresh.js, whose report says what came just now and from where.
+  const fora = ['calculos.js', 'bibliografia.js', 'instruments.js', 'refresh.js'];
+  for (const f of readdirSync(new URL('../site/js/', import.meta.url)).filter((x) => x.endsWith('.js') && !fora.includes(x))) {
+    let code = read('site/js/' + f).replace(/^\s*\/\/.*$/gm, '').replace(/([;,{}\]]) \/\/ .*$/gm, '$1');
+    if (f === 'posicoes.js') code = code.replace('/^EODHD/.test(src)', ''); // the kept price's source, shown as "última atualização"
+    const hit = code.match(/.{0,60}(?:EODHD|Curvo|Eurostat|Alpha Vantage|\bHICP\b|EONIA|iBoxx|FTSE Russell|Deutsche Börse|Como se calcula).{0,40}/);
+    assert.equal(hit && hit[0], null, f);
+  }
+});
+
+test('the bibliography: every document has its link, who wrote it, what it supports, where and when it was opened', () => {
+  const vm = calcVM(new Date('2026-12-14T12:00:00Z')), secs = vm.secoes.map((s) => s.id), all = BIBLIOGRAFIA.flatMap((g) => g.itens);
+  for (const k of ['id', 'url']) assert.equal(new Set(all.map((x) => x[k])).size, all.length, 'a repeated ' + k);
+  for (const g of BIBLIOGRAFIA) assert.ok(g.titulo && g.intro && g.itens.length, g.id);
+  for (const x of all) {
+    assert.ok(x.nome && x.quem && x.da.length > 10, x.id);
+    assert.equal(new URL(x.url).protocol, 'https:', x.id);
+    assert.ok(x.onde.length && x.onde.every((o) => secs.includes(o)), x.id + ': ' + x.onde);
+    if (x.aberto === null) assert.match(x.nota || '', /^Não abriu a \d\d\/\d\d\/\d{4}/, x.id);
+    else assert.match(x.aberto, /^\d{4}-\d{2}-\d{2}$/, x.id);
+  }
+  // Every place the Worker asks, and every article of the law the page names, is in the list.
+  const dono = (h) => h.split('.').slice(h.endsWith('europa.eu') ? -3 : -2).join('.');
+  for (const h of PEDIDAS) assert.ok(all.some((x) => dono(new URL(x.url).hostname) === dono(h)), h + ' is asked for data and not in the bibliography');
+  const artigos = [...JSON.stringify([vm.secoes, vm.fontes]).matchAll(/artigo (\d+)\.º/g)].map((m) => m[1]);
+  assert.ok(artigos.length);
+  for (const n of artigos) assert.ok(all.some((x) => x.id === 'cirs-' + n), 'artigo ' + n + '.º');
+});
+
+test('the page is drawn whole, never masked, and an address of a source is only a link to click', () => {
   const el = { innerHTML: '' };
   renderCalculos(el, calcVM(new Date('2026-12-14T12:00:00Z')));
   const h = el.innerHTML;
   assert.match(h, /^<div data-nomask>/);
-  assert.ok(!/https?:|www\.|\.com\b|\.eu\b/i.test(h));
-  for (const id of ['cs-ideias', 'cs-palavras', 'cs-fontes', ...PAGES.map((p) => 'cs-' + p)]) assert.ok(h.includes(`id="${id}"`), id);
+  const semLinks = h.replace(/<a href="https:\/\/[^"]+" target="_blank" rel="noopener noreferrer">/g, '');
+  assert.ok(!/https?:|www\.|\bsrc=/i.test(semLinks));
+  for (const b of BIBLIOGRAFIA.flatMap((g) => g.itens)) assert.ok(h.includes('href="' + b.url.replace(/&/g, '&amp;') + '"'), b.id);
+  for (const b of h.matchAll(/href="#calculos\/(\w+)"/g)) assert.ok(h.includes(`id="cs-${b[1]}"`), b[1]);
+  for (const id of ['cs-ideias', 'cs-palavras', 'cs-fontes', 'cs-bibliografia', ...PAGES.map((p) => 'cs-' + p)]) assert.ok(h.includes(`id="${id}"`), id);
   for (const b of h.matchAll(/data-cs="([\w-]+)"/g)) assert.ok(h.includes(`id="${b[1]}"`), b[1]);
   assert.ok(!/NaN|undefined/.test(h));
 });

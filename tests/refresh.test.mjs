@@ -126,13 +126,12 @@ test('the report: prices with venue and time, what was left out and why, the ECB
   assert.match(px.html, /<b>Xetra às 09:53<\/b>, pelo EODHD, com 15 a 20 min de atraso: o servidor guarda cada preço até ao fecho da bolsa/);
   assert.match(px.html, /<b>IWDA<\/b>: a cotação está 57% longe do preço anterior e não foi aplicada: confirma o preço em Dados; fica o preço de 10\/12\/2026\./);
   assert.match(px.html, /<b>XEON<\/b>: a cotação é mais antiga do que o preço em uso/);
-  assert.match(px.html, /LS Exchange/);
+  assert.match(px.html, /preço de outra bolsa/);
   assert.equal(bce.st, 'diferente');
   assert.match(bce.html, /<b>2,50%<\/b> a 15\/12\/2026 .*A taxa da tua conta em Dados é 2,00%\./);
   assert.match(mov.html, /CSV até 12\/12\/2026 \(há 3 dias\)/);
   assert.match(hist.html, /<b>Séries até 11\/2026<\/b> \(Curvo Backtest\) e inflação de Portugal até 10\/2026/);
   assert.match(reco.html, /<b>35 ETF, retornos e risco até 27\/11\/2026<\/b>.*7 de 34 prontos/);
-  assert.match(vm.foot, /no máximo dois pedidos ao EODHD por dia/);
   assert.equal(vm.tone, 'warn');
   assert.equal(vm.chip, '2 avisos');
 });
@@ -181,7 +180,7 @@ test('a refused or failed request says why, and nothing changed', () => {
 });
 
 test('the report is drawn with its states and escapes what came from outside', () => {
-  const html = renderReport({ title: 'Atualizado hoje às 09:55', tone: 'ok', chip: 'ok', rows: [{ k: '<x>', st: 'a&b', tone: 'ok', html: '<b>ok</b>' }], foot: 'pé' });
+  const html = renderReport({ title: 'Atualizado hoje às 09:55', tone: 'ok', chip: 'ok', rows: [{ k: '<x>', st: 'a&b', tone: 'ok', html: '<b>ok</b>' }] });
   assert.match(html, /&lt;x&gt;/);
   assert.match(html, /a&amp;b/);
   assert.match(html, /data-act="repClose"/);

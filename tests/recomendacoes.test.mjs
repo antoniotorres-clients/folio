@@ -70,7 +70,8 @@ test('the view on the demo: three picks, the plan\'s amount, the plan named, not
   assert.equal(v.amount, 800);
   assert.match(v.antes, /O plano reforça as ações em VWCE/);
   assert.ok(v.rest.some((r) => r.tk === 'IWDA' && /fora do plano/.test(r.why)));
-  assert.match(v.metodo[0], /^Os teus filtros \(página Dados\): UCITS, domicílio na Irlanda ou no Luxemburgo, acumulação, TER até 0,25%/);
+  assert.match(v.filtros, /^Os teus filtros \(página Dados\): UCITS, domicílio na Irlanda ou no Luxemburgo, acumulação, TER até 0,25%/);
+  assert.match(v.filtros, /Limite de hoje em «[^»]+», a [35] anos: volatilidade de \d+,\d% e queda máxima de -\d+,\d%\.$/);
   const all = JSON.stringify(v);
   assert.doesNotMatch(all, /KB \d|regra 2|Regra 2|Investimentos TR/);
   assert.equal(v.terToggle.on, false);
@@ -83,7 +84,7 @@ test('what is missing is named: the base, the filters', () => {
   assert.equal(pasted.picks.length, 3, 'a pasted base works without the embedded one');
 });
 
-test('a base built by Folio names its sources, its method and where each figure comes from', () => {
+test('a base built by Folio keeps its name and, in each ETF\'s tip, where each figure comes from', () => {
   const fontes = { custos: 'Xetra, 16/12/2026', risco: 'Folio, fechos semanais da Alpha Vantage até 30/11/2026', ficha: 'Emitente, 01/12/2026' };
   const root = { ...ROOT, fonte: 'Folio', metodo: 'folio', data: '2026-12-15', hora: '09:30', fontes: { xetra: '2026-12-16', fechos: 'Alpha Vantage', frequencia: 'semanal' }, etfs: ROOT.etfs.map((e) => ({ ...e, fontes })) };
   const r = norm(root, null);
@@ -94,10 +95,7 @@ test('a base built by Folio names its sources, its method and where each figure 
   const v = recoVM(C, M, S, inst, { raw: root, base: r.ds, fonte: 'Base de ETF do Folio.' }, UI0, TODAY);
   assert.match(v.dataLab, /^Dados do Folio: fecho de 30\/11\/2026 · calculados a 15\/12\/2026, 09:30/);
   assert.match(v.meta, /^Dados do Folio: /);
-  // Only the US weights of the ETFs held (instruments.js, the same as Resumo's) still name justETF.
-  assert.doesNotMatch(JSON.stringify({ ...v, metodo: v.metodo.filter((l) => !/^Exposição atual aos EUA/.test(l)) }), /justETF/);
-  assert.ok(v.metodo.some((l) => /calculados pelo Folio com os fechos semanais da Xetra, em euros e ajustados aos dividendos \(Alpha Vantage\), até 30\/11\/2026/.test(l) && /variações semanais/.test(l)));
-  assert.ok(v.metodo.some((l) => /lista de ETF da Xetra \(Deutsche Börse\) de 16\/12\/2026/.test(l)));
+  assert.doesNotMatch(JSON.stringify(v), /justETF/);
   const tipLines = v.picks[0].tip.lines.map((l) => l[0] + ': ' + l[1]);
   assert.ok(tipLines.includes('Custos e réplica: Xetra, 16/12/2026'), tipLines.join(' | '));
   assert.ok(tipLines.includes('Retornos e risco: Folio, fechos semanais da Alpha Vantage até 30/11/2026'));
@@ -114,7 +112,6 @@ test('a base built by Folio names its sources, its method and where each figure 
   // A justETF base keeps its words.
   const old = recoVM(C, M, S, inst, RB, UI0, TODAY);
   assert.match(old.dataLab, /^Dados do justETF: fecho de 30\/11\/2026 · recolhidos a 01\/12\/2026/);
-  assert.ok(old.metodo.some((l) => /calculados pelo justETF/.test(l)));
 });
 
 test('the picks are drawn as one comparison table, and a missing base draws its message', () => {

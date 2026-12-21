@@ -94,9 +94,8 @@ export function renderIndice(vm) {
     : vm.custo > 0 ? 'Ter dinheiro no defensivo e na conta, em vez de tudo em ações, deu ' + eur(vm.custo) + ' a menos. É o preço de cair menos numa crise, e o fundo de emergência não deve estar em ações.'
       : 'Ter dinheiro no defensivo e na conta, em vez de tudo em ações, deu ' + eur(-vm.custo) + ' a mais: neste período protegeu-te.');
   const semTir = vm.linhas.every((l) => l.tir === null);
-  return `<section class="hcard" id="eIndice"><div class="hh"><h2>Face a um só ETF mundial</h2><span class="state none">a ${dt(vm.E)}</span></div>
+  return `<section class="hcard" id="eIndice"><div class="hh"><h2>Face a um só ETF mundial</h2><span class="state none">simulação, a ${dt(vm.E)}</span></div>
 ${f.map((t) => `<p class="hint">${t}</p>`).join('')}
 <div class="htbl"><table class="n"><thead><tr><th>Carteira</th><th class="r">Valor</th><th class="r">Face aos depósitos</th><th class="r">Por ano (TIR)</th></tr></thead><tbody>
-${vm.linhas.map((l, i) => `<tr><td>${i ? l.nome : '<b>' + l.nome + '</b>'}</td><td class="r">${eur(l.v)}</td><td class="r">${l.g >= 0 ? '+' : ''}${eur(l.g)}</td><td class="r">${taxa(l.tir)}</td></tr>`).join('')}</tbody></table></div>
-<p class="fine">Simulação com o índice FTSE All-World, com o custo anual do ETF descontado, no fim do último mês com todos os dados. Antes de IRS${vm.tudo !== undefined ? '; a última linha não conta custos de ordem' : ''}. Uma diferença até ${fmt(vm.margem * 100, 1)}% cabe no erro do cálculo.${semTir ? ' A TIR precisa de um ano de movimentos.' : ''}</p></section>`;
+${vm.linhas.map((l, i) => `<tr><td>${i ? l.nome : '<b>' + l.nome + '</b>'}</td><td class="r">${eur(l.v)}</td><td class="r">${l.g >= 0 ? '+' : ''}${eur(l.g)}</td><td class="r">${taxa(l.tir)}</td></tr>`).join('')}</tbody></table></div>${semTir ? '\n<p class="fine">A TIR precisa de um ano de movimentos.</p>' : ''}</section>`;
 }

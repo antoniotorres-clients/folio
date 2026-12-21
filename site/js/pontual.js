@@ -104,7 +104,7 @@ export function renderPontual(vm) {
 <div class="row"><label class="fld"><span>Valor em euros</span><input class="in n" id="rpAmt" type="text" inputmode="decimal" autocomplete="off" value="${esc(vm.txt)}"${vm.erro ? ' aria-invalid="true" aria-describedby="rpErr"' : ''}></label><button class="btn ghost" type="submit" id="rpBtn">Dividir</button></div></form>
 <div role="status">${vm.erro ? `<p class="hmsg warn" id="rpErr">${esc(vm.erro)}</p>` : ''}${vm.frase ? `<p class="hmsg ${vm.tom}" id="rpFrase">${esc(vm.frase)}</p>` : ''}</div>
 ${vm.linhas ? `<div class="htbl"><table class="n"><thead><tr><th>Classe</th><th class="r">Reforço</th><th class="r">Hoje</th><th class="r">Depois</th><th class="r">Alvo</th><th class="r">Banda</th></tr></thead><tbody>${rows}</tbody></table></div>
-${vm.notas.map((n) => `<p class="fine">${esc(n)}</p>`).join('')}<p class="fine">Cada compra já inclui ${ORDEM} € de custo de ordem.</p>` : ''}
+${vm.notas.map((n) => `<p class="fine">${esc(n)}</p>`).join('')}` : ''}
 ${vm.registo ? (vm.registado ? '<p class="fine" id="rpFeito" tabindex="-1">Este reforço está registado.</p>' : '<div class="row"><button type="button" class="btn ghost" id="rpReg">Registar este reforço</button></div><p class="fine">Regista-o se o fores fazer. Sem isso, a «Execução do plano» pode contar estas compras como um desvio do plano mensal.</p>') : ''}
 ${vm.registos.length ? `<h3 class="rph">Reforços registados</h3><ul class="rpl">${vm.registos.map((r) => `<li><span>${esc(r.txt)}</span> <span class="state ${r.ok ? 'ok' : 'none'}">${r.chip}</span> <button type="button" class="btn ghost" data-rpdel="${r.i}" aria-label="Remover o reforço de ${esc(r.txt)}">Remover</button></li>`).join('')}</ul>` : ''}</section>`;
 }
