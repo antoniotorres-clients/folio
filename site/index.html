@@ -2,6 +2,10 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
+<!-- What the browser may run and load: the page's own files, the two scripts written in this file (by their hashes;
+     tests/security.test.mjs gives the new one when a script changes) and calls to the page's own address, nothing else.
+     Styles written on the elements stay allowed: the charts need them. The Worker adds what only a header can say. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nycYk1cdLNGcNLDgMCf9hrHrWqocI+CjJzYMUbYlW4M=' 'sha256-eT2I7TcKYBXbPJIoe7ATfCJdOXvs+1MtkztTB6d8LGk='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Folio</title>

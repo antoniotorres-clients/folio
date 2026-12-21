@@ -52,6 +52,10 @@ const monthsBack = (ym, n) => { const [y, m] = ym.split('-').map(Number); return
 // Request headers passed on, so that the browser cache keeps working. Nothing else (no cookies) is sent.
 const FORWARDED = ['Accept', 'If-None-Match', 'If-Modified-Since'];
 
+// Said with every file of the page, beside the policy the page itself carries (site/index.html), which cannot say these:
+// no other site shows it in a frame, the browser trusts the declared type of a file, and other sites get no address.
+export const SEGURANCA = { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
+
 const under = (pathname, base) => pathname === base || pathname.startsWith(base + '/');
 
 // The GitHub Pages address for a path under BASE, or null for anything else. The paths are the same on both sides.
@@ -809,6 +813,7 @@ export async function handle(request, env = {}, deps = {}) {
 
   const out = new Headers(upstream.headers);
   out.delete('Set-Cookie');
+  for (const [k, v] of Object.entries(SEGURANCA)) if (k === 'Content-Security-Policy') out.append(k, v); else out.set(k, v); // GitHub's error pages have a policy of their own: both apply
   const location = out.get('Location');
   if (location) out.set('Location', publicLocation(location, url.origin));
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
