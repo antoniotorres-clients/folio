@@ -143,6 +143,25 @@ test('the sales of a year as the lines of the IRS: the year, the copy, the file,
   assert.deepEqual(p.problems(), []);
 });
 
+test('the dates of Calendário as a file for the user\'s own calendar, and the steps to import it', async (t) => {
+  const { model, settings } = demoModel(), p = await open();
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  await p.go('calendario');
+  await p.ev(`(() => { window.saved = []; const c = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((x) => window.saved.push(x)); return c.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.savedAs = this.download; }; })()`);
+  await p.click('#calendario [data-ics]');
+  await p.until('window.saved.length === 1');
+  assert.equal(await p.ev('window.savedAs'), 'folio-calendario.ics');
+  const txt = await p.ev('window.saved[0]'), n = txt.split('BEGIN:VEVENT').length - 1;
+  assert.ok(n > 10 && /^BEGIN:VCALENDAR\r\n/.test(txt) && !/€/.test(txt));
+  assert.match(await p.text('#calendario .ics [role="status"]'), new RegExp('^' + n + ' datas guardadas no ficheiro folio-calendario\\.ics'));
+  await p.click('#calendario .ics summary');
+  assert.equal(await p.ev(`document.querySelector('#calendario .ics details').open`), true);
+  assert.equal(await p.ev('document.documentElement.scrollWidth <= innerWidth'), true);
+  assert.deepEqual(p.problems(), []);
+});
+
 test('the refresh asks the server, says how it went, and Histórico is drawn from what came', async (t) => {
   const { model, settings, fechos } = demoModel();
   // Fictional series: a flat rise with one bad year, from December 1998 to the last whole month.

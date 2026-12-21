@@ -556,6 +556,11 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 #semelhancas .hmsg b { color: var(--ink); }
 
 /* ---------- Calendário ---------- */
+.ics { margin: 18px 0 0; max-width: 76ch; }
+.ics details { margin-top: 10px; font-size: var(--fs-text); line-height: 1.5; color: var(--ink2); }
+.ics summary { width: fit-content; padding: 4px 0; font-size: var(--fs-ui); font-weight: 600; cursor: pointer; }
+.ics ol { margin: 8px 0 0; padding-left: 22px; }
+.ics li + li { margin-top: 6px; }
 .cal { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-width: 860px; }
 .cv { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid transparent; }
 .cv .dot { flex: 0 0 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-cap); font-weight: 700; background: var(--surface); }

@@ -23,6 +23,7 @@ import { linhasIrs } from './vendasirs.js';
 import { projVM, deHoje, postoHoje, INFL } from './projecao.js';
 import { metaVM, UI as GUI } from './meta.js';
 import { MARGEM, MARGEM_SEM } from './indice.js';
+import { ANOS_ICS } from './calendario.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -615,10 +616,11 @@ export function calcVM(now = new Date()) {
         'Revisões: a cada 1, 3, 6 ou 12 meses, a partir da data que indicaste.',
         'Prazo do IRS: 30 de junho do ano seguinte.',
         'Estimativas (fim da fase 1, mudança do plano, concentração) vêm do cenário base.',
+        'Ficheiro para o calendário (.ics): os prazos do IRS (1 de abril e 30 de junho), os lotes que passam 2, 5 ou 8 anos, as revisões e os lembretes com data dos próximos ' + ANOS_ICS + ' anos. Sem valores nem unidades. É feito no teu navegador e não é enviado a ninguém: quem o recebe é o calendário onde o importares.',
         'O conselho de subir o reforço compara o cenário base em 10 anos com mais 100 € por mês.',
       ],
       exemplo: calendario,
-      limites: ['As estimativas mudam com o mercado; as datas da lei não.'],
+      limites: ['As estimativas mudam com o mercado; as datas da lei não.', 'O ficheiro para o calendário não se atualiza sozinho e não leva as estimativas nem os lotes que passam 365 dias.'],
       fontes: ['tr', 'lei'],
     },
     {

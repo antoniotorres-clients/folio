@@ -20,6 +20,7 @@ import { metaVM, renderMeta, lerMeta, UI as GUI, resetUI as resetMeta } from './
 import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
+import { eventos, paraIcs } from './ics.js';
 import { loadRef, saveRef } from './refdata.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
@@ -475,6 +476,16 @@ function start(gone, demo) {
 
   // Calendário: confirming a point (or undoing it) is a setting, kept with the others.
   $('#calendario .pb').addEventListener('click', (e) => {
+    const k = e.target.closest('[data-ics]');
+    if (k && app.M) { // the dates as a file, for the user's own calendar
+      const inst = makeInst(app.S.instrumentos), C = calc(app.M, inst), ev = eventos(C, app.S, calVM(C, app.M, app.S, inst).irs, isoToday());
+      const name = demo ? 'folio-demonstracao.ics' : 'folio-calendario.ics', url = URL.createObjectURL(new Blob([paraIcs(ev, new Date())], { type: 'text/calendar;charset=utf-8' })), l = document.createElement('a');
+      l.href = url; l.download = name;
+      document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      $('#calendario .ics [role="status"]').innerHTML = '<p class="hmsg ok">' + ev.length + (ev.length === 1 ? ' data guardada' : ' datas guardadas') + ' no ficheiro ' + name + ', na pasta de transferências do navegador' + (demo ? '. São da demonstração, não tuas' : '') + '.</p>';
+      return;
+    }
     const b = e.target.closest('[data-conf],[data-unconf]');
     if (!b || !app.S) return;
     const conf = { ...(app.S.confirmados || {}) };
