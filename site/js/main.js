@@ -111,10 +111,22 @@ function total(T, gone) {
   countUp(gone);
 }
 
+// Draws one page; an error stays in it, so that the others still open. True when it was drawn.
+function draw(id, fn) {
+  try { fn(); return true; } catch (e) {
+    console.error('Folio: ' + id, e);
+    $('#' + id + ' .pb').innerHTML = '<div class="empty"><p><b>Esta página não abriu por causa de um erro.</b> As outras continuam a funcionar. Recarrega o Folio; se voltar a acontecer, ' + (id === 'dados' ? '' : 'revê o que está em <a href="#dados">Dados</a>, ou ') + 'guarda uma cópia de segurança e recomeça em <a href="#definicoes">Definições</a>.</p></div>';
+    return false;
+  }
+}
+
+// The pages drawn from the calculated portfolio.
+const FROM_C = ['resumo', 'posicoes', 'semelhancas', 'risco', 'evolucao', 'plano', 'historico', 'projecao', 'fiscalidade', 'calendario', 'recomendacoes'];
+
 // The state of the page: the portfolio (M) and the settings (S). The demo starts from the fictional ones and keeps
 // every change in memory; with the login, both come from this browser and every change is saved there.
 function start(gone, demo) {
-  const app = { demo, sample: demo, M: null, S: {}, hasSettings: false };
+  const app = { demo, sample: demo, M: null, broken: '', S: {}, hasSettings: false };
   // The key to the page's server, derived at login (gate.js): prices and reference data. None in the demo.
   const key = demo ? '' : serverKey();
   // The server refused that key (401): its data are only for the logins allowed on it. Known once it answers, kept in
@@ -123,7 +135,7 @@ function start(gone, demo) {
   const acesso = (r) => { const was = semAcesso; if (r.status === 401) semAcesso = true; else if (r.ok) semAcesso = false; return was !== semAcesso; };
   let demoFechos = null; // the demo's fictional monthly closes, for Evolução
   if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoModel());
-  else { app.M = loadData(); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
+  else { ({ M: app.M, problem: app.broken } = loadData()); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
   // The index series of Histórico come in a data file of their own, loaded once; an installation without it says so.
@@ -140,21 +152,25 @@ function start(gone, demo) {
     import('../data/reco.js').then((m) => { useReco(m, 'instalação'); }, () => { if (kept && kept.reco) useReco(kept.reco, 'navegador'); })
       .then(() => { loadPasted(RB.base, RB.raw, !app.demo); }),
     import('../data/historico.js').then((raw) => { useHist(raw, 'instalação'); }, () => { if (kept && kept.historico) useHist(kept.historico, 'navegador'); else Dstate = 'missing'; }),
-  ]).then(() => { if (Dstate !== 'ok' && !demo && key) Dstate = 'pedido'; paint(); if (app.refChanged) app.refChanged(); if (!demo) pedirRef(); });
+  ]).then(() => { if (Dstate !== 'ok' && !demo && key) Dstate = 'pedido'; paint(); refMudou(); if (!demo) pedirRef(); });
+  // The reference data changed: Dados says it (dados.js), when it is there.
+  const refMudou = () => { if (dados && app.refChanged) draw('dados', app.refChanged); };
   const crashNow = () => (risco ? risco.crash() : CRASH0);
   const hist = () => {
     if (!D) return null;
     const inst = makeInst(app.S.instrumentos), crash = crashNow();
     return histVM(C, withRates(app.S, PUI), inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0 });
   };
-  const paintHist = () => {
+  // For the pages that only borrow a figure of Histórico: without it, they still draw.
+  const histOr = () => { try { return hist(); } catch { return null; } };
+  const paintHist = () => draw('historico', () => {
     const el = $('#historico .pb');
     if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.'); return; }
     if (Dstate !== 'ok') { renderHistMissing(el, Dstate === 'loading' ? 'A carregar as séries históricas.' : Dstate === 'pedido' ? 'A pedir as séries históricas ao servidor da página.' : demo ? '<b>Na demonstração não há séries históricas.</b> O servidor da página só as dá às entradas autorizadas nele.' : semAcesso ? '<b>Esta entrada não recebe as séries históricas.</b> O servidor da página só as dá às entradas autorizadas nele.' : '<b>As séries históricas ainda não chegaram do servidor.</b> Chegam quando entras e em cada atualização.'); return; }
     const a = document.activeElement, keep = a && el.contains(a) ? (a.id ? '#' + a.id : a.dataset.prof ? `[data-prof="${a.dataset.prof}"]` : a.dataset.def ? `[data-def="${a.dataset.def}"]` : '') : '';
     renderHist(el, hist());
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
-  };
+  });
   $('#historico .pb').addEventListener('click', (e) => {
     const b = e.target.closest('[data-prof],[data-def]');
     if (!b) return;
@@ -164,20 +180,20 @@ function start(gone, demo) {
   $('#historico .pb').addEventListener('input', (e) => { if (e.target.id === 'hEq') { HUI.eq = Number(e.target.value); paintHist(); } });
   // Plano: the month of the slider stays while the data change; the slider keeps the focus as the tab redraws.
   let plMes = 0;
-  const paintPlano = () => {
+  const paintPlano = () => draw('plano', () => {
     if (!app.M || !C) return;
     const el = $('#plano .pb'), had = document.activeElement && document.activeElement.id === 'plMes';
     renderPlano(el, planoVM(C, app.M, app.S, makeInst(app.S.instrumentos), isoToday(), plMes));
     if (had && $('#plMes')) $('#plMes').focus();
-  };
+  });
   $('#plano .pb').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } });
   // Projeção: the controls change the view for this visit only (projecao.js UI); the focus stays on the control.
-  const paintProj = () => {
+  const paintProj = () => draw('projecao', () => {
     if (!app.M || !C) return;
     const el = $('#projecao .pb'), id = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
-    renderProj(el, projVM(C, app.S, PUI, hist()));
+    renderProj(el, projVM(C, app.S, PUI, histOr()));
     if (id && document.getElementById(id)) document.getElementById(id).focus();
-  };
+  });
   $('#projecao .pb').addEventListener('input', (e) => {
     if (e.target.id === 'pjRef') { PUI.reforco = Number(e.target.value); paintProj(); }
     if (e.target.id === 'pjAno') { PUI.ano = Number(e.target.value); paintProj(); }
@@ -192,35 +208,35 @@ function start(gone, demo) {
   });
   $('#projecao .pb').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
   // Fiscalidade: the moment of the simulated sale is kept for the visit; the pressed button keeps the focus.
-  const paintFisc = () => {
+  const paintFisc = () => draw('fiscalidade', () => {
     if (!app.M || !C) return;
     const el = $('#fiscalidade .pb'), a = document.activeElement, k = a && el.contains(a) && a.dataset.tax !== undefined ? a.dataset.tax : null;
     renderFisc(el, fiscVM(C, app.M, app.S, FUI));
     if (k !== null && el.querySelector(`[data-tax="${k}"]`)) el.querySelector(`[data-tax="${k}"]`).focus();
-  };
+  });
   $('#fiscalidade .pb').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
   // Semelhanças: the ETF to join into and the horizon are kept for the visit; the pressed button keeps the focus.
-  const paintSem = () => {
+  const paintSem = () => draw('semelhancas', () => {
     if (!app.M || !C) return;
     const el = $('#semelhancas .pb'), a = document.activeElement, on = a && el.contains(a) ? a.dataset : {};
     const keep = on.dest ? `[data-dest="${CSS.escape(on.dest)}"]` : on.anos ? `[data-anos="${CSS.escape(on.anos)}"]` : '';
     renderSem(el, semVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB.base, D, SUI));
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
-  };
+  });
   $('#semelhancas .pb').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dest],[data-anos]');
     if (!b) return;
     if (b.dataset.dest) SUI.dest = b.dataset.dest; else SUI.anos = Number(b.dataset.anos);
     paintSem();
   });
-  const paintReco = () => {
+  const paintReco = () => draw('recomendacoes', () => {
     if (!app.M || !C) return;
     const el = $('#recomendacoes .pb'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
     const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday());
     if (vm.faltaDados && semAcesso) vm.falta = 'Esta entrada não recebe a base de ETF: o servidor da página só a dá às entradas autorizadas nele.';
     renderReco(el, vm);
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
-  };
+  });
   $('#recomendacoes .pb').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -242,30 +258,31 @@ function start(gone, demo) {
   // saving it would erase what the setup kept.
   const paint = () => {
     paint0();
-    if (setup) setup.changed();
-    if (dados && ($('#dados').hidden || document.body.classList.contains('su'))) dados.sync();
+    if (setup) draw('perfil', () => setup.changed());
+    if (dados && ($('#dados').hidden || document.body.classList.contains('su'))) draw('dados', () => dados.sync());
   };
   const paint0 = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo .pb')); renderPosEmpty($('#posicoes .pb')); renderSemEmpty($('#semelhancas .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
-    const inst = makeInst(app.S.instrumentos);
-    C = calc(app.M, inst);
-    const vm = resumoVM(C, app.M, app.S, inst, isoToday());
-    renderResumo($('#resumo .pb'), vm);
-    renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst));
-    paintSem();
-    if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = hist(); return h ? h.risco : ''; }); risco.onMove(paintHist); }
-    renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos));
-    paintPlano();
-    paintHist();
-    paintProj();
-    paintFisc();
-    renderCal($('#calendario .pb'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos)));
-    paintReco();
-    age.textContent = vm.idadeLab;
-    age.className = 'age ' + vm.idadeTone;
-    age.hidden = false;
-    total(vm.total, gone);
+    if (!app.M) { renderEmpty($('#resumo .pb'), app.broken); renderPosEmpty($('#posicoes .pb')); renderSemEmpty($('#semelhancas .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
+    let inst, vm = null;
+    C = null;
+    try { inst = makeInst(app.S.instrumentos); C = calc(app.M, inst); } catch (e) { for (const id of FROM_C) draw(id, () => { throw e; }); risco = null; }
+    if (C) {
+      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); renderResumo($('#resumo .pb'), vm); });
+      draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst)));
+      paintSem();
+      if (!draw('risco', () => { if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = histOr(); return h ? h.risco : ''; }); risco.onMove(paintHist); } })) risco = null;
+      draw('evolucao', () => renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos)));
+      paintPlano();
+      paintHist();
+      paintProj();
+      paintFisc();
+      draw('calendario', () => renderCal($('#calendario .pb'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos))));
+      paintReco();
+    }
+    if (vm) { age.textContent = vm.idadeLab; age.className = 'age ' + vm.idadeTone; }
+    age.hidden = !vm;
+    total(vm ? vm.total : C ? C.T : null, gone);
     updState();
   };
   // The refresh (refresh.js): the icon beside the eye and in the phone bar asks the page's own Worker for
@@ -327,7 +344,7 @@ function start(gone, demo) {
     if (out.reco && !out.reco.inst) out.reco.kept = kept;
     if (Dstate === 'pedido' || mudou) { if (Dstate === 'pedido') Dstate = 'missing'; paint(); }
     if (mudou) defs.paint();
-    if (app.refChanged) app.refChanged();
+    refMudou();
     return out;
   }
   // calado: the refresh the setup starts once a CSV is in, so that the first visit shows today's total. It draws no
@@ -349,7 +366,7 @@ function start(gone, demo) {
     busy = true;
     updState();
     const r = await ask(askBody(isins, mkt, hist), key);
-    if (!r.ok) { const mudou = acesso(r); busy = false; if (mudou) paint(); updState(); showRep(failVM(r, h)); if (mudou && app.refChanged) app.refChanged(); defs.paint(); return r; }
+    if (!r.ok) { const mudou = acesso(r); busy = false; if (mudou) paint(); updState(); showRep(failVM(r, h)); if (mudou) refMudou(); defs.paint(); return r; }
     const out = applyQuotes(app.M, r.ans, isins);
     mkt = nextMkt(mkt, r.ans, new Date().toISOString(), isoToday());
     saveMkt(mkt, localStorage);
@@ -361,7 +378,7 @@ function start(gone, demo) {
     const co = app.S.conta || {}, nS = segueBce(app.S, r.ans.bce);
     if (nS) app.setSettings(nS);
     showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, segue: co.bce === true, ref: before.ref, refe, today: isoToday(), h, hist }));
-    dados.refresh();
+    if (dados) draw('dados', () => dados.refresh());
     defs.paint();
     return r;
   }
@@ -382,14 +399,14 @@ function start(gone, demo) {
   });
 
   Object.assign(app, {
-    setData(M) { app.M = M; app.sample = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
+    setData(M) { app.M = M; app.broken = ''; app.sample = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
     setSettings(S) {
       const problems = check(S);
       if (problems.length) return problems;
       if (!demo) { const e = saveSettings(S); if (e.length) return e; app.hasSettings = true; }
       app.S = S; changed(); paint(); return [];
     },
-    clearData() { clearData(); app.M = null; paint(); },
+    clearData() { clearData(); app.M = null; app.broken = ''; paint(); },
     clearSettings() { clearSettings(); app.S = {}; app.hasSettings = false; paint(); },
     refInfo() {
       const k = demo ? null : loadRef();
@@ -420,9 +437,8 @@ function start(gone, demo) {
       return mkt.bce;
     },
   });
-  paint();
-  dados = mountDados($('#dados .pb'), app);
-  // Definições: every change applies at once and is kept in this browser; in the demo, for the visit only.
+  // Definições is mounted before any page is drawn: whatever happens to the others, the backup and "Apagar tudo" are
+  // there. Every change applies at once and is kept in this browser; in the demo, for the visit only.
   const setApp = (patch) => {
     A = { ...A, ...patch };
     theme();
@@ -442,10 +458,12 @@ function start(gone, demo) {
   // it again. The demo has its own, mounted in enter().
   if (!demo) { const first = mountVisit({ stops: PRIMEIRA, empty: () => !app.M }); app.firstVisit = () => first.start(); }
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code, visita: app.firstVisit });
-  mountCalculos($('#calculos .pb')); // the same for everyone: worked examples from the demo, never the user's data
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
+  paint();
+  draw('dados', () => { dados = mountDados($('#dados .pb'), app); });
+  draw('calculos', () => mountCalculos($('#calculos .pb'))); // the same for everyone: worked examples from the demo, never the user's data
   app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);
-  setup = mountSetup($('#setup'), $('#perfil .pb'), app);
+  draw('perfil', () => { setup = mountSetup($('#setup'), $('#perfil .pb'), app); });
   hide();
   if (!demo) watchIdle(() => A);
 }

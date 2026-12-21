@@ -359,9 +359,10 @@ export function mountSetup(el, pane, app) {
   pane.addEventListener('click', (e) => { const b = e.target.closest('[data-abre]'); if (b) go(Number(b.dataset.abre)); });
   changed();
   // The first login, with nothing kept in this browser, opens on the setup at once, under the splash (app.css): the
-  // splash then fades onto the setup, and the page behind never shows in between.
+  // splash then fades onto the setup, and the page behind never shows in between. Not over a portfolio kept that the
+  // page cannot use: Resumo and Dados say what happened to it.
   let visto = false;
   try { visto = !!localStorage.getItem(SEEN); } catch { /* opens on every visit */ }
-  if (!app.demo && !app.M && !app.hasSettings && !visto) { sozinho = true; go(0); }
+  if (!app.demo && !app.M && !app.broken && !app.hasSettings && !visto) { sozinho = true; go(0); }
   return { changed, go };
 }

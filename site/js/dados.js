@@ -40,10 +40,10 @@ function foraRow(x = {}) {
     <td class="c"><button type="button" class="textbtn" data-act="foraDel">Apagar</button></td></tr>`;
 }
 
-// app: { demo, sample, M, S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
+// app: { demo, sample, M, broken (why the portfolio kept cannot be used, or ''), S, setData(M) -> saved, setSettings(S) -> problems, clearData(), clearSettings(), refresh(),
 //   mkt() -> what the last refresh kept (refresh.js) }
 export function mountDados(el, app) {
-  const ui = { imp: null, impMsgs: [], paste: false, txt: '', draft: {}, priceMsgs: [], prefMsgs: [], copy: '', confirm: '', held: '' };
+  const ui = { imp: null, impMsgs: app.broken ? [{ t: 'A página não consegue ler a carteira guardada neste navegador: ' + app.broken + '. Não foi apagada: importar o extrato completo substitui-a.', tone: 'bad' }] : [], paste: false, txt: '', draft: {}, priceMsgs: [], prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
     <p class="lede">Carrega o extrato de transações (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
     <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
@@ -123,7 +123,7 @@ export function mountDados(el, app) {
       const v = typedNum(raw);
       if (v === null) { warn.push({ t: tk(isin) + ': não é um número, ignorado.', tone: 'bad' }); continue; }
       if (v <= 0 || v > 100000) { warn.push({ t: tk(isin) + ': preço inválido, ignorado.', tone: 'bad' }); continue; }
-      const old = (cur.precos[isin] || {}).p;
+      const old = ((cur.precos || {})[isin] || {}).p;
       if (old && Math.abs(v / old - 1) > 0.3) warn.push({ t: tk(isin) + ': preço ' + Math.round(Math.abs(v / old - 1) * 100) + '% diferente do anterior. Confirma que é o preço por unidade em euros.', tone: 'warn' });
       np[isin] = { p: v, d: isoToday(), src: 'escrito por ti' };
       n++;
@@ -353,7 +353,7 @@ export function mountDados(el, app) {
   function paintInfo() {
     const M = app.M, c = C();
     let body;
-    if (!M) body = '<p class="hint">Ainda sem carteira neste navegador.</p>';
+    if (!M) body = `<p class="hint">${app.broken ? 'A carteira guardada neste navegador não se consegue ler.' : 'Ainda sem carteira neste navegador.'}</p>`;
     else {
       const rows = [
         ['Fonte', app.sample ? 'Demonstração: carteira fictícia' : M.csv ? 'CSV "' + M.csv.nome + '", importado a ' + dt(M.csv.em) : 'Importada neste navegador'],
@@ -368,11 +368,11 @@ export function mountDados(el, app) {
         ${ui.copy === 'ko' ? `<textarea class="in dump n" readonly rows="8" aria-label="Resumo dos dados">${esc(summary(c, M, app.sample))}</textarea>` : ''}`;
     }
     let del = '';
-    if (!app.demo && (app.M || app.hasSettings)) {
+    if (!app.demo && (app.M || app.broken || app.hasSettings)) {
       del = ui.confirm
         ? `<div class="confirm" role="group" aria-label="Confirmar"><p>${ui.confirm === 'data' ? 'Apagar a carteira importada deste navegador? Para a voltar a ver, importas o CSV outra vez.' : 'Apagar as tuas preferências deste navegador? Para as voltar a ter, escreves tudo outra vez.'}</p>
           <div class="row"><button class="btn danger" type="button" data-act="del">Apagar</button><button class="btn ghost" type="button" data-act="noDel">Cancelar</button></div></div>`
-        : `<div class="row">${app.M ? '<button class="textbtn" type="button" data-act="askData">Apagar a carteira deste navegador</button>' : ''}${app.hasSettings ? '<button class="textbtn" type="button" data-act="askPrefs">Apagar as preferências deste navegador</button>' : ''}</div>`;
+        : `<div class="row">${app.M || app.broken ? '<button class="textbtn" type="button" data-act="askData">Apagar a carteira deste navegador</button>' : ''}${app.hasSettings ? '<button class="textbtn" type="button" data-act="askPrefs">Apagar as preferências deste navegador</button>' : ''}</div>`;
     }
     part('dInfo').innerHTML = `<section class="step">${head('', 'Dados em uso')}${body}${del}
       <p class="privacy"><b>Privacidade.</b> O ficheiro é lido só neste navegador e não sai daqui. A página guarda apenas datas, ISIN, unidades, valores, preços e nomes de produtos, e as tuas preferências, no armazenamento local deste navegador; IBAN, descrições e referências são descartados na leitura. Noutro dispositivo, volta a importar o CSV e a definir as preferências. Linhas MIGRATION, cripto e moedas diferentes do euro ficam de fora.</p></section>`;

@@ -199,7 +199,8 @@ ${fora}
 <div class="notes">${notes}</div>`;
 }
 
-// The page with no data yet (who came in with the login and has not imported a CSV).
-export function renderEmpty(el) {
-  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) e define as tuas preferências na página Dados. Tudo fica só neste navegador.</p></div>';
+// The page with no data yet (who came in with the login and has not imported a CSV), or with a portfolio kept that the
+// page cannot use (problem, store.js readData).
+export function renderEmpty(el, problem = '') {
+  el.innerHTML = problem ? `<div class="empty"><p><b>A página não consegue ler a carteira guardada neste navegador:</b> ${esc(problem)}. Não foi apagada. Importa outra vez o extrato de transações completo (CSV) na página <a href="#dados">Dados</a>, ou restaura uma cópia de segurança em <a href="#definicoes">Definições</a>.</p></div>` : '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) e define as tuas preferências na página Dados. Tudo fica só neste navegador.</p></div>';
 }
