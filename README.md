@@ -8,9 +8,10 @@ stays in the browser.
 ```sh
 python -m http.server 8766 --bind 127.0.0.1 -d site
 npm test
+npm run test:browser
 ```
 
-Requires Node 22 for the tests. Nothing to install.
+Requires Node 22 for the tests, and Chrome for the browser ones. Nothing to install.
 
 ## Licence
 

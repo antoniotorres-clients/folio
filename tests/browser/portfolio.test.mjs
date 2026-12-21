@@ -1,0 +1,86 @@
+// From the login to the figures: a first visit, a CSV with fictional transactions, the refresh and the hidden amounts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { open, PAGES, USER, PASS } from './chrome.mjs';
+import { demoModel } from '../../site/js/demo.js';
+
+const CSV = `datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,transaction_id
+2026-10-01T10:00:00Z,2026-10-01,DEFAULT,CASH,TRANSFER_INBOUND,,,,,,500.00,,,EUR,a1
+2026-10-02T10:00:00Z,2026-10-02,DEFAULT,TRADING,BUY,FUND,VWCE,IE00BK5BQT80,2,100,-200.00,-1.00,,EUR,a2`;
+const TOTAL = /^499,00\s?€$/; // 2 units at 100 €, and 299 € in the account
+
+test('a login, the setup, an import in Dados, and the portfolio still there on the next visit', async (t) => {
+  const p = await open();
+  t.after(p.stop);
+  await p.size(1366, 900);
+  await p.start({}, false);
+  await p.type('#gateUser', USER);
+  await p.type('#gatePass', 'errada');
+  await p.click('#gateBtn');
+  await p.until(`!document.querySelector('#gateError').hidden`);
+  assert.equal(await p.ev(`document.body.classList.contains('locked')`), true, 'a wrong password does not open the page');
+  await p.type('#gatePass', PASS);
+  await p.click('#gateBtn');
+  await p.until(`!document.body.classList.contains('locked')`);
+
+  await p.until(`!document.querySelector('#setup').hidden`);
+  await p.click('#setup [data-do="fechar"]');
+  await p.until(`document.querySelector('#setup').hidden`);
+  if (await p.ev(`!!document.querySelector('#visitSkip')`)) await p.click('#visitSkip');
+
+  await p.go('dados');
+  await p.ev(`(() => { const f = document.querySelector('#dados input[type="file"][accept*="csv"]'), d = new DataTransfer();
+    d.items.add(new File([${JSON.stringify(CSV)}], 'export.csv', { type: 'text/csv' })); f.files = d.files; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await p.click('#dados [data-act="apply"]:not([disabled])');
+  await p.until(`${TOTAL}.test(document.querySelector('#total').textContent)`);
+  for (const id of PAGES) await p.go(id);
+  assert.deepEqual(p.problems(), []);
+
+  await p.load();
+  await p.until(`${TOTAL}.test(document.querySelector('#total').textContent)`);
+  assert.match(await p.text('#posicoes .pb') + await p.ev(`document.querySelector('#posicoes').textContent`), /VWCE/);
+});
+
+test('with the amounts hidden no page shows one, and the eye brings them back', async (t) => {
+  const { model, settings } = demoModel();
+  const p = await open();
+  t.after(p.stop);
+  await p.size(1366, 900);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  // What can be read of a page, without the fields, which keep their values, and the parts that are nobody's amounts.
+  const amounts = (id) => p.ev(`(() => { const c = document.getElementById('${id}').cloneNode(true);
+    for (const x of c.querySelectorAll('textarea, script, style, [data-nomask]')) x.remove();
+    return c.textContent.match(/[\\d.,]*\\d\\s?€/g) || []; })()`);
+  await p.go('resumo');
+  assert.ok((await amounts('resumo')).length > 3, 'the amounts are there before');
+  await p.click('.rail .eye');
+  for (const id of PAGES) { await p.go(id); assert.deepEqual(await amounts(id), [], id); }
+  assert.doesNotMatch(await p.text('#total'), /\d/);
+  await p.click('.rail .eye');
+  await p.go('resumo');
+  assert.ok((await amounts('resumo')).length > 3);
+  assert.deepEqual(p.problems(), []);
+});
+
+test('the refresh asks the server, says how it went, and Histórico is drawn from what came', async (t) => {
+  const { model, settings } = demoModel();
+  // Fictional series: a flat rise with one bad year, from December 1998 to the last whole month.
+  const now = new Date(), last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), ym = (d) => d.toISOString().slice(0, 7);
+  const m0 = 1998 * 12 + 11, N = last.getUTCFullYear() * 12 + last.getUTCMonth() - m0;
+  const eq = Array.from({ length: N }, (_, i) => (i >= 108 && i < 120 ? -4170 : 1000)), [ano, mes] = ym(last).split('-');
+  const dados = { m0, recolha: ym(now) + '-01', hicpAte: mes + '/' + ano, r: { sp: eq, aw: eq, wd: eq, eu: eq, ca: Array(N).fill(100), ob: Array(N).fill(0) },
+    h: eq.map((_, i) => Math.round(7000 * 1.002 ** i)), longo: [['SXR8', 'S&P 500', '02/1992', '1,00%', '1,00%', '-1,0%', '2002: -1,0%', '2008: -1,0%']] };
+  const p = await open({
+    atualizar: { ok: true, em: now.toISOString(), tickers: {}, precos: {}, falhas: {}, fechos: {}, fechosFalhas: {}, bce: { taxa: 2, data: '2026-12-15' } },
+    referencia: { ok: true, etf: null, hist: { versao: now.toISOString(), ate: ym(last), hicpAte: dados.hicpAte, dados } },
+  });
+  t.after(p.stop);
+  await p.size(1366, 900);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  await p.click('#updBtn');
+  await p.until(`JSON.parse(localStorage.getItem('money.mkt.v1') || '{}').bce?.taxa === 2`);
+  await p.until(`document.querySelectorAll('#historico .hhead').length > 0`);
+  await p.until(`/Séries até/.test(document.body.textContent)`); // the report
+  for (const id of PAGES) await p.go(id);
+  assert.deepEqual(p.problems(), []);
+});
