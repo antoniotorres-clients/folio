@@ -282,6 +282,8 @@ export function calcVM(now = new Date()) {
     evolucao.push(['Fim de ' + mLab(mk.ym + '-01') + ', títulos ao custo', eur(custo)], ['Fim de ' + mLab(mk.ym + '-01') + ', títulos a valor de mercado', eur(mk.tit) + ' (unidades nesse dia × fecho do mês)'],
       ['Total nesse dia', eur(mk.tit) + ' + ' + eur(mk.din) + ' na conta = ' + eur(mk.tot)], ['Face aos depósitos', eur(mk.tot) + ' − ' + eur(mk.dep) + ' = ' + sg(mk.g) + ' €']);
   }
+  const mg = E.rows.find((r) => r.mes && r.base === 'mercado');
+  if (mg) evolucao.push(['Ganho de ' + mLab(mg.ym + '-01'), sg(mg.mes.total) + ' € no total, menos ' + sg(mg.mes.put) + ' € de depósitos = ' + sg(mg.mes.gain) + ' €, dos quais ' + sg(mg.mes.jur) + ' € de juros e ' + sg(mg.mes.mkt) + ' € do mercado']);
   if (mc) evolucao.push(['Fim de ' + mLab(mc.ym + '-01'), 'sem os fechos (mais de 12 meses atrás): títulos ao custo, ' + eur(mc.tit)]);
   const hj = E.hojeRow;
   evolucao.push(['Hoje', eur(hj.tit) + ' em títulos + ' + eur(hj.din) + ' na conta = ' + eur(hj.tot) + ', ' + sg(hj.g) + ' € face aos depósitos']);
@@ -505,6 +507,7 @@ export function calcVM(now = new Date()) {
         'Títulos ao custo: o custo dos lotes que tinhas nesse dia. O extrato não tem preços do passado.',
         'Títulos a valor de mercado: as unidades de cada ETF no último dia do mês vezes o fecho desse mês. Só quando há o fecho de todos os ETF que tinhas; se faltar um, o mês inteiro fica ao custo, marcado.',
         'Face aos depósitos = total − depósitos líquidos acumulados. O retorno por ano (TIR) é o do Resumo.',
+        'Ganho do mês = total no fim do mês − total no fim do anterior − depósitos líquidos do mês. Inclui juros, dividendos, custos de ordem e a mudança dos preços. Só existe quando os dois fins de mês estão a valor de mercado; na linha Hoje, conta desde o último fim de mês conhecido. O Resumo repete o do último mês.',
         'Juros: o valor creditado em cada mês, como vem no extrato.',
         'Face a um só ETF mundial: a página repete no índice FTSE All-World as tuas compras e vendas de ações, no mesmo dia e pelo mesmo valor, e à parte tudo o que depositaste e levantaste. O valor é o do fim do último mês com as séries e o fecho de todos os teus ETF. Os dividendos contam como uma venda, para não contarem duas vezes.',
         'As séries são mensais: o preço de cada compra num ETF com série própria diz onde estava o mercado nesse dia, e entre dois pontos conhecidos o índice cresce a ritmo constante.',

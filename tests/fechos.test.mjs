@@ -20,7 +20,7 @@ test('the demo: the last 12 whole months at market value, older ones at cost, to
   const byBase = (b) => v.rows.filter((r) => r.base === b).map((r) => r.ym);
   assert.deepEqual(byBase('mercado'), ['2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05', '2026-04', '2026-03', '2026-02', '2026-01', '2025-12']);
   assert.equal(v.rows[0].base, 'custo'); // the month not over yet
-  assert.deepEqual(v.hojeRow, { ...base.hojeRow, g: v.hojeRow.g, base: 'mercado' });
+  assert.deepEqual(v.hojeRow, { ...base.hojeRow, g: v.hojeRow.g, base: 'mercado', desde: v.hojeRow.desde }); // the closes add only the gain since the last month end
   assert.equal(v.mDots.length, 12);
   assert.match(v.pMkt, /^M[\d.]+ [\d.]+( L[\d.]+ [\d.]+){12}$/); // 12 month ends and today
   assert.equal(v.mercado, 'Os meses de dez. 2025 a nov. 2026 aparecem a valor de mercado, ao fecho de cada mês (EODHD); os outros 14 aparecem ao custo de compra.');

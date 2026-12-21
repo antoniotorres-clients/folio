@@ -185,6 +185,9 @@ export function copiaNote(copia, n) {
     ' A carteira e as preferências só existem neste navegador. Se ele as apagar, voltas a importar o CSV, mas as preferências e os fechos mensais com mais de um ano perdem-se.', '', true, ['#definicoes', 'Guardar uma cópia em Definições']];
 }
 
+// What changed in the last month (evolucao.js), the first of the notes.
+export const mesNote = (txt) => ['O que mudou', txt, '', false, ['#evolucao', 'Ver mês a mês']];
+
 export function renderResumo(el, vm) {
   const velho = vm.velho.length ? `<div class="velho" role="status">${vm.velho.map(esc).join(' ')}</div>` : '';
   const tiles = vm.tiles.map((t) => `<div class="tile"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
