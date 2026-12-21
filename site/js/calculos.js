@@ -19,6 +19,7 @@ import { TOPO } from './fiscalidade.js';
 import { vendaVM } from './venda.js';
 import { pontualVM } from './pontual.js';
 import { linhasIrs } from './vendasirs.js';
+import { projVM, deHoje, postoHoje, INFL } from './projecao.js';
 import { MARGEM, MARGEM_SEM } from './indice.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
@@ -342,6 +343,9 @@ export function calcVM(now = new Date()) {
     ['Daqui a 10 anos (base)', eur(mb[120].T, 0)],
     ['Partida mais reforços em 10 anos', eur(T, 0) + ' + ' + eur(pl.mensal, 0) + ' × 120 = ' + eur(inv10, 0)],
     ['Valorização em 10 anos', eur(mb[120].T, 0) + ' − ' + eur(inv10, 0) + ' = ' + sg(Math.round(mb[120].T - inv10)).replace(/,00$/, '') + ' €'],
+    ['Daqui a 10 anos, em euros de hoje', eur(mb[120].T, 0) + ' ÷ ' + f(Math.pow(1 + INFL / 100, 10), 3) + ' = ' + eur(deHoje(mb[120].T, 10), 0)],
+    ['Partida mais reforços, em euros de hoje', eur(postoHoje(T, pl.mensal, 10), 0) + ' (cada reforço na sua data)'],
+    ['No prazo do perfil da demonstração', projVM(C, S, {}, null).frase],
   ];
 
   // Fiscalidade: the oldest open lot, and the whole portfolio.
@@ -573,18 +577,20 @@ export function calcVM(now = new Date()) {
     },
     {
       id: 'projecao', titulo: 'Projeção', pagina: 'projecao',
-      mostra: 'Quanto pode valer a carteira nos próximos dez anos, em três cenários.',
+      mostra: 'Quanto pode valer a carteira até ao teu prazo, em três cenários.',
       como: [
-        'Mês a mês, durante 10 anos, a partir dos valores de hoje.',
+        'Mês a mês, durante 10, 20 ou 30 anos, a partir dos valores de hoje. A página abre no prazo do teu perfil; as contas das outras páginas ficam nos 10 anos.',
         'Cada classe cresce à sua taxa. A taxa anual passa a mensal com juro composto: (1 + taxa) elevado a 1/12, menos 1.',
         'A conta rende a taxa bruta que indicaste menos os 28% de imposto.',
         'No fim de cada mês entra o reforço, dividido como no Plano.',
         'Três cenários, prudente, base e favorável, com os retornos que escolheste.',
         'Valorização = valor projetado − (património de hoje + reforços).',
+        'Em euros de hoje: o valor de um ano ÷ (1 + ' + INFL + '%) elevado ao número de anos. ' + INFL + '% é o objetivo de inflação do BCE. Cada reforço conta na sua data, porque 800 € daqui a 20 anos valem menos do que hoje.',
+        'Ações acima do perfil: a projeção nunca vende, por isso em prazos longos as ações podem passar do teu máximo. A página avisa e mostra o valor se, no fim de cada ano em que isso acontece, voltasses aos alvos.',
         'IRS se vendesse tudo: lote a lote, com a taxa de cada antiguidade (ver Fiscalidade).',
       ],
       exemplo: projecao,
-      limites: ['Retornos constantes não existem: o mercado sobe e desce.', 'Valores antes de impostos e de inflação.'],
+      limites: ['Retornos constantes não existem: o mercado sobe e desce. Quanto maior o prazo, mais um pequeno erro na taxa muda o resultado.', 'Valores antes de impostos. Só contam a inflação quando escolhes euros de hoje.', 'O reforço fica sempre igual, sem acompanhar a inflação, e os alvos do perfil não mudam quando o prazo se aproxima.', 'O valor com os alvos repostos não conta o IRS dessas vendas.'],
       fontes: ['tr'],
     },
     {

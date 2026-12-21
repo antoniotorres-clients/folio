@@ -520,6 +520,7 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 #fVenda .htbl, #pPontual .htbl { margin-top: 16px; }
 #fVenda .htbl td, #pPontual .htbl td, #fIrs .htbl td { vertical-align: top; }
 #eIndice td:first-child, #eIndice th { white-space: normal; }
+#projecao .hmsg + .evo { margin-top: 24px; }
 .rph { margin: 22px 0 6px; font-size: var(--fs-text); }
 .rpl { margin: 0; padding: 0; list-style: none; }
 .rpl li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 0; border-top: 1px solid var(--line2); font-size: var(--fs-ui); }

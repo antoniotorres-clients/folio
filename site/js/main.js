@@ -235,7 +235,11 @@ function start(gone, demo) {
     paintProj();
     paintHist();
   });
-  $('#projecao .pb').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
+  $('#projecao .pb').addEventListener('click', (e) => {
+    if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); }
+    if (e.target.dataset.pjanos) { PUI.anos = Number(e.target.dataset.pjanos); PUI.ano = null; paintProj(); }
+    if (e.target.dataset.pjhoje) { PUI.hoje = e.target.dataset.pjhoje === '1'; paintProj(); }
+  });
   // Fiscalidade: the moment of the simulated sale and the amount of the partial one are kept for the visit; the pressed
   // button, or the field, keeps the focus.
   const irsVM = () => vendasIrsVM(C, app.M, app.S, makeInst(app.S.instrumentos), IUI);

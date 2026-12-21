@@ -65,6 +65,13 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   await p.click('#dados form [type="submit"]');
   await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).poupanca === 1300`);
   assert.equal(await pontuais(), '10000', 'saving Dados keeps the recorded reinforcement');
+  await p.go('projecao');
+  assert.equal(await p.ev(`document.querySelector('#pjN20').getAttribute('aria-pressed') + document.querySelector('#pjAno').max`), 'true20', 'the horizon of the profile');
+  await p.ev(`document.querySelector('#pjN30').focus()`);
+  await p.click('#pjN30');
+  await p.until(`document.querySelector('#pjAno').max === '30' && document.activeElement.id === 'pjN30'`);
+  await p.click('#pjReal');
+  await p.until(`/em euros de hoje/.test(document.querySelector('#projecao .lede').textContent)`);
   await p.go('fiscalidade');
   await p.type('#fvAmt', '5.000');
   await p.click('#fvBtn');
