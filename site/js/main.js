@@ -29,6 +29,7 @@ import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
 import { mountCalculos } from './calculos.js';
+import { vendaVM, renderVenda, UI as VUI } from './venda.js';
 import { semVM, renderSem, renderSemEmpty, UI as SUI } from './semelhancas.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, clearToken, askBody, histAsk, mergeEtf, ask, askRef, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
 
@@ -208,14 +209,23 @@ function start(gone, demo) {
     paintHist();
   });
   $('#projecao .pb').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
-  // Fiscalidade: the moment of the simulated sale is kept for the visit; the pressed button keeps the focus.
+  // Fiscalidade: the moment of the simulated sale and the amount of the partial one are kept for the visit; the pressed
+  // button, or the field, keeps the focus.
   const paintFisc = () => draw('fiscalidade', () => {
     if (!app.M || !C) return;
-    const el = $('#fiscalidade .pb'), a = document.activeElement, k = a && el.contains(a) && a.dataset.tax !== undefined ? a.dataset.tax : null;
-    renderFisc(el, fiscVM(C, app.M, app.S, FUI));
-    if (k !== null && el.querySelector(`[data-tax="${k}"]`)) el.querySelector(`[data-tax="${k}"]`).focus();
+    const el = $('#fiscalidade .pb'), a = document.activeElement, on = a && el.contains(a) ? a : null;
+    const keep = !on ? '' : on.dataset.tax !== undefined ? `[data-tax="${on.dataset.tax}"]` : on.id.startsWith('fv') ? '#' + on.id : '';
+    renderFisc(el, fiscVM(C, app.M, app.S, FUI), renderVenda(vendaVM(C, app.S, VUI, isoToday())));
+    if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
   });
   $('#fiscalidade .pb').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
+  $('#fiscalidade .pb').addEventListener('input', (e) => { if (e.target.id === 'fvAmt') VUI.txt = e.target.value; });
+  $('#fiscalidade .pb').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = typedNum(VUI.txt);
+    VUI.valor = v !== null && v > 0 ? v : null;
+    paintFisc();
+  });
   // Semelhanças: the ETF to join into and the horizon are kept for the visit; the pressed button keeps the focus.
   const paintSem = () => draw('semelhancas', () => {
     if (!app.M || !C) return;

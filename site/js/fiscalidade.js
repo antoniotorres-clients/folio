@@ -220,7 +220,8 @@ export function fiscVM(C, M, S, ui) {
   return { rel, engl, bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
 }
 
-export function renderFisc(el, vm) {
+// venda: the partial sale's card, already drawn (venda.js).
+export function renderFisc(el, vm, venda = '') {
   const cls = ['b28', 'b25', 'b22', 'b19'];
   const bars = vm.bands.map((b, i) => `<div class="xb"${tipAttr(b.tip)} aria-label="${esc(b.nome)}: ${b.irs1k} € por 1.000 €"><b class="n">${b.irs1k} €</b><i class="${cls[i]}" style="--h:${(b.h / 100).toFixed(2)}"></i></div>`).join('');
   const blab = vm.bands.map((b, i) => `<div><b>${esc(b.nome.toLowerCase())}</b><br>${i * 10}% excluído<br>taxa ${b.tx}</div>`).join('');
@@ -245,6 +246,7 @@ ${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<s
 <p class="hmsg warn">${esc(vm.lotBox)}</p>
 <div class="htbl"><table class="n ltb"><thead><tr><th>Lote</th><th>Compra</th><th>Ticker</th><th class="r">Unidades</th><th class="r">Custo</th><th>Mais de 2 anos</th><th>5 anos</th><th>8 anos</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Sem lotes abertos.</p>'}
 </section>
+${venda}
 <section class="hcard"><div class="hh"><h2>Simulação: venda total</h2><span class="state none">${esc(vm.chip)}</span></div>
 <div class="segs" role="group" aria-label="Momento da venda">${vm.pills.map((p) => `<button type="button" class="seg" data-tax="${p.i}" aria-pressed="${p.sel}">${esc(p.lab)}</button>`).join('')}</div>
 <div class="htbl sim"><table class="n"><tbody>

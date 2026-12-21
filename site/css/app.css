@@ -516,6 +516,9 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .legend .lk { width: 14px; height: 10px; border-radius: 2px; }
 .ltb { margin-top: 18px; }
 .htbl.sim { max-width: 680px; margin-top: 10px; }
+#fvForm { align-items: flex-end; }
+#fVenda .htbl { margin-top: 16px; }
+#fVenda .htbl td { vertical-align: top; }
 .htbl.sim tr.hi td { background: var(--row-sel); font-weight: 600; }
 .htbl td.r.bad { color: var(--down); font-weight: 600; }
 .sbar { max-width: 680px; height: 30px; margin-top: 12px; border: 1px solid var(--line); }
