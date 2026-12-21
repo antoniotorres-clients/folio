@@ -6,6 +6,7 @@ import { check as checkSettings } from './settings.js';
 import { readRef } from './refdata.js';
 import { APP_KEY, DEFAULT, checkApp } from './app-settings.js';
 import { dt } from './engine.js';
+import { checkData } from './store.js';
 import { MKT_KEY, TOKEN_KEY, checkMkt } from './refresh.js';
 
 export const TIPO = 'folio-copia';
@@ -32,7 +33,8 @@ export function kept(get) {
   return PARTS.filter(([, key]) => get(key) !== null).map(([, , words]) => words);
 }
 
-// The backup of what get(key) gives (the raw text of each browser key, or null). now: an ISO date and time.
+// The backup of what get(key) gives (the raw text of each browser key, or null). now: an ISO date and time. A portfolio
+// the page cannot use stays out: with it, a restore would refuse the whole file, the preferences included.
 export function makeBackup(get, now) {
   const partes = {};
   for (const [part, key] of PARTS) {
@@ -40,9 +42,13 @@ export function makeBackup(get, now) {
     if (raw === null || raw === undefined) continue;
     if (part === 'colados') { partes[part] = raw; continue; } // kept as the text that was pasted
     const o = parse(raw);
-    if (o !== undefined) partes[part] = o;
+    if (o !== undefined && !(part === 'carteira' && checkData(o).length)) partes[part] = o;
   }
   return { v: 1, tipo: TIPO, criado: now, partes };
+}
+// What this browser keeps and the backup b left out, in words.
+export function leftOut(get, b) {
+  return PARTS.filter(([part, key]) => get(key) !== null && !(part in b.partes)).map(([, , words]) => words);
 }
 
 const bad = (t) => ({ ok: false, msgs: [{ t, tone: 'bad' }] });
@@ -57,7 +63,8 @@ export function readBackup(text) {
   const p = o.partes, write = {}, resumo = [];
   if (p.carteira !== undefined) {
     const m = p.carteira;
-    if (!m || m.v !== 1 || !Array.isArray(m.tx) || !Array.isArray(m.mov)) return bad('Cópia: a carteira não é válida.');
+    const problems = checkData(m);
+    if (problems.length) return bad('Cópia: a carteira não é válida (' + problems[0] + ').');
     write['money.data.v1'] = JSON.stringify(m);
     resumo.push(['Carteira', m.tx.length + ' compras e vendas · ' + m.mov.length + ' movimentos de caixa' + (m.csv && m.csv.nome ? ' · CSV "' + m.csv.nome + '"' : '')]);
   }

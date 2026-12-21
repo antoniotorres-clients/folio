@@ -2,7 +2,7 @@
 // Dados. Every change applies at once; in the demo it lasts for the visit only.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 import { MINUTOS } from './app-settings.js';
-import { kept, makeBackup, readBackup, applyBackup, ALL_KEYS, MAX_FILE } from './backup.js';
+import { kept, makeBackup, leftOut, readBackup, applyBackup, ALL_KEYS, MAX_FILE } from './backup.js';
 import { dt, isoToday } from './engine.js';
 
 const TEMA = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Do sistema']];
@@ -111,14 +111,17 @@ export function mountDefinicoes(el, ctx) {
     if (act === 'visita') { ctx.visita(); return; }
     if (b.dataset.tema) saved('aspeto', ctx.set({ tema: b.dataset.tema }));
     else if (act === 'save') {
+      const copy = makeBackup(get, new Date().toISOString()), fora = leftOut(get, copy);
+      const falta = fora.length ? 'Ficou de fora o que a página não consegue ler: ' + fora.join(' · ') + '.' : '';
+      if (!Object.keys(copy.partes).length) { ui.msg.copia = { t: 'Não há nada para guardar. ' + falta, tone: 'warn' }; paint(); return; }
       const name = 'folio-copia-' + isoToday() + '.json';
-      const url = URL.createObjectURL(new Blob([JSON.stringify(makeBackup(get, new Date().toISOString()))], { type: 'application/json' }));
+      const url = URL.createObjectURL(new Blob([JSON.stringify(copy)], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       ctx.set({ copia: isoToday() });
-      ui.msg.copia = { t: 'Cópia guardada no ficheiro ' + name + ', na pasta de transferências do navegador.', tone: 'ok' };
+      ui.msg.copia = { t: 'Cópia guardada no ficheiro ' + name + ', na pasta de transferências do navegador.' + (falta ? ' ' + falta : ''), tone: falta ? 'warn' : 'ok' };
     }
     else if (act === 'pick') { el.querySelector('#sFile').click(); return; }
     else if (act === 'noRestore') { ui.restore = null; ui.msg.copia = null; }

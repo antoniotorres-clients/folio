@@ -2,7 +2,7 @@
 // all or nothing. Fictional data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIPO, PARTS, ALL_KEYS, kept, makeBackup, readBackup, applyBackup } from '../site/js/backup.js';
+import { TIPO, PARTS, ALL_KEYS, kept, makeBackup, leftOut, readBackup, applyBackup } from '../site/js/backup.js';
 import { demoModel } from '../site/js/demo.js';
 import { TIPO as REF_TIPO } from '../site/js/refdata.js';
 
@@ -55,6 +55,7 @@ test('anything the page could not use refuses the whole file', () => {
   assert.match(readBackup('{"v":1,"tipo":"money-viewer-referencia"}').msgs[0].t, /Não é uma cópia de segurança do Folio/);
   assert.match(readBackup(JSON.stringify({ v: 1, tipo: TIPO, partes: {} })).msgs[0].t, /nada para restaurar/);
   assert.match(readBackup(with_('carteira', { v: 1, tx: 'x' })).msgs[0].t, /carteira não é válida/);
+  assert.match(readBackup(with_('carteira', { ...model, tx: [...model.tx, {}] })).msgs[0].t, new RegExp('carteira não é válida \\(compra ou venda nº ' + (model.tx.length + 1)));
   assert.match(readBackup(with_('preferencias', { ...settings, v: 1, perfil: { ...settings.perfil, acoes: { alvo: 90, min: 10, max: 95 } } })).msgs[0].t, /^Cópia: Perfil/);
   assert.match(readBackup(with_('referencia', { v: 1, tipo: REF_TIPO })).msgs[0].t, /^Cópia: O ficheiro não tem dados/);
   assert.match(readBackup(with_('colados', '{nope')).msgs[0].t, /colados/);
@@ -62,6 +63,20 @@ test('anything the page could not use refuses the whole file', () => {
   assert.match(readBackup(with_('mercado', { ...MKT, tickers: { IE00B4L5Y983: 'not a ticker' } })).msgs[0].t, /tickers não são válidos/);
   assert.match(readBackup(with_('mercado', { ...MKT, bce: { taxa: '2,5' } })).msgs[0].t, /taxa do BCE/);
   assert.match(readBackup('x'.repeat(10000001)).msgs[0].t, /grande demais/);
+});
+
+test('a portfolio the page cannot use stays out of the backup, which can still be restored', () => {
+  for (const raw of [JSON.stringify({ ...model, v: 1, tx: [{}] }), '{"v":1,"tx":[']) {
+    const s = full();
+    s.setItem('money.data.v1', raw);
+    const b = makeBackup(s.getItem, '2026-12-14T22:00:00.000Z');
+    assert.ok(!('carteira' in b.partes));
+    assert.deepEqual(leftOut(s.getItem, b), ['a carteira importada']);
+    const r = readBackup(JSON.stringify(b));
+    assert.ok(r.ok);
+    assert.equal(r.resumo[0][0], 'Preferências');
+  }
+  assert.deepEqual(leftOut(full().getItem, makeBackup(full().getItem, 'x')), []);
 });
 
 test('restore: replaces every part, removes what the file lacks, and leaves the login and the refresh code', () => {
