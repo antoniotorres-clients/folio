@@ -6,6 +6,7 @@
 import { fmt, pct, sg, dt, mLab, addM, excl, projM } from './engine.js';
 import { contaLiq } from './settings.js';
 import { axLab } from './evolucao.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -167,6 +168,13 @@ export function projVM(C, S, ui, hist) {
   const frase = 'Em ' + quando + ', no cenário base: ' + f(bt) + ' €, que compram o que hoje compram ' + f(deHoje(bt, ano)) + ' €.';
   const acima = sh(b.A) > pf.acoes.max + 0.05 ? 'Nesse ano as ações seriam ' + pct(sh(b.A)) + ' da carteira, acima do máximo do teu perfil (' + pf.acoes.max + '%): o valor supõe mais risco do que escolheste. Se as repusesses no alvo uma vez por ano, sempre que passassem do máximo, seriam cerca de ' + f(r100(val(comPerfil(C, cfgB, pf, 12 * ano), ano))) + ' €' + (hoje ? ' de hoje' : '') + ', sem contar o IRS dessas vendas.' : '';
 
+  // What the visitor changed on the page, said in the essential part: the assumptions are in a closed topic.
+  const n1 = (v) => f(v, 1).replace(/,0$/, '') + '%', mudou = [
+    ref !== pl.mensal && 'reforço de ' + f(ref) + ' € por mês (no plano, ' + f(pl.mensal) + ' €)',
+    ...[[rP, pru0, 'prudente'], [rB, ce, 'base'], [rF, fav0, 'favorável']].map(([v, c, nome]) => c && v !== c.acoes && 'ações a ' + n1(v) + ' no cenário ' + nome + ' (nas preferências, ' + n1(c.acoes) + ')'),
+    hoje && 'valores em euros de hoje',
+  ].filter(Boolean);
+
   // Notes. The fall two years before the end and the tax use the plan's own amount and the base scenario of the settings.
   const yq = N - 2, b8 = yearly(C, cfgOf(S, pl.mensal, ce.acoes, ce.defensivo), yq)[yq];
   const rates = (sel) => [pru0, ce, fav0].filter(Boolean).map((c) => f(sel(c), 1) + '%').join(' / ');
@@ -174,7 +182,7 @@ export function projVM(C, S, ui, hist) {
     (pru0 && fav0 ? '' : ' Define os cenários prudente e favorável em Dados para os comparar com o base.');
   const tax = taxSim(C, S, VENDAS[N]);
   return {
-    falta: '', intro, ref, refFmt: f(ref), refMax: Math.max(2000, Math.ceil(pl.mensal * 2 / 50) * 50), ano, anos: N, hoje, frase, acima, anoLabel: quando, rP, rB, rF, hasP: !!pru0, hasF: !!fav0,
+    falta: '', mudado: mudou.length ? 'Mudaste nesta visita: ' + mudou.join('; ') + '.' : '', intro, ref, refFmt: f(ref), refMax: Math.max(2000, Math.ceil(pl.mensal * 2 / 50) * 50), ano, anos: N, hoje, frase, acima, anoLabel: quando, rP, rB, rF, hasP: !!pru0, hasF: !!fav0,
     chart, tabela, comp,
     metaLab: cabe ? 'objetivo (' + f(meta.v) + ' € de hoje)' : '',
     partidaLab: 'partida (património de ' + dt(REF) + ', ' + f(T, 2) + ' €) mais reforços',
@@ -195,17 +203,32 @@ export function renderProj(el, vm, meta = '') {
   const th = ['Ano', 'Partida + reforços'].concat(vm.hasP ? ['Prudente'] : [], ['Base'], vm.hasF ? ['Favorável'] : [], ['Valorização (base)']);
   const rows = vm.tabela.map((r) => `<tr class="${r.sel ? 'sel' : ''}"${tipAttr(r.tip)}><td>${esc(r.ano)}</td><td class="r">${r.inv} €</td>${vm.hasP ? `<td class="r">${r.pru} €</td>` : ''}<td class="r"><b>${r.bas} €</b></td>${vm.hasF ? `<td class="r">${r.fav} €</td>` : ''}<td class="r ${r.ganhoTone}">${r.ganho} €</td></tr>`).join('');
   const cm = vm.comp;
-  el.innerHTML = `<p class="hhead"><span class="state none">estimativa</span></p>
-<p class="lede">${esc(vm.intro)}</p>
-<div class="segs" role="group" aria-label="Prazo da projeção"><span>Prazo</span>${PRAZOS_ANOS.map((n) => `<button type="button" class="seg" id="pjN${n}" data-pjanos="${n}" aria-pressed="${n === vm.anos}">${n} anos</button>`).join('')}</div>
+  const M = mais('projecao', [
+    { id: 'pressupostos', t: 'Pressupostos: retornos e inflação', v: 'ações a ' + [vm.rP, vm.rB, vm.rF].filter((v) => v !== null).map((v) => String(v).replace('.', ',') + '%').join(', '), html: `<p class="lede">${esc(vm.intro)}</p>
 <div class="segs" role="group" aria-label="Euros"><span>Valores</span><button type="button" class="seg" id="pjNom" data-pjhoje="0" aria-pressed="${!vm.hoje}">Em euros de cada ano</button><button type="button" class="seg" id="pjReal" data-pjhoje="1" aria-pressed="${vm.hoje}">Em euros de hoje</button></div>
+<div class="frow prr">${vm.hasP ? num('pjRP', 'Ações, prudente (%/ano)', vm.rP, 'k-p') : ''}${num('pjRB', 'Ações, base (%/ano)', vm.rB, 'k-b')}${vm.hasF ? num('pjRF', 'Ações, favorável (%/ano)', vm.rF, 'k-f') : ''}<button class="btn ghost" type="button" id="pjReset">Repor valores</button></div>` },
+    { id: 'anos', t: 'Ano a ano, em tabela', v: vm.anos + ' anos', html: `<div class="htbl"><table class="n pjt"><thead><tr>${th.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` },
+    { id: 'composicao', t: 'Composição da carteira em ' + vm.anoLabel, v: 'ações ' + pct(cm.a), html: `<p class="hint">No cenário base: ${cm.tot} €.</p>
+<div class="pbar"${tipAttr(cm.tip)}><div class="pseg" style="width:${cm.a.toFixed(2)}%;background:var(--c-acoes)"><span>Ações ${esc(pct(cm.a))}</span></div><div class="pseg" style="width:${cm.d.toFixed(2)}%;background:var(--c-def)"><span>Defensivo ${esc(pct(cm.d))}</span></div><div class="pseg" style="width:${cm.c.toFixed(2)}%;background:var(--c-cash)"><span>Conta ${esc(pct(cm.c))}</span></div></div>
+<p class="fine n">Ações ${cm.ae} € · Defensivo ${cm.de} € · Conta ${cm.cce} €</p>` },
+    { id: 'notas', t: 'Uma queda perto do fim, o IRS e a inflação', v: 'no cenário base', html: `<div class="pnotes">
+<p>${esc(vm.projNota)}</p>
+${vm.projReforco ? `<p>${esc(vm.projReforco)}</p>` : ''}
+${vm.projInfl ? `<p>${esc(vm.projInfl)}</p>` : ''}
+<p>${esc(vm.projQueda)}</p>
+<p class="warn"><b>${esc(vm.irsLab)}</b> ${esc(vm.projIrs)}. <span class="state none">estimativa, não recalcula com os controlos</span></p>
+${vm.projHist ? `<p>${esc(vm.projHist)}</p>` : ''}
+</div>` },
+  ]);
+  el.innerHTML = `<p class="hhead"><span class="state none">estimativa</span></p>
+${essencial({ t: vm.frase })}
+${vm.acima ? `<p class="hmsg warn" id="pjAcima">${esc(vm.acima)}</p>` : ''}
+${vm.mudado ? `<p class="hmsg" id="pjMudado">${esc(vm.mudado)} <button class="textbtn" type="button" id="pjRepor">Repor</button></p>` : ''}
+<div class="segs" role="group" aria-label="Prazo da projeção"><span>Prazo</span>${PRAZOS_ANOS.map((n) => `<button type="button" class="seg" id="pjN${n}" data-pjanos="${n}" aria-pressed="${n === vm.anos}">${n} anos</button>`).join('')}</div>
 <div class="pctl">
 <label class="slide"><span>Reforço mensal: <b class="n" id="pjRefL">${vm.refFmt} €</b></span><input type="range" id="pjRef" min="0" max="${vm.refMax}" step="50" value="${vm.ref}" aria-label="Reforço mensal em euros" aria-valuetext="${vm.refFmt} €"></label>
 <label class="slide"><span>Ano em destaque: <b class="n">${esc(vm.anoLabel)}</b></span><input type="range" id="pjAno" min="1" max="${vm.anos}" step="1" value="${vm.ano}" aria-label="Ano em destaque" aria-valuetext="${esc(vm.anoLabel)}"></label>
 </div>
-<div class="frow prr">${vm.hasP ? num('pjRP', 'Ações, prudente (%/ano)', vm.rP, 'k-p') : ''}${num('pjRB', 'Ações, base (%/ano)', vm.rB, 'k-b')}${vm.hasF ? num('pjRF', 'Ações, favorável (%/ano)', vm.rF, 'k-f') : ''}<button class="btn ghost" type="button" id="pjReset">Repor valores</button></div>
-<p class="hmsg" id="pjFrase">${esc(vm.frase)}</p>
-${vm.acima ? `<p class="hmsg warn" id="pjAcima">${esc(vm.acima)}</p>` : ''}
 <div class="evo pj">
 <svg viewBox="0 0 640 282" width="100%" role="img" aria-label="Projeção a ${vm.anos} anos${vm.hasP && vm.hasF ? ' com três cenários' : ' no cenário base'}">
 ${c.grid.map((g) => `<line x1="60" y1="${g.y.toFixed(1)}" x2="630" y2="${g.y.toFixed(1)}" class="g"/>`).join('')}
@@ -220,18 +243,8 @@ ${c.dots.map(([k, y]) => `<circle cx="${c.mx}" cy="${y.toFixed(1)}" r="${k === '
 </div>
 <div class="legend"><span><i class="k-inv"></i>${esc(vm.partidaLab)}</span>${vm.metaLab ? `<span><i class="k-meta"></i>${esc(vm.metaLab)}</span>` : ''}${vm.hasP ? '<span><i class="k-pru"></i>prudente</span>' : ''}<span><i class="k-base"></i>base</span>${vm.hasF ? '<span><i class="k-fav"></i>favorável</span>' : ''}${vm.hasP && vm.hasF ? '<span><i class="k-area"></i>intervalo prudente a favorável</span>' : ''}</div>
 ${meta}
-<section class="hcard"><div class="htbl"><table class="n pjt"><thead><tr>${th.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>
-<section class="hcard"><div class="hh"><h2>Composição no cenário base, ${esc(vm.anoLabel)}: ${cm.tot} €</h2></div>
-<div class="pbar"${tipAttr(cm.tip)}><div class="pseg" style="width:${cm.a.toFixed(2)}%;background:var(--c-acoes)"><span>Ações ${esc(pct(cm.a))}</span></div><div class="pseg" style="width:${cm.d.toFixed(2)}%;background:var(--c-def)"><span>Defensivo ${esc(pct(cm.d))}</span></div><div class="pseg" style="width:${cm.c.toFixed(2)}%;background:var(--c-cash)"><span>Conta ${esc(pct(cm.c))}</span></div></div>
-<p class="fine n">Ações ${cm.ae} € · Defensivo ${cm.de} € · Conta ${cm.cce} €</p></section>
-<div class="pnotes">
-<p>${esc(vm.projNota)}</p>
-${vm.projReforco ? `<p>${esc(vm.projReforco)}</p>` : ''}
-${vm.projInfl ? `<p>${esc(vm.projInfl)}</p>` : ''}
-<p>${esc(vm.projQueda)}</p>
-<p class="warn"><b>${esc(vm.irsLab)}</b> ${esc(vm.projIrs)}. <span class="state none">estimativa, não recalcula com os controlos</span></p>
-${vm.projHist ? `<p>${esc(vm.projHist)}</p>` : ''}
-</div>`;
+${M.ver}
+${M.area}`;
 }
 
 export function renderProjEmpty(el) {

@@ -6,6 +6,7 @@ import { fmt, pct, dt, mLab, addM, addY, saldoAte, planExec } from './engine.js'
 import { baseScenario } from './resumo.js';
 import { ptDesde, naAlema, anosAlema, anexosTxt } from './fiscalidade.js';
 import { fundoNaTR } from './fora.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -79,7 +80,7 @@ export function calVM(C, M, S, inst) {
     const lab = ds.length === 1 ? dt(ds[0]) : dt(ds[0]).slice(0, 5) + (ds[0].slice(0, 4) !== y ? '/' + ds[0].slice(0, 4) : '') + ' a ' + dt(ds[ds.length - 1]);
     const head = g.kind === '365' ? (lots > 1 ? 'Passam 365 dias: ' : 'Passa 365 dias: ') : (lots > 1 ? 'Passam os 2 anos (exclusão de 10%): ' : 'Passa os 2 anos (exclusão de 10%): ');
     const tail = g.kind === '365' ? '. Deixam de contar para o englobamento obrigatório, que só se aplicaria com rendimento coletável no último escalão.' : '.';
-    items.push([ds[0], lab, '', head + joinE(seg) + tail]);
+    items.push([ds[0], lab, '', head + joinE(seg) + tail, g.kind]);
   });
   let first5 = null, first8 = null;
   C.openLots.forEach((l) => { const a = addY(l.d, 5), b = addY(l.d, 8); if (a >= AV && (!first5 || a < first5)) first5 = a; if (b >= AV && (!first8 || b < first8)) first8 = b; });
@@ -151,10 +152,14 @@ export function calVM(C, M, S, inst) {
 
   items.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (!items.some((c) => c[2] === 'seguinte')) {
-    const c = items.find((x) => x[2] === '' && x[0] >= AV);
+    const c = items.find((x) => x[2] === '' && x[0] >= AV && x[4] !== '365'); // 365 days ask for nothing
     if (c) c[2] = 'seguinte';
   }
-  const cal = items.map(([, data, st, texto]) => ({ data, st, texto, estado: { feito: 'feito', seguinte: 'próximo passo', estimativa: 'estimativa' }[st] || '' }));
+  const ver = ([, data, st, texto]) => ({ data, st, texto, estado: { feito: 'feito', seguinte: 'próximo passo', estimativa: 'estimativa' }[st] || '' }), cal = items.map(ver);
+
+  // The essential part: the next three months, the next step whatever its date, and the first date still ahead.
+  const ate = addM(AV, 3), marcada = (x) => x[2] !== 'feito' && x[0] >= AV && x[0] < '9999' && x[1] !== 'Sem data' && x[4] !== '365';
+  const primeira = items.find(marcada), perto = items.filter((x) => (marcada(x) && x[0] <= ate) || x === primeira || x[1] === 'Sem data' || x[2] === 'seguinte');
 
   // Advice.
   const cons = [];
@@ -192,29 +197,42 @@ export function calVM(C, M, S, inst) {
   const aberto = conf.filter(([k]) => !done[k]).map(([key, t]) => ({ key, t }));
   const feitos = conf.filter(([k]) => done[k]).map(([key, t]) => ({ key, t, d: dt(done[key]) }));
 
+  // The conclusion: how many dates come in three months, the first of them, and what is left to settle.
+  const n3 = perto.filter((x) => marcada(x) && x[0] <= ate).length, dia = (x) => (x[2] === 'estimativa' ? 'em ' + x[1] : 'a ' + dt(x[0]));
+  const porConf = aberto.length, passo = items.some((x) => x[2] === 'seguinte' && x[0] < AV), decide = items.some((x) => x[1] === 'Sem data');
+  const frase = { tone: porConf || passo || decide ? 'warn' : '', t: (!primeira ? 'Não tens datas marcadas.' : !n3 ? 'Não tens datas nos próximos 3 meses: a próxima é ' + dia(primeira) + '.' : n3 === 1 ? 'Tens uma data nos próximos 3 meses, ' + dia(primeira) + '.' : 'Tens ' + n3 + ' datas nos próximos 3 meses, a primeira ' + dia(primeira) + '.')
+    + (passo ? ' Tens um passo por fazer.' : '') + (decide ? ' Tens uma decisão por tomar.' : '') + (porConf ? ' Há ' + (porConf === 1 ? 'um ponto' : porConf + ' pontos') + ' por confirmar.' : '') };
+
   const falta = [!pl && 'o plano', !pf && 'o perfil', !S.cenario && 'o cenário base', !rv && 'as revisões'].filter(Boolean);
-  return { cal, cons, conf: aberto, feitos, irs: { ano: +Y, txt: irsP.join('; ') }, falta: falta.length ? 'Para completar o calendário, falta definir ' + joinE(falta) + '.' : '' };
+  return { frase, perto: perto.map(ver), depois: items.filter((x) => x[2] !== 'feito' && !perto.includes(x)).map(ver), feito: cal.filter((c) => c.st === 'feito'), cal, cons, conf: aberto, feitos, irs: { ano: +Y, txt: irsP.join('; ') }, falta: falta.length ? 'Para completar o calendário, falta definir ' + joinE(falta) + '.' : '' };
 }
 
 export function renderCal(el, vm) {
   const mark = { feito: '✓', seguinte: '!' };
-  const rows = vm.cal.map((c) => `<li class="cv ${c.st || 'plain'}"><span class="dot" aria-hidden="true">${mark[c.st] || ''}</span><div><div class="cd n">${esc(c.data)}${c.estado ? `<span class="ce">${esc(c.estado)}</span>` : ''}</div><div class="ct">${esc(c.texto)}</div></div></li>`).join('');
+  const lista = (L) => `<ol class="cal">${L.map((c) => `<li class="cv ${c.st || 'plain'}"><span class="dot" aria-hidden="true">${mark[c.st] || ''}</span><div><div class="cd n">${esc(c.data)}${c.estado ? `<span class="ce">${esc(c.estado)}</span>` : ''}</div><div class="ct">${esc(c.texto)}</div></div></li>`).join('')}</ol>`;
   const tones = ['c1', 'c2', 'c3'];
-  el.innerHTML = `
-${vm.falta ? `<p class="hmsg">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>` : ''}
-<div class="ics"><button type="button" class="btn ghost" data-ics>Descarregar para o calendário (.ics)</button>
+  const n = (L, um, mais1) => L.length + ' ' + (L.length === 1 ? um : mais1);
+  const M = mais('calendario', [
+    vm.depois.length && { id: 'datas', t: 'As outras datas', v: n(vm.depois, 'data', 'datas'), html: lista(vm.depois) },
+    { id: 'ficheiro', t: 'Levar as datas para o teu calendário', v: 'ficheiro .ics', html: `<div class="ics"><button type="button" class="btn ghost" data-ics>Descarregar para o calendário (.ics)</button>
 <details><summary>Como pôr as datas no Google Calendar</summary><ol>
 <li>No computador, abre o Google Calendar e cria um calendário novo, por exemplo «Folio». Assim as datas ficam separadas das tuas.</li>
 <li>Nas definições, em Importar e exportar, escolhe o ficheiro e o calendário «Folio», e importa. A Google só deixa importar num computador; depois, as datas aparecem também no telemóvel com a mesma conta.</li>
 <li>Para receberes avisos, liga nas definições desse calendário as notificações de eventos de dia inteiro. O ficheiro pede um aviso na véspera, mas a Google pode não o usar.</li></ol>
 <p class="fine">O ficheiro tem os próximos ${ANOS_ICS} anos: prazos do IRS, lotes que passam 2, 5 ou 8 anos, revisões e lembretes com data. Não leva valores nem unidades, mas leva o nome do ETF, a data de compra de cada lote e os lembretes tal como os escreveste. Não se atualiza sozinho: se venderes ou mudares as revisões ou os lembretes, elimina o calendário «Folio», cria-o de novo e importa outro ficheiro. Sem mudanças, basta fazê-lo de ${ANOS_ICS} em ${ANOS_ICS} anos.</p></details>
-<div role="status"></div></div>
-<ol class="cal">${rows}</ol>
-${vm.cons.length ? `<section class="hcard"><div class="hh"><h2>Conselhos</h2></div><div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div></section>` : ''}
-${vm.conf.length || vm.feitos.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h2>A confirmar</h2><span class="state ${vm.conf.length ? 'warn' : 'ok'}">${vm.conf.length ? vm.conf.length + ' por confirmar' : 'tudo confirmado'}</span></div>
-${vm.conf.length ? `<div class="conf">${vm.conf.map((c) => `<div class="cfi"><p>${esc(c.t)}</p><button type="button" class="btn ghost" data-conf="${esc(c.key)}">Confirmado</button></div>`).join('')}</div>` : ''}
-${vm.feitos.length ? `<h3 class="cfh">Confirmados</h3><ul class="cfd">${vm.feitos.map((c) => `<li><span class="state ok">confirmado a ${esc(c.d)}</span> ${esc(c.t)} <button type="button" class="textbtn" data-unconf="${esc(c.key)}">Desfazer</button></li>`).join('')}</ul>` : ''}
-<p class="fine">Confirmas depois de ver na app ou com a Trade Republic. Fica neste navegador, com as preferências.</p></section>` : ''}`;
+<div role="status"></div></div>` },
+    vm.cons.length && { id: 'conselhos', t: 'Conselhos', v: n(vm.cons, 'conselho', 'conselhos'), html: `<div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div>` },
+    vm.feito.length && { id: 'feito', t: 'O que já fizeste desde o início do plano', v: n(vm.feito, 'registo', 'registos'), html: lista(vm.feito) },
+    vm.feitos.length && { id: 'confirmados', t: 'Pontos já confirmados', v: n(vm.feitos, 'ponto', 'pontos'), html: `<ul class="cfd">${vm.feitos.map((c) => `<li><span class="state ok">confirmado a ${esc(c.d)}</span> ${esc(c.t)} <button type="button" class="textbtn" data-unconf="${esc(c.key)}">Desfazer</button></li>`).join('')}</ul>` },
+  ]);
+  el.innerHTML = `${essencial(vm.frase)}
+${vm.falta ? `<p class="hmsg">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>` : ''}
+${lista(vm.perto)}
+${vm.conf.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h2>A confirmar</h2><span class="state warn">${vm.conf.length} por confirmar</span></div>
+<div class="conf">${vm.conf.map((c) => `<div class="cfi"><p>${esc(c.t)}</p><button type="button" class="btn ghost" data-conf="${esc(c.key)}">Confirmado</button></div>`).join('')}</div>
+<p class="fine">Confirmas depois de ver na app ou com a Trade Republic. Fica neste navegador, com as preferências.</p></section>` : ''}
+${M.ver}
+${M.area}`;
 }
 
 export function renderCalEmpty(el) {

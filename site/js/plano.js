@@ -6,6 +6,7 @@ import { fmt, pct, mLab, dt, planExec } from './engine.js';
 import { resumoVM, baseScenario } from './resumo.js';
 import { contaLiq } from './settings.js';
 import { reforcoVM } from './fora.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -86,11 +87,22 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
     };
   }
 
+  // The conclusion: where the monthly amount goes now, and whether what was bought follows the plan.
+  const e = (l) => l.join(', ').replace(/, ([^,]*)$/, ' e $1');
+  let frase = { tone: 'none', t: 'Falta definir ' + e([!pf && 'o perfil', !pl && 'o plano de reforço'].filter(Boolean)) + ' para saberes para onde vai cada reforço.' };
+  if (pf && pl) {
+    const defensivo = pl.fase1 && (mb ? tm !== 0 : !T || DV / T * 100 < alvoD);
+    frase = { tone: PX.ok === null ? '' : PX.ok ? 'ok' : 'warn', t: (!(pl.mensal > 0) ? 'O teu plano não tem reforço mensal.'
+      : defensivo ? 'O reforço mensal de ' + f(pl.mensal) + ' € vai todo para ' + tkD + (tm > 0 ? ' até ' + mLab(REF, tm) + ' (estimativa).' : mb ? ': no cenário base, o defensivo não chega a ' + alvoD + '% em 10 anos.' : ' até o defensivo chegar a ' + alvoD + '%.')
+        : 'O reforço mensal de ' + f(pl.mensal) + ' € divide-se por ' + e(fases.parts.filter((p) => p.w > 0).map((p) => f(p.v) + ' € ' + (p.k === 'liquidez' ? 'na conta' : 'em ' + p.curto))) + '.')
+      + (REF < pl.inicio ? ' O plano começa a ' + dt(pl.inicio) + '.' : !PX.conta || PX.ok === null ? '' : PX.ok ? ' O que compraste segue o plano.' : ' O que compraste não segue o plano.') };
+  }
+
   const falta = [];
   if (!pf) falta.push('o perfil');
   if (!pl) falta.push('o plano de reforço');
   if (!ce) falta.push('o cenário base');
-  return { classes, fases, exec, poup: reforcoVM(S), prog, regras: S.regras || [], falta: falta.length ? 'Por definir: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
+  return { frase, classes, fases, exec, poup: reforcoVM(S), prog, regras: S.regras || [], falta: falta.length ? 'Por definir: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
 }
 
 // pontual: the one-off reinforcement's card, already drawn (pontual.js).
@@ -104,19 +116,26 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
 <div class="pbar"><div class="pseg" style="width:100%;background:${COLORS.defensivo}"${tipAttr(F.f1Tip)}><span>${esc(F.mensal)} € → ${esc(F.tkD)}</span></div></div><p class="hint">${esc(F.f1Txt)}</p></div>` : ''}
 <div class="fase"><div class="fh"><b>${F.fase1 ? 'Fase 2 · Manutenção' : 'Reforço mensal'}</b><span class="state ok">${esc(F.fase1 ? F.f2Chip : F.mensal + ' € por mês')}</span></div>
 <div class="pbar split">${F.parts.filter((p) => p.w > 0).map(seg).join('')}</div><div class="plg">${F.parts.filter((p) => p.w > 0).map((p) => `<span><i style="background:${COLORS[p.k]}"></i>${esc(p.lab)}</span>`).join('')}</div><p class="hint">${esc(F.f2Txt)}</p></div></div>`;
-  const ex = !vm.exec ? '' : `<section class="hcard"><div class="hh"><h2>Execução do plano (a partir do CSV)</h2><span class="state ${vm.exec.tone}">${esc(vm.exec.chip)}</span></div><p class="hmsg">${esc(vm.exec.txt)}</p></section>`;
-  const po = !vm.poup ? '' : `<section class="hcard"><div class="hh"><h2>Reforço e poupança</h2><span class="state ${vm.poup.tone}">${esc(vm.poup.chip)}</span></div><p class="hmsg">${esc(vm.poup.txt)}</p></section>`;
   const P = vm.prog;
-  const prog = !P ? '' : `<section class="hcard"><div class="hh"><h2>Progresso do defensivo até ${P.alvoD}%</h2><span class="state none">cenário base, estimativa</span></div>
+  const prog = !P ? '' : `<p class="hint"><span class="state none">cenário base, estimativa</span></p>
 <label class="slide"><span>Mês: <b class="n" id="plMesL">${esc(P.mesLabel)}</b></span><input type="range" id="plMes" min="0" max="12" step="1" value="${P.mes}" aria-label="Mês da projeção" aria-valuetext="${esc(P.mesLabel)}"></label>
 <div class="dbar"${tipAttr(P.tip)} aria-label="Defensivo ${esc(P.pct)}"><span class="n">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span><div class="df" style="width:${P.w.toFixed(2)}%"><span class="n" aria-hidden="true">${esc(P.pct)} · ${esc(P.eur)} € de ${esc(P.tot)} €</span></div><div class="dm" style="left:${P.mark.toFixed(2)}%"></div></div>
 <div class="jl"><span>0%</span><span>alvo ${P.alvoD}% (traço)</span><span>${P.top}%</span></div>
-<p class="fase-msg"><span class="state ${P.tone}">${esc(P.tag)}</span> ${esc(P.msg)}</p></section>`;
-  const regras = vm.regras.length ? `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>`
-    : `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
-  el.innerHTML = `
+<p class="fase-msg"><span class="state ${P.tone}">${esc(P.tag)}</span> ${esc(P.msg)}</p>`;
+  const fora = (vm.classes || []).filter((c) => c.tone !== 'ok');
+  const M = mais('plano', [
+    { id: 'pontual', t: 'Reforço pontual', v: 'um subsídio ou um prémio', html: pontual },
+    vm.exec && { id: 'execucao', t: 'Execução do plano', v: '', tone: vm.exec.tone, chip: vm.exec.chip, html: `<p class="hint">A partir do CSV. ${esc(vm.exec.txt)}</p>` },
+    vm.poup && { id: 'poupanca', t: 'Reforço e poupança', v: '', tone: vm.poup.tone, chip: vm.poup.chip, html: `<p class="hint">${esc(vm.poup.txt)}</p>` },
+    P && { id: 'progresso', t: 'Progresso do defensivo até ' + P.alvoD + '%', v: vm.classes.find((c) => c.key === 'defensivo').atual + ' hoje', html: prog },
+    cls && { id: 'classes', t: 'As classes face ao teu perfil', v: 'todas na banda', ...(fora.length ? { tone: 'warn', chip: fora.length === 1 ? fora[0].nome + ' ' + fora[0].chip.toLowerCase() : fora.length + ' fora da banda' } : {}), html: cls },
+    { id: 'regras', t: 'As tuas regras', v: vm.regras.length ? vm.regras.length + (vm.regras.length === 1 ? ' regra' : ' regras') : 'por escrever', html: vm.regras.length ? `<ol class="regras">${vm.regras.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>` : '<p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p>' },
+  ]);
+  el.innerHTML = `${essencial(vm.frase)}
 ${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>` : ''}
-${cls}${fases}${pontual}${po}${ex}${prog}${regras}`;
+${fases}
+${M.ver}
+${M.area}`;
 }
 
 export function renderPlanoEmpty(el) {

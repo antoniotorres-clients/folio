@@ -261,8 +261,13 @@ test('the page is drawn whole: the decision first, the choices as buttons, no st
   const el = { innerHTML: '' };
   renderSem(el, semVM(C, M, S, inst, null, null, UI));
   const h = el.innerHTML;
-  assert.match(h, /^<p class="hhead">[^]*?<section class="hcard first smr"><p class="verdict bad">Não vendas para juntar no VWCE: mantém o SXR8 e o IWDA\.<\/p><ul>/);
-  assert.deepEqual([...h.matchAll(/<h2>([^<]+)<\/h2>/g)].map((x) => x[1]), ['O que se repete', 'Juntar no VWCE ou manter', 'Quando pagas, e quando custa menos']);
+  assert.match(h, /^<p class="hhead">[^]*?<div class="ess"><p class="verdict bad">Não vendas para juntar no VWCE: mantém o SXR8 e o IWDA\.<\/p><p class="hint">Para simplificar sem pagar IRS/);
+  assert.deepEqual([...h.matchAll(/<summary><h3>([^<]+)<\/h3>/g)].map((x) => x[1]), ['O que se repete, par a par', 'Juntar no VWCE ou manter, ETF a ETF', 'Quando pagas, e quando custa menos']);
+  const v = semVM(C, M, S, inst, null, null, UI); // every line of the decision is on the page once, in one level or the other
+  for (const t of v.decisao.linhas) assert.equal(h.split('<p class="hint">' + t + '</p>').length, 2, t);
+  const dias = v.quando.map((q) => q.d.split('/').reverse().join('-')).sort();
+  assert.equal(v.proxima, dias[0].split('-').reverse().join('/'), 'the first date a rate comes down, whatever the ETF');
+  assert.ok(h.indexOf('data-dest=') < h.indexOf('class="mais"'), 'the choices change the conclusion: they stay in sight');
   assert.equal([...h.matchAll(/data-dest="/g)].length, 3);
   assert.equal([...h.matchAll(/data-anos="/g)].length, ANOS.length);
   assert.match(h, /data-dest="IE00BK5BQT80" aria-pressed="true">VWCE \(plano\)</);
