@@ -179,6 +179,12 @@ function band(b) {
 </div>`;
 }
 
+// The reminder of the backup, one more note (keep.js backupDue): copia: its date, or null; n: its age in days, -1 for none.
+export function copiaNote(copia, n) {
+  return ['Cópia de segurança', (n < 0 ? 'Ainda não guardaste nenhuma.' : 'A última é de ' + dt(copia) + ', há ' + n + ' dias.') +
+    ' A carteira e as preferências só existem neste navegador. Se ele as apagar, voltas a importar o CSV, mas as preferências e os fechos mensais com mais de um ano perdem-se.', '', true, ['#definicoes', 'Guardar uma cópia em Definições']];
+}
+
 export function renderResumo(el, vm) {
   const velho = vm.velho.length ? `<div class="velho" role="status">${vm.velho.map(esc).join(' ')}</div>` : '';
   const tiles = vm.tiles.map((t) => `<div class="tile"><div class="lab">${t.lab}</div><div class="fig d n">${t.fig}<small>€</small></div><div class="sub">${esc(t.sub)}</div></div>`).join('');
@@ -190,7 +196,7 @@ export function renderResumo(el, vm) {
   const fora = !P ? '' : `<section class="hcard ptot"><div class="hh"><h2>Património líquido</h2><span class="state none">com o que tens fora da Trade Republic</span></div>
 <table class="ptt n"><tbody>${P.rows.map((r) => `<tr class="${r.cls || ''}"><th scope="row">${esc(r.k)}${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</th><td>${esc(r.v)}</td></tr>`).join('')}</tbody></table>
 <p class="hint">${esc(P.nota)} <a href="#dados">Alterar em Dados</a></p></section>`;
-  const notes = vm.notes.map(([k, v, tag, warn]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div>`).join('');
+  const notes = vm.notes.map(([k, v, tag, warn, link]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}${link ? ` <a href="${link[0]}">${esc(link[1])}</a>` : ''}</div>`).join('');
   el.innerHTML = `${velho}
 <div class="tiles">${tiles}</div>
 <div class="alloc">${alloc}</div>

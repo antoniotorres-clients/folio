@@ -5,6 +5,7 @@ import { MINUTOS } from './app-settings.js';
 import { kept, makeBackup, leftOut, readBackup, applyBackup, ALL_KEYS, MAX_FILE } from './backup.js';
 import { dt, isoToday } from './engine.js';
 import { reload } from './unload.js';
+import { isKept, askToKeep } from './keep.js';
 
 const TEMA = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Do sistema']];
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>';
@@ -17,7 +18,7 @@ const DONE = 'money.restored'; // in this tab: the restore reloads the page, whi
 
 // ctx: { demo, app() -> the app settings, set(patch) -> true when this browser kept it, code: the refresh code (main.js) }
 export function mountDefinicoes(el, ctx) {
-  const ui = { msg: {}, restore: null, confirm: false };
+  const ui = { msg: {}, restore: null, confirm: false, keeps: null };
   try { if (sessionStorage.getItem(DONE)) { sessionStorage.removeItem(DONE); ui.msg.copia = { t: 'Cópia restaurada: a página já usa o que o ficheiro tinha.', tone: 'ok' }; } } catch { /* nothing to say */ }
 
   const aspeto = () => {
@@ -70,8 +71,8 @@ export function mountDefinicoes(el, ctx) {
         <p class="hint">Substitui tudo o que este navegador guarda para a página pelo que o ficheiro tem; o que o ficheiro não tiver é apagado daqui. O login fica como está.</p>
         <div class="row"><button class="btn" type="button" data-act="restore">Restaurar</button><button class="btn ghost" type="button" data-act="noRestore">Cancelar</button></div></div>` : '';
     return sec('Cópia de segurança', `<p class="hint">Tudo o que este navegador guarda para a página, num só ficheiro: a carteira importada, as preferências de Dados, os dados de referência, os da última atualização e estas definições. Serve para mudar de computador ou para recuperar depois de limpar o navegador. O login e a chave do servidor, que nasce dele, não vão na cópia.</p>
-      ${kv([['Última cópia', a.copia ? dt(a.copia) : 'nunca'], ['Neste navegador', has.length ? has.join(' · ') : 'nada guardado']])}
-      <div class="row"><button class="btn" type="button" data-act="save"${has.length ? '' : ' disabled'}>Guardar uma cópia</button><button class="btn ghost" type="button" data-act="pick">Restaurar de um ficheiro</button><input type="file" id="sFile" accept=".json,application/json" hidden></div>
+      ${kv([['Última cópia', a.copia ? dt(a.copia) : 'nunca'], ['Neste navegador', has.length ? has.join(' · ') : 'nada guardado'], ['Limpeza automática', ui.keeps === true ? 'este navegador não apaga os dados do Folio sozinho' : ui.keeps === false ? 'este navegador pode apagar os dados do Folio por falta de espaço ou de uso' : 'este navegador não diz se pode apagar os dados do Folio']])}
+      <div class="row"><button class="btn" type="button" data-act="save"${has.length ? '' : ' disabled'}>Guardar uma cópia</button><button class="btn ghost" type="button" data-act="pick">Restaurar de um ficheiro</button>${ui.keeps === false && has.length ? '<button class="btn ghost" type="button" data-act="keep">Pedir ao navegador que não apague</button>' : ''}<input type="file" id="sFile" accept=".json,application/json" hidden></div>
       <p class="msg warn">O ficheiro tem os números da tua carteira, sem cifra. Guarda-o num sítio só teu.</p>
       ${msg(ui.msg.copia)}${prev}`);
   };
@@ -112,17 +113,29 @@ export function mountDefinicoes(el, ctx) {
     if (act === 'visita') { ctx.visita(); return; }
     if (b.dataset.tema) saved('aspeto', ctx.set({ tema: b.dataset.tema }));
     else if (act === 'save') {
-      const copy = makeBackup(get, new Date().toISOString()), fora = leftOut(get, copy);
+      let copy = makeBackup(get, new Date().toISOString());
+      const fora = leftOut(get, copy);
       const falta = fora.length ? 'Ficou de fora o que a página não consegue ler: ' + fora.join(' · ') + '.' : '';
       if (!Object.keys(copy.partes).length) { ui.msg.copia = { t: 'Não há nada para guardar. ' + falta, tone: 'warn' }; paint(); return; }
+      // The date goes in the file too, so that a restore knows how old its backup is.
+      ctx.set({ copia: isoToday() });
+      copy = makeBackup(get, new Date().toISOString());
       const name = 'folio-copia-' + isoToday() + '.json';
       const url = URL.createObjectURL(new Blob([JSON.stringify(copy)], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      ctx.set({ copia: isoToday() });
       ui.msg.copia = { t: 'Cópia guardada no ficheiro ' + name + ', na pasta de transferências do navegador.' + (falta ? ' ' + falta : ''), tone: falta ? 'warn' : 'ok' };
+    }
+    else if (act === 'keep') {
+      askToKeep().then((v) => {
+        ui.keeps = v;
+        ui.msg.copia = v ? { t: 'O navegador aceitou: não apaga os dados do Folio sozinho. Se limpares tu os dados do navegador, só a cópia os recupera.', tone: 'ok' } : { t: 'O navegador não aceitou por agora. Guarda uma cópia: é a proteção que funciona sempre.', tone: 'warn' };
+        paint();
+        el.querySelector(v ? '[data-act="save"]' : '[data-act="keep"]').focus();
+      });
+      return;
     }
     else if (act === 'pick') { el.querySelector('#sFile').click(); return; }
     else if (act === 'noRestore') { ui.restore = null; ui.msg.copia = null; }
@@ -159,5 +172,7 @@ export function mountDefinicoes(el, ctx) {
   });
 
   paint();
-  return { paint };
+  const look = () => isKept().then((v) => { if (v !== ui.keeps) { ui.keeps = v; paint(); } });
+  look();
+  return { paint() { paint(); look(); } };
 }
