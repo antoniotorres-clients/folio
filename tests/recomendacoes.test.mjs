@@ -114,10 +114,14 @@ test('a base built by Folio keeps its name and, in each ETF\'s tip, where each f
   assert.match(old.dataLab, /^Dados do justETF: fecho de 30\/11\/2026 · recolhidos a 01\/12\/2026/);
 });
 
-test('the picks are drawn as one comparison table, and a missing base draws its message', () => {
+test('the picks are drawn side by side, with the figures to decide by first and all of them in a topic, and a missing base draws its message', () => {
   const el = { innerHTML: '' };
   renderReco(el, recoVM(C, M, S, inst, RB, UI0, TODAY));
-  assert.equal((el.innerHTML.match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
+  const [curta, resto] = el.innerHTML.split('<section class="mais"');
+  const linhas = (h) => [...h.split('</table>')[0].matchAll(/<th scope="row">([^<]+)</g)].map((x) => x[1]);
+  assert.equal((curta.match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
+  assert.deepEqual(linhas(curta), ['Nota', 'TER', 'EUA', 'Queda máx. 5a', 'Antes de comprar']);
+  assert.equal(linhas(resto.slice(resto.indexOf('id="recomendacoes-numeros"'))).length, 10);
   assert.match(el.innerHTML, /<tr class="nota">/);
   assert.doesNotMatch(el.innerHTML, /rcard|rstats/);
   const empty = { innerHTML: '' };

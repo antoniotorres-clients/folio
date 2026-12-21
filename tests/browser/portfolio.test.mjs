@@ -55,6 +55,7 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   assert.equal(await p.ev(`!!document.querySelector('#resumo .notes')`), true); // without closes, the note of the month is absent and the page whole
   assert.doesNotMatch(await p.text('#resumo .notes'), /O que mudou/);
   await p.go('plano');
+  await p.click('#plano-pontual summary');
   await p.type('#rpAmt', '10.000');
   await p.click('#rpBtn');
   await p.until(`document.querySelectorAll('#pPontual tbody tr').length === 3`);
@@ -150,6 +151,7 @@ test('the dates of Calendário as a file for the user\'s own calendar, and the s
   await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
   await p.go('calendario');
   await p.ev(`(() => { window.saved = []; const c = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((x) => window.saved.push(x)); return c.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.savedAs = this.download; }; })()`);
+  await p.click('#calendario-ficheiro summary');
   await p.click('#calendario [data-ics]');
   await p.until('window.saved.length === 1');
   assert.equal(await p.ev('window.savedAs'), 'folio-calendario.ics');
@@ -168,7 +170,7 @@ test('the refresh asks the server, says how it went, and Histórico is drawn fro
   const now = new Date(), last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), ym = (d) => d.toISOString().slice(0, 7);
   const m0 = 1998 * 12 + 11, N = last.getUTCFullYear() * 12 + last.getUTCMonth() - m0;
   const eq = Array.from({ length: N }, (_, i) => (i >= 108 && i < 120 ? -4170 : 1000)), [ano, mes] = ym(last).split('-');
-  const dados = { m0, recolha: ym(now) + '-01', hicpAte: mes + '/' + ano, r: { sp: eq, aw: eq, wd: eq, eu: eq, ca: Array(N).fill(100), ob: Array(N).fill(0) },
+  const dados = { m0, recolha: ym(now) + '-01', hicpAte: mes + '/' + ano, r: { sp: eq, aw: eq, wd: eq, eu: eq, ca: Array(N).fill(100), ob: eq.map((_, i) => (i % 2 ? 40 : -10)) },
     h: eq.map((_, i) => Math.round(7000 * 1.002 ** i)), longo: [['SXR8', 'S&P 500', '02/1992', '1,00%', '1,00%', '-1,0%', '2002: -1,0%', '2008: -1,0%']] };
   const p = await open({
     atualizar: { ok: true, em: now.toISOString(), tickers: {}, precos: {}, falhas: {}, fechos: {}, fechosFalhas: {}, bce: { taxa: 2, data: '2026-12-15' } },
@@ -185,13 +187,18 @@ test('the refresh asks the server, says how it went, and Histórico is drawn fro
   assert.equal(await p.ev(`!!document.querySelector('#eIndice')`), false, 'no comparison with one ETF without the closes');
   // The closes of the last whole months, as an earlier refresh kept them.
   await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }), 'money.mkt.v1': JSON.stringify({ v: 1, tickers: {}, fechos, pedidos: {}, bce: null, ultima: null }) });
-  await p.go('evolucao');
+  await p.ev(`location.hash = 'evolucao/mundial'`);
   await p.until(`document.querySelectorAll('#eIndice tbody tr').length === 3`);
   assert.match(await p.text('#eIndice'), /mesmas compras de ações, num só ETF mundial/);
   await p.click('.rail .eye');
   assert.doesNotMatch(await p.text('#eIndice'), /\d\s?€/);
   await p.click('.rail .eye');
-  for (const id of PAGES) await p.go(id);
+  for (const id of PAGES) {
+    await p.go(id);
+    if (!await p.ev(`!!document.querySelector('#${id} [data-maisall]')`)) continue;
+    await p.click(`#${id} [data-maisall]`);
+    assert.doesNotMatch(await p.text('#' + id), /\bundefined\b|\bNaN\b|\[object |\bInfinity\b/, id);
+  }
   assert.deepEqual(p.problems(), []);
 });
 

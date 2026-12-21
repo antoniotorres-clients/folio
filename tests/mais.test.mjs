@@ -128,15 +128,21 @@ test('Fiscalidade: the lines for the return are essential while the tax is due, 
   assert.match(demo.innerHTML, /Para veres: <a href="#fiscalidade\/relatorio">Relatório Fiscal e CSV, 1 valor difere<\/a>/);
 });
 
-test('every link to a topic opens one that exists, and no text sends to a place of the page that moved', () => {
-  const js = (f) => readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8');
-  for (const p of ['resumo', 'fiscalidade']) {
+test('every link to a topic opens one that exists, every page has the way down, and no text sends to a place that moved', () => {
+  const js = (f) => readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'), html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const PAGINAS = ['resumo', 'posicoes', 'semelhancas', 'evolucao', 'risco', 'historico', 'plano', 'projecao', 'calendario', 'recomendacoes', 'fiscalidade'];
+  for (const p of PAGINAS) {
     const ids = [...js(p).matchAll(/\{ id: '(\w+)', t: /g)].map((m) => m[1]);
-    assert.ok(ids.length >= 5 && new Set(ids).size === ids.length, p);
+    assert.ok(ids.length >= 3 && new Set(ids).size === ids.length, p);
     for (const [, id] of js(p).matchAll(/link: \['(\w+)'/g)) assert.ok(ids.includes(id), id);
+    assert.ok(html.includes(`<a class="ftl fmais" href="#${p}/mais">`), p);
+    assert.match(js(p), new RegExp(`mais\\('${p}', \\[`));
+    assert.doesNotMatch(js(p), /no fim da página|tabela abaixo/, p);
   }
   for (const f of ['venda', 'vendasirs']) {
     assert.doesNotMatch(js(f), /no fim da página|No ano da venda/);
     for (const [, t] of js(f).matchAll(/«([^»]+)», na informação complementar/g)) assert.ok(js('fiscalidade').includes(`t: '${t}'`), t);
   }
+  assert.ok(js('pontual').includes('«Execução do plano»') && js('plano').includes("t: 'Execução do plano'"));
+  assert.ok(js('recomendacoes').includes('«Todos os ETF comparados»') && js('recomendacoes').includes("t: 'Todos os ETF comparados'"));
 });

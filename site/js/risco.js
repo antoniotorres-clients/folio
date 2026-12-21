@@ -5,6 +5,7 @@
 // or are left out. The tool's 2025 precedent held the owner's own figures: it is not here.
 import { fmt, pct } from './engine.js';
 import { fundoFora, fundoNaTR, perdaNoPatrimonio } from './fora.js';
+import { essencial, mais } from './mais.js';
 
 export const CRASH0 = 35; // where the slider starts
 
@@ -31,6 +32,13 @@ export function riscoVM(C, S, crash) {
   const foraTxt = !ff || !(ff.v > 0) ? '' : FE === null ? ' O fundo de emergência está fora da Trade Republic (' + ff.nomes + ', ' + f(ff.v) + ' €) e não conta aqui.'
     : ' Parte do fundo de emergência (' + f(ff.v) + ' €) está fora da Trade Republic (' + ff.nomes + '); aqui conta só o resto, ' + f(FE) + ' €.';
 
+  // The conclusion: the loss against what the user accepts, and whether it forces a sale.
+  const fica = { ok: 'fica dentro do que aceitas', warn: 'fica no limite do que aceitas', bad: 'passa do que aceitas' }[tone];
+  const resto = 'o defensivo e a liquidez' + (FE !== null ? ' acima do fundo de emergência' : ''), queda = 'Uma queda de ' + crash + '% das ações ';
+  const frase = { tone: tone === 'bad' ? 'bad' : !coverOk || tone === 'warn' ? 'warn' : R ? 'ok' : '', t: !(AC > 0) ? 'Não tens ações: uma queda delas não te tira nada.' : crash === 0 ? 'Sem queda não há perda: arrasta a régua para simular uma.'
+    : R ? queda + fica + (coverOk ? (tone === 'ok' ? ' e' : ', mas') + ' não te obriga a vender ações.' : (tone === 'ok' ? ', mas ' : ', e ') + resto + ' não chegam para a cobrir.')
+      : queda + (coverOk ? 'não te obriga a vender ações.' : 'é uma perda maior do que ' + resto + '.') + ' Define em Dados a queda que aceitas, para saberes se é de mais.' };
+
   // The ruler: 0 to 40% of the total, longer only when the accepted drop needs it.
   const max = R && R.max > 35 ? Math.ceil((R.max + 10) / 10) * 10 : 40;
   const qAc = (pt) => (AC ? pt * T / AC : 0);
@@ -49,7 +57,7 @@ export function riscoVM(C, S, crash) {
     : 'Queda que aceitas: por definir em Dados';
   const wA = T ? AC / T * 100 : 0, usA = AC ? C.usac / AC * 100 : 0;
   return {
-    crash, lossEur: '-' + f(lossE), lossPct: '-' + f(lossP, 1) + '%', depois: f(T - lossE),
+    frase, wA: pct(wA), crash, lossEur: '-' + f(lossE), lossPct: '-' + f(lossP, 1) + '%', depois: f(T - lossE),
     gaugeW: Math.min(100, lossP / max * 100), zone: R ? { l: Math.min(100, R.min / max * 100), w: Math.min(100, R.max / max * 100) - Math.min(100, R.min / max * 100) } : null,
     max, legend, tag, tone, msg, cover: cover + foraTxt, coverOk, tip, liq: perdaNoPatrimonio(S, T, lossE),
     fonte: 'As ações valem ' + pct(wA) + ' do património e cerca de ' + pct(usA) + ' delas têm exposição aos EUA (estimativa). Uma queda do mercado americano afeta ' + (usA > 85 ? 'quase toda a parte acionista.' : usA > 50 ? 'a maior parte das ações.' : usA > 0 ? 'uma parte das ações (' + pct(usA) + ').' : 'diretamente as ações: nenhuma tem exposição aos EUA.'),
@@ -57,11 +65,12 @@ export function riscoVM(C, S, crash) {
 }
 
 // ---------- drawing ----------
-// The slider is drawn once; moving it rewrites only the figures, so it keeps the focus.
+// The slider is drawn once; moving it rewrites the sentence, the figures and the topics, so it keeps the focus.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function mountRisco(el, getVM, getHist) {
   let crash = CRASH0;
-  el.innerHTML = `
+  el.innerHTML = `<div id="rkEss"></div>
 <div class="crash">
   <label class="slide"><span>Queda aplicada às ações: <b class="n" id="rkCrash"></b></span>
     <input type="range" id="rkIn" min="0" max="50" step="1" value="${crash}" aria-label="Queda das ações em percentagem"></label>
@@ -72,12 +81,9 @@ export function mountRisco(el, getVM, getHist) {
   </div>
   <div class="gauge" id="rkGauge" tabindex="0"><div class="gz" id="rkZone"></div><div class="gf" id="rkFill"></div></div>
   <div class="gscale"><span>0%</span><span id="rkLegend"></span><span id="rkMax"></span></div>
-  <p class="verdict2"><span class="state" id="rkTag"></span><span id="rkMsg"></span></p>
   <p class="cover" id="rkCover"></p>
 </div>
-<div class="card2" id="rkLiq" hidden><b>No património líquido.</b> <span id="rkLiqT"></span></div>
-<div class="card2"><b>Fonte do risco.</b> <span id="rkFonte"></span></div>
-<div class="card2" id="rkHist" hidden><b>Comparação histórica.</b> <span id="rkHistT"></span> <button type="button" class="textbtn" id="rkGo">Ver a página Histórico</button></div>`;
+<div id="rkMais"></div>`;
   const $ = (id) => el.querySelector('#' + id);
   const paint = () => {
     const v = getVM(crash);
@@ -93,21 +99,19 @@ export function mountRisco(el, getVM, getHist) {
     $('rkGauge').setAttribute('aria-label', v.tip.title + ': ' + v.tip.lines.map(([k, x]) => k + ' ' + x).join('; '));
     $('rkLegend').textContent = v.legend;
     $('rkMax').textContent = v.max + '%';
-    $('rkTag').textContent = v.tag;
-    $('rkTag').className = 'state ' + v.tone;
-    $('rkMsg').textContent = v.msg;
+    $('rkEss').innerHTML = essencial(v.frase);
     $('rkCover').textContent = v.cover;
     $('rkCover').className = 'cover ' + (v.coverOk ? 'ok' : 'bad');
-    $('rkFonte').textContent = v.fonte;
-    $('rkLiq').hidden = !v.liq;
-    $('rkLiqT').textContent = v.liq || '';
     const h = getHist ? getHist(v) : '';
-    $('rkHist').hidden = !h;
-    $('rkHistT').textContent = h;
+    $('rkMais').innerHTML = mais('risco', [
+      { id: 'fonte', t: 'De onde vem o risco', v: v.wA + ' em ações', html: `<p class="hint">${esc(v.fonte)}</p>` },
+      { id: 'limite', t: 'O limite do teu perfil', v: v.tag, html: `<p class="hint">${esc(v.msg)}</p>` },
+      v.liq && { id: 'patrimonio', t: 'A perda no património líquido', v: 'com o que tens fora', html: `<p class="hint">${esc(v.liq)}</p>` },
+      h && { id: 'historico', t: 'As piores crises, repetidas hoje', v: 'simulação', html: `<p class="hint">${esc(h)} <a href="#historico">Ver a página Histórico</a></p>` },
+    ]).area;
   };
   const moved = [];
   $('rkIn').addEventListener('input', (e) => { crash = Number(e.target.value); paint(); moved.forEach((fn) => fn()); });
-  $('rkGo').addEventListener('click', () => { location.hash = '#historico'; });
   paint();
   // crash: where the slider is; onMove: other tabs that quote the simulator (Histórico) follow it.
   return { refresh: paint, crash: () => crash, onMove: (fn) => moved.push(fn) };

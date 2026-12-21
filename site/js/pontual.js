@@ -98,7 +98,7 @@ export function renderPontual(vm) {
 <td class="r"><b>${eur(l.v)}</b>${l.un ? `<br><span class="ind"><span data-mask="•••">${un(l.un)}</span> un.</span>` : ''}</td>
 <td class="r">${pct(l.antes)}</td><td class="r${l.fora ? ' warn' : ''}">${pct(l.depois)}</td><td class="r">${fmt(l.alvo)}%</td><td class="r">${esc(l.banda)}</td></tr>`).join('');
   const op = (id, v, on, lab) => `<label class="chk"><input type="radio" name="rpOnde" id="${id}" value="${v}"${on ? ' checked' : ''}><span>${lab}</span></label>`;
-  return `<section class="hcard" id="pPontual"><div class="hh"><h2>Reforço pontual</h2><span class="state none">${esc(vm.chip)}</span></div>
+  return `<div id="pPontual"><p class="hint"><span class="state none">${esc(vm.chip)}</span></p>
 <p class="hint">Um subsídio ou um prémio para investir de uma vez: a página divide-o para a carteira ficar o mais perto possível dos teus alvos, sem vender nada.</p>
 <form id="rpForm"><div class="row rpq" role="radiogroup" aria-label="Onde está o dinheiro">${op('rpNovo', 'novo', !vm.naConta, 'Dinheiro novo')}${op('rpConta', 'conta', vm.naConta, 'Já está na conta da Trade Republic')}</div>
 <div class="row"><label class="fld"><span>Valor em euros</span><input class="in n" id="rpAmt" type="text" inputmode="decimal" autocomplete="off" value="${esc(vm.txt)}"${vm.erro ? ' aria-invalid="true" aria-describedby="rpErr"' : ''}></label><button class="btn ghost" type="submit" id="rpBtn">Dividir</button></div></form>
@@ -106,5 +106,5 @@ export function renderPontual(vm) {
 ${vm.linhas ? `<div class="htbl"><table class="n"><thead><tr><th>Classe</th><th class="r">Reforço</th><th class="r">Hoje</th><th class="r">Depois</th><th class="r">Alvo</th><th class="r">Banda</th></tr></thead><tbody>${rows}</tbody></table></div>
 ${vm.notas.map((n) => `<p class="fine">${esc(n)}</p>`).join('')}` : ''}
 ${vm.registo ? (vm.registado ? '<p class="fine" id="rpFeito" tabindex="-1">Este reforço está registado.</p>' : '<div class="row"><button type="button" class="btn ghost" id="rpReg">Registar este reforço</button></div><p class="fine">Regista-o se o fores fazer. Sem isso, a «Execução do plano» pode contar estas compras como um desvio do plano mensal.</p>') : ''}
-${vm.registos.length ? `<h3 class="rph">Reforços registados</h3><ul class="rpl">${vm.registos.map((r) => `<li><span>${esc(r.txt)}</span> <span class="state ${r.ok ? 'ok' : 'none'}">${r.chip}</span> <button type="button" class="btn ghost" data-rpdel="${r.i}" aria-label="Remover o reforço de ${esc(r.txt)}">Remover</button></li>`).join('')}</ul>` : ''}</section>`;
+${vm.registos.length ? `<h4 class="rph">Reforços registados</h4><ul class="rpl">${vm.registos.map((r) => `<li><span>${esc(r.txt)}</span> <span class="state ${r.ok ? 'ok' : 'none'}">${r.chip}</span> <button type="button" class="btn ghost" data-rpdel="${r.i}" aria-label="Remover o reforço de ${esc(r.txt)}">Remover</button></li>`).join('')}</ul>` : ''}</div>`;
 }

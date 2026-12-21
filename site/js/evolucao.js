@@ -6,6 +6,7 @@
 // tool's, unchanged. A month whose start and end are both known also says how much of its change was the user's money
 // and how much was gained; the Resumo repeats the last one.
 import { fmt, sg, dt, mLab, saldoAte, r2 } from './engine.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -201,6 +202,9 @@ export function evoVM(M, C, inst, F = null) {
     hojeRow: { dep: depNow, tit: r2(C.AC + C.DV), din: C.CASH, tot: C.T, g: r2(g), base: 'mercado', desde, tip: hoje },
     temMes: rows.some((r) => r.mes && r.base === 'mercado'), mes: mesNota(lastWhole, fim, desde), mesGanho: lastWhole && lastWhole.base === 'mercado' && lastWhole.mes ? sg(lastWhole.mes.gain) + ' €' : '',
     rows: rows.slice().reverse(),
+    // The conclusion, and the rest of what resumo says.
+    frase: { tone: '', t: 'A carteira vale ' + f(C.T, 2) + ' €' + (depNow <= 0 ? ', e já tiraste dela tanto ou mais do que depositaste.' : Math.abs(g) < 0.005 ? ', o mesmo que depositaste.' : ', ' + f(Math.abs(g), 2) + ' € ' + (g > 0 ? 'mais' : 'menos') + ' do que depositaste (' + sgp(g, depNow) + ').') },
+    desde: 'Depósitos líquidos desde ' + mLab(first + '-01') + ': ' + f(depNow, 2) + ' €.' + (depNow > 0 && C.tir !== null ? ' Contando a data de cada depósito, a carteira rendeu ' + sgp(C.tir, 1) + ' por ano (TIR).' : ''),
     resumo: 'Depositaste ' + f(depNow, 2) + ' € (líquidos) desde ' + mLab(first + '-01') + '; hoje a carteira vale ' + f(C.T, 2) + ' €, ' + sg(g) + ' €' + (depNow > 0 ? ' (' + sgp(g, depNow) + ')' : '') + ' face aos depósitos.' +
       (depNow > 0 && C.tir !== null ? ' Contando a data de cada depósito, rendeu ' + sgp(C.tir, 1) + ' por ano (TIR).' : ''),
     juros, jurTot: 'Total ' + f(C.jur, 2) + ' €', jurL1: jl(jm[0]), jurL2: jl(jMin), jurL3: jl(jm[jm.length - 1]),
@@ -242,8 +246,15 @@ export function renderEvo(el, vm, indice = '') {
   const ganho = (r) => { const x = r.mes || r.desde; return x ? `<td class="r ${x.gain >= 0 ? 'up' : 'down'}" data-l="Ganho do mês">${r.desde ? `<span class="acusto">desde ${dt(r.desde.d).slice(0, 5)}</span> ` : ''}${sg(x.gain)} €</td>` : '<td class="r muted" data-l="Ganho do mês">n/d</td>'; };
   const row = (r, cls = '') => `<tr class="${cls}"${tipAttr(r.tip)}><td data-l="Mês">${esc(r.lab)}</td><td class="r" data-l="Depósitos líquidos">${eur(r.dep)}</td><td class="r" data-l="${r.base === 'mercado' ? 'Títulos, a valor de mercado' : 'Títulos, a custo'}">${r.base === 'custo' && mk ? '<span class="acusto">a custo</span> ' : ''}${eur(r.tit)}</td><td class="r" data-l="Dinheiro">${eur(r.din)}</td><td class="r" data-l="${cls ? 'Património' : r.base === 'mercado' ? 'Total' : 'Total a custo'}"><b>${eur(r.tot)}</b></td>${mk ? `<td class="r ${r.base === 'custo' ? 'muted' : r.g >= 0 ? 'up' : 'down'}" data-l="${r.base === 'custo' ? 'Face aos depósitos, a custo' : 'Face aos depósitos'}">${sg(r.g)} €</td>` : ''}${vm.temMes ? ganho(r) : ''}</tr>`;
   const bars = vm.juros.map((j) => `<div class="jb"${tipAttr(j.tip)} aria-label="${esc(j.lab)}"><i class="${j.alt ? 'alt' : ''}" style="height:${j.h.toFixed(1)}%"></i></div>`).join('');
-  el.innerHTML = `
-<p class="lede">${esc(vm.resumo)}</p>
+  const M = mais('evolucao', [
+    { id: 'meses', t: 'Mês a mês, em tabela', v: vm.rows.length + (vm.rows.length === 1 ? ' mês' : ' meses'), html: `<div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th>${mk ? '<th class="r">Face aos depósitos</th>' : ''}${vm.temMes ? '<th class="r">Ganho do mês</th>' : ''}</tr></thead>
+<tbody>${row({ ...vm.hojeRow, lab: 'Hoje, a valor de mercado' }, 'today')}${vm.rows.map((r) => row(r)).join('')}</tbody></table></div>
+<p class="fine">Passa o rato ou o foco por uma linha para ver o que entrou e saiu.${vm.temMes ? ' O ganho do mês fica «n/d» quando o fim desse mês ou o do anterior não está a valor de mercado.' : ''}</p>` },
+    { id: 'mundial', t: 'Face a um só ETF mundial', v: 'simulação', html: indice },
+    vm.juros.length && { id: 'juros', t: 'Juros mensais creditados na conta', v: vm.jurTot, html: `<div class="jbars">${bars}</div>
+<div class="jl"><span>${esc(vm.jurL1)}</span><span>mín.: ${esc(vm.jurL2)}</span><span>${esc(vm.jurL3)}</span></div>` },
+  ]);
+  el.innerHTML = `${essencial(vm.frase, `<p class="hint">${esc(vm.desde)}</p>${vm.mes ? `<p class="hint">${esc(vm.mes)}</p>` : ''}`)}
 <section class="hcard first"><div class="hh"><h2>${mk ? 'Depósitos, custo e valor de mercado, mês a mês' : 'Depósitos e títulos ao custo, mês a mês'}</h2></div>
 <div class="evo">
 <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Depósitos acumulados e títulos ao custo em degraus, datas de compra e o património de hoje">
@@ -258,15 +269,8 @@ ${buys}
 <div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
 <p class="fine">${mk ? esc(vm.mercado) + ' O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.' : 'O passado aparece ao custo de compra e só hoje a valor de mercado. O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.'}</p>
 </section>
-${indice}
-<section class="hcard"><div class="hh"><h2>Mês a mês</h2></div>
-<div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th>${mk ? '<th class="r">Face aos depósitos</th>' : ''}${vm.temMes ? '<th class="r">Ganho do mês</th>' : ''}</tr></thead>
-<tbody>${row({ ...vm.hojeRow, lab: 'Hoje, a valor de mercado' }, 'today')}${vm.rows.map((r) => row(r)).join('')}</tbody></table></div>
-<p class="fine">Passa o rato ou o foco por uma linha para ver o que entrou e saiu.${vm.temMes ? ' O ganho do mês fica «n/d» quando o fim desse mês ou o do anterior não está a valor de mercado.' : ''}</p>
-</section>
-${vm.juros.length ? `<section class="hcard"><div class="hh"><h2>Juros mensais creditados na conta</h2><span class="state ok">${esc(vm.jurTot)}</span></div>
-<div class="jbars">${bars}</div>
-<div class="jl"><span>${esc(vm.jurL1)}</span><span>mín.: ${esc(vm.jurL2)}</span><span>${esc(vm.jurL3)}</span></div></section>` : ''}`;
+${M.ver}
+${M.area}`;
 }
 
 export function renderEvoEmpty(el) {

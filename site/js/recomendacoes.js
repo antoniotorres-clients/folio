@@ -7,6 +7,7 @@
 // Chrome, against justETF's terms) left the page, still loads.
 import { fmt, dt, days, mLab } from './engine.js';
 import { baseScenario } from './resumo.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -337,6 +338,12 @@ export function recoVM(C, M, S, inst, R, ui, today) {
       tags };
   });
 
+  // The conclusion: the pick of each category, and whether the plan's own ETF is one of them.
+  const nomes = { nucleo: 'base global', diversificar: 'diversificar', degrau: 'diversificar com mais risco' }, tem = vm.picks.filter((p) => p.tk), sem = vm.picks.filter((p) => !p.tk), noPlano = pl && tem.find((p) => p.isin === pl.acoesIsin);
+  vm.frase = { tone: '', t: !tem.length ? 'Nenhum ETF passou os teus filtros.'
+    : (tem.length === 1 ? 'O melhor para os teus filtros: ' : 'Os melhores para os teus filtros: ') + tem.map((p) => p.tk + ' (' + nomes[p.cat] + ')').join(', ').replace(/, ([^,]*)$/, ' e $1') + '.'
+      + (sem.length ? ' Nenhum passou em ' + sem.map((p) => '«' + nomes[p.cat] + '»').join(' nem em ') + '.' : '') + (noPlano ? ' O ' + noPlano.tk + ' já é o do teu plano.' : '') };
+
   const rank = { nucleo: 0, diversificar: 1, degrau: 2 };
   const sorted = an.items.slice().sort((a, b) => {
     const ra = rank[a.cat] === undefined ? 3 : rank[a.cat], rb = rank[b.cat] === undefined ? 3 : rank[b.cat];
@@ -407,37 +414,46 @@ export function renderReco(el, vm) {
   const named = picks.find((p) => p.tk);
   const colHead = (p) => `<th scope="col"><span class="k">${p.rank} · ${esc(p.catLab)}</span>${p.tk ? `<span class="t d">${esc(p.tk)}</span><span class="nm">${esc(p.nome)}</span><span class="sub n">${esc(p.isin)}</span>` : '<span class="nm">Nenhum elegível</span>'}</th>`;
   const scoreRow = `<tr class="nota"><th scope="row">Nota</th>${picks.map((p) => `<td${p.tk ? tipAttr(p.tip) : ''}>${p.tk ? p.score + '/100' : '<span class="nil">sem nota</span>'}</td>`).join('')}</tr>`;
-  const statRows = named ? named.stats.map(([k], i) => `<tr><th scope="row">${esc(k)}</th>${picks.map((p) => {
+  // so: the figures to show, all of them without it.
+  const statRows = (so) => (!named ? '' : named.stats.map(([k], i) => (so && !so.test(k) ? '' : `<tr><th scope="row">${esc(k)}</th>${picks.map((p) => {
     if (!p.tk) return '<td></td>';
     const [pk, v] = p.stats[i];
     return `<td>${esc(v)}${pk !== k ? `<small>${esc(pk.replace(/^.*?(\d+a|desde \S+|início)$/, '$1'))}</small>` : ''}</td>`;
-  }).join('')}</tr>`).join('') : '';
+  }).join('')}</tr>`)).join(''));
   const why = (p) => `<section><h3>${p.tk ? esc(p.tk) + ': porquê' : esc(p.rank + ' · ' + p.catLab)}</h3>${p.tk ? `<ul>${p.motivos.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
 <p><b>Atenção:</b> ${esc(p.atencao)}</p>
-<p class="n"><b>Com ${p.amountFmt} € novos:</b> ${esc(p.impacto)}</p>
-<p class="rtags">${p.tags.map((g) => `<span class="state ${g.tone || 'none'}">${esc(g.t)}</span>`).join(' · ')}</p>` : '<p>Nenhum ETF desta categoria passou os filtros com os dados atuais. Vê a tabela abaixo para os motivos.</p>'}</section>`;
-  const compare = `<div class="rcmp"><table class="n"><thead><tr><th scope="col"><span class="vh">Indicador</span></th>${picks.map(colHead).join('')}</tr></thead><tbody>${scoreRow}${statRows}</tbody></table></div>
-<div class="rwhy">${picks.map(why).join('')}</div>`;
+<p class="n"><b>Com ${p.amountFmt} € novos:</b> ${esc(p.impacto)}</p>` : '<p>Nenhum ETF desta categoria passou os filtros com os dados atuais. Os motivos estão em «Todos os ETF comparados».</p>'}</section>`;
+  const compara = (linhas, curta = '') => `<div class="rcmp${curta}"><table class="n"><thead><tr><th scope="col"><span class="vh">Indicador</span></th>${picks.map(colHead).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>`;
+  const antesDe = `<tr><th scope="row">Antes de comprar</th>${picks.map((p) => `<td>${p.tk ? p.tags.map((g) => `<span class="state ${g.tone || 'none'}">${esc(g.t)}</span>`).join('<br>') : ''}</td>`).join('')}</tr>`;
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
   const colados = vm.hasBase && vm.pasted ? '<div class="rbtns"><button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button></div>' : '';
   const upd = msgs || colados ? `<section class="hcard">${msgs}${colados}</section>` : '';
-  const intro = `<div class="rhead"><h2>Os 3 melhores ETF para a tua carteira</h2><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
+  const intro = `<div class="rhead"><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
   if (vm.falta) {
     el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} ${vm.faltaDados ? '<a href="#dados">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>${upd}`;
     return;
   }
-  el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>
-${intro}
-${vm.antes ? `<p class="hmsg bad">${esc(vm.antes)}</p>` : ''}
-<div class="rmeta"><p class="fine n">${esc(vm.meta)}</p><label class="fld"><span>Montante a simular (€)</span><input class="in n" id="rcAmt" inputmode="decimal" value="${vm.amount}"></label></div>
-${compare}
-<section class="hcard"><div class="hh"><h2>Top 3 por categoria (${vm.rows.length} ETF)</h2>${vm.terToggle ? `<button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button>` : ''}</div>
+  const M = mais('recomendacoes', [
+    { id: 'porque', t: 'Porquê estes, e o que mudava na tua carteira', v: 'com ' + fmt(vm.amount) + ' € novos', html: `<div class="rmeta"><label class="fld"><span>Montante a simular (€)</span><input class="in n" id="rcAmt" inputmode="decimal" value="${vm.amount}"></label></div>
+<div class="rwhy">${picks.map(why).join('')}</div>` },
+    named && { id: 'numeros', t: 'Todos os números das escolhas', v: named.stats.length + ' indicadores', html: compara(scoreRow + statRows()) },
+    { id: 'tabela', t: 'Todos os ETF comparados', v: vm.nEtf + ' na base', html: `<p class="fine n">${esc(vm.meta)}</p>
+<h4>Os 3 primeiros de cada categoria</h4>
 <div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rows.map(row).join('')}</tbody></table></div>
 <button type="button" class="btn ghost rrest" id="rcRest" aria-expanded="${vm.showRest}">${vm.showRest ? 'Esconder os restantes' : 'Ver os restantes ' + vm.rest.length + ' (referência, excluídos e abaixo do 3.º lugar)'}</button>
 ${vm.showRest ? `<div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rest.map(row).join('')}</tbody></table></div>` : ''}
-<p class="fine">${esc(vm.filtros)} Réplica sintética (swap): antes de comprar, ler no KID o swap, a contraparte e o colateral.${vm.terToggle ? ' A exceção de TER só se aplica a diversificar com mais risco.' : ''}</p></section>
+<p class="fine">${esc(vm.filtros)} Réplica sintética (swap): antes de comprar, ler no KID o swap, a contraparte e o colateral.${vm.terToggle ? ' A exceção de TER só se aplica a diversificar com mais risco.' : ''}</p>` },
+  ]);
+  el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>
+${essencial(vm.frase)}
+${vm.antes ? `<p class="hmsg bad">${esc(vm.antes)}</p>` : ''}
+${compara(scoreRow + statRows(/^(TER|EUA|Queda máx\. \d)/) + antesDe, ' curta')}
+${vm.terToggle ? `<p><button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button></p>` : ''}
+${intro}
 ${upd}
-<p class="fine">A nota é um critério de seleção, não uma previsão. Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>`;
+<p class="fine">A nota é um critério de seleção, não uma previsão. Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>
+${M.ver}
+${M.area}`;
 }
 
 export function renderRecoEmpty(el) {

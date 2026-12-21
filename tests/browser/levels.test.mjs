@@ -40,6 +40,27 @@ test('the topics start closed, open by their address and stay open when the page
   assert.deepEqual(p.problems(), []);
 });
 
+test('a slider rewrites the conclusion and keeps the focus and the open topic; the way back is in sight', async (t) => {
+  const p = await open(), regua = (id, v) => p.ev(`(() => { const r = document.getElementById('${id}'); r.focus(); r.value = '${v}'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.demo();
+  await p.go('risco');
+  await p.click('#risco-fonte summary');
+  await regua('rkIn', 50);
+  await p.until(`/^Uma queda de 50%/.test(document.querySelector('#risco .verdict').textContent)`);
+  assert.equal(await p.ev(`document.activeElement.id + document.getElementById('risco-fonte').open`), 'rkIntrue');
+  await p.go('projecao');
+  assert.equal(await p.ev(`!!document.querySelector('#pjMudado')`), false);
+  await regua('pjRef', 1000);
+  await p.until(`/reforço de 1.000 € por mês/.test(document.querySelector('#pjMudado')?.textContent)`);
+  await p.click('#pjRepor');
+  await p.until(`!document.querySelector('#pjMudado')`);
+  assert.equal(await p.ev(`document.querySelector('#pjRef').value`), '800');
+  assert.equal(await p.ev('document.activeElement.id'), 'pjRef', 'the button went away: the focus goes to the slider');
+  assert.deepEqual(p.problems(), []);
+});
+
 test('an address of a topic opens it on arrival, and a page without data offers no way down', async (t) => {
   const p = await open();
   t.after(p.stop);

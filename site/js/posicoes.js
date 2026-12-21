@@ -1,11 +1,12 @@
 // The Posições tab: one row per ETF, the account and the total, with a tip on each; the distribution of the total;
 // the concentration and the exposure to the US. posVM is pure (numbers and sentences as in the "Carteira TR" tool);
-// renderPos draws it in the compact table (9 columns, cards on a phone). The tool's "correção prevista" was a rule
+// renderPos draws a short table (value, gain, weight) and, in the topics, the whole one (9 columns, cards on a phone). The tool's "correção prevista" was a rule
 // of its owner (which ETFs not to reinforce, a ceiling for one of them): it is left out; only the user's own plan is
 // named.
 import { fmt, pct, sg, dt, excl } from './engine.js';
 import { contaLiq } from './settings.js';
 import { fundoFora, fundoNaTR } from './fora.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -141,7 +142,12 @@ export function posVM(C, M, S, inst) {
   ];
   const acoesIsin = S.plano && S.plano.acoesIsin;
   const plano = acoesIsin ? 'Pelo teu plano, os reforços de ações vão para ' + inst(acoesIsin).tk + '.' : '';
-  return { rows, conta, total, custos: custosTxt(K, C.pos.length > 0), nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
+  // The conclusion: the gain of the funds, and the ones losing.
+  const perde = rows.filter((r) => !r.up).map((r) => r.tk), um = rows.length === 1, ig = Math.abs(C.gain) < 0.005;
+  const frase = { tone: '', t: !rows.length ? 'Não tens fundos em carteira: só o dinheiro da conta.'
+    : (um ? 'O teu fundo vale ' : 'Os teus fundos valem ') + (ig ? 'o mesmo que pagaste.' : f(Math.abs(C.gain), 2) + ' € ' + (C.gain > 0 ? 'mais' : 'menos') + ' do que pagaste (' + total.ganhoPct + ').')
+      + (um ? '' : !perde.length ? ' Nenhum está a perder.' : perde.length === rows.length ? ' Todos estão a perder.' : ' A perder: ' + perde.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.') };
+  return { frase, semTer: K.sem, semEua, ano: K.ter === null ? '' : f(K.ano, 2) + ' € por ano', usT: pct(usT), rows, conta, total, custos: custosTxt(K, C.pos.length > 0), nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
 }
 
 // ---------- drawing ----------
@@ -160,19 +166,25 @@ export function renderPos(el, vm) {
   const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td>${t.ter ? `<td class="r" data-l="TER média">${t.ter}</td>` : '<td></td>'}<td class="r" data-l="EUA">${t.eua}</td></tr>`;
   const bar = vm.dist.map((s) => `<div style="flex:${s.w.toFixed(3)};background:${s.color}"${tipAttr(s.tip)}><span>${esc(s.lab)}<i> ${esc(pct(s.w))}</i></span></div>`).join('');
   const stats = vm.stats.map(([fig, txt, tag]) => `<div class="stat"><div class="fig d n">${fig}</div><div class="t">${esc(txt)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div></div>`).join('');
-  el.innerHTML = `
-<div class="ptbl"><table class="n">
+  const curta = vm.rows.map((p) => `<tr>${cellName(p.tk, p.color, p.curto, p.nome, p.classe, p.tip)}<td class="r" data-l="Valor"><b>${p.valor} €</b></td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td><td class="r" data-l="Peso">${p.peso}</td></tr>`).join('')
+    + `<tr>${cellName('Conta', CASH_COLOR, 'Dinheiro na conta', '', 'Liquidez', c.tip)}<td class="r" data-l="Valor"><b>${c.valor} €</b></td><td></td><td class="r" data-l="Peso">${c.peso}</td></tr>`
+    + `<tr class="total"><td><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td></tr>`;
+  const falta = (l, o) => (l.length ? { tone: 'warn', chip: 'falta ' + o + ' de ' + l.join(', ') } : {});
+  const X = mais('posicoes', [
+    { id: 'tabela', t: 'Tabela completa: unidades, preço, custo, TER e EUA', v: vm.rows.length + (vm.rows.length === 1 ? ' fundo' : ' fundos'), ...falta(vm.semEua, 'o peso dos EUA'), html: `<div class="ptbl"><table class="n">
   <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA</th></tr></thead>
   <tbody>${r}${conta}${tot}</tbody>
 </table></div>
-${vm.custos ? `<p class="hmsg" id="pCustos">${esc(vm.custos)}</p>` : ''}
-<p class="fine">${esc(vm.nota)}</p>
-<div class="dist">
-  <h2>Distribuição do património</h2>
-  <div class="distbar" role="img" aria-label="${esc(vm.distAria)}">${bar}</div>
-  <div class="stats">${stats}</div>
-  ${vm.plano ? `<p class="fine">${esc(vm.plano)}</p>` : ''}
-</div>`;
+<p class="fine">${esc(vm.nota)}</p>` },
+    vm.custos && { id: 'custos', t: 'Quanto custam os fundos', v: vm.ano, ...falta(vm.semTer, 'a TER'), html: `<p class="hint" id="pCustos">${esc(vm.custos)}</p>` },
+    { id: 'distribuicao', t: 'Distribuição, concentração e exposição aos EUA', v: vm.usT + ' nos EUA', html: `<div class="dist"><div class="distbar" role="img" aria-label="${esc(vm.distAria)}">${bar}</div>
+  <div class="stats">${stats}</div></div>` },
+  ]);
+  el.innerHTML = `${essencial(vm.frase)}
+<div class="ptbl"><table class="n"><thead><tr><th>Posição</th><th class="r">Valor</th><th class="r">Ganho</th><th class="r">Peso</th></tr></thead><tbody>${curta}</tbody></table></div>
+${vm.plano ? `<p class="fine">${esc(vm.plano)}</p>` : ''}
+${X.ver}
+${X.area}`;
 }
 
 export function renderPosEmpty(el) {

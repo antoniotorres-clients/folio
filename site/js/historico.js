@@ -3,6 +3,7 @@
 // was its owner's (the 60/25/15 target, 15% in the account, the 20 to 25% and 15% limits, its rules and its projection
 // scenarios) comes from the user's settings, and a part not set yet is left out rather than guessed.
 import { fmt, dt } from './engine.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -298,6 +299,11 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const cmpMsg = 'Repetidas hoje sobre as posições atuais, sem vender, as duas piores crises custariam ' + f(-r1.eur) + ' € (' + f(-r1.dd * 100, 1) + '% do património; ' + r1.nome.toLowerCase() + ') e ' + f(-r2.eur) + ' € (' + f(-r2.dd * 100, 1) + '%; ' + r2.nome.toLowerCase() + '). O simulador da página Risco, com uma queda de ' + ctx.crash + '% nas ações, dá ' + f(ctx.lossE) + ' € (' + f(ctx.lossP, 1) + '%).' +
     (lim ? ' ' + (acima ? acima + (acima === 1 ? ' crise passa' : ' crises passam') + ' o limite de ' + R0.max + '% do perfil.' : 'Nenhuma crise passa o limite de ' + R0.max + '% do perfil.') : '');
 
+  // The conclusion: the worst crisis on today's positions, against the fall the user accepts.
+  const frase = r1.eur > -0.5 ? { tone: '', t: 'Nenhuma das crises desde ' + L(0) + ' te fazia perder dinheiro com a carteira de hoje.' }
+    : { tone: !lim ? '' : -r1.dd > lim.max ? 'bad' : 'ok', t: 'Se a pior crise desde ' + L(0) + ' (' + r1.nome.toLowerCase() + ') se repetisse hoje, sem venderes, perdias ' + f(-r1.eur) + ' €, ' + f(-r1.dd * 100, 1) + '% do património'
+      + (!lim ? '. Define em Dados a queda que aceitas, para saberes se é de mais.' : -r1.dd > lim.max ? ': mais do que os ' + R0.max + '% que aceitas.' : ': dentro dos ' + R0.max + '% que aceitas.') };
+
   // How much in shares fits the user's limits.
   const allocLim = lim && lim.ano !== null ? lim : null;
   const AL = allocTable(D, P.acoes, liq, allocLim), OBS = stats(D, { ob: 1 });
@@ -407,7 +413,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
   if (limSent) risco += ' Dentro dos dois limites do perfil, ' + limSent + '.';
 
   return {
-    intro: 'De ' + L(0) + ' a ' + L(N) + ', com os pesos que a tua carteira tem hoje; o perfil personalizado escolhe a percentagem de ações e o defensivo. Antes de IRS. Séries pedidas a ' + dt(D.recolha) + '; inflação até ' + D.hicpAte + '.',
+    frase, pior: f(-r1.dd * 100, 1) + '% na pior', intro: 'De ' + L(0) + ' a ' + L(N) + ', com os pesos que a tua carteira tem hoje; o perfil personalizado escolhe a percentagem de ações e o defensivo. Antes de IRS. Séries pedidas a ' + dt(D.recolha) + '; inflação até ' + D.hicpAte + '.',
     profs: ['atual', 'alvo', 'acoes', 'pers'].filter((k) => ST[k]).map((k) => ({ k, lab: labs[k], sel: k === sel })),
     sel, selLab: labs[sel], profDesc: labs[sel] + ': ' + wTxt(P[sel]) + '.' + semAcTxt, alvoLab: P.alvoLab,
     isPers: sel === 'pers', persEq: eqPct, persMax: eqMax, persDef: def,
@@ -430,7 +436,6 @@ export function histVM(C, S, inst, D, ui, ctx) {
 // ---------- drawing ----------
 
 const th = (cols) => `<thead><tr>${cols.map((c, i) => `<th${i ? ' class="r"' : ''}>${c}</th>`).join('')}</tr></thead>`;
-const card = (title, inner, extra = '') => `<section class="hcard"><div class="hh"><h2>${title}</h2>${extra}</div>${inner}</section>`;
 const tbl = (cols, rows) => `<div class="htbl"><table class="n">${th(cols)}<tbody>${rows}</tbody></table></div>`;
 const msg = (t, tone = '') => (t ? `<p class="hmsg ${tone}">${esc(t)}</p>` : '');
 const note = (t) => (t ? `<p class="fine">${esc(t)}</p>` : '');
@@ -452,22 +457,26 @@ export function renderHist(el, vm) {
   const proj = vm.proj.map((q) => `<tr${tipAttr(q.tip)}><td>${esc(q.lab)}</td>${[q.min, q.p10, q.p25, q.med, q.p75, q.p90, q.max].map((v) => cell(v)).join('')}${cell(q.proj)}</tr>`).join('');
   const etf = vm.etf.map((e) => `<tr${tipAttr(e.tip)}><td>${esc(e.nome)}</td>${e.v.map((v) => cell(v)).join('')}</tr>`).join('');
   const longo = vm.longo.map((l) => `<tr${tipAttr(l.tip)}><td><b>${esc(l.tk)}</b> <span class="ind">${esc(l.ind)}</span></td><td class="r n">${esc(l.desde)}</td>${cell(l.cagr)}${cell(l.vol)}<td class="r wrap">${esc(l.dd)}</td><td class="r wrap">${esc(l.ano)}</td></tr>`).join('');
+  const de = `<p class="hint">Perfil simulado: ${esc(vm.selLab)}.</p>`;
+  const M = mais('historico', [
+    { id: 'crises', t: 'Queda máxima em cada crise', v: vm.pior, html: tbl(['Crise', 'Pico a mínimo (' + esc(vm.selLab) + ')', 'Carteira atual'].concat(hasAlvo ? [esc(vm.alvoLab)] : []).concat(['Só ações', 'Hoje, sem vender']), crises) + note(vm.crisesNota) + msg(vm.cmpMsg, vm.cmpTone) },
+    { id: 'limites', t: 'Quanto em ações cabe nos limites do perfil', v: 'de ' + vm.alloc[0].lab.replace(/ .*/, '') + ' a ' + vm.alloc.at(-1).lab.replace(/ .*/, '') + ' de ações', html: tbl(['Ações', 'Monetário: pior queda', 'Pior ano', 'Retorno por ano', 'Obrigações: pior queda', 'Pior ano', 'Retorno por ano'], alloc) + note(vm.allocNota) + msg(vm.allocMsg, vm.allocTone) },
+    { id: 'anos', t: 'Retorno por ano civil', v: vm.anosChip, html: de + `<div class="ybars">${bars}${vm.limY !== null ? `<div class="ylim" style="top:${vm.limY.toFixed(2)}%"></div>` : ''}</div>` + note(vm.anosNota) },
+    { id: 'tempo', t: 'Quanto tempo foi preciso ficar investido', v: vm.horiz.at(-1).perda + ' com perda em ' + vm.horiz.at(-1).lab, html: de + tbl(['Período', 'Períodos analisados', 'Com perda', 'Com perda depois da inflação', 'Pior, por ano', '10% piores, até', 'Mediana, por ano'], horiz) },
+    { id: 'reforcos', t: 'Reforços mensais ao longo de uma crise', v: '', html: de + tbl(['Começar a reforçar em', 'Pior momento face ao investido', 'Meses abaixo do investido', 'Ao fim de 5 anos', '8 anos', '10 anos'], dcaR) + msg(vm.dcaMsg) },
+    { id: 'projecao', t: 'A projeção face ao histórico, em períodos de 10 anos', v: vm.proj[0].med + ' por ano na mediana', html: tbl(['Retorno por ano em 10 anos', 'Pior', '10%', '25%', 'Mediana', '75%', '90%', 'Melhor', 'Cenários'], proj) + msg(vm.projMsg) },
+    { id: 'indices', t: 'Cada índice nas crises e cada ETF a longo prazo', v: '', html: '<h4>Queda de cada índice nas crises</h4>' + tbl(['Crise', 'S&amp;P 500', 'FTSE All-World', 'MSCI World', 'STOXX Europe 600', 'Monetário', 'Obrigações'], etf) + msg(vm.corrMsg) + '<h4>Histórico longo de cada ETF</h4>' + tbl(['ETF', 'Desde', 'Retorno por ano', 'Volatilidade', 'Pior queda', 'Pior ano'], longo) },
+  ]);
   el.innerHTML = `<p class="hhead"><span class="state none">simulação, não previsão</span></p>
-<p class="lede">${esc(vm.intro)}</p>
-${msg(vm.lateMsg, 'warn')}
+${essencial(vm.frase, vm.limSent ? `<p class="hint">Dentro dos dois limites do teu perfil, ${esc(vm.limSent)}.</p>` : '')}
+${msg(vm.lateMsg, 'warn')}${msg(vm.flagMsg, 'warn')}
 <div class="segs" role="group" aria-label="Perfil simulado">${profs}</div>
 <p class="hint">${esc(vm.profDesc)}</p>
 ${pers}
-${vm.flagMsg ? msg(vm.flagMsg, 'warn') : ''}
 <div class="hks">${kpis}</div>
-${card('Queda máxima em cada crise', tbl(['Crise', 'Pico a mínimo (' + esc(vm.selLab) + ')', 'Carteira atual'].concat(hasAlvo ? [esc(vm.alvoLab)] : []).concat(['Só ações', 'Hoje, sem vender']), crises) + note(vm.crisesNota) + msg(vm.cmpMsg, vm.cmpTone))}
-${card('Quanto em ações cabe nos limites do perfil', tbl(['Ações', 'Monetário: pior queda', 'Pior ano', 'Retorno por ano', 'Obrigações: pior queda', 'Pior ano', 'Retorno por ano'], alloc) + note(vm.allocNota) + msg(vm.allocMsg, vm.allocTone))}
-${card('Retorno por ano civil: ' + esc(vm.selLab), `<div class="ybars">${bars}${vm.limY !== null ? `<div class="ylim" style="top:${vm.limY.toFixed(2)}%"></div>` : ''}</div>` + note(vm.anosNota), vm.anosChip ? `<span class="state ${vm.anosTone}">${esc(vm.anosChip)}</span>` : '')}
-${card('Quanto tempo foi preciso ficar investido: ' + esc(vm.selLab), tbl(['Período', 'Períodos analisados', 'Com perda', 'Com perda depois da inflação', 'Pior, por ano', '10% piores, até', 'Mediana, por ano'], horiz))}
-${card('Reforços mensais ao longo de uma crise: ' + esc(vm.selLab), tbl(['Começar a reforçar em', 'Pior momento face ao investido', 'Meses abaixo do investido', 'Ao fim de 5 anos', '8 anos', '10 anos'], dcaR) + msg(vm.dcaMsg))}
-${card('A projeção face ao histórico (períodos de 10 anos)', tbl(['Retorno por ano em 10 anos', 'Pior', '10%', '25%', 'Mediana', '75%', '90%', 'Melhor', 'Cenários'], proj) + msg(vm.projMsg))}
-${card('Queda de cada índice nas crises', tbl(['Crise', 'S&amp;P 500', 'FTSE All-World', 'MSCI World', 'STOXX Europe 600', 'Monetário', 'Obrigações'], etf) + msg(vm.corrMsg))}
-${card('Histórico longo de cada ETF', tbl(['ETF', 'Desde', 'Retorno por ano', 'Volatilidade', 'Pior queda', 'Pior ano'], longo))}`;
+<p class="fine">${esc(vm.intro)}</p>
+${M.ver}
+${M.area}`;
 }
 
 export function renderHistMissing(el, why) {

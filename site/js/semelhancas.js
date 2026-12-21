@@ -9,6 +9,7 @@
 // With the series of Histórico, the tip of each pair compares the indices behind the ETFs since 1999. Personal parts
 // come from the settings (the plan's equity ETF, the base scenario) and the CSV; nothing here is a rule of the owner.
 import { fmt, pct, sg, dt, addY, excl, IRS } from './engine.js';
+import { essencial, mais } from './mais.js';
 import { stats, corr, lab as mesLab } from './historico.js';
 import { taxaTxt, retidoTxt } from './residencia.js';
 
@@ -251,7 +252,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
     (poupJ === null ? '.' : poupJ > 0.005 ? ' e poupa ' + eur(poupJ) + ' por ano de TER.' : poupJ < -0.005 ? ' e ainda sobe o TER em ' + eur(-poupJ) + ' por ano.' : ', sem poupar TER.');
   const semIrs = 'Para simplificar sem pagar IRS: deixa de reforçar ' + os(tks) + ' e reforça só o ' + dest.tk + '. ' + (tks.length > 1 ? 'O peso deles desce' : 'O peso dele desce') + ' com cada reforço e os lotes continuam a ganhar antiguidade.';
   const plano = pl && plEq && pl.acoesIsin !== dest.isin ? 'O teu plano reforça o ' + by[pl.acoesIsin].tk + ': juntar no ' + dest.tk + ' obriga a mudar o plano.' : '';
-  let decisao;
+  let decisao, agir = [];
   if (!par.length) {
     decisao = muito.length ? { tone: 'none', frase: 'Nenhum dos outros ETF se parece com o ' + dest.tk + ': escolhe abaixo outro ETF onde juntar.', linhas: [] }
       : topo ? { tone: 'ok', frase: 'Nada a juntar: os teus ETF de ações não se repetem.', linhas: ['O par mais parecido, ' + topo.a + ' e ' + topo.b + ', tem só ' + topo.o + ' em comum.'] }
@@ -271,6 +272,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
     if (falta.length && dec.length) L.push('Falta o ' + (r === null ? 'cenário base' : 'TER') + ' para decidir ' + os(falta.map((l) => l.tk)) + '.');
     if (nao.length || r === null) L.push(semIrs);
     if (plano) L.push(plano);
+    agir = L.filter((t) => t === semIrs || t === plano || t.startsWith('Falta o ')); // what to do; the others are the figures
     decisao = { tone: r === null || !dec.length ? 'none' : !sim.length ? 'bad' : !nao.length ? 'ok' : 'warn', frase, linhas: L };
   }
 
@@ -286,7 +288,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
   const pagar = par.some((l) => l.m.irsSo > 0.005) ? 'Uma venda em ' + anoAV + ' declara-se no IRS de ' + anoAV + ', até 30/06/' + ano1 + ' (o anexo está na Fiscalidade), e paga-se com a nota de cobrança, em regra até 31/08/' + ano1 + '. Na venda não há retenção.' : '';
 
   return {
-    falta: '', decisao, tiles, pares,
+    falta: '', decisao, agir, nSem: semTipo.length, proxima: quando.map((q) => q.d).sort((a, b) => a.slice(6).localeCompare(b.slice(6)) || a.slice(3, 5).localeCompare(b.slice(3, 5)) || a.localeCompare(b))[0] || '', tiles, pares,
     umSo: umSo ? (semTipo.length ? 'Sem contar ' + os(semTipo) + ', as tuas ações são ' : 'Juntas, as tuas ações são ') + p1(umSo.o) + ' iguais a um só ' + umSo.x.tk + (umSo.x.ter !== null && terMed !== null ? ', que custa ' + f(umSo.x.ter, 2) + '% por ano; hoje pagas em média ' + f(terMed, 2) + '%' : '') + '.' : '',
     semTipo: semTipo.length ? joinE(semTipo) + (semTipo.length > 1 ? ' ficam' : ' fica') + ' fora da comparação: a página só compara índices gerais de ações (EUA, Europa, mundo, emergentes, small caps) dos ETF que conhece.' + (semEua.length ? ' Ao ' + joinE(semEua) + ' só falta o peso dos EUA: indica-o em Dados, nos instrumentos.' : '') : '',
     dest: { isin: dest.isin, tk: dest.tk }, dests: F.map((x) => ({ isin: x.isin, tk: x.tk, sel: x === dest, plano: !!pl && pl.acoesIsin === x.isin })),
@@ -305,21 +307,24 @@ export function renderSem(el, vm) {
   const linhas = vm.linhas.map((l) => `<tr${tipAttr(l.tip)}><td><b>${esc(l.tk)}</b></td><td class="r">${l.comum}</td><td class="r">${l.valor} €</td><td class="r">${l.irs} €</td><td class="r ${l.poupTone}">${l.poup}${l.poup === 'n/d' ? '' : ' €'}</td><td class="r ${l.deltaTone}">${l.delta}${l.delta === 'n/d' ? '' : ' €'}</td><td><span class="state ${l.tone}">${esc(l.st)}</span></td></tr>`).join('');
   const quando = vm.quando.length ? `<div class="htbl"><table class="n"><thead><tr><th>ETF</th><th class="r">IRS hoje</th><th>A partir de</th><th class="r">IRS nesse dia</th><th class="r">Poupas</th></tr></thead><tbody>${vm.quando.map((q) => `<tr><td><b>${esc(q.tk)}</b></td><td class="r">${q.hoje} €</td><td>${q.d}</td><td class="r">${q.irs} €</td><td class="r ok">${q.menos} €</td></tr>`).join('')}</tbody></table></div>
 <p class="fine">Esperar por uma queda para vender não é um plano: o que compras caiu o mesmo.</p>` : '';
+  const resto = d.linhas.filter((t) => !vm.agir.includes(t));
+  const M = mais('semelhancas', [
+    { id: 'repete', t: 'O que se repete, par a par', v: vm.pares.length + (vm.pares.length === 1 ? ' par' : ' pares'), ...(vm.nSem ? { tone: 'warn', chip: vm.nSem + ' por classificar' } : {}), html: `<div class="htbl"><table class="n"><thead><tr><th>Par</th><th class="r">Em comum</th><th>Leitura</th></tr></thead><tbody>${pares}</tbody></table></div>
+${vm.umSo ? `<p class="hmsg">${esc(vm.umSo)}</p>` : ''}${vm.semTipo ? `<p class="hmsg warn">${esc(vm.semTipo)}</p>` : ''}` },
+    { id: 'juntar', t: 'Juntar no ' + vm.dest.tk + ' ou manter, ETF a ETF', v: 'ao fim de ' + vm.anos + ' anos', html: `${resto.map((t) => `<p class="hint">${esc(t)}</p>`).join('')}
+<div class="htbl"><table class="n"><thead><tr><th>Vender</th><th class="r">Em comum</th><th class="r">Valor</th><th class="r">IRS hoje</th><th class="r">TER por ano</th><th class="r">Juntar a ${vm.anos} anos</th><th>Decisão</th></tr></thead><tbody>${linhas}</tbody></table></div>
+${vm.conjunto ? `<p class="fine">${esc(vm.conjunto)}</p>\n` : ''}${vm.avisos.map((t) => `<p class="fine">${esc(t)}</p>`).join('')}` },
+    (vm.quando.length || vm.pagar) && { id: 'quando', t: 'Quando pagas, e quando custa menos', v: vm.proxima ? 'próxima descida a ' + vm.proxima : '', html: `${vm.pagar ? `<p class="hint">${esc(vm.pagar)}</p>` : ''}${quando}` },
+  ]);
   el.innerHTML = `<p class="hhead"><span class="state none">estimativa, não é aconselhamento financeiro</span></p>
-<section class="hcard first smr"><p class="verdict ${d.tone}">${esc(d.frase)}</p>${d.linhas.length ? `<ul>${d.linhas.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>
-<div class="ftiles">${tiles}</div>
-<section class="hcard"><div class="hh"><h2>O que se repete</h2></div>
-<div class="htbl"><table class="n"><thead><tr><th>Par</th><th class="r">Em comum</th><th>Leitura</th></tr></thead><tbody>${pares}</tbody></table></div>
-${vm.umSo ? `<p class="hmsg">${esc(vm.umSo)}</p>` : ''}${vm.semTipo ? `<p class="hmsg warn">${esc(vm.semTipo)}</p>` : ''}</section>
-<section class="hcard"><div class="hh"><h2>Juntar no ${esc(vm.dest.tk)} ou manter</h2></div>
+${essencial({ t: d.frase, tone: d.tone }, vm.agir.map((t) => `<p class="hint">${esc(t)}</p>`).join(''))}
 <div class="segs" role="group" aria-label="ETF onde juntar"><span>Juntar no</span>${vm.dests.map((x) => `<button type="button" class="seg" data-dest="${esc(x.isin)}" aria-pressed="${x.sel}">${esc(x.tk)}${x.plano ? ' (plano)' : ''}</button>`).join('')}</div>
 <div class="segs" role="group" aria-label="Horizonte"><span>Ao fim de</span>${vm.anosOpts.map((o) => `<button type="button" class="seg" data-anos="${o.a}" aria-pressed="${o.sel}">${o.a} anos</button>`).join('')}</div>
-<div class="htbl"><table class="n"><thead><tr><th>Vender</th><th class="r">Em comum</th><th class="r">Valor</th><th class="r">IRS hoje</th><th class="r">TER por ano</th><th class="r">Juntar a ${vm.anos} anos</th><th>Decisão</th></tr></thead><tbody>${linhas}</tbody></table></div>
-${vm.conjunto ? `<p class="fine">${esc(vm.conjunto)}</p>\n` : ''}${vm.avisos.map((t) => `<p class="fine">${esc(t)}</p>`).join('')}
-${vm.temCenario ? '' : '<p class="hmsg warn">Para decidir, falta o cenário base (o retorno anual das ações). <a href="#perfil" data-setup="falta">Completar o perfil</a></p>'}</section>
-${vm.quando.length || vm.pagar ? `<section class="hcard"><div class="hh"><h2>Quando pagas, e quando custa menos</h2></div>
-${vm.pagar ? `<p class="hmsg">${esc(vm.pagar)}</p>` : ''}${quando}</section>` : ''}
-<p class="fine">${esc(vm.nota)}</p>`;
+<div class="ftiles">${tiles}</div>
+${vm.temCenario ? '' : '<p class="hmsg warn">Para decidir, falta o cenário base (o retorno anual das ações). <a href="#perfil" data-setup="falta">Completar o perfil</a></p>'}
+<p class="fine">${esc(vm.nota)}</p>
+${M.ver}
+${M.area}`;
 }
 
 export function renderSemEmpty(el) {

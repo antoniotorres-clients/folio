@@ -264,7 +264,7 @@ function start(gone, demo) {
     paintHist();
   });
   $('#projecao .pb').addEventListener('click', (e) => {
-    if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); }
+    if (e.target.id === 'pjReset' || e.target.id === 'pjRepor') { resetProj(); paintProj(); paintHist(); if (e.target.id === 'pjRepor') $('#pjRef').focus(); }
     if (e.target.id === 'pjMd') setMeta(null);
     if (e.target.id === 'pjMe') { const m = app.S.meta; Object.assign(GUI, { edit: true, v: String(m.v), a: String(m.ano), erro: '' }); paintProj(); $('#pjMv').focus(); }
     if (e.target.id === 'pjMc') { resetMeta(); paintProj(); $('#pjMe').focus(); }
@@ -501,7 +501,7 @@ function start(gone, demo) {
     if (b.dataset.conf) conf[b.dataset.conf] = isoToday(); else delete conf[b.dataset.unconf];
     const S = { ...app.S, confirmados: conf };
     if (!Object.keys(conf).length) delete S.confirmados;
-    if (!app.setSettings(S).length) { const h = $('#cConf'); if (h) h.focus(); }
+    if (!app.setSettings(S).length) { const h = $('#cConf') || $('#calendario-confirmados summary'); if (h) h.focus(); }
   });
 
   Object.assign(app, {
