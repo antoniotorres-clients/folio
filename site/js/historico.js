@@ -42,6 +42,19 @@ export function histMap(isin, classe, nome) {
 }
 
 export const lab = (D, i) => { const m = D.m0 + i; return (m % 12 + 1 < 10 ? '0' : '') + (m % 12 + 1) + '/' + Math.floor(m / 12); };
+// The month the series (ate) and the inflation (hicpAte) should already have and do not, as MM/YYYY; '' when they are on
+// time. Months come as YYYY-MM or MM/YYYY; hoje: YYYY-MM-DD. The server starts after the end of each month, one call an
+// hour, the ETF figures first, and a source without the month is asked again the next day: the last whole month is
+// expected from day SERIES_DIA on. Eurostat publishes a month in the middle of the next one, or later: only the month
+// before the last whole one is expected, from day HICP_DIA on.
+export const SERIES_DIA = 10, HICP_DIA = 5;
+export function atraso(ate, hicpAte, hoje) {
+  const n = (m) => { const p = String(m || '').split(/[-/]/).map(Number); return p[0] > 12 ? p[0] * 12 + p[1] - 1 : p[1] * 12 + p[0] - 1; };
+  const lbl = (m) => String(m % 12 + 1).padStart(2, '0') + '/' + Math.floor(m / 12);
+  const cur = n(hoje.slice(0, 7)), dia = Number(hoje.slice(8, 10));
+  const s = cur - (dia >= SERIES_DIA ? 1 : 2), h = cur - (dia >= HICP_DIA ? 2 : 3);
+  return { series: n(ate) < s ? lbl(s) : '', inflacao: n(hicpAte) < h ? lbl(h) : '' };
+}
 export const idx = (D, ym) => { const p = ym.split('-'); return (+p[0]) * 12 + (+p[1]) - 1 - D.m0; };
 export function dur(n) {
   const a = Math.floor(n / 12), m = n % 12, s = [];
@@ -224,6 +237,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const f = fmt, N = D.r.sp.length;
   const pc = (v, d = 1) => { const t = f(v * 100, d); return (v > 0 && /[1-9]/.test(t) ? '+' : '') + t + '%'; };
   const L = (i) => lab(D, i);
+  const late = ctx.hoje ? atraso(L(N), D.hicpAte, ctx.hoje) : { series: '', inflacao: '' };
   const tip = (title, lines, note) => ({ title, lines, note: note || '' });
   const R0 = S.risco || null;
   // The limits as fractions: the temporary fall (min and max) and the loss in a calendar year (optional).
@@ -398,6 +412,8 @@ export function histVM(C, S, inst, D, ui, ctx) {
     sel, selLab: labs[sel], profDesc: labs[sel] + ': ' + wTxt(P[sel]) + '.' + semAcTxt, alvoLab: P.alvoLab,
     isPers: sel === 'pers', persEq: eqPct, persMax: eqMax, persDef: def,
     persNota: 'Ações ' + eqPct + '% (na mistura de hoje) · ' + (def === 'ob' ? 'obrigações do Estado da zona euro ' : 'monetário ') + f(100 - eqPct - liq * 100, 0) + '% · liquidez ' + liqTxt + ' (conta' + (S.perfil ? ', o teu alvo' : ', alvo por definir') + '). Pesos repostos uma vez por ano.',
+    lateMsg: [late.series && 'As séries vão até ' + L(N) + ' e já deviam incluir ' + late.series + ': os números desta página param aí.',
+      late.inflacao && 'A inflação vai até ' + D.hicpAte + ' e já devia incluir ' + late.inflacao + ': os retornos depois da inflação param aí.'].filter(Boolean).join(' '),
     flagMsg: P.flags.length ? 'Sem série histórica própria: ' + P.flags.join(', ') + '. Confirma a classificação na página Posições.' : '',
     kpis, crises, cmpMsg, cmpTone: lim ? (acima ? 'bad' : 'ok') : '',
     crisesNota: 'Colunas de perfil: pior queda dentro da janela de cada crise, com os pesos repostos uma vez por ano. Hoje, sem vender: as mesmas datas de mercado aplicadas aos euros de cada posição de hoje, sem rebalancear.' + (limTxt ? ' ' + limTxt : ''),
@@ -446,6 +462,7 @@ export function renderHist(el, vm) {
   const longo = vm.longo.map((l) => `<tr${tipAttr(l.tip)}><td><b>${esc(l.tk)}</b> <span class="ind">${esc(l.ind)}</span></td><td class="r n">${esc(l.desde)}</td>${cell(l.cagr)}${cell(l.vol)}<td class="r wrap">${esc(l.dd)}</td><td class="r wrap">${esc(l.ano)}</td></tr>`).join('');
   el.innerHTML = `<p class="hhead"><span class="state none">simulação, não previsão</span></p>
 <p class="lede">${esc(vm.intro)}</p>
+${msg(vm.lateMsg, 'warn')}
 <div class="segs" role="group" aria-label="Perfil simulado">${profs}</div>
 <p class="hint">${esc(vm.profDesc)}</p>
 ${pers}

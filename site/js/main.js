@@ -159,7 +159,7 @@ function start(gone, demo) {
   const hist = () => {
     if (!D) return null;
     const inst = makeInst(app.S.instrumentos), crash = crashNow();
-    return histVM(C, withRates(app.S, PUI), inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0 });
+    return histVM(C, withRates(app.S, PUI), inst, D, HUI, { crash, lossE: C.AC * crash / 100, lossP: C.T ? C.AC * crash / C.T : 0, hoje: isoToday() });
   };
   // For the pages that only borrow a figure of Histórico: without it, they still draw.
   const histOr = () => { try { return hist(); } catch { return null; } };
