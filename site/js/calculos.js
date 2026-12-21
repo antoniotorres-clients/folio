@@ -16,6 +16,7 @@ import { NIVEIS, PRAZOS, OBJETIVOS, QUEDAS, sugere, mensalDe } from './sugestao.
 import { WEIGHTS, CAT_LAB, norm, analyse } from './recomendacoes.js';
 import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
 import { TOPO } from './fiscalidade.js';
+import { vendaVM } from './venda.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -336,6 +337,7 @@ export function calcVM(now = new Date()) {
 
   // Fiscalidade: the oldest open lot, and the whole portfolio.
   const L = C.openLots[0], lg = L.valor - L.custo, lx = excl(L.d, C.av), ld = Math.round((Date.parse(C.av) - Date.parse(L.d)) / 864e5);
+  const vp = vendaVM(C, S, { txt: '5000', valor: 5000 }, today), v1 = vp.linhas.find((l) => !l.mista);
   const fiscalidade = [
     ['Lote ' + L.n + ' (' + C.posBy[L.isin].tk + ', comprado a ' + dt(L.d) + ')', 'custo ' + eur(L.custo) + ', vale ' + eur(L.valor) + ', mais-valia ' + sg(lg) + ' €'],
     ['Antiguidade a ' + dt(C.av), ld + ' dias: ' + (lx ? pct(lx * 100, 0) + ' da mais-valia fica isenta' : 'ainda nada fica isento (só depois de 2 anos e 1 dia)')],
@@ -343,6 +345,7 @@ export function calcVM(now = new Date()) {
     ['Mais-valia latente de todos os títulos', sg(C.gain) + ' €'],
     ['Base tributável (com as isenções)', eur(C.taxable)],
     ['IRS latente', eur(C.taxable) + ' × 28% = ' + eur(C.irs)],
+    ['Venda parcial para ficar com 5.000 €, só com ' + v1.nome, '5.000,00 € + ' + eur(v1.irs) + ' de IRS + ' + eur(ORDEM) + ' da ordem = ' + eur(v1.g)],
   ];
 
   // Calendário: the newest open lot.
@@ -604,12 +607,15 @@ export function calcVM(now = new Date()) {
         'Antiguidade: depois de 2 anos e 1 dia, 10% da mais-valia fica isenta; depois de 5 anos, 20%; depois de 8 anos, 30%. A taxa efetiva desce para 25,2%, 22,4% e 19,6%.',
         'IRS latente = soma, lote a lote, de (valor − custo) × (1 − parte isenta) × 28%, à data dos preços em uso. A perda de um lote abate o ganho de outro.',
         'Uma venda hoje soma-se às vendas já feitas no mesmo ano: o IRS da venda é o que ela acrescenta ao imposto do ano.',
+        'Venda parcial: o que tens de vender = o que queres + o IRS dessa venda + ' + eur(ORDEM, 0) + ' por ordem, com os lotes mais antigos primeiro. A antiguidade conta à data de hoje e o valor aos preços em uso. Se a venda der perda e baixar o IRS do ano, essa baixa é dita mas não conta como dinheiro recebido.',
+        'Venda parcial, combinações: a página procura a mistura de ETF que paga menos IRS e mostra-a quando poupa 1 € ou mais. Se a venda mais barata afastar as ações ou o defensivo das bandas do teu perfil (mais do que estão hoje), procura também a mais barata que não o faz. A procura é por passos e fica, em regra, a menos de 1 € do mínimo. Nunca sugere vender mais do que o preciso para apanhar lotes com perda.',
+        'Venda parcial, esperar: o primeiro dia em que a mesma venda, aos preços de hoje, paga pelo menos 1 € a menos, porque um lote passa para a taxa seguinte. Num dia de outro ano já não contam as vendas feitas este ano, nem as suas perdas.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
         'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
         'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. Quando diferem, prevalece o relatório.',
       ],
       exemplo: fiscalidade,
-      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
+      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS, nem simula o englobamento por opção.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
       fontes: ['tr', 'lei'],
     },
   ];

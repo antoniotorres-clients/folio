@@ -51,10 +51,16 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   const amounts = (id) => p.ev(`(() => { const c = document.getElementById('${id}').cloneNode(true);
     for (const x of c.querySelectorAll('textarea, script, style, [data-nomask]')) x.remove();
     return c.textContent.match(/[\\d.,]*\\d\\s?€/g) || []; })()`);
+  await p.go('fiscalidade');
+  await p.type('#fvAmt', '5.000');
+  await p.click('#fvBtn');
+  await p.until(`document.querySelectorAll('#fVenda tbody tr').length >= 4`);
+  assert.match(await p.text('#fvFrase'), /Para ficares com 5\.000,00 €/);
   await p.go('resumo');
   assert.ok((await amounts('resumo')).length > 3, 'the amounts are there before');
   await p.click('.rail .eye');
   for (const id of PAGES) { await p.go(id); assert.deepEqual(await amounts(id), [], id); }
+  assert.equal(await p.ev(`[...document.querySelectorAll('#fVenda [data-mask]')].every((x) => x.textContent === '•••')`), true, 'nor the units of the sale');
   assert.doesNotMatch(await p.text('#total'), /\d/);
   await p.click('.rail .eye');
   await p.go('resumo');

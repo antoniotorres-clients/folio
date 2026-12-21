@@ -59,6 +59,7 @@ for (const day of ['2026-12-14T12:00:00Z', '2027-03-02T09:00:00Z', '2028-07-31T2
     assert.equal(ex(vm, 'plano')['Execução'], PX.txt);
 
     const L = C.openLots[0], F = ex(vm, 'fiscalidade');
+    assert.match(Object.entries(F).find(([k]) => /^Venda parcial/.test(k))[1], /^5\.000,00 € \+ .* de IRS \+ 1,00 € da ordem = 5\.0\d\d,\d\d €$/);
     assert.ok(F['IRS latente'].endsWith('= ' + eur(C.irs)));
     assert.ok(F[Object.keys(F)[2]].endsWith('= ' + eur(Math.max(0, IRS * (L.valor - L.custo) * (1 - excl(L.d, C.av))))));
 
