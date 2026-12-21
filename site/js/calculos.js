@@ -19,6 +19,7 @@ import { TOPO } from './fiscalidade.js';
 import { vendaVM } from './venda.js';
 import { pontualVM } from './pontual.js';
 import { linhasIrs } from './vendasirs.js';
+import { MARGEM, MARGEM_SEM } from './indice.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -107,7 +108,7 @@ export const FONTES = [
   },
   {
     id: 'curvo', nome: 'Curvo Backtest',
-    da: 'Os retornos mensais, em euros, dos índices que cada ETF segue, desde 1999, para o Histórico e para os perfis-modelo.',
+    da: 'Os retornos mensais, em euros, dos índices que cada ETF segue, desde 1999, para o Histórico, para os perfis-modelo e para a comparação da Evolução com um só ETF.',
     quem: 'Uma ferramenta gratuita da Curvo (Amsterdão, Países Baixos), feita para quem investe na Europa. A Curvo é uma marca da NNEK, empresa de investimento autorizada pela AFM, o regulador dos mercados nos Países Baixos.',
     fiavel: 'Junta séries de índices públicos (S&P 500, MSCI, FTSE, STOXX), em euros, com os dividendos reinvestidos e o custo (TER) de cada fundo descontado, que é exatamente o que um investidor europeu recebe.',
     limites: [
@@ -282,6 +283,10 @@ export function calcVM(now = new Date()) {
   if (mc) evolucao.push(['Fim de ' + mLab(mc.ym + '-01'), 'sem os fechos (mais de 12 meses atrás): títulos ao custo, ' + eur(mc.tit)]);
   const hj = E.hojeRow;
   evolucao.push(['Hoje', eur(hj.tit) + ' em títulos + ' + eur(hj.din) + ' na conta = ' + eur(hj.tot) + ', ' + sg(hj.g) + ' € face aos depósitos']);
+  // The comparison with one ETF, in round numbers: the demo has no index series.
+  const ix = { compra: 1900, preco: 95, fecho: 100, mes: 200, hoje: 230 }, nv = ix.mes * ix.preco / ix.fecho;
+  evolucao.push(['Face a um só ETF, com números redondos: o índice no dia da compra', 'pagaste ' + eur(ix.preco) + ' por um ETF que fechou o mês a ' + eur(ix.fecho) + ', com o índice em ' + ix.mes + ': nesse dia estava em ' + ix.mes + ' × ' + ix.preco + ' ÷ ' + ix.fecho + ' = ' + nv],
+    ['A mesma compra no índice', eur(ix.compra) + ' × ' + ix.hoje + ' ÷ ' + nv + ' = ' + eur(ix.compra * ix.hoje / nv)]);
 
   // Risco: the slider's start, in whole euros as the page shows them.
   const crash = CRASH0, R = riscoVM(C, S, crash), lossE = C.AC * crash / 100;
@@ -495,10 +500,13 @@ export function calcVM(now = new Date()) {
         'Títulos a valor de mercado: as unidades de cada ETF no último dia do mês vezes o fecho desse mês. Só quando há o fecho de todos os ETF que tinhas; se faltar um, o mês inteiro fica ao custo, marcado.',
         'Face aos depósitos = total − depósitos líquidos acumulados. O retorno por ano (TIR) é o do Resumo.',
         'Juros: o valor creditado em cada mês, como vem no extrato.',
+        'Face a um só ETF mundial: a página repete no índice FTSE All-World as tuas compras e vendas de ações, no mesmo dia e pelo mesmo valor, e à parte tudo o que depositaste e levantaste. O valor é o do fim do último mês com as séries e o fecho de todos os teus ETF. Os dividendos contam como uma venda, para não contarem duas vezes.',
+        'As séries são mensais: o preço de cada compra num ETF com série própria diz onde estava o mercado nesse dia, e entre dois pontos conhecidos o índice cresce a ritmo constante.',
+        'Só se diz quem rendeu mais quando a diferença passa ' + pct(MARGEM * 100) + ' do valor simulado, ou ' + pct(MARGEM_SEM * 100) + ' quando menos de metade das compras é de ETF com série própria: abaixo disso cabe no erro do cálculo.',
       ],
       exemplo: evolucao,
-      limites: ['O plano gratuito do EODHD só dá um ano de fechos: os meses mais antigos ficam ao custo, a não ser que este navegador os tenha guardado antes.', 'O fecho é o preço real do último dia do mês. O mês em curso só passa a valor de mercado quando acabar.'],
-      fontes: ['tr', 'eodhd'],
+      limites: ['A comparação com um só ETF é antes de IRS, e a linha com todos os depósitos não conta custos de ordem. Só aparece a quem recebe as séries do Histórico, e não na demonstração.', 'O plano gratuito do EODHD só dá um ano de fechos: os meses mais antigos ficam ao custo, a não ser que este navegador os tenha guardado antes.', 'O fecho é o preço real do último dia do mês. O mês em curso só passa a valor de mercado quando acabar.'],
+      fontes: ['tr', 'eodhd', 'curvo'],
     },
     {
       id: 'risco', titulo: 'Risco', pagina: 'risco',

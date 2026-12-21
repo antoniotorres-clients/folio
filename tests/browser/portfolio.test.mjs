@@ -111,7 +111,7 @@ test('the sales of a year as the lines of the IRS: the year, the copy, the file,
 });
 
 test('the refresh asks the server, says how it went, and Histórico is drawn from what came', async (t) => {
-  const { model, settings } = demoModel();
+  const { model, settings, fechos } = demoModel();
   // Fictional series: a flat rise with one bad year, from December 1998 to the last whole month.
   const now = new Date(), last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), ym = (d) => d.toISOString().slice(0, 7);
   const m0 = 1998 * 12 + 11, N = last.getUTCFullYear() * 12 + last.getUTCMonth() - m0;
@@ -129,6 +129,16 @@ test('the refresh asks the server, says how it went, and Histórico is drawn fro
   await p.until(`JSON.parse(localStorage.getItem('money.mkt.v1') || '{}').bce?.taxa === 2`);
   await p.until(`document.querySelectorAll('#historico .hhead').length > 0`);
   await p.until(`/Séries até/.test(document.body.textContent)`); // the report
+  await p.go('evolucao');
+  assert.equal(await p.ev(`!!document.querySelector('#eIndice')`), false, 'no comparison with one ETF without the closes');
+  // The closes of the last whole months, as an earlier refresh kept them.
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }), 'money.mkt.v1': JSON.stringify({ v: 1, tickers: {}, fechos, pedidos: {}, bce: null, ultima: null }) });
+  await p.go('evolucao');
+  await p.until(`document.querySelectorAll('#eIndice tbody tr').length === 3`);
+  assert.match(await p.text('#eIndice'), /mesmas compras de ações, num só ETF mundial/);
+  await p.click('.rail .eye');
+  assert.doesNotMatch(await p.text('#eIndice'), /\d\s?€/);
+  await p.click('.rail .eye');
   for (const id of PAGES) await p.go(id);
   assert.deepEqual(p.problems(), []);
 });
