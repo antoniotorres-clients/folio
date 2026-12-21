@@ -157,6 +157,29 @@ export function projM(C, cfg, nM) {
   return pts;
 }
 
+// The buys of the one-off reinforcements the user recorded (settings `pontuais`: { d, v, compras: { ISIN: euros } }).
+// For each ETF, the buys from a week before the record to a month after it whose sum is the nearest to the amount
+// recorded, within 10% (or 5 €): so a monthly buy of the plan is not taken for it, and an order made in two parts is
+// found. fora: the set of those buys; lista: per record, whether all or some of it was bought.
+export function comprasPontuais(tx, pontuais) {
+  const fora = new Set();
+  const lista = (pontuais || []).map((p) => {
+    const de = addY(p.d, 0, -7), ate = addY(p.d, 0, 31), feitas = Object.entries(p.compras).map(([isin, v]) => {
+      const c = tx.filter((t) => t.t === 'B' && !t.ent && t.isin === isin && t.d >= de && t.d <= ate && !fora.has(t))
+        .sort((a, b) => Math.abs(days(p.d, a.d)) - Math.abs(days(p.d, b.d))).slice(0, 10);
+      let best = null;
+      for (let m = 1; m < 1 << c.length; m++) {
+        const b = c.filter((_, i) => m >> i & 1), dif = Math.abs(b.reduce((a, t) => a + t.amt, 0) - v);
+        if (dif <= Math.max(5, v * 0.1) && (!best || dif < best.dif - 0.005)) best = { b, dif };
+      }
+      if (best) best.b.forEach((t) => fora.add(t));
+      return !!best;
+    });
+    return { todas: feitas.every(Boolean), alguma: feitas.some(Boolean) };
+  });
+  return { fora, lista };
+}
+
 // How the plan has gone since it started, measured in the transactions: what went to the defensive ETF and to shares
 // against what the plan foresaw for each, deposits and withdrawals in the period. The plan is read month by month:
 //   - in phase 1 (fase1, while the defensive class is under its target) all of the amount goes to the defensive ETF;
@@ -167,15 +190,19 @@ export function projM(C, cfg, nM) {
 //   - the month under way, and a first month that starts after day 1, count only for what they already show.
 // In line: no class short of its amount, shares not above theirs and none outside the plan's ETF. More than planned in
 // the defensive ETF is not a deviation. 1 € a month is allowed for the cost of an order. Without the profile there is
-// no split to compare with (ok and prev are null), unless the plan has a phase 1.
+// no split to compare with (ok and prev are null), unless the plan has a phase 1. The buys of a one-off reinforcement the
+// user recorded (pontuais) are no part of the plan: they count for the weights only.
 //   plano = { inicio, mensal, defIsin, acoesIsin, fase1 }; conta = months that count; fase1 = all of them in phase 1
-export function planExec(C, M, plano, inst, pf) {
+export function planExec(C, M, plano, inst, pf, pontuais) {
   const r = { def: 0, eq: {}, eqTot: 0, fora: [], dep: 0, lev: 0, nMes: 0, conta: 0, prev: 0, prevEq: 0, fase1: !!(plano && plano.fase1), ok: null, txt: '' };
   if (!plano || !plano.inicio || C.ref < plano.inicio) return r;
   const a = C.ref.split('-'), b = plano.inicio.split('-'), by = {};
   r.nMes = (+a[0] - +b[0]) * 12 + (+a[1] - +b[1]) + 1;
+  const fora = comprasPontuais(C.tx, pontuais).fora;
+  let pont = 0;
   C.tx.forEach((t) => {
     if (t.t !== 'B' || t.ent || t.d < plano.inicio) return; // units that came without a buy are no contribution
+    if (fora.has(t)) { pont += t.amt; return; }
     const I = inst(t.isin, (M.nomes || {})[t.isin]), k = t.d.slice(0, 7), m = (by[k] = by[k] || { d: 0, e: 0 });
     if (t.isin === plano.defIsin) { r.def += t.amt; m.d += t.amt; }
     else if (I.classe === 'Ações') { r.eq[I.tk] = (r.eq[I.tk] || 0) + t.amt; r.eqTot += t.amt; m.e += t.amt; if (t.isin !== plano.acoesIsin && r.fora.indexOf(I.tk) < 0) r.fora.push(I.tk); }
@@ -226,6 +253,7 @@ export function planExec(C, M, plano, inst, pf) {
   r.txt = 'Desde ' + dt(plano.inicio) + ' (' + r.nMes + (r.nMes === 1 ? ' mês iniciado' : ' meses iniciados') + '): ' + eur(r.def) + ' em ' + tkDef + (semPerfil ? '' : ', para ' + eur(r.prev) + ' previstos' + (r.fase1 ? ' na fase 1' : '')) +
     (r.eqTot || r.prevEq ? '; ' + eur(r.eqTot) + ' em ações' + (eqTxt ? ' (' + eqTxt + ')' : '') + (r.prevEq ? ', para ' + eur(r.prevEq) + ' previstos em ' + tkEq + (r.fora.length ? '; ' + r.fora.join(', ') + ' fora do ETF de reforço' : '') : r.fora.length ? ', fora do ETF de reforço (' + tkEq + ')' : '') : '') + '.' +
     (semPerfil ? ' Define o perfil em Dados para ver o previsto.' : plano.fase1 && n2 ? (n1 ? ' Contam ' + meses(n1) + ' da fase 1 e ' + n2 : n2 === 1 ? ' Conta 1 mês' : ' Contam ' + meses(n2)) + ' com o reforço dividido pelos alvos.' : '') + falta +
+    (pont ? ' À parte, ' + eur(pont) + ' de reforços pontuais registados.' : '') +
     ' Depósitos no período: ' + eur(r.dep) + (r.lev ? '; levantamentos: ' + eur(r.lev) : '') + '.';
   return r;
 }

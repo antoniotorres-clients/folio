@@ -56,6 +56,7 @@ for (const day of ['2026-12-14T12:00:00Z', '2027-03-02T09:00:00Z', '2028-07-31T2
     assert.ok(J['Conta a 2% bruto'].endsWith('= ' + pct(contaLiq(S), 2) + ' líquido'));
 
     const PX = planExec(C, M, S.plano, inst, S.perfil);
+    assert.match(ex(vm, 'plano')['Reforço pontual de 10.000 €'], /^ações [\d.]+ € \(\d+,\d% para \d+,\d%\), defensivo /);
     assert.equal(ex(vm, 'plano')['Execução'], PX.txt);
 
     const L = C.openLots[0], F = ex(vm, 'fiscalidade');

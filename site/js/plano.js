@@ -40,7 +40,7 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
     }
     mb.forEach((o) => { const w = o.C / o.T * 100; if (w < cMin) cMin = w; if (w > cMax) cMax = w; });
   }
-  const PX = pl ? planExec(C, M, pl, inst, pf) : null;
+  const PX = pl ? planExec(C, M, pl, inst, pf, S.pontuais) : null;
   const scenTxt = ce ? 'Cenário base (ações ' + f(ce.acoes, 1).replace(/,0$/, '') + '%, defensivo ' + f(ce.defensivo, 1).replace(/,0$/, '') + '%, conta ' + f(contaLiq(S), 1).replace(/,0$/, '') + '% líquido), ' + (pl ? f(pl.mensal) + ' € por mês' : '') + '; estimativa.' : '';
 
   // The phases.
@@ -93,7 +93,8 @@ export function planoVM(C, M, S, inst, today, mes = 0) {
   return { classes, fases, exec, poup: reforcoVM(S), prog, regras: S.regras || [], falta: falta.length ? 'Por definir: ' + falta.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : '' };
 }
 
-export function renderPlano(el, vm) {
+// pontual: the one-off reinforcement's card, already drawn (pontual.js).
+export function renderPlano(el, vm, pontual = '') {
   const cls = vm.classes ? `<div class="htbl"><table class="n plt"><thead><tr><th>Classe</th><th>Função</th><th>Instrumentos</th><th class="r">Atual</th><th class="r">Alvo</th><th class="r">Banda</th></tr></thead><tbody>${vm.classes.map((c) => `<tr${tipAttr(c.tip)}><td class="cn"><span class="sw" style="background:${c.color}"></span>${esc(c.nome)}</td><td class="wrap" data-l="Função">${esc(c.funcao)}</td><td class="wrap" data-l="Instrumentos">${esc(c.inst)}</td><td class="r" data-l="Atual"><b>${esc(c.atual)}</b> <span class="state ${c.tone}">${esc(c.chip)}</span></td><td class="r" data-l="Alvo">${esc(c.alvo)}</td><td class="r" data-l="Banda">${esc(c.banda)}</td></tr>`).join('')}</tbody></table></div>` : '';
   const F = vm.fases;
   // The account's share is narrow: its segment shows the amount only, as in the tool; the tip names it.
@@ -115,7 +116,7 @@ ${F.fase1 ? `<div class="fase"><div class="fh"><b>Fase 1 · Construir o defensiv
     : `<section class="hcard"><div class="hh"><h2>As tuas regras</h2></div><p class="hint">Ainda sem regras. Escreve-as em Dados, uma por linha, para as teres à vista aqui.</p></section>`;
   el.innerHTML = `
 ${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>` : ''}
-${cls}${fases}${po}${ex}${prog}${regras}`;
+${cls}${fases}${pontual}${po}${ex}${prog}${regras}`;
 }
 
 export function renderPlanoEmpty(el) {

@@ -51,6 +51,20 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   const amounts = (id) => p.ev(`(() => { const c = document.getElementById('${id}').cloneNode(true);
     for (const x of c.querySelectorAll('textarea, script, style, [data-nomask]')) x.remove();
     return c.textContent.match(/[\\d.,]*\\d\\s?€/g) || []; })()`);
+  await p.go('plano');
+  await p.type('#rpAmt', '10.000');
+  await p.click('#rpBtn');
+  await p.until(`document.querySelectorAll('#pPontual tbody tr').length === 3`);
+  assert.match(await p.text('#rpFrase'), /^Compra .* de VWCE e .* de XEON/);
+  await p.click('#rpReg');
+  await p.until(`!!document.querySelector('#rpFeito')`);
+  const pontuais = () => p.ev(`(JSON.parse(localStorage.getItem('money.settings.v1')).pontuais || []).map((x) => x.v).join()`);
+  assert.equal(await pontuais(), '10000');
+  await p.go('dados');
+  await p.type('[name="po.mensal"]', '1300');
+  await p.click('#dados form [type="submit"]');
+  await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).poupanca === 1300`);
+  assert.equal(await pontuais(), '10000', 'saving Dados keeps the recorded reinforcement');
   await p.go('fiscalidade');
   await p.type('#fvAmt', '5.000');
   await p.click('#fvBtn');
@@ -61,6 +75,7 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   await p.click('.rail .eye');
   for (const id of PAGES) { await p.go(id); assert.deepEqual(await amounts(id), [], id); }
   assert.equal(await p.ev(`[...document.querySelectorAll('#fVenda [data-mask]')].every((x) => x.textContent === '•••')`), true, 'nor the units of the sale');
+  assert.equal(await p.ev(`[...document.querySelectorAll('#pPontual [data-mask]')].every((x) => x.textContent === '•••')`), true, 'nor the units of the reinforcement');
   assert.doesNotMatch(await p.text('#total'), /\d/);
   await p.click('.rail .eye');
   await p.go('resumo');

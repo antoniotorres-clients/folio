@@ -96,7 +96,7 @@ export function calVM(C, M, S, inst) {
       if (mb[i].A / mb[i].T < mb[mMin].A / mb[mMin].T) mMin = i;
     }
   }
-  const PX = pl ? planExec(C, M, pl, inst, pf) : null;
+  const PX = pl ? planExec(C, M, pl, inst, pf, S.pontuais) : null;
   const pend = [];
   if (FE !== null && CASH < FE) pend.push('como repor o fundo de emergência (a conta tem ' + f(CASH, 2) + ' €, faltam ' + f(FE - CASH, 2) + ' €)');
   if (mb && wA > pf.acoes.max + 1e-9 && mMax < 0) pend.push('se a divisão dos reforços muda (o cenário base já não leva as ações à banda)');

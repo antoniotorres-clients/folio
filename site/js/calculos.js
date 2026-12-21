@@ -17,6 +17,7 @@ import { WEIGHTS, CAT_LAB, norm, analyse } from './recomendacoes.js';
 import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
 import { TOPO } from './fiscalidade.js';
 import { vendaVM } from './venda.js';
+import { pontualVM } from './pontual.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -316,12 +317,14 @@ export function calcVM(now = new Date()) {
   let tm = -1;
   for (let i = 0; i < mb.length; i++) if (mb[i].D / mb[i].T >= pf.defensivo.alvo / 100) { tm = i; break; }
   const PX = planExec(C, M, pl, inst, pf), tkD = inst(pl.defIsin).tk, tkA = inst(pl.acoesIsin).tk;
+  const rp = pontualVM(C, M, S, inst, { txt: '10000', valor: 10000, naConta: false });
   const plano = [
     ['Plano', eur(pl.mensal, 0) + ' por mês desde ' + dt(pl.inicio) + (pl.fase1 ? ', todos em ' + tkD + ' na fase 1' : '')],
     ['Defensivo hoje', eur(C.DV) + ' ÷ ' + eur(T) + ' = ' + pct(C.DV / T * 100) + ' (alvo de ' + pf.defensivo.alvo + '%)'],
     ['Fim da fase 1 (cenário base)', tm > 0 ? 'por volta de ' + mLab(C.ref, tm) + ', no mês ' + tm : tm === 0 ? 'já atingido' : 'depois de 10 anos'],
     ['Depois, por mês', f(pl.mensal * pf.acoes.alvo / 100) + ' € ' + tkA + ' (' + pf.acoes.alvo + '%), ' + f(pl.mensal * pf.defensivo.alvo / 100) + ' € ' + tkD + ' (' + pf.defensivo.alvo + '%), ' + f(pl.mensal * pf.liquidez.alvo / 100) + ' € na conta (' + pf.liquidez.alvo + '%)'],
     ['Execução', PX.txt],
+    ['Reforço pontual de 10.000 €', rp.linhas.map((l) => l.nome.toLowerCase() + ' ' + eur(l.v, 0) + ' (' + pct(l.antes) + ' para ' + pct(l.depois) + ')').join(', ')],
   ];
 
   // Projeção.
@@ -540,13 +543,16 @@ export function calcVM(now = new Date()) {
     },
     {
       id: 'plano', titulo: 'Plano', pagina: 'plano',
-      mostra: 'Para onde vai cada reforço mensal e se o que compraste segue o plano.',
+      mostra: 'Para onde vai cada reforço mensal, como dividir um reforço pontual e se o que compraste segue o plano.',
       como: [
         'Fase 1, se a escolheres: todo o reforço vai para o ETF defensivo até o defensivo chegar ao alvo.',
         'Fase 2 (ou sem fase 1): o reforço divide-se pelos alvos do perfil.',
         'A data de fim da fase 1 é uma estimativa do cenário base (ver Projeção).',
         'Execução: compara o que o CSV mostra comprado desde o início do plano com o que o plano previa, mês a mês. O mês em curso só conta quando a compra aparece.',
         'Fica em linha quando nenhuma classe ficou abaixo do previsto, as ações não passaram o previsto e não houve compras de ações fora do ETF do plano. Admite-se 1 € por mês de diferença, o custo de uma ordem.',
+        'Reforço pontual: divide o valor de forma a que os pesos fiquem o mais perto possível dos alvos (a menor soma dos quadrados das distâncias), sem vender. Uma classe já acima do alvo não recebe nada. Se o dinheiro já está na conta, sai primeiro da conta e só depois se divide.',
+        'Reforço pontual, exceções: o que falta na conta para o fundo de emergência vem primeiro. As compras são em euros inteiros e já incluem ' + eur(ORDEM, 0) + ' por ordem; uma compra de menos de 100 € junta-se à outra, porque a ordem custaria mais de 1%.',
+        'Um reforço registado fica fora da execução do plano. As compras dele são as do mesmo ETF, desde 7 dias antes do registo até 31 dias depois, com o valor mais parecido (até 10% ou 5 € de diferença).',
       ],
       exemplo: plano,
       limites: ['A estimativa assume retornos constantes: na vida real a data muda com o mercado.'],

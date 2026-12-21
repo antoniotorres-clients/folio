@@ -131,7 +131,7 @@ export function resumoVM(C, M, S, inst, today) {
     else if (tm > 0) planoTxt = f(m) + ' €/mês em ' + tkD + ' até ' + mLab(REF, tm) + ' (estimativa); depois ' + split + '.';
     else if (tm === 0) planoTxt = 'Defensivo no alvo: ' + split + '.';
     else planoTxt = f(m) + ' €/mês em ' + tkD + ': o defensivo não chega a ' + pf.defensivo.alvo + '% em 10 anos (cenário base); depois ' + split + '.';
-    const PX = planExec(C, M, S.plano, inst, pf);
+    const PX = planExec(C, M, S.plano, inst, pf, S.pontuais);
     rPlano = planoTxt + (PX.txt ? ' Execução: ' + PX.txt.charAt(0).toLowerCase() + PX.txt.slice(1) : '');
   }
 
