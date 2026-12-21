@@ -22,7 +22,7 @@
 //   poupanca: what is left each month, on average, after the expenses (€); Plano compares the plan with it
 //   relatorio: [ { ano, juros?, rea?, aq? } ]  figures of the Trade Republic tax report, per year (€): interest of the
 //              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
-//   rendimento: { ano, v }  the year's taxable income (€) without the gains on ETFs, to decide the mandatory aggregation rule
+//   rendimento: { ano, v }  the year's taxable income (€) without the gains on ETFs, to decide the mandatory aggregation rule and compare the option with the 28%
 //   pontuais: [ { d, v (€), compras: { ISIN: € } } ]  the one-off reinforcements the user recorded in Plano (at most
 //              40); planExec leaves their buys out of the plan's count
 //   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
