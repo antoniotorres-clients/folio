@@ -7,7 +7,7 @@ import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
 import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce, MAX_PONTUAIS } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
-import { resumoVM, renderResumo, renderEmpty, copiaNote } from './resumo.js';
+import { resumoVM, renderResumo, renderEmpty, copiaNote, mesNote } from './resumo.js';
 import { askToKeep, backupDue } from './keep.js';
 import { tips } from './tip.js';
 import { mountDados } from './dados.js';
@@ -351,11 +351,14 @@ function start(gone, demo) {
     C = null;
     try { inst = makeInst(app.S.instrumentos); C = calc(app.M, inst); } catch (e) { for (const id of FROM_C) draw(id, () => { throw e; }); risco = null; }
     if (C) {
-      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); const due = demo ? null : backupDue(A.copia, isoToday()); if (due !== null) vm.notes.push(copiaNote(A.copia, due)); renderResumo($('#resumo .pb'), vm); });
+      // Evolução's month by month, once for the two pages; a failure there leaves the Resumo without its note only.
+      let E = null;
+      const evo = () => (E = E || evoVM(app.M, C, inst, mkt.fechos)), mesOr = () => { try { return evo().mes; } catch { return ''; } };
+      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); const mes = mesOr(); if (mes) vm.notes.unshift(mesNote(mes)); const due = demo ? null : backupDue(A.copia, isoToday()); if (due !== null) vm.notes.push(copiaNote(A.copia, due)); renderResumo($('#resumo .pb'), vm); });
       draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst)));
       paintSem();
       if (!draw('risco', () => { if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = histOr(); return h ? h.risco : ''; }); risco.onMove(paintHist); } })) risco = null;
-      draw('evolucao', () => renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos), indiceOr(inst)));
+      draw('evolucao', () => renderEvo($('#evolucao .pb'), evo(), indiceOr(inst)));
       paintPlano();
       paintHist();
       paintProj();

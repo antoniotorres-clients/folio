@@ -51,6 +51,9 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   const amounts = (id) => p.ev(`(() => { const c = document.getElementById('${id}').cloneNode(true);
     for (const x of c.querySelectorAll('textarea, script, style, [data-nomask]')) x.remove();
     return c.textContent.match(/[\\d.,]*\\d\\s?€/g) || []; })()`);
+  await p.go('resumo');
+  assert.equal(await p.ev(`!!document.querySelector('#resumo .notes')`), true); // without closes, the note of the month is absent and the page whole
+  assert.doesNotMatch(await p.text('#resumo .notes'), /O que mudou/);
   await p.go('plano');
   await p.type('#rpAmt', '10.000');
   await p.click('#rpBtn');
