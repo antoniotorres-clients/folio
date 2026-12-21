@@ -7,7 +7,8 @@ import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
 import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
-import { resumoVM, renderResumo, renderEmpty } from './resumo.js';
+import { resumoVM, renderResumo, renderEmpty, copiaNote } from './resumo.js';
+import { askToKeep, backupDue } from './keep.js';
 import { tips } from './tip.js';
 import { mountDados } from './dados.js';
 import { posVM, renderPos, renderPosEmpty } from './posicoes.js';
@@ -268,7 +269,7 @@ function start(gone, demo) {
     C = null;
     try { inst = makeInst(app.S.instrumentos); C = calc(app.M, inst); } catch (e) { for (const id of FROM_C) draw(id, () => { throw e; }); risco = null; }
     if (C) {
-      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); renderResumo($('#resumo .pb'), vm); });
+      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); const due = demo ? null : backupDue(A.copia, isoToday()); if (due !== null) vm.notes.push(copiaNote(A.copia, due)); renderResumo($('#resumo .pb'), vm); });
       draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst)));
       paintSem();
       if (!draw('risco', () => { if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = histOr(); return h ? h.risco : ''; }); risco.onMove(paintHist); } })) risco = null;
@@ -399,7 +400,11 @@ function start(gone, demo) {
   });
 
   Object.assign(app, {
-    setData(M) { app.M = M; app.broken = ''; app.sample = false; changed(); const ok = demo || saveData(M); paint(); return ok; },
+    setData(M) {
+      // A new import (its own csv, not a change of prices): the moment to ask the browser to keep the data.
+      if (!demo && M.csv && M.csv !== (app.M || {}).csv) askToKeep().then(() => defs.paint());
+      app.M = M; app.broken = ''; app.sample = false; changed(); const ok = demo || saveData(M); paint(); return ok;
+    },
     setSettings(S) {
       const problems = check(S);
       if (problems.length) return problems;
@@ -446,6 +451,7 @@ function start(gone, demo) {
     if (demo) return true;
     const ok = saveApp(A);
     if ('login' in patch) moveLogin(A.login);
+    if ('copia' in patch) paint(); // the reminder in Resumo
     return ok;
   };
   // The state of the refresh, for Definições.
