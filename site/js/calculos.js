@@ -4,7 +4,7 @@
 // from the code; tests/calculos.test.mjs checks them. Nothing here reads the user's own data: the page is the same for
 // everyone. The sources' limits were checked on each source's own pages on VERIFICADO; this page names no address of a
 // source (the smoke test forbids it), only the institutions.
-import { calc, fmt, pct, sg, dt, mLab, addY, excl, IRS, planExec } from './engine.js';
+import { calc, fmt, pct, sg, dt, mLab, addY, excl, IRS, planExec, r2 } from './engine.js';
 import { SERIES_DIA, HICP_DIA } from './historico.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
@@ -18,6 +18,7 @@ import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
 import { TOPO } from './fiscalidade.js';
 import { vendaVM } from './venda.js';
 import { pontualVM } from './pontual.js';
+import { linhasIrs } from './vendasirs.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -340,6 +341,9 @@ export function calcVM(now = new Date()) {
 
   // Fiscalidade: the oldest open lot, and the whole portfolio.
   const L = C.openLots[0], lg = L.valor - L.custo, lx = excl(L.d, C.av), ld = Math.round((Date.parse(C.av) - Date.parse(L.d)) / 864e5);
+  // The demo has no sale: a fictional one of the oldest lot and part of the next, on the day of its last movement.
+  const l0 = C.openLots[0], l1 = C.openLots.find((l) => l.isin === l0.isin && l.n !== l0.n), uv = l0.un + l1.un / 4, MV = { ...M, tx: M.tx.concat({ d: M.ref, t: 'S', isin: l0.isin, un: uv, amt: r2(uv * C.posBy[l0.isin].preco), fee: ORDEM }) };
+  const li = linhasIrs(calc(MV, inst), MV, S, inst);
   const vp = vendaVM(C, S, { txt: '5000', valor: 5000 }, today), v1 = vp.linhas.find((l) => !l.mista);
   const fiscalidade = [
     ['Lote ' + L.n + ' (' + C.posBy[L.isin].tk + ', comprado a ' + dt(L.d) + ')', 'custo ' + eur(L.custo) + ', vale ' + eur(L.valor) + ', mais-valia ' + sg(lg) + ' €'],
@@ -349,6 +353,7 @@ export function calcVM(now = new Date()) {
     ['Base tributável (com as isenções)', eur(C.taxable)],
     ['IRS latente', eur(C.taxable) + ' × 28% = ' + eur(C.irs)],
     ['Venda parcial para ficar com 5.000 €, só com ' + v1.nome, '5.000,00 € + ' + eur(v1.irs) + ' de IRS + ' + eur(ORDEM) + ' da ordem = ' + eur(v1.g)],
+    ['Linhas para o IRS de uma venda fictícia de ' + un(uv) + ' ' + li[0].tk + ' a ' + dt(M.ref) + ' (Anexo ' + li[0].anexo + ')', li.map((l, i) => (i + 1) + '.ª: realização ' + eur(l.rea) + ', comprado a ' + dt(l.dAq) + ' por ' + eur(l.aq) + ', despesas ' + eur(l.desp)).join('; ')],
   ];
 
   // Calendário: the newest open lot.
@@ -618,10 +623,12 @@ export function calcVM(now = new Date()) {
         'Venda parcial, esperar: o primeiro dia em que a mesma venda, aos preços de hoje, paga pelo menos 1 € a menos, porque um lote passa para a taxa seguinte. Num dia de outro ano já não contam as vendas feitas este ano, nem as suas perdas.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
         'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
+        'Linhas para a declaração: uma por lote vendido, com os campos dos impressos aprovados pela Portaria n.º 104/2026/1. O impresso pede as despesas à parte: o custo da ordem de compra sai da aquisição e junta-se ao da venda, na proporção das unidades, sem mudar a mais-valia. Os cêntimos de cada venda somam sempre o total dela.',
+        'País da fonte: o do emitente, pelas duas primeiras letras do ISIN. País da contraparte: o da entidade que fez a venda, 620 pela sucursal portuguesa e 276 pela entidade alemã. Os códigos G20 e G22 são os dos fundos; num título que a página não reconhece como fundo, o código fica por confirmar.',
         'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. Quando diferem, prevalece o relatório.',
       ],
       exemplo: fiscalidade,
-      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS, nem simula o englobamento por opção.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
+      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS, nem simula o englobamento por opção.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
       fontes: ['tr', 'lei'],
     },
   ];

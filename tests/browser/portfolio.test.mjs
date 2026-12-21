@@ -83,6 +83,33 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   assert.deepEqual(p.problems(), []);
 });
 
+test('the sales of a year as the lines of the IRS: the year, the copy, the file, and nothing shown when hidden', async (t) => {
+  const { model, settings } = demoModel(), venda = (d, un) => ({ d, t: 'S', isin: 'IE00B5BMR087', un, amt: un * 630, fee: 1, tax: 0 });
+  const ref = +model.ref.slice(0, 4), tx = model.tx.concat(venda((ref - 1) + '-12-30', 1), venda(model.ref, 6));
+  const p = await open();
+  t.after(p.stop);
+  await p.size(1366, 900);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, tx, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, sucursal: 'alema', v: 1 }) });
+  await p.go('fiscalidade');
+  await p.until(`document.querySelectorAll('#fIrs tbody tr').length === 3`); // two lots and the sum
+  await p.ev(`(() => { window.saved = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: (x) => { window.copied = x; return Promise.resolve(); } } });
+    const c = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((x) => window.saved.push(x)); return c.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.savedAs = this.download; }; })()`);
+  await p.click('#fIrs [data-irscopy="J"]');
+  await p.until(`/copiadas/.test(document.querySelector('#fIrs [role="status"]').textContent)`);
+  assert.equal((await p.ev('window.copied')).split('\n').length, 3);
+  await p.click('#fIrs [data-irscsv="J"]');
+  await p.until('window.saved.length === 1');
+  assert.equal(await p.ev('window.savedAs'), `folio-irs-${ref}-anexo-J.csv`);
+  assert.match(await p.ev('window.saved[0]'), /SXR8;IE00B5BMR087;372;G20;/);
+  await p.ev(`document.querySelector('#fIrs [data-irsano="${ref - 1}"]').focus()`);
+  await p.click(`#fIrs [data-irsano="${ref - 1}"]`);
+  await p.until(`document.querySelectorAll('#fIrs tbody tr').length === 2`);
+  assert.equal(await p.ev(`document.activeElement.dataset.irsano`), String(ref - 1), 'the focus stays on the year');
+  await p.click('.rail .eye');
+  assert.doesNotMatch(await p.text('#fIrs table'), /\d\s?€/);
+  assert.deepEqual(p.problems(), []);
+});
+
 test('the refresh asks the server, says how it went, and Histórico is drawn from what came', async (t) => {
   const { model, settings } = demoModel();
   // Fictional series: a flat rise with one bad year, from December 1998 to the last whole month.
