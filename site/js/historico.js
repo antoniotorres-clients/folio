@@ -399,7 +399,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
   const longo = D.longo.map((x) => ({ tk: x[0], ind: x[1], desde: x[2], cagr: x[3], vol: x[4], dd: x[5], ano: x[6],
     tip: tip(x[0] + ': ' + x[1], [['Desde', x[2] + (x[0] === 'LYOR' ? ' (primeiro mês com preços do fundo)' : ' (índice, antes do lançamento do fundo)')], ['Retorno por ano', x[3]], ['Volatilidade', x[4]], ['Pior queda', x[5]], ['Piores anos', x[6] + '; ' + x[7]]], x[0] === 'LYOR' ? 'Preços do próprio fundo, não do índice.' : 'Índice menos o TER do fundo, em euros, dividendos reinvestidos.') }));
 
-  const H = D.h, n = H.length - 1, avg = Math.pow(H[n] / H[0], 12 / n) - 1, yoy = H[n] / H[n - 12] - 1, r100 = (x) => Math.round(x / 100) * 100;
+  const H = D.h, n = H.length - 1, avg = Math.pow(H[n] / H[0], 12 / n) - 1, yoy = H[n] / H[n - 12] - 1;
   const best = AL.best, t = (b) => (b === null ? 'menos de 40%' : b === 65 ? '65% ou mais' : 'até ' + b + '%');
   const limSent = allocLim ? 'cabiam ' + t(best.ca) + ' de ações com o monetário como defensivo e ' + t(best.ob) + ' com obrigações do Estado da zona euro' : '';
   let risco = 'Repetidas hoje sobre as posições atuais, sem vender, a pior crise de ' + L(0) + ' a ' + L(N) + ' (' + r1.nome.toLowerCase() + ') custaria ' + f(-r1.eur) + ' € (' + f(-r1.dd * 100, 1) + '% do património) e a segunda (' + r2.nome.toLowerCase() + ') ' + f(-r2.eur) + ' € (' + f(-r2.dd * 100, 1) + '%).';
@@ -430,7 +430,7 @@ export function histVM(C, S, inst, D, ui, ctx) {
       ['Passado não é previsão.', 'A amostra tem 28 anos e começa perto do pico de 2000. Não diz qual será a próxima crise nem quando; serve para calibrar o perfil.'],
     ],
     fonte: 'Curvo Backtest (curvo.eu/backtest): séries mensais em euros pedidas a ' + dt(D.recolha) + '; Eurostat, HICP de Portugal (prc_hicp_minr, total, 2015=100), até ' + D.hicpAte + ', e EONIA (irt_st_m, taxa overnight da área do euro), de 01/1999 a 01/2003.',
-    infl: 'Com 2% de inflação (o objetivo do BCE), 10.000 € daqui a 10 anos valem cerca de ' + f(r100(10000 / Math.pow(1.02, 10))) + ' € de hoje; com a média de Portugal de ' + L(0) + ' a ' + D.hicpAte + ' (' + f(avg * 100, 2) + '% por ano, HICP do Eurostat), cerca de ' + f(r100(10000 / Math.pow(1 + avg, 10))) + ' €. Inflação dos últimos 12 meses, até ' + D.hicpAte + ': ' + f(yoy * 100, 1) + '%.',
+    infl: 'Os euros de hoje contam com 2% de inflação por ano, o objetivo do BCE. Em Portugal, a média de ' + L(0) + ' a ' + D.hicpAte + ' foi de ' + f(avg * 100, 2) + '% por ano (HICP do Eurostat) e a dos últimos 12 meses, até ' + D.hicpAte + ', de ' + f(yoy * 100, 1) + '%.',
     risco, projeta, limSent,
   };
 }
