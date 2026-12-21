@@ -5,6 +5,7 @@
 // what the tool said about its owner's income is left out.
 import { fmt, pct, sg, dt, mLab, addY, days, excl, r2, IRS } from './engine.js';
 import { taxSim } from './projecao.js';
+import { TOPO, limiteDe, opcaoVM } from './englobamento.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -13,8 +14,7 @@ const sgp = (v, base) => (v >= 0 ? '+' : '') + fmt(base ? v / base * 100 : 0, 1)
 const tone = (v) => (v >= 0 ? 'ok' : 'bad');
 
 // The top bracket of the IRS (taxable income a year), for the rule on lots held under 365 days.
-const ESCALAO = '86.634 € em 2026; 89.995 € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
-export const TOPO = { 2026: 86634, 2027: 89995 }; // the same, as numbers (also in Como se calcula)
+const ESCALAO = fmt(TOPO[2026]) + ' € em 2026; ' + fmt(TOPO[2027]) + ' € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
 const num = (v) => typeof v === 'number' && isFinite(v);
 const TOL = 0.05; // a figure of the tax report matches the CSV within 5 cents
 // Trade Republic paid interest from its German entity (IBAN DE, declared in Anexo J); its Portuguese branch (IBAN PT)
@@ -217,7 +217,7 @@ export function fiscVM(C, M, S, ui) {
     else engl = nao(quem + lotesHoje + ' não obriga ao englobamento: ' + (feitas.length ? comFeitas : '') + (s > 0 ? 'ficas ' + abaixo(s) + ' (' + f(top) + ' €).' : 'o saldo do ano deixa de ser uma mais-valia.'));
   }
 
-  return { rel, engl, bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
+  return { rel, engl, opcao: opcaoVM(C, S, AV), bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
 }
 
 // venda and irs: the cards of the partial sale (venda.js) and of the lines for the IRS (vendasirs.js), already drawn.
@@ -266,7 +266,7 @@ ${vm.rel ? `<section class="hcard"><div class="hh"><h2>Relatório Fiscal e CSV</
 <p class="fine">${esc(vm.rel.nota)}</p></section>` : ''}
 <div class="pnotes">
 <div class="pn"><b>Obrigações anuais (IRS, abril a junho)</b><p>${esc(vm.obrig)}</p><span class="state warn">${esc(vm.prazo)}</span></div>
-<div class="pn"><b>No ano da venda</b><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento.</p>'}</div>
+<div class="pn"><b>No ano da venda</b><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento, e se escolhê-lo sai mais barato do que os 28%: só pode compensar com menos de ' + fmt(limiteDe(2026)) + ' € (em 2026).</p>'}${vm.opcao ? `<p class="decide"><b>Escolher o englobamento compensa?</b></p>${vm.opcao.linhas.map((l) => `<p class="decide"><span class="state ${l.tone}">${esc(l.chip)}</span> ${esc(l.txt)}</p>`).join('')}${vm.opcao.nota ? `<p class="decide hint">${esc(vm.opcao.nota)}</p>` : ''}` : ''}</div>
 </div>`;
 }
 

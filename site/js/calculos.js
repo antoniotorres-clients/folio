@@ -15,7 +15,7 @@ import { contaLiq } from './settings.js';
 import { NIVEIS, PRAZOS, OBJETIVOS, QUEDAS, sugere, mensalDe } from './sugestao.js';
 import { WEIGHTS, CAT_LAB, norm, analyse } from './recomendacoes.js';
 import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
-import { TOPO } from './fiscalidade.js';
+import { TOPO, ESCALOES, limiteDe, ganhoMax, compara } from './englobamento.js';
 import { vendaVM } from './venda.js';
 import { custosDe } from './posicoes.js';
 import { pontualVM } from './pontual.js';
@@ -191,7 +191,7 @@ export const FONTES = [
   },
   {
     id: 'lei', nome: 'Lei portuguesa (IRS)',
-    da: 'As regras dos impostos: a taxa de 28%, a exclusão pela antiguidade, o englobamento, o último escalão e o anexo de cada venda.',
+    da: 'As regras dos impostos: a taxa de 28%, a exclusão pela antiguidade, o englobamento, os escalões e o anexo de cada venda.',
     quem: 'O Código do IRS e o Orçamento do Estado de cada ano.',
     fiavel: 'É a lei. O Folio aplica-a a números que vês e podes conferir.',
     limites: [
@@ -362,6 +362,7 @@ export function calcVM(now = new Date()) {
   const l0 = C.openLots[0], l1 = C.openLots.find((l) => l.isin === l0.isin && l.n !== l0.n), uv = l0.un + l1.un / 4, MV = { ...M, tx: M.tx.concat({ d: M.ref, t: 'S', isin: l0.isin, un: uv, amt: r2(uv * C.posBy[l0.isin].preco), fee: ORDEM }) };
   const li = linhasIrs(calc(MV, inst), MV, S, inst);
   const vp = vendaVM(C, S, { txt: '5000', valor: 5000 }, today), v1 = vp.linhas.find((l) => !l.mista);
+  const RE = 12000, GE = Math.max(1, r2(C.taxable)), xe = compara(RE, GE, 2026); // the option, on a fictional income
   const fiscalidade = [
     ['Lote ' + L.n + ' (' + C.posBy[L.isin].tk + ', comprado a ' + dt(L.d) + ')', 'custo ' + eur(L.custo) + ', vale ' + eur(L.valor) + ', mais-valia ' + sg(lg) + ' €'],
     ['Antiguidade a ' + dt(C.av), ld + ' dias: ' + (lx ? pct(lx * 100, 0) + ' da mais-valia fica isenta' : 'ainda nada fica isento (só depois de 2 anos e 1 dia)')],
@@ -369,6 +370,7 @@ export function calcVM(now = new Date()) {
     ['Mais-valia latente de todos os títulos', sg(C.gain) + ' €'],
     ['Base tributável (com as isenções)', eur(C.taxable)],
     ['IRS latente', eur(C.taxable) + ' × 28% = ' + eur(C.irs)],
+    ['A mesma base com englobamento, com ' + eur(RE, 0) + ' de rendimento coletável (escalões de 2026)', eur(xe.englobada) + ' em vez de ' + eur(xe.autonoma) + '; compensa até ' + eur(Math.floor(ganhoMax(RE, 2026)), 0) + ' de mais-valia tributável'],
     ['Venda parcial para ficar com 5.000 €, só com ' + v1.nome, '5.000,00 € + ' + eur(v1.irs) + ' de IRS + ' + eur(ORDEM) + ' da ordem = ' + eur(v1.g)],
     ['Linhas para o IRS de uma venda fictícia de ' + un(uv) + ' ' + li[0].tk + ' a ' + dt(M.ref) + ' (Anexo ' + li[0].anexo + ')', li.map((l, i) => (i + 1) + '.ª: realização ' + eur(l.rea) + ', comprado a ' + dt(l.dAq) + ' por ' + eur(l.aq) + ', despesas ' + eur(l.desp)).join('; ')],
   ];
@@ -648,13 +650,16 @@ export function calcVM(now = new Date()) {
         'Venda parcial, combinações: a página procura a mistura de ETF que paga menos IRS e mostra-a quando poupa 1 € ou mais. Se a venda mais barata afastar as ações ou o defensivo das bandas do teu perfil (mais do que estão hoje), procura também a mais barata que não o faz. A procura é por passos e fica, em regra, a menos de 1 € do mínimo. Nunca sugere vender mais do que o preciso para apanhar lotes com perda.',
         'Venda parcial, esperar: o primeiro dia em que a mesma venda, aos preços de hoje, paga pelo menos 1 € a menos, porque um lote passa para a taxa seguinte. Num dia de outro ano já não contam as vendas feitas este ano, nem as suas perdas.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
+        'Englobamento por opção: a página compara o IRS a 28% com o que a mesma mais-valia tributável acrescenta ao imposto do teu rendimento coletável, escalão a escalão: imposto(rendimento + mais-valia) − imposto(rendimento), com a taxa adicional de solidariedade acima de 80.000 €. A exclusão pela antiguidade é igual nos dois casos. Usa o ano do rendimento que indicaste em Dados, porque a escolha faz-se na declaração, no ano seguinte.',
+        'Escalões de 2026 (Decreto-Lei n.º 212/2026): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais. Os de 2027 (' + eur(limiteDe(2027), 0) + ' nesse limite) foram votados e ainda não estão publicados.',
+        'Ano com menos-valia: a opção pelo englobamento guarda-a para os 5 anos seguintes. O valor que a página mostra é o máximo, 28% da perda, e só existe se houver mais-valias nesses anos.',
         'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
         'Linhas para a declaração: uma por lote vendido, com os campos dos impressos aprovados pela Portaria n.º 104/2026/1. O impresso pede as despesas à parte: o custo da ordem de compra sai da aquisição e junta-se ao da venda, na proporção das unidades, sem mudar a mais-valia. Os cêntimos de cada venda somam sempre o total dela.',
         'País da fonte: o do emitente, pelas duas primeiras letras do ISIN. País da contraparte: o da entidade que fez a venda, 620 pela sucursal portuguesa e 276 pela entidade alemã. Os códigos G20 e G22 são os dos fundos; num título que a página não reconhece como fundo, o código fica por confirmar.',
         'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. Quando diferem, prevalece o relatório.',
       ],
       exemplo: fiscalidade,
-      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS, nem simula o englobamento por opção.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
+      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS. O englobamento por opção compara-se à parte, em «No ano da venda».', 'A comparação do englobamento por opção é para uma declaração individual e só conhece os ETF desta carteira: não conta outros rendimentos da categoria G, que a opção junta, nem perdas de anos anteriores, deduções à coleta, mínimo de existência, IRS Jovem ou as taxas dos Açores e da Madeira. Os juros da conta são de outra categoria, com uma opção à parte, que a página não compara.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
       fontes: ['tr', 'lei'],
     },
   ];
