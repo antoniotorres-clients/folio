@@ -199,7 +199,7 @@ export function evoVM(M, C, inst, F = null) {
   return {
     pDep, pCost, pMkt: pMkt.trim(), mDots, mercado, buys, now, hot, xt, yl: [1, 2, 3].map((i) => ({ y: ty(ymax * i / 3), lab: k(ymax * i / 3) })),
     hojeRow: { dep: depNow, tit: r2(C.AC + C.DV), din: C.CASH, tot: C.T, g: r2(g), base: 'mercado', desde, tip: hoje },
-    temMes: rows.some((r) => r.mes && r.base === 'mercado'), mes: mesNota(lastWhole, fim, desde),
+    temMes: rows.some((r) => r.mes && r.base === 'mercado'), mes: mesNota(lastWhole, fim, desde), mesGanho: lastWhole && lastWhole.base === 'mercado' && lastWhole.mes ? sg(lastWhole.mes.gain) + ' €' : '',
     rows: rows.slice().reverse(),
     resumo: 'Depositaste ' + f(depNow, 2) + ' € (líquidos) desde ' + mLab(first + '-01') + '; hoje a carteira vale ' + f(C.T, 2) + ' €, ' + sg(g) + ' €' + (depNow > 0 ? ' (' + sgp(g, depNow) + ')' : '') + ' face aos depósitos.' +
       (depNow > 0 && C.tir !== null ? ' Contando a data de cada depósito, rendeu ' + sgp(C.tir, 1) + ' por ano (TIR).' : ''),

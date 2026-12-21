@@ -213,6 +213,8 @@ test('the residence for tax: chosen in Dados, used in Fiscalidade, and still the
     await p.load();
     await p.go('fiscalidade');
     assert.match(await p.text('#fiscalidade .resid'), nota);
+    await p.ev(`location.hash = 'fiscalidade/lotes'`);
+    await p.until(`document.querySelector('#fiscalidade-lotes').open`);
     assert.ok((await p.text('#fiscalidade .legend')).includes(faixa), faixa);
     assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
     await p.go('dados');

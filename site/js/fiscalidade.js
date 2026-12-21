@@ -8,6 +8,7 @@ import { contaLiq } from './settings.js';
 import { CONTINENTE, taxaConta, taxaTxt, retidoTxt } from './residencia.js';
 import { taxSim } from './projecao.js';
 import { TOPO, limiteDe, opcaoVM } from './englobamento.js';
+import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -165,7 +166,8 @@ export function fiscVM(C, M, S, ui) {
   if (S.conta) { const b = S.conta.bruta; obrig += ' Remuneração da conta: ' + f(b, 1) + '% bruto, ' + f(contaLiq(S), 1) + '% líquido de ' + taxaTxt(taxaConta(S)) + (S.conta.bce ? ', a taxa do BCE' : S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') + '.'; }
   // In the islands the lower rate is only withheld from who the bank knows to live there (AT, ruling 25858).
   if (X.retido !== CONTINENTE.retido && !(P && P.alema)) obrig += ' A retenção de ' + ret + ' depende de o banco saber que resides ' + X.em + '. Se reteve ' + taxaTxt(CONTINENTE.retido) + ', podes reclamar à Autoridade Tributária no prazo de dois anos.';
-  const yIrs = +REF.slice(0, 4);
+  // The next deadline still ahead, as in Calendário: until 30/06 it is last year's return.
+  const yIrs = +REF.slice(0, 4) - (REF <= REF.slice(0, 4) + '-06-30' ? 1 : 0), fimIrs = '30/06/' + (yIrs + 1);
 
   // The Trade Republic tax report, as typed in Dados, against the CSV: interest of the German entity, and the sales.
   let rel = null;
@@ -223,11 +225,32 @@ export function fiscVM(C, M, S, ui) {
     else engl = nao(quem + lotesHoje + ' não obriga ao englobamento: ' + (feitas.length ? comFeitas : '') + (s > 0 ? 'ficas ' + abaixo(s) + ' (' + f(top) + ' €).' : 'o saldo do ano deixa de ser uma mais-valia.'));
   }
 
+  // The conclusion: the tax of the sales still to pay for (this year's, and last year's until it is due), then of selling
+  // the rest today. While nothing was sold, that nothing is due.
+  const porPagar = Object.keys(vAno).sort().filter((y) => y === anoHoje || (+y === +anoHoje - 1 && AV <= anoHoje + '-08-31'));
+  const vendido = porPagar.map((y) => { const v = r2(Math.max(0, X.mais * vAno[y].tr)); return 'As vendas de ' + y + (v > 0 ? ' dão ' + f(v, 2) + ' € de IRS, a pagar em ' + (+y + 1) + '.' : ' não dão IRS.'); });
+  const paga = irsHoje >= 0.005, temLotes = C.openLots.length > 0;
+  const frase = { tone: '', t: vendido.concat(
+    !temLotes ? 'Não tens títulos em carteira.'
+      : vendido.length ? (paga ? 'Vender hoje o resto custava mais ' + f(irsHoje, 2) + ' €.' : 'Vender hoje o resto não aumentava o IRS.')
+        : 'Enquanto não venderes, não pagas IRS pelos ganhos. ' + (paga ? 'Vender tudo hoje custava ' + f(irsHoje, 2) + ' €.' : 'Vender tudo hoje também não pagava: não há ganho tributável.'),
+    C.div > 0 ? 'Os dividendos pagam no ano em que chegam.' : []).join(' ') };
+  // The next day a lot changes rate, with the lots that change on it.
+  const passos = C.openLots.flatMap((l) => [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)].map((d, i) => ({ d, tx: rates[i + 1], l }))).filter((p) => p.d > AV).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  const nesse = passos.filter((p) => p.d === passos[0].d && p.tx === passos[0].tx).map((p) => p.l.n + ' (' + C.posBy[p.l.isin].tk + ')');
+  const tiles = [
+    temLotes && { fig: f(C.T - irsHoje, 2) + ' €', b: 'ficavas, vendendo tudo hoje', p: 'Com o dinheiro da conta, depois de ' + f(irsHoje, 2) + ' € de IRS. Estimativa, aos preços em uso.' },
+    passos.length && { fig: dt(passos[0].d), b: 'a próxima taxa a baixar', p: (nesse.length > 1 ? 'Os lotes ' + lst(nesse) + ' passam' : 'O lote ' + nesse[0] + ' passa') + ' a pagar ' + passos[0].tx + ' sobre o ganho.' },
+    { fig: fimIrs, b: 'fim do prazo do IRS de ' + yIrs, link: ['declarar', 'O que tens de declarar'] },
+  ].filter(Boolean);
+
   const resid = { nota: 'Taxas de quem reside ' + X.em + (retidoTxt(X) ? ': ' + tx + ' nas mais-valias, ' + retidoTxt(X) + ' nos juros e nos dividendos' : '') + '.', escolhida: !!S.residencia };
-  return { resid, taxa: tx, div: tx + (retidoTxt(X) ? ' (' + retidoTxt(X) + ')' : ''), limite: limiteDe(2026, X), rel, engl, opcao: opcaoVM(C, S, AV), bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
+  return { frase, tiles, porPagar: porPagar.length > 0, taxas: rates[0] + ' a ' + rates[3], fimIrs, resid, taxa: tx, div: tx + (retidoTxt(X) ? ' (' + retidoTxt(X) + ')' : ''), limite: limiteDe(2026, X), rel, engl, opcao: opcaoVM(C, S, AV), bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': ' + fimIrs };
 }
 
-// venda and irs: the cards of the partial sale (venda.js) and of the lines for the IRS (vendasirs.js), already drawn.
+// The essential part is the sale: what is due, what selling costs, and the partial sale; with sales whose tax is not yet
+// paid, their lines for the return too. venda and irs: the cards of the partial sale (venda.js) and of the lines for
+// the IRS (vendasirs.js), already drawn.
 export function renderFisc(el, vm, venda = '', irs = '') {
   const cls = ['b28', 'b25', 'b22', 'b19'];
   const bars = vm.bands.map((b, i) => `<div class="xb"${tipAttr(b.tip)} aria-label="${esc(b.nome)}: ${b.por1k} € por 1.000 €"><b class="n">${b.por1k} €</b><i class="${cls[i]}" style="--h:${(b.h / 100).toFixed(2)}"></i></div>`).join('');
@@ -236,26 +259,18 @@ export function renderFisc(el, vm, venda = '', irs = '') {
   const tl = vm.lotes.map((l) => `<div class="lrow"${tipAttr(l.tip)}><span class="n">L${l.n} ${esc(l.tk)}</span><div class="lt">${seg(l.x0, l.x1, 'b28')}${seg(l.x1, l.x2, 'b25')}${seg(l.x2, l.x3, 'b22')}${seg(l.x3, 100, 'b19')}<div class="lh" style="left:${vm.hx.toFixed(2)}%"></div></div></div>`).join('');
   const rows = vm.lotes.map((l) => `<tr${tipAttr(l.tip)}><td>${l.n}</td><td>${l.data}</td><td>${esc(l.tk)}</td><td class="r" data-mask="•••">${l.un}</td><td class="r">${l.custo} €</td><td>${l.d2}</td><td>${l.d5}</td><td>${l.d8}</td></tr>`).join('');
   const s = vm.sim;
-  const vendas = vm.vendas.length ? `<section class="hcard"><div class="hh"><h2>Vendas registadas no CSV</h2></div>
-<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Onde se declaram</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a ${vm.taxa} (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="wrap">${esc(v.anexo)}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
-<p class="fine">Confirmar com o Relatório Fiscal da Trade Republic, que prevalece.</p></section>` : '';
-  el.innerHTML = `
-<div class="ftiles">
-${vm.dividendos ? '<div class="ft"><div class="fig d n">' + vm.taxa + '</div><b>Dividendos no ano em que chegam</b><p>O CSV tem dividendos: pagam IRS a ' + vm.div + ' no ano em que são recebidos e declaram-se no Anexo J (ver as obrigações anuais). Os ETF de acumulação não pagam nada até à venda.</p></div>' : '<div class="ft"><div class="fig d n ok">0 €</div><b>Sem imposto até à venda</b><p>ETF de acumulação: os dividendos são reinvestidos no fundo. Não há rendimento a declarar enquanto não houver venda.</p></div>'}
-<div class="ft"><div class="fig d n">${vm.taxa}</div><b>Mais-valias na venda</b><p>Sobre o ganho. Desce com a antiguidade de cada lote.</p></div>
-<div class="ft"><div class="fig d n vi">FIFO</div><b>Ordem de venda</b><p>Vendem-se primeiro as unidades mais antigas. Cada compra é um lote.</p></div>
-</div>
-<p class="hint resid">${esc(vm.resid.nota)} ${vm.resid.escolhida ? '<a href="#dados">Alterar em Dados</a>' : 'Se resides nos Açores ou na Madeira, <a href="#dados">indica-o em Dados</a>: as taxas são outras.'}</p>
-<section class="hcard" data-nomask><div class="hh"><h2>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h2></div>
-<div class="xbars">${bars}</div><div class="xlabs">${blab}</div></section>
-<section class="hcard"><div class="hh"><h2>Linha do tempo dos lotes FIFO</h2></div>
-${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<span style="left:${i * 20}%">${y}</span>`).join('')}</div>${tl}</div>
+  const vendas = vm.vendas.length ? `<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Onde se declaram</th><th class="r">Realização</th><th class="r">Aquisição e despesas</th><th class="r">Mais-valia</th><th class="r">Tributável</th><th class="r">IRS a ${vm.taxa} (estimado)</th></tr></thead><tbody>${vm.vendas.map((v) => `<tr${tipAttr(v.tip)}><td>${v.ano}</td><td class="wrap">${esc(v.anexo)}</td><td class="r">${v.rea} €</td><td class="r">${v.aq} €</td><td class="r">${v.g} €</td><td class="r">${v.tr} €</td><td class="r">${v.irs} €</td></tr>`).join('')}</tbody></table></div>
+<p class="fine">Confirmar com o Relatório Fiscal da Trade Republic, que prevalece.</p>` : '';
+  // Which topic about aggregation asks for something: a sale already made that can pay less, or the mandatory rule.
+  const agir = vm.engl && vm.engl.tone === 'bad' ? vm.engl : vm.opcao && vm.opcao.linhas.find((l) => l.feita && (l.tone === 'ok' || l.tone === 'warn'));
+  const M = mais('fiscalidade', [
+    { id: 'declarar', t: 'O que declarar todos os anos', v: 'até ' + vm.fimIrs, html: `<p class="hint">${esc(vm.obrig)}</p><span class="state warn">${esc(vm.prazo)}</span>` },
+    { id: 'englobamento', t: 'Lotes com menos de 365 dias e englobamento', v: vm.opcao ? vm.opcao.linhas.at(-1).chip : vm.engl ? vm.engl.chip : 'falta o teu rendimento', ...(agir ? { tone: agir.tone === 'bad' ? 'bad' : 'warn', chip: agir.chip } : {}), html: `<div class="pn"><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento, e se escolhê-lo sai mais barato do que os ' + vm.taxa + ': só pode compensar com menos de ' + fmt(vm.limite) + ' € (em 2026).</p>'}${vm.opcao ? `<p class="decide"><b>Escolher o englobamento compensa?</b></p>${vm.opcao.linhas.map((l) => `<p class="decide"><span class="state ${l.tone}">${esc(l.chip)}</span> ${esc(l.txt)}</p>`).join('')}${vm.opcao.nota ? `<p class="decide hint">${esc(vm.opcao.nota)}</p>` : ''}` : ''}</div>` },
+    { id: 'lotes', t: 'Os teus lotes e quando a taxa de cada um baixa', v: vm.lotes.length + (vm.lotes.length === 1 ? ' lote' : ' lotes'), html: `${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<span style="left:${i * 20}%">${y}</span>`).join('')}</div>${tl}</div>
 <div class="legend"><span><i class="lk b28"></i>${vm.bands[0].tx} até 2 anos</span><span><i class="lk b25"></i>${vm.bands[1].tx} mais de 2 anos</span><span><i class="lk b22"></i>${vm.bands[2].tx} 5 a 8 anos</span><span><i class="lk b19"></i>${vm.bands[3].tx} 8 anos ou mais</span><span>${esc(vm.hojeLab)}</span></div>
 <p class="hmsg warn">${esc(vm.lotBox)}</p>
-<div class="htbl"><table class="n ltb"><thead><tr><th>Lote</th><th>Compra</th><th>Ticker</th><th class="r">Unidades</th><th class="r">Custo</th><th>Mais de 2 anos</th><th>5 anos</th><th>8 anos</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Sem lotes abertos.</p>'}
-</section>
-${venda}
-<section class="hcard"><div class="hh"><h2>Simulação: venda total</h2><span class="state none">${esc(vm.chip)}</span></div>
+<div class="htbl"><table class="n ltb"><thead><tr><th>Lote</th><th>Compra</th><th>Ticker</th><th class="r">Unidades</th><th class="r">Custo</th><th>Mais de 2 anos</th><th>5 anos</th><th>8 anos</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Sem lotes abertos.</p>'}` },
+    { id: 'total', t: 'Simulação: vender tudo', v: vm.pills.length > 1 ? 'hoje ou até 10 anos' : 'hoje', html: `<span class="state none">${esc(vm.chip)}</span>
 <div class="segs" role="group" aria-label="Momento da venda">${vm.pills.map((p) => `<button type="button" class="seg" data-tax="${p.i}" aria-pressed="${p.sel}">${esc(p.lab)}</button>`).join('')}</div>
 <div class="htbl sim"><table class="n"><tbody>
 <tr><td>Valor bruto da carteira</td><td class="r"><b>${s.valor} €</b></td></tr>
@@ -266,15 +281,25 @@ ${venda}
 <tr><td>Valor líquido em euros de hoje</td><td class="r">${s.real} €</td></tr>
 </tbody></table></div>
 <div class="pbar sbar"${tipAttr(s.tip)} aria-label="Capital investido, ganho líquido e IRS"><div class="pseg sb0" style="width:${s.bB.toFixed(2)}%"><span>${s.perda ? 'capital que volta' : 'capital investido'}</span></div><div class="pseg sb1" style="width:${s.bL.toFixed(2)}%"><span>ganho líquido</span></div><div class="pseg sb2" style="width:${s.bI.toFixed(2)}%"><span>IRS</span></div></div>
-<p class="fine">${esc(vm.fiscNota)}</p></section>
-${vendas}
-${irs}
-${vm.rel ? `<section class="hcard"><div class="hh"><h2>Relatório Fiscal e CSV</h2><span class="state ${vm.rel.tone}">${esc(vm.rel.chip)}</span></div>
-<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Valor</th><th class="r">Relatório Fiscal</th><th class="r">CSV</th><th class="r">Diferença</th><th>Estado</th></tr></thead><tbody>${vm.rel.rows.map((r) => `<tr><td>${esc(r.ano)}</td><td>${esc(r.o)}</td><td class="r">${esc(r.rel)}</td><td class="r">${esc(r.csv)}</td><td class="r">${esc(r.dif)}</td><td><span class="state ${r.tone}">${esc(r.st)}</span></td></tr>`).join('')}</tbody></table></div>${vm.rel.nota ? `\n<p class="fine">${esc(vm.rel.nota)}</p>` : ''}</section>` : ''}
-<div class="pnotes">
-<div class="pn"><b>Obrigações anuais (IRS, abril a junho)</b><p>${esc(vm.obrig)}</p><span class="state warn">${esc(vm.prazo)}</span></div>
-<div class="pn"><b>No ano da venda</b><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento, e se escolhê-lo sai mais barato do que os ' + vm.taxa + ': só pode compensar com menos de ' + fmt(vm.limite) + ' € (em 2026).</p>'}${vm.opcao ? `<p class="decide"><b>Escolher o englobamento compensa?</b></p>${vm.opcao.linhas.map((l) => `<p class="decide"><span class="state ${l.tone}">${esc(l.chip)}</span> ${esc(l.txt)}</p>`).join('')}${vm.opcao.nota ? `<p class="decide hint">${esc(vm.opcao.nota)}</p>` : ''}` : ''}</div>
-</div>`;
+<p class="fine">${esc(vm.fiscNota)}</p>` },
+    { id: 'imposto', t: 'Como funciona o imposto', v: vm.taxas, html: `<div class="ftiles">
+${vm.dividendos ? '<div class="ft"><div class="fig d n">' + vm.taxa + '</div><b>Dividendos no ano em que chegam</b><p>O CSV tem dividendos: pagam IRS a ' + vm.div + ' no ano em que são recebidos e declaram-se no Anexo J (ver «O que declarar todos os anos»). Os ETF de acumulação não pagam nada até à venda.</p></div>' : '<div class="ft"><div class="fig d n ok">0 €</div><b>Sem imposto até à venda</b><p>ETF de acumulação: os dividendos são reinvestidos no fundo. Não há rendimento a declarar enquanto não houver venda.</p></div>'}
+<div class="ft"><div class="fig d n">${vm.taxa}</div><b>Mais-valias na venda</b><p>Sobre o ganho. Desce com a antiguidade de cada lote.</p></div>
+<div class="ft"><div class="fig d n vi">FIFO</div><b>Ordem de venda</b><p>Vendem-se primeiro as unidades mais antigas. Cada compra é um lote.</p></div>
+</div>
+<div data-nomask><h4>Exclusão de IRS por antiguidade (imposto por cada 1.000 € de ganho)</h4>
+<div class="xbars">${bars}</div><div class="xlabs">${blab}</div></div>` },
+    vendas && { id: 'vendas', t: 'Vendas registadas no CSV', v: vm.vendas.map((v) => v.ano).join(', '), html: vendas },
+    irs && !vm.porPagar && { id: 'linhas', t: 'Linhas para a declaração de IRS', v: 'de anos anteriores', html: irs },
+    vm.rel && { id: 'relatorio', t: 'Relatório Fiscal e CSV', v: vm.rel.chip, chip: vm.rel.chip, tone: vm.rel.tone, html: `<div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Valor</th><th class="r">Relatório Fiscal</th><th class="r">CSV</th><th class="r">Diferença</th><th>Estado</th></tr></thead><tbody>${vm.rel.rows.map((r) => `<tr><td>${esc(r.ano)}</td><td>${esc(r.o)}</td><td class="r">${esc(r.rel)}</td><td class="r">${esc(r.csv)}</td><td class="r">${esc(r.dif)}</td><td><span class="state ${r.tone}">${esc(r.st)}</span></td></tr>`).join('')}</tbody></table></div>${vm.rel.nota ? `\n<p class="fine">${esc(vm.rel.nota)}</p>` : ''}` },
+  ]);
+  el.innerHTML = `${essencial(vm.frase)}
+<div class="ftiles">${vm.tiles.map((t) => `<div class="ft"><div class="fig d n">${esc(t.fig)}</div><b>${esc(t.b)}</b><p>${t.link ? `<a href="#fiscalidade/${t.link[0]}">${esc(t.link[1])}</a>` : esc(t.p)}</p></div>`).join('')}</div>
+<p class="hint resid">${esc(vm.resid.nota)} ${vm.resid.escolhida ? '<a href="#dados">Alterar em Dados</a>' : 'Se resides nos Açores ou na Madeira, <a href="#dados">indica-o em Dados</a>: as taxas são outras.'}</p>
+${M.ver}
+${vm.porPagar ? irs : ''}
+${venda}
+${M.area}`;
 }
 
 export function renderFiscEmpty(el) {

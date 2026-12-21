@@ -22,6 +22,14 @@ for (const [name, width, height, theme] of [['on a computer, dark', 1366, 768, '
       assert.equal(await p.ev(`[...document.querySelectorAll('.pane')].filter((x) => !x.hidden).length`), 1, id + ': one page at a time');
       const over = await p.ev('document.documentElement.scrollWidth') - width; // not innerWidth: a phone widens it to fit
       assert.ok(over <= 0, `${id} is ${over}px wider than the screen`);
+      // What is inside the closed topics is checked too, open.
+      if (await p.ev(`!!document.querySelector('#${id} [data-maisall]')`)) {
+        await p.click(`#${id} [data-maisall]`);
+        assert.equal(await p.ev(`[...document.querySelectorAll('#${id} .mt')].every((d) => d.open && d.querySelector('.mb').innerText.trim().length > 20)`), true, id + ': every topic opens on something');
+        assert.doesNotMatch(await p.text('#' + id), BAD, id);
+        const wide = await p.ev('document.documentElement.scrollWidth') - width;
+        assert.ok(wide <= 0, `${id} with its topics open is ${wide}px wider than the screen`);
+      }
       assert.deepEqual(p.problems(), [], id);
     }
     assert.equal(await p.ev(`document.querySelector('#demoNote').hidden`), false, 'the demo says it is one');

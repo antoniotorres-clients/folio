@@ -2,6 +2,7 @@
 // sees the fictional portfolio; who comes in with the login sees what they imported, with their own settings, both from
 // this browser.
 import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
+import { mountMais, abre, comFoco } from './mais.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
@@ -44,8 +45,9 @@ const $ = (s) => document.querySelector(s);
 // Navigation: one page at a time, each with its own address (#posicoes). The menu holds plain links, so the back
 // button, a reload and a shared link all land on the same page. On a wide screen the menu is the rail on the left; on
 // a phone it opens as a sheet from the bar on top. Every page ends with the previous and the next one. The Ficha
-// Técnica also has an address for each of its sections (#calculos/risco), which the pages link to: nav() gives back the
-// function that shows the address, for a visit that opens on one of them before the sections are drawn.
+// Técnica also has an address for each of its sections (#calculos/risco), and a page for each topic of its
+// "Informação complementar" (#fiscalidade/lotes, mais.js), which it opens: nav() gives back the function that shows the
+// address, for a visit that opens on one of them before it is drawn.
 function nav() {
   const links = [...document.querySelectorAll('.nl')];
   const ids = links.map((a) => a.hash.slice(1));
@@ -69,8 +71,8 @@ function nav() {
     document.title = name(id) + ' · Folio';
     if (document.body.classList.contains('menu')) menu(false);
     if (!moved) return;
-    const sec = part && id === 'calculos' ? document.getElementById('cs-' + part) : null;
-    if (sec) { sec.scrollIntoView({ block: 'start', behavior: 'auto' }); sec.focus({ preventScroll: true }); }
+    const sec = !part ? null : id === 'calculos' ? document.getElementById('cs-' + part) : abre(id, part);
+    if (sec) { sec.scrollIntoView({ block: 'start', behavior: 'auto' }); (sec.querySelector(':scope > summary') || sec).focus({ preventScroll: true }); }
     else { scrollTo(0, 0); document.getElementById(id).focus({ preventScroll: true }); } // the reader starts at the title
   };
   $('#navBtn').addEventListener('click', () => menu(!document.body.classList.contains('menu')));
@@ -348,7 +350,7 @@ function start(gone, demo) {
   // setup. Its own changes repaint it themselves. Otherwise its form would keep what the page had when it opened, and
   // saving it would erase what the setup kept.
   const paint = () => {
-    paint0();
+    comFoco(paint0);
     if (setup) draw('perfil', () => setup.changed());
     if (dados && ($('#dados').hidden || document.body.classList.contains('su'))) draw('dados', () => dados.sync());
   };
@@ -361,8 +363,8 @@ function start(gone, demo) {
     if (C) {
       // Evolução's month by month, once for the two pages; a failure there leaves the Resumo without its note only.
       let E = null;
-      const evo = () => (E = E || evoVM(app.M, C, inst, mkt.fechos)), mesOr = () => { try { return evo().mes; } catch { return ''; } };
-      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); const mes = mesOr(); if (mes) vm.notes.unshift(mesNote(mes)); const due = demo ? null : backupDue(A.copia, isoToday()); if (due !== null) vm.notes.push(copiaNote(A.copia, due)); renderResumo($('#resumo .pb'), vm); });
+      const evo = () => (E = E || evoVM(app.M, C, inst, mkt.fechos)), mesOr = () => { try { return evo(); } catch { return { mes: '' }; } };
+      draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); const e = mesOr(); if (e.mes) vm.notes.unshift(mesNote(e.mes, e.mesGanho)); const due = demo ? null : backupDue(A.copia, isoToday()); if (due !== null) vm.notes.push(copiaNote(A.copia, due)); renderResumo($('#resumo .pb'), vm); });
       draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst)));
       paintSem();
       if (!draw('risco', () => { if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = histOr(); return h ? h.risco : ''; }); risco.onMove(paintHist); } })) risco = null;
@@ -581,10 +583,11 @@ function start(gone, demo) {
 enter((gone, demo) => {
   document.body.classList.toggle('demo', demo);
   $('#demoNote').hidden = !demo;
+  mountMais();
   const show = nav();
   tips();
   const app = start(gone, demo);
-  if (location.hash.startsWith('#calculos/')) show(true); // its sections are drawn only now
+  if (location.hash.includes('/')) show(true); // the sections and topics are drawn only now
   $('#leaveBtn').addEventListener('click', () => { if (!app.unsaved || !app.unsaved() || confirm('Tens preferências por guardar em Dados. Sair sem as guardar?')) leave(); });
   // The demo opens with the guided visit (visita.js), once the splash is gone; the rail can show it again.
   if (demo) {

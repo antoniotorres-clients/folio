@@ -72,7 +72,7 @@ export function vendasIrsVM(C, M, S, inst, ui) {
   if (semFundo.length) vm.notas.push(['warn', 'A página não reconhece ' + joinE(semFundo) + ' como fundo: confirma o código da operação (as ações têm outro, G01) e a última coluna.']);
   if (tem('G')) vm.notas.push(['', 'Anexo G: o NIF da entidade emitente não está no CSV. Usa o que vier no Relatório Fiscal da Trade Republic ou na declaração já preenchida pela AT. Se a sucursal não tiver comunicado a venda à AT, declara-a no Anexo J.']);
   if (tem('J')) vm.notas.push(['', 'Anexo J: a coluna «Imposto pago no estrangeiro» fica vazia. Se uma venda teve imposto retido, a página soma-o às despesas: passa-o para essa coluna.']);
-  if (Y.some((l) => l.curto)) vm.notas.push(['', 'Menos de 365 dias: estas linhas contam para o englobamento obrigatório (ver «No ano da venda», no fim da página).']);
+  if (Y.some((l) => l.curto)) vm.notas.push(['', 'Menos de 365 dias: estas linhas contam para o englobamento obrigatório (ver «Lotes com menos de 365 dias e englobamento», na informação complementar).']);
   return vm;
 }
 

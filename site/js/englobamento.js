@@ -54,7 +54,7 @@ export const compara = (R, g, ano, taxas = CONTINENTE) => {
 
 const eur = (v, d = 2) => fmt(v, d) + ' €';
 
-// { linhas: [{ chip, tone, txt }], nota } for the income { ano, v } of Dados, or null when there is nothing to choose.
+// { linhas: [{ chip, tone, txt, feita }], nota } for the income { ano, v } of Dados, or null when there is nothing to choose.
 export function opcaoVM(C, S, AV) {
   const RD = S.rendimento;
   if (!RD || typeof RD.v !== 'number' || !isFinite(RD.v)) return null;
@@ -68,7 +68,7 @@ export function opcaoVM(C, S, AV) {
   if (!casos.length) return null;
   if (!escaloesDe(ano, X)) return { linhas: [{ chip: 'escalões por confirmar', tone: 'none', txt: 'A página não tem os escalões de ' + ano + (X === CONTINENTE ? '' : ' para quem reside ' + X.em) + ' para comparar os ' + tx + ' com o englobamento por opção.' }], nota: '' };
   const lim = limiteDe(ano, X), max = Math.floor(ganhoMax(R, ano, X));
-  const linhas = casos.filter((c) => Math.abs(c.g) >= 0.005).map(({ quem, g, curto: cu, hoje }) => {
+  const uteis = casos.filter((c) => Math.abs(c.g) >= 0.005), linhas = uteis.map(({ quem, g, curto: cu, hoje }) => {
     if (g < 0) return { chip: 'guarda a menos-valia', tone: 'warn', txt: quem + (hoje ? ' daria' : ' deram') + ' uma menos-valia de ' + eur(-g) + ', depois da exclusão pela antiguidade. Escolher o englobamento na declaração de ' + ano + ' não aumenta o IRS dos ETF e guarda-a por 5 anos: pode baixar o IRS de mais-valias futuras até ' + eur(r2(-g * X.mais)) + '. Sem essa opção, perde-se.' };
     if (cu > 0 && R + cu >= TOPO[ano]) return { chip: 'sem escolha', tone: 'none', txt: quem + ': o englobamento é obrigatório para os lotes com menos de 365 dias, por isso não comparo com os ' + tx + '.' };
     const x = compara(R, g, ano, X), conta = quem + (hoje ? ' daria ' : ' deram ') + eur(g) + ' de mais-valia tributável: ' + eur(x.autonoma) + ' de IRS a ' + tx + ', ' + eur(x.englobada) + ' com englobamento';
@@ -77,5 +77,6 @@ export function opcaoVM(C, S, AV) {
     return { chip: tx + ' sai mais barato', tone: 'none', txt: conta + ', mais ' + eur(-x.poupa) + '. ' + (R >= lim ? 'Com um rendimento coletável de ' + eur(lim, 0) + ' ou mais, nunca compensa.' : 'Só compensaria até ' + eur(max, 0) + ' de mais-valia tributável no ano.') };
   });
   if (!linhas.length) return null;
+  linhas.forEach((l, i) => { l.feita = !uteis[i].hoje; }); // about sales already made, not about one today
   return { linhas, nota: 'Conta com o rendimento coletável de ' + ano + ' que indicaste (' + eur(R, 0) + '), numa declaração individual' + (X === CONTINENTE ? '' : ' de quem reside ' + X.em) + (POR_PUBLICAR.includes(ano) ? ', e com os escalões de ' + ano + ', votados no Orçamento e ainda por publicar' : '') + '. Só conhece esta carteira, e a opção junta também as vendas noutras corretoras: confirma no simulador do Portal das Finanças antes de entregar a declaração.' };
 }
