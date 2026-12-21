@@ -16,6 +16,7 @@ import { riscoVM, mountRisco, renderRiscoEmpty, CRASH0 } from './risco.js';
 import { evoVM, renderEvo, renderEvoEmpty } from './evolucao.js';
 import { planoVM, renderPlano, renderPlanoEmpty } from './plano.js';
 import { projVM, renderProj, renderProjEmpty, UI as PUI, resetUI as resetProj, withRates } from './projecao.js';
+import { metaVM, renderMeta, lerMeta, UI as GUI, resetUI as resetMeta } from './meta.js';
 import { typedNum } from './csv.js';
 import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js';
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
@@ -220,12 +221,29 @@ function start(gone, demo) {
   const paintProj = () => draw('projecao', () => {
     if (!app.M || !C) return;
     const el = $('#projecao .pb'), id = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
-    renderProj(el, projVM(C, app.S, PUI, histOr()));
+    renderProj(el, projVM(C, app.S, PUI, histOr()), renderMeta(metaVM(C, app.S, PUI, GUI)));
     if (id && document.getElementById(id)) document.getElementById(id).focus();
   });
   $('#projecao .pb').addEventListener('input', (e) => {
     if (e.target.id === 'pjRef') { PUI.reforco = Number(e.target.value); paintProj(); }
     if (e.target.id === 'pjAno') { PUI.ano = Number(e.target.value); paintProj(); }
+    if (e.target.id === 'pjMv') GUI.v = e.target.value;
+    if (e.target.id === 'pjMa') GUI.a = e.target.value;
+  });
+  // The goal is a setting, kept with the others (null removes it).
+  const setMeta = (meta) => {
+    const S = { ...app.S, meta };
+    if (!meta) delete S.meta;
+    const e = app.setSettings(S);
+    if (e.length) { GUI.erro = e[0]; paintProj(); return; }
+    resetMeta(); PUI.anos = null; PUI.ano = null; paintProj();
+    const h = $(meta ? '#pjMt' : '#pjMv'); if (h) h.focus();
+  };
+  $('#projecao .pb').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!C || !app.S) return;
+    const r = lerMeta(GUI.v, GUI.a, C.ref);
+    if (r.meta) setMeta(r.meta); else { GUI.erro = r.erro; paintProj(); }
   });
   $('#projecao .pb').addEventListener('change', (e) => {
     const key = { pjRP: 'rP', pjRB: 'rB', pjRF: 'rF' }[e.target.id];
@@ -237,6 +255,9 @@ function start(gone, demo) {
   });
   $('#projecao .pb').addEventListener('click', (e) => {
     if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); }
+    if (e.target.id === 'pjMd') setMeta(null);
+    if (e.target.id === 'pjMe') { const m = app.S.meta; Object.assign(GUI, { edit: true, v: String(m.v), a: String(m.ano), erro: '' }); paintProj(); $('#pjMv').focus(); }
+    if (e.target.id === 'pjMc') { resetMeta(); paintProj(); $('#pjMe').focus(); }
     if (e.target.dataset.pjanos) { PUI.anos = Number(e.target.dataset.pjanos); PUI.ano = null; paintProj(); }
     if (e.target.dataset.pjhoje) { PUI.hoje = e.target.dataset.pjhoje === '1'; paintProj(); }
   });

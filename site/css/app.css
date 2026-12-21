@@ -467,6 +467,8 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .pj .p-area { fill: var(--pj-area); }
 .pj .p-mk { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 4; }
 .pj .p-inv { fill: none; stroke: var(--ink3); stroke-width: 1.8; stroke-dasharray: 6 6; }
+.pj .p-meta { fill: none; stroke: var(--down); stroke-width: 1.8; stroke-dasharray: 1 5; stroke-linecap: round; }
+.pj .d-meta { fill: none; stroke: var(--down); stroke-width: 2; }
 .pj .p-pru { fill: none; stroke: var(--pj-pru); stroke-width: 2.4; stroke-linejoin: round; }
 .pj .p-fav { fill: none; stroke: var(--pj-fav); stroke-width: 2.4; stroke-linejoin: round; }
 .pj .p-base { fill: none; stroke: var(--pj-base); stroke-width: 3.5; stroke-linejoin: round; }
@@ -476,6 +478,7 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .pcol { position: absolute; top: 0; bottom: 10%; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
 .pcol:hover, .pcol:focus-visible { background: var(--row-hover); }
 .legend .k-inv { width: 22px; border-top: 2px dashed var(--ink3); }
+.legend .k-meta { width: 22px; border-top: 2px dotted var(--down); }
 .legend .k-pru { width: 22px; height: 3px; background: var(--pj-pru); }
 .legend .k-base { width: 22px; height: 4px; background: var(--pj-base); }
 .legend .k-fav { width: 22px; height: 3px; background: var(--pj-fav); }
@@ -521,6 +524,12 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 #fVenda .htbl td, #pPontual .htbl td, #fIrs .htbl td { vertical-align: top; }
 #eIndice td:first-child, #eIndice th { white-space: normal; }
 #projecao .hmsg + .evo { margin-top: 24px; }
+#pjMeta .htbl { margin-top: 16px; }
+#pjMeta .htbl th { white-space: normal; }
+.pjm { align-items: flex-end; }
+.pjm .btn { min-height: 40px; }
+.pjmt { align-items: center; }
+.pjmt p { margin: 0; }
 .rph { margin: 22px 0 6px; font-size: var(--fs-text); }
 .rpl { margin: 0; padding: 0; list-style: none; }
 .rpl li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 0; border-top: 1px solid var(--line2); font-size: var(--fs-ui); }

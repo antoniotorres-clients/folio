@@ -322,6 +322,8 @@ export function mountDados(el, app) {
     if ((app.S || {}).pontuais) S.pontuais = app.S.pontuais;
     // Nor are the objective and the horizon of the setup (Perfil).
     if ((app.S || {}).sobre) S.sobre = app.S.sobre;
+    // Nor is the goal of Projeção.
+    if ((app.S || {}).meta) S.meta = app.S.meta;
     if ((app.S || {}).confirmados) S.confirmados = app.S.confirmados;
     if (f.elements['k.alema'].checked) S.sucursal = 'alema';
     else if (get('k.pt')) S.sucursal = get('k.pt');
