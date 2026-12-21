@@ -5,7 +5,7 @@ import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
-import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce } from './settings.js';
+import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce, MAX_PONTUAIS } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
 import { resumoVM, renderResumo, renderEmpty, copiaNote } from './resumo.js';
 import { askToKeep, backupDue } from './keep.js';
@@ -29,6 +29,7 @@ import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
 import { mountCalculos } from './calculos.js';
+import { pontualVM, renderPontual, UI as XUI } from './pontual.js';
 import { vendaVM, renderVenda, UI as VUI } from './venda.js';
 import { semVM, renderSem, renderSemEmpty, UI as SUI } from './semelhancas.js';
 import { EMPTY as MKT0, loadMkt, saveMkt, clearToken, askBody, histAsk, mergeEtf, ask, askRef, applyQuotes, nextMkt, reportVM, failVM, renderReport, whenLab, whenTxt, lisbon } from './refresh.js';
@@ -180,15 +181,37 @@ function start(gone, demo) {
     paintHist();
   });
   $('#historico .pb').addEventListener('input', (e) => { if (e.target.id === 'hEq') { HUI.eq = Number(e.target.value); paintHist(); } });
-  // Plano: the month of the slider stays while the data change; the slider keeps the focus as the tab redraws.
+  // Plano: the month of the slider and the one-off amount stay while the data change; the control in use keeps the focus
+  // as the tab redraws.
   let plMes = 0;
   const paintPlano = () => draw('plano', () => {
     if (!app.M || !C) return;
-    const el = $('#plano .pb'), had = document.activeElement && document.activeElement.id === 'plMes';
-    renderPlano(el, planoVM(C, app.M, app.S, makeInst(app.S.instrumentos), isoToday(), plMes));
-    if (had && $('#plMes')) $('#plMes').focus();
+    const el = $('#plano .pb'), on = document.activeElement, id = on && el.contains(on) && /^(plMes|rp)/.test(on.id) ? on.id : '', inst = makeInst(app.S.instrumentos);
+    renderPlano(el, planoVM(C, app.M, app.S, inst, isoToday(), plMes), renderPontual(pontualVM(C, app.M, app.S, inst, XUI)));
+    if (id && document.getElementById(id)) document.getElementById(id).focus();
   });
-  $('#plano .pb').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } });
+  $('#plano .pb').addEventListener('input', (e) => { if (e.target.id === 'plMes') { plMes = Number(e.target.value); paintPlano(); } else if (e.target.id === 'rpAmt') XUI.txt = e.target.value; });
+  $('#plano .pb').addEventListener('change', (e) => { if (e.target.name === 'rpOnde') { XUI.naConta = e.target.value === 'conta'; paintPlano(); } });
+  $('#plano .pb').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = typedNum(XUI.txt);
+    XUI.valor = v !== null && v > 0 ? Math.round(v * 100) / 100 : null;
+    paintPlano();
+  });
+  // Recording a one-off reinforcement, or removing one, is a setting, kept with the others.
+  $('#plano .pb').addEventListener('click', (e) => {
+    const b = e.target.closest('#rpReg,[data-rpdel]');
+    if (!b || !app.S) return;
+    let L = app.S.pontuais || [];
+    if (b.id === 'rpReg') {
+      const vm = pontualVM(C, app.M, app.S, makeInst(app.S.instrumentos), XUI);
+      if (!vm || !vm.registo || vm.registado) return;
+      L = L.concat({ d: isoToday(), ...vm.registo }).slice(-MAX_PONTUAIS);
+    } else L = L.filter((_, i) => i !== Number(b.dataset.rpdel));
+    const S = { ...app.S, pontuais: L };
+    if (!L.length) delete S.pontuais;
+    if (!app.setSettings(S).length) { const h = $('#rpFeito') || $('#rpAmt'); if (h) h.focus(); }
+  });
   // Projeção: the controls change the view for this visit only (projecao.js UI); the focus stays on the control.
   const paintProj = () => draw('projecao', () => {
     if (!app.M || !C) return;

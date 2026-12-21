@@ -23,6 +23,8 @@
 //   relatorio: [ { ano, juros?, rea?, aq? } ]  figures of the Trade Republic tax report, per year (€): interest of the
 //              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
 //   rendimento: { ano, v }  the year's taxable income (€) without the gains on ETFs, to decide the mandatory aggregation rule
+//   pontuais: [ { d, v (€), compras: { ISIN: € } } ]  the one-off reinforcements the user recorded in Plano (at most
+//              40); planExec leaves their buys out of the plan's count
 //   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
 //   sobre:   { objetivo?, prazo? }  what the money is for and when it is needed (sugestao.js OBJETIVOS, PRAZOS): they
 //            only lead the setup to suggest a profile, and no calculation uses them
@@ -70,6 +72,7 @@ export const DEMO = {
   rendimento: { ano: null, v: 32000 }, // ano: set by demo.js
 };
 export const MAX_RELATORIO = 15;
+export const MAX_PONTUAIS = 40;
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 
@@ -171,6 +174,8 @@ export function check(s) {
     const r = s.rendimento;
     if (!r || !Number.isInteger(r.ano) || r.ano < 2000 || r.ano > 2100 || !num(r.v) || r.v < 0) out.push('Rendimento coletável: indica o ano e o valor em euros, zero ou mais.');
   }
+  if (s.pontuais !== undefined && !(Array.isArray(s.pontuais) && s.pontuais.length <= MAX_PONTUAIS && s.pontuais.every((p) => p && iso(p.d) && num(p.v) && p.v > 0 && p.compras && typeof p.compras === 'object' && !Array.isArray(p.compras) &&
+    Object.keys(p.compras).length && Object.entries(p.compras).every(([k, v]) => /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(k) && num(v) && v > 0)))) out.push('Reforços pontuais: até ' + MAX_PONTUAIS + ', cada um com a data, o valor e as compras.');
   if (s.confirmados !== undefined && !(s.confirmados && typeof s.confirmados === 'object' && !Array.isArray(s.confirmados) && Object.values(s.confirmados).every(iso))) out.push('Pontos confirmados: as datas não são válidas.');
   if (s.sobre !== undefined) {
     const o = s.sobre;
