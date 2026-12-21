@@ -47,7 +47,7 @@ test('a file becomes buys, sells and cash movements, and the rest is counted as 
   assert.deepEqual(P.cnt, { B: 1, S: 1, DEP: 1, LEV: 0, JUR: 1, DIV: 0, OUT: 0, dup: 1 });
   assert.deepEqual(P.tx[0], { d: '2025-01-06', t: 'B', isin: 'IE00BK5BQT80', un: 20, amt: 2411, fee: 1, tax: 0 });
   // The sale: 5 × 130 = 650 € gross, the 1 € fee apart (the account gets 649 €).
-  assert.deepEqual(P.tx[1], { d: '2025-05-02', t: 'S', isin: 'IE00BK5BQT80', un: 5, amt: 650, fee: 1 });
+  assert.deepEqual(P.tx[1], { d: '2025-05-02', t: 'S', isin: 'IE00BK5BQT80', un: 5, amt: 650, fee: 1, tax: 0 });
   assert.deepEqual(P.ign, { 'cripto (fora das posições; o dinheiro conta no saldo)': 1, 'moeda USD': 1 });
   assert.equal(JSON.stringify(P).includes('PT50'), false, 'the IBAN is dropped');
   const C = calc(merge(null, P, 'a.csv', '2025-06-01'), inst);

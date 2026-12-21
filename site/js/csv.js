@@ -334,8 +334,9 @@ export function csvParse(text, opts = {}) {
       const u = Math.abs(sh) * (pct[isin] ? 0.01 : 1), bond = ac === 'BOND' || !!pct[isin], tol = bond ? 0.1 : 0.02;
       if (bond) soma('obrigacao', 0, isin);
       if (sell) {
-        // amt: the gross proceeds; fee: every cost of the sale (fee and tax), so the account gets amt - fee.
-        tx.push({ d, t: 'S', isin, un: u, amt: r2(Math.abs(amt)), fee: r2(fee + tax) });
+        // amt: the gross proceeds; fee: every cost of the sale (fee and tax), so the account gets amt - fee. tax: the part
+        // of fee that is tax, so that Posições can tell the commissions; data imported before it was kept lacks it.
+        tx.push({ d, t: 'S', isin, un: u, amt: r2(Math.abs(amt)), fee: r2(fee + tax), tax });
         if (!bond && amt) grossCheck(L, 'venda', amt, u, px);
         cnt.S++;
       } else {
@@ -404,7 +405,7 @@ export function csvParse(text, opts = {}) {
       entram.push({ ...t, custo, pago });
     } else if (t.sh < 0 && t.amount > 0 && !chegam[t.d]) {
       periodo(t.d);
-      tx.push({ d: t.d, t: 'S', isin: t.isin, un: Math.abs(t.sh), amt: r2(t.amount), fee: r2(custos) });
+      tx.push({ d: t.d, t: 'S', isin: t.isin, un: Math.abs(t.sh), amt: r2(t.amount), fee: r2(custos), tax: Math.abs(t.taxS) });
       cnt.S++;
       if (t.nome) names[t.isin] = t.nome;
       novo(t.type, t.amount);

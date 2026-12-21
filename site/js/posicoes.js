@@ -18,12 +18,48 @@ const units = (u) => { const s = fmt(u, 6); return s.indexOf(',') < 0 ? s : s.re
 // The name without the fund-wrapper tail: "iShares Core S&P 500 UCITS ETF USD (Acc)" becomes "iShares Core S&P 500".
 const short = (n) => String(n).replace(/\s+UCITS ETF.*$/i, '') || n;
 
+// What the portfolio costs: the TER of each ETF on its value today, in euros a year, and the commissions of every order,
+// ETFs sold since included. An ETF with no known TER stays out of the average and is named: counted as zero it would
+// make the average look lower.
+export function custosDe(C, M, inst) {
+  let valor = 0, ano = 0, com = 0, nCom = 0, vol = 0, duv = 0, nDuv = 0, vendas = false;
+  const sem = [], por = {};
+  C.pos.forEach((p) => {
+    const t = inst(p.isin, (M.nomes || {})[p.isin]).terN;
+    if (typeof t !== 'number') { sem.push(p.tk); return; }
+    por[p.isin] = p.valor * t / 100; valor += p.valor; ano += por[p.isin];
+  });
+  // Units that came without a buy (ent) are an order only when they were charged.
+  const ordens = C.tx.filter((t) => !t.ent || t.fee > 0);
+  ordens.forEach((t) => {
+    const venda = t.t === 'S', c = venda ? (t.fee || 0) - (t.tax || 0) : t.fee || 0;
+    if (venda) vendas = true;
+    vol += venda ? t.amt : t.amt - (t.fee || 0) - (t.tax || 0);
+    if (c > 0.005) { com += c; nCom++; }
+    if (venda && t.tax === undefined && t.fee > 0) { duv += t.fee; nDuv++; } // imported before the tax was kept apart
+  });
+  return { ter: valor ? ano / valor * 100 : null, ano, por, sem, com, nCom, n: ordens.length, vol, vendas, duv, nDuv };
+}
+
+function custosTxt(K, temPos) {
+  const f = fmt, out = [], e = (l) => l.join(', ').replace(/, ([^,]*)$/, ' e $1');
+  if (K.ter !== null) out.push('A carteira custa cerca de ' + f(K.ano, 2) + ' € por ano (TER média de ' + f(K.ter, 2) + '%), já descontados no preço dos ETF.');
+  if (temPos && K.sem.length) out.push((K.ter !== null ? 'Não conta com ' : 'Falta a TER de ') + e(K.sem) + (K.ter !== null ? ', sem TER conhecida: escreve-a em Dados.' : ': escreve-a em Dados.'));
+  if (K.n) {
+    out.push(!K.nCom ? 'As tuas ordens não tiveram comissão.'
+      : 'Em comissões de ordens pagaste ' + f(K.com, 2) + ' €, ' + (K.nCom === K.n ? 'em ' + K.n + (K.n === 1 ? ' ordem' : ' ordens') : 'em ' + K.nCom + ' das ' + K.n + ' ordens') + (K.vol > 0 ? ': ' + f(K.com / K.vol * 100, 2) + '% do que ' + (K.vendas ? 'compraste e vendeste' : 'compraste') : '') + '.');
+    if (K.nDuv) out.push('Inclui ' + f(K.duv, 2) + ' € de ' + K.nDuv + (K.nDuv === 1 ? ' venda, que pode' : ' vendas, que podem') + ' ter imposto retido: importa o CSV completo outra vez para o separar.');
+  }
+  return out.join(' ');
+}
+
 export function posVM(C, M, S, inst) {
   const f = fmt, T = C.T, AC = C.AC, DV = C.DV, CASH = C.CASH, AV = C.av;
   const tone = (v) => (v >= 0 ? 'ok' : 'bad');
   const sgp = (v, base) => (v >= 0 ? '+' : '') + f(base ? v / base * 100 : 0, 1) + '%';
   const tip = (title, lines, note) => ({ title, lines, note });
 
+  const K = custosDe(C, M, inst);
   let ie = 0, id = 0;
   const color = (p) => (p.classe === 'Ações' ? EQ_COLORS[ie++ % EQ_COLORS.length] : DEF_COLORS[id++ % DEF_COLORS.length]);
   const rows = C.pos.map((p) => {
@@ -39,6 +75,7 @@ export function posVM(C, M, S, inst) {
       ['Peso no património', pct(T ? p.valor / T * 100 : 0)],
     ];
     if (p.eua !== null) lines.push(['Exposição aos EUA', f(p.valor * p.eua / 100) + ' € (estimativa)']);
+    if (K.por[p.isin] !== undefined) lines.push(['Custo por ano (TER de ' + p.ter + ')', f(K.por[p.isin], 2) + ' €']);
     lines.push(['IRS se vendesse hoje', f(Math.max(0, IRS * txb), 2) + ' €']);
     return {
       isin: p.isin, tk: p.tk, nome: p.nome, curto: short(p.nome), classe: p.classe, color: color(p),
@@ -69,7 +106,7 @@ export function posVM(C, M, S, inst) {
   const custo = C.eqCost + C.dvCost, usT = T ? C.usac / T * 100 : 0, usA = AC ? C.usac / AC * 100 : 0;
   const total = {
     valor: f(T, 2), custo: f(custo, 2), ganho: sg(C.gain), up: C.gain >= 0,
-    ganhoPct: (C.gain >= 0 ? '+' : '') + pct(custo ? C.gain / custo * 100 : 0), eua: pct(usT),
+    ganhoPct: (C.gain >= 0 ? '+' : '') + pct(custo ? C.gain / custo * 100 : 0), eua: pct(usT), ter: K.ter === null ? '' : f(K.ter, 2) + '%',
     tip: tip('Total da carteira', [
       ['Património', f(T, 2) + ' €'],
       ['Depósitos líquidos', f(C.depLiq, 2) + ' €'],
@@ -103,7 +140,7 @@ export function posVM(C, M, S, inst) {
   ];
   const acoesIsin = S.plano && S.plano.acoesIsin;
   const plano = acoesIsin ? 'Pelo teu plano, os reforços de ações vão para ' + inst(acoesIsin).tk + '.' : '';
-  return { rows, conta, total, nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
+  return { rows, conta, total, custos: custosTxt(K, C.pos.length > 0), nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
 }
 
 // ---------- drawing ----------
@@ -119,7 +156,7 @@ export function renderPos(el, vm) {
     <td class="r" data-l="Peso">${p.peso}</td><td class="r" data-l="TER">${esc(p.ter)}</td><td class="r" data-l="EUA*">${esc(p.eua)}</td></tr>`).join('');
   const c = vm.conta, t = vm.total;
   const conta = `<tr>${cellName('Conta', CASH_COLOR, 'Dinheiro na conta', '', 'Liquidez', c.tip)}<td></td><td></td><td class="r" data-l="Valor"><b>${c.valor} €</b></td><td></td><td></td><td class="r" data-l="Peso">${c.peso}</td><td></td><td class="r" data-l="EUA*">0%</td></tr>`;
-  const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td><td></td><td class="r" data-l="EUA*">${t.eua}</td></tr>`;
+  const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td>${t.ter ? `<td class="r" data-l="TER média">${t.ter}</td>` : '<td></td>'}<td class="r" data-l="EUA*">${t.eua}</td></tr>`;
   const bar = vm.dist.map((s) => `<div style="flex:${s.w.toFixed(3)};background:${s.color}"${tipAttr(s.tip)}><span>${esc(s.lab)}<i> ${esc(pct(s.w))}</i></span></div>`).join('');
   const stats = vm.stats.map(([fig, txt, tag]) => `<div class="stat"><div class="fig d n">${fig}</div><div class="t">${esc(txt)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div></div>`).join('');
   el.innerHTML = `
@@ -127,6 +164,7 @@ export function renderPos(el, vm) {
   <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA*</th></tr></thead>
   <tbody>${r}${conta}${tot}</tbody>
 </table></div>
+${vm.custos ? `<p class="hmsg" id="pCustos">${esc(vm.custos)}</p>` : ''}
 <p class="fine">${esc(vm.nota)}</p>
 <div class="dist">
   <h2>Distribuição do património</h2>

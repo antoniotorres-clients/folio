@@ -17,6 +17,7 @@ import { WEIGHTS, CAT_LAB, norm, analyse } from './recomendacoes.js';
 import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
 import { TOPO } from './fiscalidade.js';
 import { vendaVM } from './venda.js';
+import { custosDe } from './posicoes.js';
 import { pontualVM } from './pontual.js';
 import { linhasIrs } from './vendasirs.js';
 import { projVM, deHoje, postoHoje, INFL } from './projecao.js';
@@ -248,6 +249,7 @@ export function calcVM(now = new Date()) {
 
   // Posições: the first equity position.
   const p = C.pos[0], g = p.valor - p.custo;
+  const KC = custosDe(C, M, inst);
   const posicoes = [
     ['Lotes de ' + p.tk, p.lots.length + ' compras: ' + p.lots.map((l) => un(l.un)).join(' + ') + ' = ' + un(p.un) + ' unidades'],
     ['Custo', p.lots.map((l) => eur(l.custo)).join(' + ') + ' = ' + eur(p.custo)],
@@ -255,6 +257,8 @@ export function calcVM(now = new Date()) {
     ['Valor', un(p.un) + ' × ' + eur(p.preco) + ' = ' + eur(p.valor)],
     ['Ganho', sg(g) + ' € (' + (g >= 0 ? '+' : '') + pct(g / p.custo * 100) + ' sobre o custo)'],
     ['Peso no património', eur(p.valor) + ' ÷ ' + eur(T) + ' = ' + pct(p.valor / T * 100)],
+    ['Custo por ano', eur(p.valor) + ' × ' + p.ter + ' = ' + eur(KC.por[p.isin])],
+    ['TER média da carteira', eur(KC.ano) + ' por ano ÷ ' + eur(C.AC + C.DV) + ' em ETF = ' + f(KC.ter, 2) + '%'],
   ];
 
   // Semelhanças: the two pairs of the demo with the most in common, and the ETF closest to the plan's sold into it.
@@ -465,10 +469,12 @@ export function calcVM(now = new Date()) {
         'Numa venda saem primeiro as unidades compradas primeiro (FIFO: primeiro a entrar, primeiro a sair), a regra que a lei usa para os impostos.',
         'Custo da posição = soma do custo dos lotes que ainda tens. Preço médio = custo ÷ unidades.',
         'Valor = unidades × preço em uso. Ganho = valor − custo; em percentagem, a dividir pelo custo.',
+        'Custo por ano = valor de cada ETF × a sua TER. A TER média pesa cada ETF pelo valor; a conta fica de fora. O fundo já desconta a TER no preço, por isso não se subtrai do ganho.',
+        'Comissões de ordens: a soma das que o extrato mostra, em compras e vendas, também de ETF que já vendeste. O imposto retido não conta como comissão.',
         'Preço em uso: o da última atualização, o que escreveste em Dados ou, sem nenhum, o da última compra (com custos).',
       ],
       exemplo: posicoes,
-      limites: ['O TER e o peso dos EUA vêm de uma lista fixa: um fundo fora dela mostra n/d até o corrigires em Dados.'],
+      limites: ['O TER e o peso dos EUA vêm de uma lista fixa: um fundo fora dela mostra n/d até o corrigires em Dados, e não entra na TER média.', 'O custo por ano usa o valor e a TER de hoje: é uma estimativa. A diferença entre o preço de compra e o de venda na bolsa não vem no extrato e não conta.'],
       fontes: ['tr', 'eodhd', 'justetf'],
     },
     {

@@ -6,7 +6,7 @@
 // The model M, as the CSV import and the demo build it:
 //   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, h? (HH:MM of a quote), src } }, nomes: { ISIN: name },
 //     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax, ent? (the type of a row that brought
-//           units without a buy: saveback, an offer, a transfer in) }],
+//           units without a buy: saveback, an offer, a transfer in) }],  in a sale amt is gross and fee includes tax
 //     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros) }] }
 //   depLiq, the money put in: deposits less withdrawals, plus every other movement of the account (a card payment takes
 //   money out, a refund puts it back), so that only the investments and the interest make the return.
