@@ -102,7 +102,7 @@ test('in today\'s euros the values shrink with the inflation and each amount cou
   for (let m = 1; m <= 240; m++) put += S.plano.mensal / 1.02 ** (m / 12);
   assert.equal(b.tabela.at(-1).inv, fmt(put));
   assert.ok(n(b.tabela.at(-1).inv) > n(a.tabela.at(-1).inv) / 1.02 ** 20, 'more than the whole sum divided');
-  assert.match(b.intro, /em euros de hoje, antes de IRS \(2% de inflação por ano\)/);
+  assert.match(b.intro, /Valores em euros de hoje, antes de IRS\./);
   assert.deepEqual([a.comp.a, a.comp.d], [b.comp.a, b.comp.d]);
   assert.ok(Math.abs(n(b.comp.ae) + n(b.comp.de) + n(b.comp.cce) - n(b.comp.tot)) <= 2);
 });

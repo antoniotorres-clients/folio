@@ -42,7 +42,9 @@ const $ = (s) => document.querySelector(s);
 
 // Navigation: one page at a time, each with its own address (#posicoes). The menu holds plain links, so the back
 // button, a reload and a shared link all land on the same page. On a wide screen the menu is the rail on the left; on
-// a phone it opens as a sheet from the bar on top. Every page ends with the previous and the next one.
+// a phone it opens as a sheet from the bar on top. Every page ends with the previous and the next one. The Ficha
+// Técnica also has an address for each of its sections (#calculos/risco), which the pages link to: nav() gives back the
+// function that shows the address, for a visit that opens on one of them before the sections are drawn.
 function nav() {
   const links = [...document.querySelectorAll('.nl')];
   const ids = links.map((a) => a.hash.slice(1));
@@ -53,19 +55,22 @@ function nav() {
     if (open) $('#rail .nl[aria-current]').focus();
   };
   const show = (moved) => {
-    const id = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0];
+    const [to, part] = location.hash.slice(1).split('/'), id = ids.includes(to) ? to : ids[0];
     for (const a of links) { if (a.hash === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== id;
     const at = ids.indexOf(id);
-    for (const [el, to] of [[$('#pgPrev'), ids[at - 1]], [$('#pgNext'), ids[at + 1]]]) {
-      el.hidden = !to;
-      if (to) { el.href = '#' + to; el.querySelector('.t').textContent = name(to); }
+    for (const [el, pg] of [[$('#pgPrev'), ids[at - 1]], [$('#pgNext'), ids[at + 1]]]) {
+      el.hidden = !pg;
+      if (pg) { el.href = '#' + pg; el.querySelector('.t').textContent = name(pg); }
     }
     $('#mNow').textContent = name(id);
     $('#skip').href = '#' + id; // past the menu to the page open: a link to it goes to its title (below)
     document.title = name(id) + ' · Folio';
     if (document.body.classList.contains('menu')) menu(false);
-    if (moved) { scrollTo(0, 0); document.getElementById(id).focus({ preventScroll: true }); } // the reader starts at the title
+    if (!moved) return;
+    const sec = part && id === 'calculos' ? document.getElementById('cs-' + part) : null;
+    if (sec) { sec.scrollIntoView({ block: 'start', behavior: 'auto' }); sec.focus({ preventScroll: true }); }
+    else { scrollTo(0, 0); document.getElementById(id).focus({ preventScroll: true }); } // the reader starts at the title
   };
   $('#navBtn').addEventListener('click', () => menu(!document.body.classList.contains('menu')));
   $('#navClose').addEventListener('click', () => { menu(false); $('#navBtn').focus(); });
@@ -74,6 +79,7 @@ function nav() {
   // A link to the page already open changes no address: it still closes the sheet and goes back to the title.
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) show(true); });
   show(false);
+  return show;
 }
 
 // How the page behaves in this browser (app-settings.js), changed in Definições. The theme is first set by the head
@@ -574,9 +580,10 @@ function start(gone, demo) {
 enter((gone, demo) => {
   document.body.classList.toggle('demo', demo);
   $('#demoNote').hidden = !demo;
-  nav();
+  const show = nav();
   tips();
   const app = start(gone, demo);
+  if (location.hash.startsWith('#calculos/')) show(true); // its sections are drawn only now
   $('#leaveBtn').addEventListener('click', () => { if (!app.unsaved || !app.unsaved() || confirm('Tens preferências por guardar em Dados. Sair sem as guardar?')) leave(); });
   // The demo opens with the guided visit (visita.js), once the splash is gone; the rail can show it again.
   if (demo) {

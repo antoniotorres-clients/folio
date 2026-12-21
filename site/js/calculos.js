@@ -1,9 +1,10 @@
-// The "Como se calcula" page: how every number of Folio is made, in plain words, with worked examples from the demo,
-// and where the data come from, why the sources can be trusted and what limits they have. The examples are computed
+// The "Ficha Técnica" page (address #calculos): how every number of Folio is made, in plain words, with worked examples
+// from the demo, where the data come from, why the sources can be trusted and what limits they have, and the whole
+// bibliography (bibliografia.js). The other pages keep no note about method or sources: each links to its section here. The examples are computed
 // when the page opens, from the demo portfolio (demo.js) and with the same functions as the pages, so they never drift
 // from the code; tests/calculos.test.mjs checks them. Nothing here reads the user's own data: the page is the same for
-// everyone. The sources' limits were checked on each source's own pages on VERIFICADO; this page names no address of a
-// source (the smoke test forbids it), only the institutions.
+// everyone. The sources' limits were checked on each source's own pages on VERIFICADO. The addresses are only in
+// bibliografia.js: links the visitor may click, never asked for by the page.
 import { calc, fmt, pct, sg, dt, mLab, addY, excl, IRS, planExec, r2 } from './engine.js';
 import { SERIES_DIA, HICP_DIA } from './historico.js';
 import { makeInst } from './inst.js';
@@ -20,10 +21,11 @@ import { vendaVM } from './venda.js';
 import { custosDe } from './posicoes.js';
 import { pontualVM } from './pontual.js';
 import { linhasIrs } from './vendasirs.js';
-import { projVM, deHoje, postoHoje, INFL } from './projecao.js';
+import { projVM, deHoje, postoHoje, INFL, CRASH_Y8 } from './projecao.js';
 import { metaVM, UI as GUI } from './meta.js';
 import { MARGEM, MARGEM_SEM } from './indice.js';
 import { ANOS_ICS } from './calendario.js';
+import { BIBLIOGRAFIA, citadas } from './bibliografia.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -31,7 +33,7 @@ const eur = (v, d = 2) => fmt(v, d) + ' €';
 const un = (v) => fmt(v, 6).replace(/,?0+$/, ''); // units without trailing zeros
 
 // The day the sources' limits below were read on their own pages.
-export const VERIFICADO = '2026-12-17';
+export const VERIFICADO = '2026-12-21';
 
 // The words the page uses most, in one line each.
 export const PALAVRAS = [
@@ -57,15 +59,15 @@ export const FONTES = [
   {
     id: 'tr', nome: 'Trade Republic (o teu extrato)',
     da: 'Todos os teus movimentos: compras, vendas, depósitos, levantamentos, juros e dividendos.',
-    quem: 'A Trade Republic Bank GmbH é um banco alemão, com licença bancária completa, supervisionado pela BaFin e pelo Deutsche Bundesbank. Em julho de 2026 anunciou uma sucursal em Portugal, com IBAN português. O dinheiro na conta tem a garantia alemã de depósitos até 100.000 €; os fundos são teus e não entram nessa garantia.',
-    fiavel: 'É o teu banco: o extrato de transações é o registo oficial do que se passou na tua conta. O Folio confirma ainda, linha a linha, que unidades vezes preço dá o valor da linha.',
+    quem: 'A Trade Republic Bank GmbH é um banco alemão, com licença bancária completa, supervisionado pela BaFin e pelo Deutsche Bundesbank. A 16/07/2026 anunciou a sucursal em Portugal, com IBAN português. Diz que reparte o dinheiro da conta por bancos parceiros e que uma parte pode ficar em fundos de liquidez. A garantia alemã de depósitos cobre até 100.000 € por pessoa e por banco; os fundos de liquidez não são depósitos e não a têm. Os ETF que compras são teus e também não entram nessa garantia.',
+    fiavel: 'O extrato de transações é o que o próprio banco registou na tua conta. Para a declaração do IRS vale o Relatório Fiscal, não este ficheiro. O Folio confirma ainda, linha a linha, que unidades vezes preço dá o valor da linha.',
     limites: [
       'Não há forma automática de obter os movimentos: só entram quando exportas o CSV na app e o importas em Dados.',
       'O formato pode mudar sem aviso. Se faltar uma coluna que as contas usam, o ficheiro é recusado em vez de ser lido mal.',
       'A Trade Republic não publica o formato: os tipos de linha que o Folio ainda não conhece são lidos pelo nome e pelo sinal, e só entram depois de os confirmares.',
       'A cripto fica fora das posições; o dinheiro das compras e vendas de cripto conta no saldo da conta. Linhas noutras moedas que não o euro ficam de fora, com aviso.',
       'As linhas da mudança para a sucursal portuguesa (MIGRATION), os desdobramentos, as trocas de títulos e as transferências para outro banco não mexem nas posições, com aviso.',
-      'O valor que algumas compras trazem na coluna do imposto tem natureza por confirmar: o Folio soma-o ao custo.',
+      'O valor que algumas compras trazem na coluna do imposto tem natureza por confirmar: o Folio soma-o ao custo. Pode ser o Imposto do Selo de 4% sobre a comissão, que o preçário prevê (0,04 € numa ordem de 1 €).',
     ],
     limite: 'Sem limite: exportas o ficheiro quando quiseres.', uso: 'Quando importas o CSV.',
   },
@@ -73,17 +75,17 @@ export const FONTES = [
     id: 'eodhd', nome: 'EODHD',
     da: 'Os preços de hoje dos teus ETF e os fechos mensais da Evolução.',
     quem: 'Empresa francesa de dados de bolsa (Unicorn Data Services, Lyon), a funcionar desde 2017.',
-    fiavel: 'Tem contratos diretos com bolsas; os dados europeus vêm da Cboe Europe. É muito usada por particulares e programadores. Mas é um revendedor de dados, não a bolsa: pode haver erros, por isso o Folio recusa uma cotação que salte mais de ' + fmt(JUMP * 100) + '% face a um preço dos últimos 30 dias.',
+    fiavel: 'Diz ter contratos diretos com várias bolsas; os dados europeus vêm da Cboe Europe. É um revendedor de dados, não a bolsa: pode haver erros, por isso o Folio recusa uma cotação que salte mais de ' + fmt(JUMP * 100) + '% face a um preço dos últimos 30 dias.',
     limites: [
       'Plano gratuito: 20 pedidos por dia (o contador volta a zero à meia-noite de Greenwich) e 20 por minuto, mais 500 pedidos de boas-vindas, uma só vez.',
       'Cada cotação custa um pedido por ETF; cada pesquisa de um ISIN e cada série de fechos também custam um.',
       'Cotações com 15 a 20 minutos de atraso. Histórico diário só do último ano.',
       'A própria EODHD diz que parte dos preços atrasados vem de criadores de mercado, não da bolsa.',
       'Os termos são de uso pessoal e não comercial e proíbem partilhar os dados com outras pessoas: por isso o servidor só os dá às entradas autorizadas nele.',
-      'A app da Trade Republic cota na LS Exchange: os preços do Xetra podem diferir alguns cêntimos.',
+      'A Trade Republic executa as ordens ao melhor preço entre várias bolsas: o preço na app pode diferir alguns cêntimos do que o Folio mostra, que é em regra o do Xetra.',
     ],
     limite: '20 pedidos por dia e 20 por minuto; 1 ano de histórico.',
-    uso: 'Por ETF, no máximo 2 cotações por dia (uma durante a sessão, outra depois do fecho), quantas vezes e quantas pessoas atualizarem; 1 pesquisa do ISIN a cada 30 dias; 1 série de fechos por mês.',
+    uso: 'Por ETF e em cada centro de dados da Cloudflare: em regra, até 2 cotações por dia (uma durante a sessão, outra depois do fecho), quantas vezes e quantas pessoas atualizarem, e 1 pesquisa do ISIN a cada 30 dias. Os fechos, uma vez por mês em cada navegador.',
   },
   {
     id: 'bce', nome: 'Banco Central Europeu (BCE)',
@@ -94,13 +96,13 @@ export const FONTES = [
       'Não pede chave e não publica um limite de pedidos. Às vezes não responde: a atualização diz-o e a taxa que já tens fica.',
       'É a taxa do BCE, não necessariamente a que a Trade Republic te paga: confirma-a na app.',
     ],
-    limite: 'Sem chave e sem limite publicado.', uso: 'No máximo uma vez a cada 6 horas.',
+    limite: 'Sem chave e sem limite publicado.', uso: 'Em regra, uma vez a cada 6 horas em cada centro de dados da Cloudflare.',
   },
   {
     id: 'alpha', nome: 'Alpha Vantage',
     da: 'Os fechos semanais de cada ETF da base de Recomendações, com que o Folio calcula retornos, volatilidade e quedas.',
     quem: 'Empresa americana de dados financeiros (Alpha Vantage Inc.), fornecedora licenciada pela Nasdaq para cotações dos EUA.',
-    fiavel: 'É uma das fontes gratuitas mais usadas para séries longas. O Folio pede-lhe só os preços de fecho, ajustados aos dividendos, e faz as contas ele próprio, sempre da mesma maneira.',
+    fiavel: 'Dá séries longas de fechos numa chave gratuita. É um revendedor de dados, não a bolsa: pode haver erros. O Folio pede-lhe só os preços de fecho, ajustados aos dividendos, e faz as contas ele próprio, sempre da mesma maneira.',
     limites: [
       'Chave gratuita: 25 pedidos por dia.',
       'Uso pessoal e não comercial: deixar outras pessoas aceder aos dados conta como uso comercial, por isso o servidor só dá estes números às entradas autorizadas nele.',
@@ -112,9 +114,9 @@ export const FONTES = [
   },
   {
     id: 'curvo', nome: 'Curvo Backtest',
-    da: 'Os retornos mensais, em euros, dos índices que cada ETF segue, desde 1999, para o Histórico, para os perfis-modelo e para a comparação da Evolução com um só ETF.',
+    da: 'Os retornos mensais, em euros, de seis séries (S&P 500, FTSE All-World, MSCI World, STOXX Europe 600, monetário e obrigações do Estado da zona euro), desde 1999, para o Histórico, para os perfis-modelo e para a comparação da Evolução com um só ETF.',
     quem: 'Uma ferramenta gratuita da Curvo (Amsterdão, Países Baixos), feita para quem investe na Europa. A Curvo é uma marca da NNEK, empresa de investimento autorizada pela AFM, o regulador dos mercados nos Países Baixos.',
-    fiavel: 'Junta séries de índices públicos (S&P 500, MSCI, FTSE, STOXX), em euros, com os dividendos reinvestidos e o custo (TER) de cada fundo descontado, que é exatamente o que um investidor europeu recebe.',
+    fiavel: 'Junta séries de índices públicos (S&P 500, MSCI, FTSE, STOXX), em euros, com os dividendos reinvestidos e o custo (TER) de cada fundo descontado. Não conta impostos nem custos de ordens: é uma aproximação do que um investidor na Europa recebe.',
     limites: [
       'Dados mensais: o valor de cada mês é o do último dia.',
       'Antes de um fundo existir, usa o índice como se o fundo o seguisse na perfeição.',
@@ -136,7 +138,7 @@ export const FONTES = [
   {
     id: 'xetra', nome: 'Deutsche Börse (lista de ETF do Xetra)',
     da: 'O custo (TER), a política de dividendos, a réplica e o símbolo de cada ETF da base de Recomendações.',
-    quem: 'A empresa que gere a bolsa de Frankfurt e o Xetra, onde se negoceia a maioria dos ETF europeus.',
+    quem: 'A empresa que gere a bolsa de Frankfurt e o Xetra, a bolsa eletrónica onde se negoceiam os ETF desta lista.',
     fiavel: 'É a lista oficial dos ETF que a própria bolsa negoceia.',
     limites: [
       'Ficheiro descarregado à mão: só muda quando o dono da página publica a base de novo.',
@@ -146,24 +148,26 @@ export const FONTES = [
   },
   {
     id: 'emitentes', nome: 'Emitentes dos ETF',
-    da: 'A dimensão do fundo, a data de lançamento, o número de posições, as 10 maiores e o peso dos EUA.',
+    da: 'A dimensão do fundo, a data de lançamento, o número de posições, as 10 maiores e o peso dos EUA. Por agora, estes números chegam ao Folio copiados do justETF.',
     quem: 'As gestoras que criam os fundos: iShares, Vanguard, Xtrackers, Amundi, SPDR, Invesco, UBS e HSBC, entre outras.',
-    fiavel: 'São as fichas mensais dos próprios fundos. Os fundos europeus (UCITS) são obrigados por lei a publicar estes dados e o documento de informação (KID).',
+    fiavel: 'São quem gere os fundos: os números que o justETF mostra são os que elas publicam. Antes de comprar, confirma na ficha da gestora e no documento de informação (KID).',
     limites: [
-      'As fichas são escritas à mão: algumas ainda vêm da recolha no justETF de 26/11/2026 e estão marcadas assim.',
+      'As fichas são escritas à mão. As da base atual vêm da recolha no justETF de 26/11/2026; a origem e a data de cada uma estão na dica do ETF, nas Recomendações.',
       'A dimensão e os pesos mudam todos os dias; o Folio guarda a data de cada ficha e mostra-a.',
     ],
     limite: 'Gratuito, escrito à mão.', uso: 'Quando o dono da página publica a base.',
   },
   {
     id: 'justetf', nome: 'justETF',
-    da: 'O peso dos EUA e o TER dos ETF que o Folio conhece de raiz (Posições, Resumo, Risco).',
+    da: 'O peso dos EUA e o TER dos ETF que o Folio conhece de raiz (Posições, Resumo, Risco, Semelhanças), e as fichas da base de Recomendações.',
     quem: 'Portal alemão de comparação de ETF.',
-    fiavel: 'É uma referência muito usada em Portugal e na Alemanha, com os dados dos emitentes.',
+    fiavel: 'Mostra, para cada ETF, os dados que os emitentes publicam.',
     limites: [
       'Os números foram copiados à mão a 26/11/2026 (países a 30/09/2026) e só mudam quando o código muda.',
+      'Os pesos dos EUA do justETF ficam um pouco abaixo dos das fichas dos índices de 30/11/2026: 70,8% e 72,8% no MSCI World, 60,3% e 62,7% no FTSE All-World. A exposição aos EUA pode por isso estar cerca de 2 pontos abaixo da real.',
       'Os termos do justETF proíbem pedidos automáticos: o Folio nunca o consulta.',
       'Num fundo que não está nessa lista, o Folio assume 60% nos EUA até o corrigires em Dados.',
+      'O TER do VWCE é o do aviso da Vanguard de 21/07/2026: 0,14% desde 28/07/2026.',
     ],
     limite: 'Pedidos automáticos proibidos.', uso: 'Nunca.',
   },
@@ -173,7 +177,9 @@ export const FONTES = [
     quem: 'As empresas que definem os índices que os ETF seguem: a MSCI (World, ACWI, Emerging Markets) e a FTSE Russell (All-World, Developed).',
     fiavel: 'São quem calcula os índices: as fichas mensais de cada um dizem o peso de cada país.',
     limites: [
-      'Os pesos foram arredondados e escritos à mão em dezembro de 2026 (MSCI World a 30/06/2026: 72,45% nos EUA) e só mudam quando o código muda.',
+      'Os pesos foram arredondados e escritos à mão em dezembro de 2026 e só mudam quando o código muda.',
+      'A ficha do MSCI World de 30/11/2026 dá 72,8% nos EUA, 5,7% no Japão, 3,5% no Reino Unido, 3,4% no Canadá, 2,4% na Suíça e 12,2% nos restantes países, o que é compatível com a repartição usada fora dos EUA: 57% na Europa e 43% noutros países desenvolvidos.',
+      'Pela ficha do FTSE All-World de 30/11/2026, o que fica fora dos EUA reparte-se por cerca de 37% na Europa, 37% noutros países desenvolvidos e 26% nos emergentes. O Folio usa 39%, 30% e 31%. A maior parte da diferença é a Coreia do Sul, que a FTSE conta como país desenvolvido e a MSCI como emergente.',
       'Servem só para estimar o que dois ETF têm em comum: a composição exata de um fundo está na ficha do emitente.',
     ],
     limite: 'Escrito à mão.', uso: 'Nunca.',
@@ -181,8 +187,8 @@ export const FONTES = [
   {
     id: 'cloudflare', nome: 'Cloudflare (o servidor da página)',
     da: 'Não dá dados: é onde corre o servidor que guarda as chaves das fontes, lhes faz os pedidos e guarda as respostas.',
-    quem: 'Uma das maiores redes de servidores do mundo. O Folio usa o plano gratuito.',
-    fiavel: 'O servidor só fala com as fontes desta lista, só responde às entradas autorizadas nele, só recebe ISIN e símbolos de bolsa (nunca quantidades nem valores) e não guarda nada teu.',
+    quem: 'Empresa americana de serviços de Internet (Cloudflare, Inc.), com centros de dados em vários países. O Folio usa o plano gratuito.',
+    fiavel: 'O servidor só fala com as fontes desta lista, só responde às entradas autorizadas nele, só recebe os ISIN, os símbolos de bolsa, o mês do fecho em falta e a chave da entrada (nunca quantidades nem valores) e não guarda nada disso junto à tua entrada.',
     limites: [
       'Plano gratuito: 100.000 pedidos por dia, 10 milissegundos de processamento por pedido e 5 tarefas agendadas por conta.',
       'Armazenamento (KV): 100.000 leituras e 1.000 escritas por dia, 1 GB.',
@@ -193,10 +199,11 @@ export const FONTES = [
   {
     id: 'lei', nome: 'Lei portuguesa (IRS)',
     da: 'As regras dos impostos: a taxa de 28%, a exclusão pela antiguidade, o englobamento, os escalões e o anexo de cada venda.',
-    quem: 'O Código do IRS e o Orçamento do Estado de cada ano.',
-    fiavel: 'É a lei. O Folio aplica-a a números que vês e podes conferir.',
+    quem: 'O Código do IRS e o Orçamento do Estado de cada ano. Cada artigo, impresso e instrução que o Folio usa está na bibliografia, com a ligação para o texto oficial.',
+    fiavel: 'É a lei, lida no Portal das Finanças. O Folio aplica-a a números que vês e podes conferir.',
     limites: [
-      'As regras e os escalões mudam com cada Orçamento: o de 2027 foi aprovado a 24/11/2026 e ainda não está publicado.',
+      'As regras e os escalões mudam com cada Orçamento: o de 2027 foi aprovado a 24/11/2026 e, a ' + dt(VERIFICADO) + ', ainda não estava publicado.',
+      'As taxas são as de quem tem residência fiscal em Portugal continental: nos Açores e na Madeira há reduções, e quem reside noutro país segue outras regras (ver os limites da Fiscalidade).',
       'O Folio estima; não substitui a declaração nem o Relatório Fiscal da Trade Republic, que prevalece.',
     ],
     limite: 'Pública.', uso: 'Está no código da página.',
@@ -435,15 +442,15 @@ export function calcVM(now = new Date()) {
       mostra: 'O que acontece quando carregas no botão de atualizar, ao lado do total, ou quando trazes o CSV no primeiro passo do perfil.',
       como: [
         'Ao trazeres o CSV no primeiro passo do perfil, o Folio atualiza sozinho, sem relatório, enquanto respondes aos outros passos. A visita guiada espera por isso no máximo 8 segundos, para abrir com o total de hoje.',
-        'O navegador pede ao servidor da página os preços de hoje dos ETF que tens, os fechos mensais que faltam à Evolução e a taxa de depósito do BCE. Envia só os ISIN e os símbolos de bolsa, nunca quantidades nem valores.',
+        'O navegador pede ao servidor da página os preços de hoje dos ETF que tens, os fechos mensais que faltam à Evolução e a taxa de depósito do BCE. Envia os ISIN, os símbolos de bolsa, o mês do fecho mais antigo em falta e a chave da entrada, nunca quantidades nem valores.',
         'O servidor procura cada ISIN no EODHD, em euros, primeiro no Xetra e depois noutras bolsas (Frankfurt, Amesterdão, Paris, Milão, e outras).',
-        'Uma cotação fica guardada até às 17:55 de Frankfurt (o Xetra fecha às 17:30 e as cotações chegam com 15 a 20 minutos de atraso). Uma tirada depois disso fica até às 9:00 do dia útil seguinte. Assim cada ETF gasta no máximo dois pedidos por dia, seja quem for que atualize.',
+        'Uma cotação fica guardada até às 17:55 de Frankfurt (o Xetra fecha às 17:30 e as cotações chegam com 15 a 20 minutos de atraso). Uma tirada depois disso fica até às 9:00 do dia útil seguinte. Assim cada ETF gasta, em regra, até dois pedidos por dia em cada centro de dados da Cloudflare, seja quem for que atualize.',
         'Uma cotação que se afaste mais de ' + fmt(JUMP * 100) + '% de um preço dos últimos 30 dias não é aplicada: é mais provável ser um erro do que o mercado. Podes escrever o preço à mão em Dados.',
         'Os fechos mensais pedem-se uma vez por mês por ETF, até ' + HIST_MONTHS + ' meses para trás e no máximo ' + MAX_HIST + ' ETF de cada vez. Ficam neste navegador.',
         'A taxa do BCE fica guardada 6 horas. Se escolheste que a conta segue o BCE, passa a ser a taxa bruta da conta.',
       ],
       exemplo: atualizar, exemploNota: 'A demonstração tem preços fictícios e o botão desligado: este exemplo usa números redondos.',
-      limites: ['Só funciona numa entrada autorizada no servidor: nas outras, o botão diz que a entrada não recebe os dados, e os preços escrevem-se em Dados.', 'Os feriados da bolsa não são conhecidos: num feriado repete-se a última cotação.', 'Os movimentos não se atualizam com este botão: vêm só do CSV.'],
+      limites: ['Só funciona numa entrada autorizada no servidor: nas outras, o botão diz que a entrada não recebe os dados, e os preços escrevem-se em Dados.', 'Cada atualização aceita até 20 títulos. Com mais, o servidor recusa o pedido e os preços escrevem-se em Dados.', 'Os feriados da bolsa não são conhecidos: num feriado repete-se a última cotação.', 'Os movimentos não se atualizam com este botão: vêm só do CSV.'],
       fontes: ['eodhd', 'bce', 'cloudflare'],
     },
     {
@@ -473,8 +480,11 @@ export function calcVM(now = new Date()) {
         'Custo da posição = soma do custo dos lotes que ainda tens. Preço médio = custo ÷ unidades.',
         'Valor = unidades × preço em uso. Ganho = valor − custo; em percentagem, a dividir pelo custo.',
         'Custo por ano = valor de cada ETF × a sua TER. A TER média pesa cada ETF pelo valor; a conta fica de fora. O fundo já desconta a TER no preço, por isso não se subtrai do ganho.',
+        'O custo inclui a comissão de cada ordem e o valor que algumas compras trazem na coluna do imposto. O ganho total inclui o defensivo.',
+        'Exposição aos EUA: o valor de cada ETF de ações vezes o peso dos EUA nele. Num ETF sem esse dado, conta 60%.',
+        'IRS se vendesses hoje, na dica de cada fundo: 28% do ganho, com a parte isenta de cada lote à data de avaliação (ver Fiscalidade).',
         'Comissões de ordens: a soma das que o extrato mostra, em compras e vendas, também de ETF que já vendeste. O imposto retido não conta como comissão.',
-        'Preço em uso: o da última atualização, o que escreveste em Dados ou, sem nenhum, o da última compra (com custos).',
+        'Preço em uso: o mais recente entre o da última atualização, o que escreveste em Dados e o da última compra no extrato (o preço da ordem, sem custos).',
       ],
       exemplo: posicoes,
       limites: ['O TER e o peso dos EUA vêm de uma lista fixa: um fundo fora dela mostra n/d até o corrigires em Dados, e não entra na TER média.', 'O custo por ano usa o valor e a TER de hoje: é uma estimativa. A diferença entre o preço de compra e o de venda na bolsa não vem no extrato e não conta.'],
@@ -491,9 +501,10 @@ export function calcVM(now = new Date()) {
         'TER poupado por ano = valor do ETF × (o TER dele − o TER do ETF onde juntas).',
         'Manter: os lotes crescem ao retorno das ações do teu cenário base, menos (ou mais) a diferença de TER, e vendem-se no fim do horizonte, cada um à taxa da sua antiguidade.',
         'Juntar: o valor de hoje, menos ' + eur(ORDEM, 0) + ' da ordem de venda e o IRS da venda, compra um lote novo (outra ordem de ' + eur(ORDEM, 0) + '), que cresce ao retorno do cenário base e se vende no fim do horizonte, à taxa de um lote com essa idade.',
+        'Na tabela, "Juntar a N anos" é o valor depois de IRS ao juntar, menos o de manter. Nos dois casos vende-se tudo no fim do horizonte.',
         'Compensa a partir do ano N: o primeiro ano a partir do qual juntar vale pelo menos tanto como manter, depois de IRS, em todos os anos até ao ' + MAX_ANOS + '. Antes dele pode haver um ano solto em que juntar vale mais (quando o lote novo chega a uma taxa que o lote mantido já tinha): esse não conta.',
         'A decisão, por ETF com ' + PARECIDO + '% ou mais em comum com o ETF onde juntas: "junta" quando compensa até ao horizonte escolhido; "só a partir do ano N" quando só compensa depois dele; "mantém" quando o ETF onde juntas não é mais barato, ou quando a poupança não paga o imposto em ' + MAX_ANOS + ' anos. Com menos de ' + PARECIDO + '%, "outra exposição": a página faz as contas mas não decide, porque juntar esses fundos é trocar de exposição e a simulação só vale entre fundos parecidos.',
-        'Quando custa menos: os dias em que um lote passa 2 anos e 1 dia, 5 anos ou 8 anos, e o IRS da venda nesse dia, aos valores de hoje.',
+        'Quando custa menos: cada venda sozinha, nos dias em que um lote passa 2 anos e 1 dia, 5 anos ou 8 anos, e o IRS da venda nesse dia, aos valores de hoje.',
         'Com as séries do Histórico, na dica de cada par: a correlação dos retornos mensais dos índices e em quantos períodos de 10 anos um rendeu mais do que o outro.',
       ],
       exemplo: semelhancas, exemploNota: 'O plano da demonstração reforça as ações no ' + sd.tk + ': é nele que o exemplo junta.',
@@ -502,6 +513,7 @@ export function calcVM(now = new Date()) {
         'O que dois ETF têm em comum é estimado pelas regiões, não título a título: na mesma região, índices de fornecedores diferentes não têm exatamente as mesmas empresas, por isso o número real é um pouco menor.',
         'A repartição por regiões é arredondada, de fichas de 2026, e muda com os mercados.',
         'A simulação assume que os dois ETF rendem o mesmo antes de custos. Não conta a diferença entre o preço de compra e o de venda, o desvio de cada fundo face ao seu índice, nem o IRS dos dividendos de um fundo que os distribua (a página avisa quando um distribui e o outro acumula).',
+        'O IRS usa a taxa de 28% de quem reside no continente: nos Açores é mais baixa (ver os limites da Fiscalidade), e juntar custa menos do que a página mostra.',
         'O IRS da venda sai do que reinvestes no próprio dia; na prática só o pagas no ano seguinte.',
         'Um ETF fora da lista que a página conhece, ou de um setor ou país, fica por classificar e fora da estimativa.',
         'É uma estimativa: não decide por ti e não substitui o Relatório Fiscal da Trade Republic.',
@@ -519,11 +531,11 @@ export function calcVM(now = new Date()) {
         'Ganho do mês = total no fim do mês − total no fim do anterior − depósitos líquidos do mês. Inclui juros, dividendos, custos de ordem e a mudança dos preços. Só existe quando os dois fins de mês estão a valor de mercado; na linha Hoje, conta desde o último fim de mês conhecido. O Resumo repete o do último mês.',
         'Juros: o valor creditado em cada mês, como vem no extrato.',
         'Face a um só ETF mundial: a página repete no índice FTSE All-World as tuas compras e vendas de ações, no mesmo dia e pelo mesmo valor, e à parte tudo o que depositaste e levantaste. O valor é o do fim do último mês com as séries e o fecho de todos os teus ETF. Os dividendos contam como uma venda, para não contarem duas vezes.',
-        'As séries são mensais: o preço de cada compra num ETF com série própria diz onde estava o mercado nesse dia, e entre dois pontos conhecidos o índice cresce a ritmo constante.',
+        'As séries são mensais: o preço de cada compra num ETF com série própria (ver Histórico) diz onde estava o mercado nesse dia, e entre dois pontos conhecidos o índice cresce a ritmo constante. O índice conta com o custo anual do ETF descontado.',
         'Só se diz quem rendeu mais quando a diferença passa ' + pct(MARGEM * 100) + ' do valor simulado, ou ' + pct(MARGEM_SEM * 100) + ' quando menos de metade das compras é de ETF com série própria: abaixo disso cabe no erro do cálculo.',
       ],
       exemplo: evolucao,
-      limites: ['A comparação com um só ETF é antes de IRS, e a linha com todos os depósitos não conta custos de ordem. Só aparece a quem recebe as séries do Histórico, e não na demonstração.', 'O plano gratuito do EODHD só dá um ano de fechos: os meses mais antigos ficam ao custo, a não ser que este navegador os tenha guardado antes.', 'O fecho é o preço real do último dia do mês. O mês em curso só passa a valor de mercado quando acabar.'],
+      limites: ['A comparação com um só ETF é antes de IRS, e a linha com todos os depósitos não conta custos de ordem. Só aparece a quem recebe as séries do Histórico, e não na demonstração.', 'O plano gratuito do EODHD só dá um ano de fechos: os meses mais antigos ficam ao custo, a não ser que este navegador os tenha guardado antes.', 'O fecho é o preço real do último dia do mês. O mês em curso só passa a valor de mercado quando acabar e o extrato já tiver um movimento de um mês seguinte.'],
       fontes: ['tr', 'eodhd', 'curvo'],
     },
     {
@@ -544,16 +556,25 @@ export function calcVM(now = new Date()) {
       id: 'historico', titulo: 'Histórico', pagina: 'historico',
       mostra: 'Como uma carteira com os teus pesos de hoje se teria portado desde 1999.',
       como: [
-        'Usa os retornos mensais, em euros, dos índices que cada ETF segue, com o TER descontado e os dividendos reinvestidos.',
+        'Usa os retornos mensais de seis séries, em euros, com o TER descontado e os dividendos reinvestidos: S&P 500, FTSE All-World, MSCI World, STOXX Europe 600, monetário e obrigações do Estado da zona euro (todas as maturidades, em euros).',
+        'Só o SXR8, o VWCE, o IWDA, o LYP6, o XEON, o LYOR e o ETF de obrigações IE00B4WXJJ64 têm série própria. Os outros títulos de ações contam como o FTSE All-World; no defensivo, os fundos de obrigações contam como obrigações do Estado da zona euro e os restantes como monetário, tal como a conta. A página diz quais dos teus estão nesse caso.',
+        'FTSE All-World antes de 10/2003: o MSCI ACWI IMI.',
+        'Monetário: o ETF XEON (correlação mensal de 0,97 com o LYOR desde 2015, com um retorno 0,2 pontos por ano abaixo). Antes de 02/2003, em que o XEON não tem dados, a taxa EONIA (Eurostat, irt_st_m, de 01/1999 a 01/2003) menos 0,10% por ano. De 06/2014 a 07/2022 a taxa de depósito do BCE foi negativa.',
+        'Obrigações: o iBoxx € Sovereigns até 04/2009 e o Bloomberg Euro Aggregate Treasury depois (correlação mensal de 0,998 entre os dois, de 05/2009 a 01/2023), menos o TER de um ETF de cada índice.',
+        'Inflação: o índice de preços HICP de Portugal (Eurostat, prc_hicp_minr, total, 2015 = 100).',
         'Simula 1 € investido no início com os pesos de hoje, repostos uma vez por ano.',
         'Retorno por ano: o crescimento total elevado a 1 sobre o número de anos, menos 1. Depois da inflação: o mesmo, descontando a subida dos preços em Portugal.',
         'Pior queda: a maior descida desde um pico até ao mínimo seguinte, e quanto tempo levou a voltar ao pico.',
         'Volatilidade: quanto os retornos mensais se afastam da média (o desvio padrão), vezes a raiz de 12 para dar um número por ano.',
-        'Crises: a pior queda dentro de cada janela (bolha tecnológica, crise financeira, covid, entre outras). "Hoje, sem vender" aplica essas quedas aos euros que tens hoje.',
-        'Períodos: todos os períodos de 1, 2, 3, 5, 8 e 10 anos, um por cada mês de início, e quantos acabaram a perder.',
+        'Crises: a pior queda dentro de cada janela (bolha tecnológica, crise financeira, covid, entre outras). Nas colunas de perfil, com os pesos repostos uma vez por ano. "Hoje, sem vender" aplica as mesmas datas aos euros de cada posição de hoje, sem repor pesos; a queda de cada índice é medida entre esse pico e esse mínimo.',
+        'Quanto em ações cabe no perfil: cada linha põe ações na mistura de hoje, o teu alvo de liquidez na conta e o resto no defensivo; com o monetário, o defensivo e a conta juntam-se. O pior ano só conta anos civis completos.',
+        'Períodos: todos os períodos de 1, 2, 3, 5, 8 e 10 anos, um por cada mês de início, e quantos acabaram a perder. Os períodos sobrepõem-se.',
+        'Reforços mensais: o mesmo valor todos os meses; compara o valor da carteira com a soma dos reforços.',
+        'Correlação entre índices: a dos retornos mensais, em euros.',
+        'Histórico longo: seis ETF fixos, tenhas ou não esses fundos, com números do Curvo Backtest ou calculados pelo Folio a partir das séries dele, desde o primeiro mês do índice, com o TER descontado, sem repor pesos e sem impostos. No LYOR são os preços do próprio fundo. A pior queda conta do pico até voltar ao pico.',
       ],
       exemplo: historico, exemploNota: 'A demonstração não tem as séries históricas (o servidor só as dá às entradas autorizadas nele): este exemplo usa números redondos.',
-      limites: ['Dados mensais: as quedas dentro do mês não aparecem.', 'Índices, não fundos: antes de um fundo existir, conta como se seguisse o índice na perfeição.', 'Sem impostos nem custos de ordem.', 'Passado não é previsão: a amostra começa perto do pico de 2000.'],
+      limites: ['Dados mensais: as quedas dentro do mês não aparecem. Em março de 2020 o mínimo diário foi mais fundo do que o valor de fim de mês.', 'Índices, não fundos: antes de um fundo existir, conta como se seguisse o índice na perfeição, e depois ignora o resto da diferença entre os dois.', 'Sem impostos, custos de ordem nem vendas. Repor os pesos uma vez por ano é uma aproximação de quem os acerta com os reforços.', 'Passado não é previsão: a amostra tem cerca de 28 anos e começa perto do pico de 2000, o que pesa nos piores períodos. Não diz qual será a próxima crise nem quando; serve para calibrar o perfil.'],
       fontes: ['curvo', 'eurostat'],
     },
     {
@@ -562,7 +583,7 @@ export function calcVM(now = new Date()) {
       como: [
         'Há cinco perfis-modelo, de Proteção a Dinâmico, cada um com alvo e banda para ações, defensivo e conta (tabela abaixo).',
         'A percentagem de ações de cada um vem da pior queda, desde 1999, de uma carteira de ações mundiais e monetário reposta uma vez por ano.',
-        'O prazo mínimo é o período mais curto ao fim do qual essa mistura nunca acabou abaixo do ponto de partida.',
+        'O tempo de recuperação é o período mais longo, desde 1999, em que essa mistura esteve abaixo de um máximo anterior, arredondado a anos. Não é um prazo sem perdas: a mistura do Dinâmico ainda perdeu dinheiro em alguns períodos de 11 anos.',
         'A sugestão é a mais prudente de duas respostas: o prazo (com um nível a menos quando a data não pode esperar, como comprar casa) e a queda que aguentas.',
         'O reforço mensal lido no CSV conta só compras do mesmo ETF que se repetem com valor parecido (até 10% de diferença) em pelo menos 3 dos últimos 6 meses.',
         'Se a reserva que guardas na conta for maior do que o alvo da conta, o alvo da conta sobe e o defensivo desce o mesmo.',
@@ -577,16 +598,16 @@ export function calcVM(now = new Date()) {
       mostra: 'Para onde vai cada reforço mensal, como dividir um reforço pontual e se o que compraste segue o plano.',
       como: [
         'Fase 1, se a escolheres: todo o reforço vai para o ETF defensivo até o defensivo chegar ao alvo.',
-        'Fase 2 (ou sem fase 1): o reforço divide-se pelos alvos do perfil.',
+        'Fase 2 (ou sem fase 1): o reforço divide-se pelos alvos do perfil. Com a fase 1 escolhida, num mês em que o defensivo volte a ficar abaixo do alvo, o reforço vai todo para ele.',
         'A data de fim da fase 1 é uma estimativa do cenário base (ver Projeção).',
         'Execução: compara o que o CSV mostra comprado desde o início do plano com o que o plano previa, mês a mês. O mês em curso só conta quando a compra aparece.',
         'Fica em linha quando nenhuma classe ficou abaixo do previsto, as ações não passaram o previsto e não houve compras de ações fora do ETF do plano. Admite-se 1 € por mês de diferença, o custo de uma ordem.',
-        'Reforço pontual: divide o valor de forma a que os pesos fiquem o mais perto possível dos alvos (a menor soma dos quadrados das distâncias), sem vender. Uma classe já acima do alvo não recebe nada. Se o dinheiro já está na conta, sai primeiro da conta e só depois se divide.',
+        'Reforço pontual: divide o valor de forma a que os pesos fiquem o mais perto possível dos alvos (a menor soma dos quadrados das distâncias), sem vender. Uma classe que, já com o dinheiro novo no total, continue acima do alvo não recebe nada. Se o dinheiro já está na conta, sai primeiro da conta e só depois se divide.',
         'Reforço pontual, exceções: o que falta na conta para o fundo de emergência vem primeiro. As compras são em euros inteiros e já incluem ' + eur(ORDEM, 0) + ' por ordem; uma compra de menos de 100 € junta-se à outra, porque a ordem custaria mais de 1%.',
         'Um reforço registado fica fora da execução do plano. As compras dele são as do mesmo ETF, desde 7 dias antes do registo até 31 dias depois, com o valor mais parecido (até 10% ou 5 € de diferença).',
       ],
       exemplo: plano,
-      limites: ['A estimativa assume retornos constantes: na vida real a data muda com o mercado.'],
+      limites: ['A estimativa assume retornos constantes: na vida real a data muda com o mercado.', 'O custo de uma ordem é o preço normal da Trade Republic, 1 €. Uma ordem com a bolsa escolhida por ti (Preço Direto) custa 2 €, à comissão pode acrescer o Imposto do Selo de 4% (0,04 € em 1 €), e a execução de um plano de investimento é gratuita: o Folio não conta estas diferenças nas ordens futuras.'],
       fontes: ['tr'],
     },
     {
@@ -595,10 +616,12 @@ export function calcVM(now = new Date()) {
       como: [
         'Mês a mês, durante 10, 20 ou 30 anos, a partir dos valores de hoje. A página abre no prazo do teu perfil; as contas das outras páginas ficam nos 10 anos.',
         'Cada classe cresce à sua taxa. A taxa anual passa a mensal com juro composto: (1 + taxa) elevado a 1/12, menos 1.',
-        'A conta rende a taxa bruta que indicaste menos os 28% de imposto.',
-        'No fim de cada mês entra o reforço, dividido como no Plano.',
+        'A conta rende a taxa bruta que indicaste menos os 28% de imposto, a taxa de quem reside no continente (ver os limites da Fiscalidade).',
+        'No fim de cada mês entra o reforço, dividido como no Plano: com a fase 1 escolhida, vai todo para o defensivo sempre que este fica abaixo do alvo.',
         'Três cenários, prudente, base e favorável, com os retornos que escolheste.',
-        'Valorização = valor projetado − (património de hoje + reforços).',
+        'Valorização = valor projetado − (património de hoje + reforços). Em euros de hoje, cada reforço conta a partir da sua data.',
+        'Queda perto do fim: a perda de uma queda de ' + CRASH_Y8 + '% nas ações, dois anos antes do fim do período escolhido, no cenário base. Esta conta e a do IRS usam o reforço do plano e o cenário base; dos controlos da página, só contam o período e os euros de hoje.',
+        'A inflação de Portugal que a página compara com os ' + INFL + '% é o HICP do Eurostat, a mesma série do Histórico.',
         'Em euros de hoje: o valor de um ano ÷ (1 + ' + INFL + '%) elevado ao número de anos. ' + INFL + '% é o objetivo de inflação do BCE. Cada reforço conta na sua data, porque 800 € daqui a 20 anos valem menos do que hoje.',
         'Ações acima do perfil: a projeção nunca vende, por isso em prazos longos as ações podem passar do teu máximo. A página avisa e mostra o valor se, no fim de cada ano em que isso acontece, voltasses aos alvos.',
         'Objetivo: o valor que escreves está em euros de hoje e sobe ' + INFL + '% por ano até dezembro do ano que escolheste. A página procura o primeiro mês em que a projeção o alcança e o reforço mensal mais baixo, de 10 em 10 €, que chega a tempo.',
@@ -606,13 +629,13 @@ export function calcVM(now = new Date()) {
       ],
       exemplo: projecao,
       limites: ['Retornos constantes não existem: o mercado sobe e desce. Quanto maior o prazo, mais um pequeno erro na taxa muda o resultado.', 'Valores antes de impostos. Só contam a inflação quando escolhes euros de hoje.', 'O reforço fica sempre igual, sem acompanhar a inflação, e os alvos do perfil não mudam quando o prazo se aproxima.', 'O valor com os alvos repostos não conta o IRS dessas vendas.', 'O objetivo só conta a carteira da Trade Republic, antes de IRS. Fica no valor que escreveste: se os preços subirem muito, revê-o.'],
-      fontes: ['tr'],
+      fontes: ['tr', 'eurostat', 'bce', 'lei'],
     },
     {
       id: 'calendario', titulo: 'Calendário', pagina: 'calendario',
       mostra: 'As datas que contam: revisões, prazos do IRS e lotes que mudam de taxa.',
       como: [
-        'Datas de cada lote: a compra mais 365 dias (deixa de contar para o englobamento obrigatório), mais 2 anos e 1 dia (10% isento), mais 5 anos (20%) e mais 8 anos (30%).',
+        'Datas de cada lote: a compra mais 365 dias (deixa de contar para o englobamento obrigatório), mais 2 anos e 1 dia (10% isento), mais 5 anos (20%) e mais 8 anos (30%). Para os 5 e os 8 anos, a página mostra só o primeiro lote a lá chegar.',
         'Revisões: a cada 1, 3, 6 ou 12 meses, a partir da data que indicaste.',
         'Prazo do IRS: 30 de junho do ano seguinte.',
         'Estimativas (fim da fase 1, mudança do plano, concentração) vêm do cenário base.',
@@ -630,43 +653,49 @@ export function calcVM(now = new Date()) {
         'Parte de uma base de ETF com os custos da lista do Xetra, os retornos e o risco calculados pelo Folio e os dados das fichas dos emitentes.',
         'Primeiro filtra: domicílio, acumulação, TER máxima, dimensão mínima, anos de histórico, e só ETF com retorno, volatilidade e queda máxima de 3 ou 5 anos.',
         'Depois dá uma nota de 0 a 100 com cinco fatores, cada um entre 0 e 1: custo = (TER máxima − TER) ÷ TER máxima; dimensão = log10(dimensão ÷ dimensão mínima) ÷ 2; menos EUA = 1 − peso dos EUA; risco = metade pela volatilidade e metade pela queda máxima; retorno por risco = retorno por ano ÷ volatilidade.',
-        'Cada categoria pesa os fatores à sua maneira (tabela abaixo).',
-        'Em "Diversificar com mais risco", um ETF não pode oscilar mais de 4 pontos acima do ETF de referência nem cair mais 5 pontos do que ele.',
-        'Retorno a 1, 3 e 5 anos: do fecho na mesma data 1, 3 ou 5 anos antes até ao último fecho do mês anterior. Volatilidade: desvio padrão dos retornos semanais vezes a raiz de 52. Queda máxima: a maior descida desde um pico, de fecho a fecho.',
+        'Cada categoria pesa os fatores à sua maneira (tabela abaixo). Custo e dimensão contam a partir dos teus limites: a nota do custo é zero na TER máxima e a da dimensão sobe até 100 vezes a dimensão mínima. Na dica de cada ETF, os pontos são a contribuição de cada fator para a nota.',
+        'Período: 5 anos. Quando algum elegível da categoria só tem 3, toda a categoria é comparada a 3 anos, sempre com o ETF de referência no mesmo período. O retorno do último ano não conta para a nota, para não correr atrás de modas.',
+        'Em "Diversificar com mais risco", um ETF não pode oscilar mais de 4 pontos acima do ETF de referência nem cair mais 5 pontos do que ele, no período usado. A página mostra os limites de hoje.',
+        'Os ETF de réplica sintética (swap) entram e são pontuados como os físicos; ficam assinalados.',
+        'Peso dos EUA: nos índices que excluem os EUA por construção (Europa, mundo sem EUA, emergentes) é 0%, pela regra do índice. Um peso desconhecido conta como 100%. A exposição da tua carteira é a mesma estimativa do Resumo.',
+        'Retorno a 1, 3 e 5 anos: do fecho na mesma data 1, 3 ou 5 anos antes até ao último fecho do mês anterior. Volatilidade: desvio padrão dos retornos semanais vezes a raiz de 52. Queda máxima: a maior descida desde um pico, de fecho a fecho. Os fechos são os do Xetra, em euros e ajustados aos dividendos.',
+        'Se colaste uma base antiga do justETF, os retornos, a volatilidade e as quedas são os que o justETF calculou, com o fecho do dia útil anterior à recolha. O justETF só mostra os 4 maiores países de cada fundo.',
       ],
       exemplo: reco, exemploNota: 'A demonstração não tem a base de ETF (o servidor só a dá às entradas autorizadas nele): este exemplo usa um ETF fictício e os filtros da demonstração.',
       pesos,
-      limites: ['Fechos semanais escondem quedas dentro da semana: a volatilidade e a queda saem um pouco menores do que com fechos diários.', 'Os números são do fim do mês anterior.', 'A nota é um método, não um conselho: confirma o fundo na app e lê o KID antes de comprar.'],
-      fontes: ['alpha', 'xetra', 'emitentes'],
+      limites: ['Fechos semanais escondem quedas dentro da semana: a volatilidade e a queda saem um pouco menores do que com fechos diários.', 'Os números são do fim do mês anterior.', 'A janela de 5 anos não inclui as quedas de 2020 nem de 2008, e a de 3 anos não inclui a de 2022: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.', 'Notas próximas entre ETF de índices parecidos refletem sobretudo a dimensão e o custo, não exposições diferentes.', 'A nota é um método, não um conselho: confirma o fundo na app e lê o KID antes de comprar.'],
+      fontes: ['alpha', 'xetra', 'emitentes', 'justetf'],
     },
     {
       id: 'fiscalidade', titulo: 'Fiscalidade', pagina: 'fiscalidade',
       mostra: 'Quanto IRS pagarias se vendesses, e como a antiguidade de cada lote baixa a taxa.',
       como: [
-        'Mais-valia de um lote = valor de venda − custo de compra, com comissões.',
-        'IRS = 28% da mais-valia (taxa autónoma).',
+        'Mais-valia de um lote = valor de venda − custo de compra, com comissões. Vendem-se primeiro as unidades mais antigas de cada ETF (FIFO), e o custo da ordem de venda reparte-se pelos lotes vendidos.',
+        'IRS = 28% da mais-valia (taxa autónoma), para quem tem residência fiscal em Portugal continental.',
         'Antiguidade: depois de 2 anos e 1 dia, 10% da mais-valia fica isenta; depois de 5 anos, 20%; depois de 8 anos, 30%. A taxa efetiva desce para 25,2%, 22,4% e 19,6%.',
-        'IRS latente = soma, lote a lote, de (valor − custo) × (1 − parte isenta) × 28%, à data dos preços em uso. A perda de um lote abate o ganho de outro.',
+        'IRS latente = soma, lote a lote, de (valor − custo) × (1 − parte isenta) × 28%, à data de avaliação: a do preço mais antigo em uso, nunca antes do último movimento. Um só preço antigo atrasa a antiguidade de todos os lotes. A perda de um lote abate o ganho de outro.',
         'Uma venda hoje soma-se às vendas já feitas no mesmo ano: o IRS da venda é o que ela acrescenta ao imposto do ano.',
-        'Venda parcial: o que tens de vender = o que queres + o IRS dessa venda + ' + eur(ORDEM, 0) + ' por ordem, com os lotes mais antigos primeiro. A antiguidade conta à data de hoje e o valor aos preços em uso. Se a venda der perda e baixar o IRS do ano, essa baixa é dita mas não conta como dinheiro recebido.',
+        'Venda total: hoje e, com o plano, o perfil e o cenário base definidos, nos anos 2, 5, 8 e 10, lote a lote, com a taxa de cada antiguidade. Capital investido = depósitos líquidos + reforços. Em euros de hoje, com ' + INFL + '% de inflação por ano. Não muda com os controlos da Projeção.',
+        'Venda parcial: o que tens de vender = o que queres + o IRS dessa venda + ' + eur(ORDEM, 0) + ' por ordem, com os lotes mais antigos primeiro. A antiguidade conta à data de hoje e o valor aos preços em uso. Se a venda der perda e baixar o IRS do ano, essa baixa é dita mas não conta como dinheiro recebido. Os pesos de cada classe são os que ficam depois de gastares o dinheiro e pagares o IRS.',
         'Venda parcial, combinações: a página procura a mistura de ETF que paga menos IRS e mostra-a quando poupa 1 € ou mais. Se a venda mais barata afastar as ações ou o defensivo das bandas do teu perfil (mais do que estão hoje), procura também a mais barata que não o faz. A procura é por passos e fica, em regra, a menos de 1 € do mínimo. Nunca sugere vender mais do que o preciso para apanhar lotes com perda.',
         'Venda parcial, esperar: o primeiro dia em que a mesma venda, aos preços de hoje, paga pelo menos 1 € a menos, porque um lote passa para a taxa seguinte. Num dia de outro ano já não contam as vendas feitas este ano, nem as suas perdas.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
         'Englobamento por opção: a página compara o IRS a 28% com o que a mesma mais-valia tributável acrescenta ao imposto do teu rendimento coletável, escalão a escalão: imposto(rendimento + mais-valia) − imposto(rendimento), com a taxa adicional de solidariedade acima de 80.000 €. A exclusão pela antiguidade é igual nos dois casos. Usa o ano do rendimento que indicaste em Dados, porque a escolha faz-se na declaração, no ano seguinte.',
-        'Escalões de 2026 (Decreto-Lei n.º 212/2026): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais. Os de 2027 (' + eur(limiteDe(2027), 0) + ' nesse limite) foram votados e ainda não estão publicados.',
+        'Escalões de 2026 (Decreto-Lei n.º 212/2026): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais; numa declaração conjunta, o limite é o dobro, ' + eur(2 * limiteDe(2026), 0) + ' para o casal. Os de 2027 (' + eur(limiteDe(2027), 0) + ' nesse limite) foram votados e, a ' + dt(VERIFICADO) + ', ainda não estavam publicados.',
         'Ano com menos-valia: a opção pelo englobamento guarda-a para os 5 anos seguintes. O valor que a página mostra é o máximo, 28% da perda, e só existe se houver mais-valias nesses anos.',
         'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
         'Linhas para a declaração: uma por lote vendido, com os campos dos impressos aprovados pela Portaria n.º 104/2026/1. O impresso pede as despesas à parte: o custo da ordem de compra sai da aquisição e junta-se ao da venda, na proporção das unidades, sem mudar a mais-valia. Os cêntimos de cada venda somam sempre o total dela.',
         'País da fonte: o do emitente, pelas duas primeiras letras do ISIN. País da contraparte: o da entidade que fez a venda, 620 pela sucursal portuguesa e 276 pela entidade alemã. Os códigos G20 e G22 são os dos fundos; num título que a página não reconhece como fundo, o código fica por confirmar.',
-        'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. Quando diferem, prevalece o relatório.',
+        'Juros e dividendos pagos pela entidade alemã: Anexo J, quadro 8A (juros com o código E21, dividendos com o E11), no ano em que são recebidos, e a conta nessa entidade no quadro 11. Os juros pagos pela sucursal portuguesa já trazem o imposto retido e não se declaram.',
+        'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. A diferença é o relatório menos o CSV. Quando diferem, prevalece o relatório.',
       ],
       exemplo: fiscalidade,
-      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS. O englobamento por opção compara-se à parte, em «No ano da venda».', 'A comparação do englobamento por opção é para uma declaração individual e só conhece os ETF desta carteira: não conta outros rendimentos da categoria G, que a opção junta, nem perdas de anos anteriores, deduções à coleta, mínimo de existência, IRS Jovem ou as taxas dos Açores e da Madeira. Os juros da conta são de outra categoria, com uma opção à parte, que a página não compara.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
+      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Residência nos Açores: as taxas do IRS são 30% mais baixas, também as especiais, por isso a taxa sobre a mais-valia é 19,6% e não 28%. O Folio usa sempre 28%: o IRS que mostra é mais alto do que o teu.', 'Residência na Madeira: em 2026, os escalões e o imposto retido sobre juros e dividendos também são 30% mais baixos. Para as mais-valias não se encontrou um documento oficial que o confirme: pergunta à Autoridade Tributária antes de contares com isso. O Folio usa sempre 28%.', 'Residência fiscal noutro país: estas regras não são as tuas, e o IRS que a página mostra não se aplica.', 'A lei só dá a parte isenta pela antiguidade a títulos admitidos à negociação em bolsa e a fundos abertos. O Folio aplica-a a todos os lotes: num derivado (um knock-out, um warrant) ou num título fora de bolsa com mais de 2 anos, o IRS que mostra é baixo demais.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS. O englobamento por opção compara-se à parte, em «No ano da venda».', 'A comparação do englobamento por opção é para uma declaração individual e só conhece os ETF desta carteira: não conta outros rendimentos da categoria G, que a opção junta, nem perdas de anos anteriores, deduções à coleta, mínimo de existência, IRS Jovem ou as taxas dos Açores e da Madeira. Os juros da conta são de outra categoria, com uma opção à parte, que a página não compara.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
       fontes: ['tr', 'lei'],
     },
   ];
 
-  return { secoes, fontes: FONTES, palavras: PALAVRAS, verificado: dt(VERIFICADO), hoje: dt(today) };
+  return { secoes, fontes: FONTES, bibliografia: BIBLIOGRAFIA, palavras: PALAVRAS, verificado: dt(VERIFICADO), hoje: dt(today) };
 }
 
 // ---------- drawing ----------
@@ -677,25 +706,31 @@ const table = (cols, rows, cls = '', fig = true) => {
   return `<div class="htbl${cls ? ' ' + cls : ''}"><table class="n"><thead><tr>${cols.map((c, i) => `<th${r(i)}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((v, i) => `<td${r(i)}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 };
 
+// A link to a source's own page: the browser opens it only when the visitor clicks, in a new tab and without saying
+// where the visit came from.
+const fora = (x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.nome)}</a>`;
+
 function secao(s, F) {
   const ex = `<div class="cs-ex"><h3>Exemplo da demonstração</h3><dl class="cs-dl">${s.exemplo.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>${s.exemploNota ? `<p class="fine">${esc(s.exemploNota)}</p>` : ''}</div>`;
-  const niveis = s.niveis ? `<h3>Os cinco perfis-modelo</h3>${table(['Perfil', 'Ações', 'Defensivo', 'Conta', 'Pior queda desde 1999', 'Prazo mínimo'], s.niveis.map((n) => [n.nome, n.a, n.d, n.l, n.queda, n.rec]), 'cs-t')}` : '';
+  const niveis = s.niveis ? `<h3>Os cinco perfis-modelo</h3>${table(['Perfil', 'Ações', 'Defensivo', 'Conta', 'Pior queda desde 1999', 'Tempo de recuperação'], s.niveis.map((n) => [n.nome, n.a, n.d, n.l, n.queda, n.rec]), 'cs-t')}` : '';
   const pesos = s.pesos ? `<h3>Peso de cada fator na nota</h3>${table(['Fator', CAT_LAB.nucleo, CAT_LAB.diversificar, CAT_LAB.degrau], s.pesos.map((p) => [p.fator, ...p.v]), 'cs-t')}` : '';
   const tipos = s.tipos ? `<h3>Fora dos EUA, por tipo de índice</h3>${table(['Tipo de índice', 'Europa', 'Outros desenvolvidos', 'Emergentes'], s.tipos.map((t) => [t.nome, ...t.v]), 'cs-t')}` : '';
-  const fontes = s.fontes.map((id) => F.find((x) => x.id === id)).filter(Boolean).map((x) => x.nome);
+  const fontes = s.fontes.map((id) => F.find((x) => x.id === id)).filter(Boolean).map((x) => `<button type="button" class="textbtn" data-cs="cf-${x.id}">${esc(x.nome)}</button>`);
+  const docs = citadas(s.id);
   return `<section class="cs" aria-labelledby="cs-${s.id}">
 <div class="hh"><h2 id="cs-${s.id}" tabindex="-1">${esc(s.titulo)}</h2>${s.pagina ? `<a class="cs-go" href="#${s.pagina}">${esc(s.paginaLab || 'Abrir ' + s.titulo)}</a>` : ''}</div>
 <p class="cs-what">${esc(s.mostra)}</p>
 <h3>Como se calcula</h3>${list(s.como)}
 ${niveis}${pesos}${tipos}${ex}
 <h3>Limites</h3>${list(s.limites)}
-<p class="cs-src"><b>Dados:</b> ${esc(fontes.join(', '))}.</p>
+<h3>Fontes</h3><p class="cs-src">${fontes.join('')}</p>
+${docs.length ? `<h3>Documentos consultados</h3><ul class="cs-docs">${docs.map((x) => `<li>${fora(x)}</li>`).join('')}</ul>` : ''}
 </section>`;
 }
 
 function fonte(x) {
   return `<article class="fonte" aria-labelledby="cf-${x.id}">
-<h3 id="cf-${x.id}">${esc(x.nome)}</h3>
+<h3 id="cf-${x.id}" tabindex="-1">${esc(x.nome)}</h3>
 <dl class="cs-dl">
 <div><dt>O que dá ao Folio</dt><dd>${esc(x.da)}</dd></div>
 <div><dt>Quem é</dt><dd>${esc(x.quem)}</dd></div>
@@ -705,17 +740,28 @@ function fonte(x) {
 </dl></article>`;
 }
 
+// The bibliography: each entry with its link, who wrote it, what it supports, the sections that use it and the day its
+// address was last opened.
+function grupo(g, secoes) {
+  const nome = (id) => { const s = secoes.find((x) => x.id === id); return `<a href="#calculos/${id}">${esc(s ? s.titulo : id)}</a>`; };
+  return `<section aria-labelledby="cb-${g.id}"><h3 class="bib-t" id="cb-${g.id}">${esc(g.titulo)}</h3><p class="cs-what">${esc(g.intro)}</p>
+<dl class="cs-dl bib">${g.itens.map((x) => `<div><dt>${fora(x)}<span>${esc(x.quem)}</span></dt><dd>${esc(x.da)}<span>Usado em: ${x.onde.map(nome).join(', ')}. ${x.aberto ? 'Aberto a ' + dt(x.aberto) + '.' : '<b>Por conferir.</b>'}${x.nota ? ' ' + esc(x.nota) : ''}</span></dd></div>`).join('')}</dl></section>`;
+}
+
 export function renderCalculos(el, vm) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-fontes', 'As fontes e os seus limites']]);
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+  const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
 <h2 id="cs-ideias" tabindex="-1">Para começar</h2>
 ${list([
     'As contas são feitas neste navegador, no teu computador ou telemóvel. Os teus números ficam aqui.',
     'Quase tudo parte do extrato de transações da Trade Republic: compras, vendas, depósitos, levantamentos, juros e dividendos.',
-    'O que o extrato não tem (os preços de hoje e do passado, a inflação, os dados dos ETF) vem do servidor da página, que o pede a fontes públicas. O servidor só recebe os ISIN dos fundos, nunca quantidades nem valores.',
+    'O que o extrato não tem (os preços de hoje e do passado, a inflação, os dados dos ETF) vem do servidor da página, que o pede a fontes públicas. O servidor recebe os ISIN e os símbolos de bolsa dos fundos, nunca quantidades nem valores.',
     'Só as entradas autorizadas no servidor recebem esses dados, porque as fontes dos preços só permitem uso pessoal. Numa entrada sem acesso, escreves os preços em Dados.',
     'O que é uma escolha tua (perfil, plano, fundo de emergência, cenários) escreves no perfil ou em Dados. O Folio não o adivinha.',
+    'As contas de impostos são para quem tem residência fiscal em Portugal continental. Nos Açores e na Madeira há taxas mais baixas, e quem reside noutro país segue outras regras: os limites da Fiscalidade dizem o que muda.',
+    'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
 <nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
@@ -731,11 +777,16 @@ ${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}
 ${table(['Fonte', 'Limite', 'Quantas vezes o Folio pede'], vm.fontes.map((x) => [x.nome, x.limite, x.uso]), 'cs-t cs-sum', false)}
 <div class="fontes">${vm.fontes.map(fonte).join('')}</div>
 </section>
+<section class="cs" aria-labelledby="cs-bibliografia">
+<h2 id="cs-bibliografia" tabindex="-1">Bibliografia</h2>
+<p class="cs-what">Os ${nDocs} documentos consultados para construir o Folio: o que cada um sustenta, em que secção e quando foi aberto pela última vez. As ligações abrem o site da fonte num separador novo; o Folio nunca lhes pede nada sozinho.</p>
+${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}
+</section>
 </div>`;
 }
 
-// Draws the page once (it does not depend on the user's data) and moves to a part of it from the list at the top: the
-// page's own address stays #calculos, so the parts are buttons, not links.
+// Draws the page once (it does not depend on the user's data) and moves to a part of it from the list at the top, with
+// buttons that scroll smoothly. The sections also have an address, #calculos/<id>, that the other pages link to (main.js).
 export function mountCalculos(el, now = new Date()) {
   renderCalculos(el, calcVM(now));
   el.addEventListener('click', (e) => {

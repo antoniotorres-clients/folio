@@ -73,13 +73,13 @@ test('when it takes more shares than the profile allows, the amount that keeps t
 
 test('the tax of selling all in that month, also when the goal is no whole number of years away', () => {
   const irs = taxSim(C, { ...S, plano: { ...S.plano, mensal: 850 } }, [20]).at(-1).irs / 1.02 ** 20;
-  assert.ok(Math.abs(n(com(300000, Y0 + 20).notas[1].match(/cerca de ([\d.]+) €/)[1]) - irs) <= 5);
+  assert.ok(Math.abs(n(com(300000, Y0 + 20).notas[0].match(/cerca de ([\d.]+) €/)[1]) - irs) <= 5);
   const c = { ...C, ref: '2026-05-14' };
   for (let y = 2026; y <= 2055; y++) {
     const v = metaVM(c, { ...S, meta: { v: 200000, ano: y } }, {}, vazio), m = (y - 2026) * 12 + 7;
     assert.equal(v.dez, 'dez. ' + y);
     assert.equal(n(v.linhas[1].T), Math.round(projM(c, cfg(S.plano.mensal), m)[m].T / 1.02 ** (m / 12)));
-    assert.match(v.notas[1], /o imposto seria cerca de [\d.]+ €\.$/);
+    assert.match(v.notas[0], /o imposto seria cerca de [\d.]+ €\.$/);
   }
 });
 

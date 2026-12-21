@@ -63,10 +63,14 @@ for (const file of files('site', /\.(html|css|m?js)$/)) {
 
 // The refresh: only the Worker talks to the sources, with the keys and the code from its secrets; the ETF base tool
 // (tools/etf-base.mjs) asks Alpha Vantage with a key typed or set in the environment. The page names no source address
-// and no key; nothing in the repository holds a literal key or code.
+// and no key, except in the bibliography of the Ficha Técnica: links the visitor clicks, in a file of data alone, that
+// asks for nothing. Nothing in the repository holds a literal key or code.
+const BIB = join('site', 'js', 'bibliografia.js');
 for (const file of files('site', /\.(html|css|m?js)$/)) {
   const text = readFileSync(file, 'utf8');
-  if (/eodhd\.com|api_token|data-api\.ecb|alphavantage/i.test(text)) failures.push(`${file} names a data source or its key: only the Worker and the local ETF tool may`);
+  if (file === BIB) {
+    if (/api_token|apikey|data-api\.|\bfetch\b|\bimport\b|XMLHttpRequest|sendBeacon|WebSocket|http:/i.test(text)) failures.push(`${file} asks for something, holds a key or links without https: it is a list of links only`);
+  } else if (/eodhd\.com|api_token|data-api\.ecb|alphavantage/i.test(text)) failures.push(`${file} names a data source or its key: only the Worker and the local ETF tool may`);
 }
 for (const file of [...files('worker', /\.m?js$/), ...files('site', /\.(html|m?js)$/), ...files('tools', /\.m?js$/)]) {
   const text = readFileSync(file, 'utf8');

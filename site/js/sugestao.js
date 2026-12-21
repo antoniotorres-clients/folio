@@ -4,7 +4,8 @@
 //
 // Equity weights: from the worst drop since 1999 of a portfolio of world shares (FTSE All-World, in euros) and euro
 // money market, rebalanced once a year, measured on the index series of Histórico: 10% -2%, 25% -10%, 40% -20%,
-// 60% -32%, 80% -44%. Horizons: the shortest rolling window after which that mix never ended below its start.
+// 60% -32%, 80% -44%. rec: the longest time that mix stayed below an earlier peak, in
+// years; not a horizon without losses (80% in shares still lost money in some 11-year periods).
 import { addM, fmt } from './engine.js';
 
 export const NIVEIS = [

@@ -28,3 +28,23 @@ for (const [name, width, height, theme] of [['on a computer, dark', 1366, 768, '
     assert.ok(await p.ev(`[...document.fonts].some((f) => f.status === 'loaded')`), 'the fonts load');
   });
 }
+
+test('a link to a section of the Ficha Técnica opens on it, from a page and from its address', async (t) => {
+  const p = await open(), at = () => p.ev(`[location.hash, document.activeElement.id, Math.abs(document.activeElement.getBoundingClientRect().top) < 100].join(' ')`);
+  t.after(p.stop);
+  await p.size(1366, 768);
+  await p.start();
+  await p.go('risco');
+  await p.click('#risco .ftl');
+  await p.until(`!document.getElementById('calculos').hidden`);
+  assert.equal(await at(), '#calculos/risco cs-risco true');
+  await p.load(p.home + 'favicon.svg');
+  await p.load(p.home + '#calculos/fiscalidade');
+  await p.until(`document.activeElement.id === 'cs-fiscalidade'`);
+  assert.equal(await at(), '#calculos/fiscalidade cs-fiscalidade true');
+  await p.go('calculos'); // the page alone starts at its title
+  assert.equal(await p.ev('scrollY'), 0);
+  await p.ev(`location.hash = 'calculos/nada'`); // an unknown section opens the page
+  await p.until(`!document.getElementById('calculos').hidden`);
+  assert.deepEqual(p.problems(), []);
+});

@@ -28,7 +28,7 @@ export const UI = { dest: null, anos: 10 };
 // The kinds of index. resto: how the part outside the US splits between Europe (eu), the other developed markets (od:
 // Japan, Canada, the Pacific) and the emerging markets (em), in %; small: an index of small caps only; serie: the
 // series of Histórico of an index of this kind, and indice its name. The splits are rounded from the indices'
-// factsheets of 2026 (MSCI World at 30/06/2026: 72,45% US, and outside it about 57% in Europe; in the all-world
+// factsheets of 2026 (MSCI World at 30/11/2026: 72,8% US, and outside it about 57% in Europe; in the all-world
 // indices the emerging markets are about 11% of the whole): they move with the markets and only size an estimate.
 export const UNIVERSOS = {
   us: { nome: 'EUA, grandes empresas', indice: 'S&P 500', serie: 'sp', eua: true, resto: {} },
@@ -183,7 +183,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
       lin.push(['Correlação mensal desde ' + desde, f(corr(D.r[ka], D.r[kb]), 2)], ['Retorno por ano', A.nome + ' ' + p1(A.st.cagr * 100) + ' · ' + B.nome + ' ' + p1(B.st.cagr * 100)], ['Períodos de 10 anos em que o ' + A.nome + ' rendeu mais', mais + ' de ' + n]);
     }
     pares.push({ a: a.tk, b: b.tk, oN: o, o: o === null ? 'n/d' : p1(o), st: nv.lab, tone: nv.tone,
-      tip: tip(a.tk + ' e ' + b.tk, lin, (a.u && b.u ? UNIVERSOS[a.u].nome + (a.u === b.u ? ': o mesmo tipo de índice nos dois.' : ' e ' + UNIVERSOS[b.u].nome.toLowerCase() + '.') : '') + ' Estimativa pelas regiões de cada índice, não título a título.') });
+      tip: tip(a.tk + ' e ' + b.tk, lin, (a.u && b.u ? UNIVERSOS[a.u].nome + (a.u === b.u ? ': o mesmo tipo de índice nos dois.' : ' e ' + UNIVERSOS[b.u].nome.toLowerCase() + '.') : '') + ' Estimativa.') });
   }
   pares.sort((x, y) => (y.oN === null ? -1 : y.oN) - (x.oN === null ? -1 : x.oN));
   const topo = pares[0].oN === null ? null : pares[0];
@@ -291,7 +291,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
     anos, anosOpts: ANOS.map((a) => ({ a, sel: a === anos })), linhas, avisos, temCenario: r !== null,
     conjunto: par.length > 1 && Math.abs(irsLinhas - irsJ) > 0.005 ? 'Cada linha é a venda desse ETF sozinha; vendidos no mesmo ano, ' + os(tks) + ' somam as mais e as menos-valias: ' + (irsJ > 0.005 ? eur(irsJ) + ' de IRS' : 'sem IRS') + ' no conjunto.' : '',
     quando, pagar,
-    nota: 'Estimativa. Em comum: pelas regiões de cada índice, não título a título. Juntar: os dois ETF rendem o mesmo antes de custos' + (r === null ? '' : ' (' + f(r, 1) + '% ao ano, o teu cenário base)') + ', o IRS da venda sai do que reinvestes, ' + eur(ORDEM, 0) + ' por ordem, e no fim vende-se tudo nos dois casos. Preços de ' + dt(AV) + '. Cada passo está em Como se calcula.',
+    nota: 'Estimativa, aos preços de ' + dt(AV) + (r === null ? '' : ' e com ' + f(r, 1) + '% ao ano nas ações, o teu cenário base') + '.',
   };
 }
 
@@ -302,7 +302,7 @@ export function renderSem(el, vm) {
   const pares = vm.pares.map((p) => `<tr${tipAttr(p.tip)}><td><b>${esc(p.a)}</b> e <b>${esc(p.b)}</b></td><td class="r"><b>${p.o}</b></td><td><span class="state ${p.tone}">${esc(p.st)}</span></td></tr>`).join('');
   const linhas = vm.linhas.map((l) => `<tr${tipAttr(l.tip)}><td><b>${esc(l.tk)}</b></td><td class="r">${l.comum}</td><td class="r">${l.valor} €</td><td class="r">${l.irs} €</td><td class="r ${l.poupTone}">${l.poup}${l.poup === 'n/d' ? '' : ' €'}</td><td class="r ${l.deltaTone}">${l.delta}${l.delta === 'n/d' ? '' : ' €'}</td><td><span class="state ${l.tone}">${esc(l.st)}</span></td></tr>`).join('');
   const quando = vm.quando.length ? `<div class="htbl"><table class="n"><thead><tr><th>ETF</th><th class="r">IRS hoje</th><th>A partir de</th><th class="r">IRS nesse dia</th><th class="r">Poupas</th></tr></thead><tbody>${vm.quando.map((q) => `<tr><td><b>${esc(q.tk)}</b></td><td class="r">${q.hoje} €</td><td>${q.d}</td><td class="r">${q.irs} €</td><td class="r ok">${q.menos} €</td></tr>`).join('')}</tbody></table></div>
-<p class="fine">Cada venda sozinha, aos valores de hoje: o IRS desce quando um lote passa os 2 anos, os 5 ou os 8. Esperar por uma queda para vender não é um plano: o que compras caiu o mesmo.</p>` : '';
+<p class="fine">Esperar por uma queda para vender não é um plano: o que compras caiu o mesmo.</p>` : '';
   el.innerHTML = `<p class="hhead"><span class="state none">estimativa, não é aconselhamento financeiro</span></p>
 <section class="hcard first smr"><p class="verdict ${d.tone}">${esc(d.frase)}</p>${d.linhas.length ? `<ul>${d.linhas.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>
 <div class="ftiles">${tiles}</div>
@@ -313,8 +313,7 @@ ${vm.umSo ? `<p class="hmsg">${esc(vm.umSo)}</p>` : ''}${vm.semTipo ? `<p class=
 <div class="segs" role="group" aria-label="ETF onde juntar"><span>Juntar no</span>${vm.dests.map((x) => `<button type="button" class="seg" data-dest="${esc(x.isin)}" aria-pressed="${x.sel}">${esc(x.tk)}${x.plano ? ' (plano)' : ''}</button>`).join('')}</div>
 <div class="segs" role="group" aria-label="Horizonte"><span>Ao fim de</span>${vm.anosOpts.map((o) => `<button type="button" class="seg" data-anos="${o.a}" aria-pressed="${o.sel}">${o.a} anos</button>`).join('')}</div>
 <div class="htbl"><table class="n"><thead><tr><th>Vender</th><th class="r">Em comum</th><th class="r">Valor</th><th class="r">IRS hoje</th><th class="r">TER por ano</th><th class="r">Juntar a ${vm.anos} anos</th><th>Decisão</th></tr></thead><tbody>${linhas}</tbody></table></div>
-<p class="fine">Juntar a ${vm.anos} anos: o valor depois de IRS ao juntar, menos o de manter.${vm.conjunto ? ' ' + esc(vm.conjunto) : ''}</p>
-${vm.avisos.map((t) => `<p class="fine">${esc(t)}</p>`).join('')}
+${vm.conjunto ? `<p class="fine">${esc(vm.conjunto)}</p>\n` : ''}${vm.avisos.map((t) => `<p class="fine">${esc(t)}</p>`).join('')}
 ${vm.temCenario ? '' : '<p class="hmsg warn">Para decidir, falta o cenário base (o retorno anual das ações). <a href="#perfil" data-setup="falta">Completar o perfil</a></p>'}</section>
 ${vm.quando.length || vm.pagar ? `<section class="hcard"><div class="hh"><h2>Quando pagas, e quando custa menos</h2></div>
 ${vm.pagar ? `<p class="hmsg">${esc(vm.pagar)}</p>` : ''}${quando}</section>` : ''}

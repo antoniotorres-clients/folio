@@ -269,7 +269,7 @@ export function reportVM(ctx) {
     const o = old(i);
     pt += ` <b>${esc(tk(i))}</b>: ${esc(whyTxt(res[i] || {}))}${o && iso(o.d) ? '; fica o preço de ' + esc(dt(o.d)) : ''}.`;
   });
-  if (ok.length) pt += ' A app da Trade Republic usa a LS Exchange: pode haver diferenças de cêntimos.';
+  if (ok.length) pt += ' A app da Trade Republic pode mostrar o preço de outra bolsa: pode haver diferenças de cêntimos.';
   rows.push({ k: 'Preços', st: ok.length + ' de ' + isins.length, tone: !bad.length ? 'ok' : ok.length ? 'warn' : 'bad', html: pt.trim() });
 
   // The monthly closes, when some were asked.
@@ -306,7 +306,6 @@ export function reportVM(ctx) {
     tone: !ok.length ? 'bad' : avisos ? 'warn' : 'ok',
     chip: !ok.length ? 'nenhum preço novo' : avisos ? avisos + (avisos === 1 ? ' aviso' : ' avisos') : 'tudo o que dá para atualizar',
     rows,
-    foot: 'Cada ETF gasta no máximo dois pedidos ao EODHD por dia, um antes do fecho da bolsa e outro depois, quantas vezes e quantas pessoas atualizarem: o plano gratuito dá 20 por dia. Os fechos mensais pedem-se uma vez por mês e por ETF.',
   };
 }
 
@@ -319,11 +318,10 @@ export function failVM(r, h) {
     : s === 404 ? 'Esta morada não tem o servidor de atualização (por exemplo, uma cópia local ou o endereço do GitHub Pages). Abre a página em antoniotorres.eu/folio.'
     : s === 503 ? 'O servidor ainda não está configurado (os segredos EODHD_KEY e FOLIO_ACESSOS do Worker).'
     : 'O servidor respondeu ' + esc(s) + '.';
-  return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noKey ? 'sem chave' : s === 401 ? 'sem acesso' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }], foot: '' };
+  return { title: 'A atualização não correu' + (h ? ' (' + h + ')' : ''), tone: 'bad', chip: 'nada mudou', rows: [{ k: 'Motivo', st: r.noKey ? 'sem chave' : s === 401 ? 'sem acesso' : s ? 'erro ' + s : 'sem ligação', tone: 'bad', html }] };
 }
 
 export function renderReport(vm) {
   return `<div class="sh"><h2 tabindex="-1">${esc(vm.title)}</h2><span class="state ${vm.tone}">${esc(vm.chip)}</span><button class="textbtn" type="button" data-act="repClose">Fechar</button></div>
-    <dl>${vm.rows.map((r) => `<dt>${esc(r.k)}<span class="state ${r.tone}">${esc(r.st)}</span></dt><dd>${r.html}</dd>`).join('')}</dl>
-    ${vm.foot ? `<p class="foot">${esc(vm.foot)}</p>` : ''}`;
+    <dl>${vm.rows.map((r) => `<dt>${esc(r.k)}<span class="state ${r.tone}">${esc(r.st)}</span></dt><dd>${r.html}</dd>`).join('')}</dl>`;
 }

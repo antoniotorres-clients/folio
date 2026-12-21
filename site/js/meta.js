@@ -73,7 +73,7 @@ export function metaVM(C, S, ui, mui) {
   vm.dez = dez;
   // With the amount that reaches it (the page's, when it is enough): the tax of selling all in that year, and the shares
   // above the profile's maximum when keeping the profile asks for more than that amount.
-  vm.notas = ['Valores em euros de hoje, com ' + INFL + '% de inflação por ano. Só conta a carteira da Trade Republic.'];
+  vm.notas = [];
   const m = ok || b.prec === null ? ref : b.prec, pf = S.perfil, fim = projM(C, cfgOf(R, m, ce.acoes, ce.defensivo), n)[n];
   if (b.prec !== null && fim.T && fim.A / fim.T * 100 > pf.acoes.max + 0.05) {
     // Restoring the targets costs return, so more is needed, or in a few cases the same.

@@ -107,7 +107,7 @@ export function mountDados(el, app) {
     if (!c || !c.pos.length) { part('dPx').innerHTML = ''; return; }
     const today = isoToday();
     part('dPx').innerHTML = `<section class="step">${head(2, 'Preços do dia')}
-      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são fictícios e não se atualizam; podes escrever outros para ver o efeito.' : 'Numa entrada autorizada no servidor, o botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia (Xetra, com 15 a 20 min de atraso, pelo EODHD). Em qualquer entrada podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
+      <p class="hint">O CSV só tem o preço de cada compra. ${app.demo ? 'Na demonstração os preços são fictícios e não se atualizam; podes escrever outros para ver o efeito.' : 'Numa entrada autorizada no servidor, o botão de atualizar, ao lado do total ou aqui em baixo, traz a cotação do dia. Em qualquer entrada podes escrever o preço por unidade que a app mostra: fica até à próxima atualização.'} Os campos vazios ficam como estão.</p>
       <table class="tbl px"><thead><tr><th>Produto</th><th>Preço em uso</th><th>Escrever à mão (€)</th></tr></thead><tbody>
       ${c.pos.map((p) => `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(p.nome)}</span></td>
         <td data-l="Preço em uso"><span class="n">${esc(fmt(p.preco, 2))} €</span><span class="sub n">${esc(dt(p.pd))}${p.ph ? ' ' + esc(p.ph) : ''} · ${esc(p.psrc)}${days(p.pd, today) > 7 ? ' · <b class="old">há mais de 7 dias</b>' : ''}</span></td>
@@ -227,7 +227,7 @@ export function mountDados(el, app) {
         <fieldset><legend>Lembretes (aparecem no Calendário)</legend>
           ${fld('Um por linha, até 12; uma data no início (dd/mm/aaaa) põe-no na data', `<textarea class="in" name="g.lembretes" rows="4">${esc(lb.map((r) => (r.d ? dt(r.d) + ' ' : '') + r.t).join('\n'))}</textarea>`, 'wide')}</fieldset>
         ${held.length ? `<fieldset><legend>Instrumentos: corrige o que a página assume</legend>
-          <p class="hint">Vazio fica o valor público (justETF) ou, num produto que a página não conhece, a classificação pelo nome.</p>
+          <p class="hint">Vazio fica o valor público ou, num produto que a página não conhece, a classificação pelo nome.</p>
           <table class="tbl ins"><thead><tr><th>Produto</th><th>Classe</th><th>EUA (%)</th><th>TER (%)</th></tr></thead><tbody>
           ${held.map((p) => { const o = own[p.isin] || {}, pb = pub(p.isin, (app.M.nomes || {})[p.isin]); return `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(pb.auto ? pb.auto : 'valores públicos')}</span></td>
             <td data-l="Classe"><select class="in" name="i.${esc(p.isin)}.classe" aria-label="Classe de ${esc(p.tk)}"><option value="">${esc(pb.classe)}${pb.auto ? ' (pelo nome)' : ''}</option>${['Ações', 'Defensivo'].map((k) => `<option${o.classe === k ? ' selected' : ''}>${k}</option>`).join('')}</select></td>
@@ -373,7 +373,7 @@ export function mountDados(el, app) {
     const falta = [late.series && 'as séries de ' + late.series, late.inflacao && 'a inflação de ' + late.inflacao].filter(Boolean).join(' e ');
     const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') + (falta ? '; atrasado: já devia ter ' + falta : '') : r.semAcesso ? 'esta entrada não as recebe do servidor' : 'ainda não chegaram do servidor';
     const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : r.semAcesso ? 'esta entrada não a recebe do servidor' : 'ainda não chegou do servidor';
-    const what = 'As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes)';
+    const what = 'As séries do Histórico e a base de ETF das Recomendações';
     part('dRef').innerHTML = `<section class="step">${head(4, 'Dados de referência')}
       ${app.demo ? `<p class="hint">${what} chegam do servidor da página às entradas autorizadas nele. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
         : `<p class="hint">${what} chegam do servidor da página às entradas autorizadas nele, quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>

@@ -11,7 +11,6 @@ const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"`
 const EQ_COLORS = ['var(--c-acoes)', 'var(--c-acoes-2)', 'var(--c-acoes-3)', 'var(--c-acoes-4)', 'var(--c-acoes-5)', 'var(--c-acoes-6)'];
 const DEF_COLORS = ['var(--c-def)', 'var(--c-def-2)', 'var(--c-def-3)'];
 const CASH_COLOR = 'var(--c-cash)';
-const VWCE = 'IE00BK5BQT80';
 
 // Units without trailing zeros: 21,505025 stays, 20,000000 becomes 20.
 const units = (u) => { const s = fmt(u, 6); return s.indexOf(',') < 0 ? s : s.replace(/0+$/, '').replace(/,$/, ''); };
@@ -83,7 +82,7 @@ export function posVM(C, M, S, inst) {
       ganho: sg(g), ganhoPct: (g >= 0 ? '+' : '') + f(Math.abs(gp) < 0.05 ? 0 : gp, 1) + '%', up: g >= 0,
       peso: pct(T ? p.valor / T * 100 : 0), pesoN: T ? p.valor / T * 100 : 0, ter: p.ter,
       eua: p.eua === null ? 'n/d' : p.eua % 1 === 0 ? p.eua + '%' : pct(p.eua),
-      tip: tip(p.tk + ' · ' + p.nome, lines, 'IRS a 28%, com a exclusão de cada lote à data de avaliação (' + dt(AV) + '); estimativa.' + (p.auto ? ' Classificação: ' + p.auto + '.' : '')),
+      tip: tip(p.tk + ' · ' + p.nome, lines, 'IRS à data de avaliação (' + dt(AV) + '); estimativa.' + (p.auto ? ' Classificação: ' + p.auto + '.' : '')),
     };
   });
 
@@ -113,22 +112,23 @@ export function posVM(C, M, S, inst) {
       ['Retorno sobre depósitos', sg(T - C.depLiq) + ' € (' + sgp(T - C.depLiq, C.depLiq) + ')', tone(T - C.depLiq)],
       ['Mais-valia latente dos títulos', sg(C.gain) + ' €', tone(C.gain)],
       ['IRS latente', f(C.irs, 2) + ' €'],
-    ], 'IRS latente à data de avaliação (' + dt(AV) + '), com a exclusão por antiguidade de cada lote.'),
+    ], 'IRS latente à data de avaliação (' + dt(AV) + ').'),
   };
 
   // Prices in use, grouped by date and source; buys with values in the tax column.
   const grp = {};
   C.pos.forEach((p) => { const k = p.pd + '|' + p.psrc; (grp[k] = grp[k] || []).push(p.tk); });
-  const precosTxt = Object.keys(grp).sort().map((k) => { const [d, src] = k.split('|'); return grp[k].join(', ') + ' a preços de ' + dt(d) + ' (' + src + ')'; }).join('; ');
+  const precosTxt = Object.keys(grp).sort().map((k) => { const [d, src] = k.split('|'); return grp[k].join(', ') + ' a preços de ' + dt(d) + ' (' + (/^EODHD/.test(src) ? 'última atualização' : src) + ')'; }).join('; ');
   let nTax = 0, taxTot = 0;
   C.tx.forEach((t) => { if (t.t === 'B' && t.tax > 0) { nTax++; taxTot += t.tax; } });
-  const vw = C.posBy[VWCE];
-  const nota = '* Exposição aos EUA: peso dos EUA em cada ETF segundo o justETF (países a 30/09/2026)' +
-    (C.usEst ? '; num produto sem esse dado, a página assume 60%' : '') + '.' +
-    (vw && !vw.auto ? ' TER do VWCE: 0,14% desde 28/07/2026 (aviso da Vanguard de 21/07/2026).' : '') +
-    ' Ganho total inclui o defensivo (' + sg(C.dvGain) + ' €). Custo inclui o custo de cada ordem e os valores da coluna tax nas compras (' +
-    (nTax ? f(taxTot, 2) + ' € em ' + nTax + (nTax === 1 ? ' compra' : ' compras') + ', natureza por confirmar' : 'nenhum') + ').' +
-    (precosTxt ? ' Preços: ' + precosTxt + '.' : '');
+  // Only what is about this portfolio; how each column is made and its sources are in the Ficha Técnica.
+  const semEua = C.usEst ? C.pos.filter((p) => p.classe === 'Ações' && p.eua === null).map((p) => p.tk) : [];
+  const nota = [
+    precosTxt && 'Preços: ' + precosTxt + '.',
+    DV > 0 && 'Do ganho total, ' + sg(C.dvGain) + ' € são do defensivo.',
+    nTax && 'O custo inclui ' + f(taxTot, 2) + ' € da coluna do imposto em ' + nTax + (nTax === 1 ? ' compra' : ' compras') + ', de natureza por confirmar.',
+    semEua.length && 'Sem o peso dos EUA de ' + semEua.join(', ') + ', a página assume 60%: indica-o em Dados.',
+  ].filter(Boolean).join(' ');
 
   const dist = rows.map((r) => ({ lab: r.tk, w: r.pesoN, color: r.color, tip: r.tip })).concat([{ lab: 'Conta', w: wC, color: CASH_COLOR, tip: conta.tip }]).filter((s) => s.w > 0);
   const eqs = C.pos.filter((p) => p.classe === 'Ações');
@@ -153,15 +153,15 @@ export function renderPos(el, vm) {
   const r = vm.rows.map((p) => `<tr>${cellName(p.tk, p.color, p.curto, p.nome, p.isin + ' · ' + p.classe, p.tip)}
     <td class="r" data-l="Unidades" data-mask="•••">${p.unidades}</td><td class="r" data-l="Preço">${p.preco} €</td><td class="r" data-l="Valor"><b>${p.valor} €</b></td>
     <td class="r" data-l="Custo">${p.custo} €</td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td>
-    <td class="r" data-l="Peso">${p.peso}</td><td class="r" data-l="TER">${esc(p.ter)}</td><td class="r" data-l="EUA*">${esc(p.eua)}</td></tr>`).join('');
+    <td class="r" data-l="Peso">${p.peso}</td><td class="r" data-l="TER">${esc(p.ter)}</td><td class="r" data-l="EUA">${esc(p.eua)}</td></tr>`).join('');
   const c = vm.conta, t = vm.total;
-  const conta = `<tr>${cellName('Conta', CASH_COLOR, 'Dinheiro na conta', '', 'Liquidez', c.tip)}<td></td><td></td><td class="r" data-l="Valor"><b>${c.valor} €</b></td><td></td><td></td><td class="r" data-l="Peso">${c.peso}</td><td></td><td class="r" data-l="EUA*">0%</td></tr>`;
-  const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td>${t.ter ? `<td class="r" data-l="TER média">${t.ter}</td>` : '<td></td>'}<td class="r" data-l="EUA*">${t.eua}</td></tr>`;
+  const conta = `<tr>${cellName('Conta', CASH_COLOR, 'Dinheiro na conta', '', 'Liquidez', c.tip)}<td></td><td></td><td class="r" data-l="Valor"><b>${c.valor} €</b></td><td></td><td></td><td class="r" data-l="Peso">${c.peso}</td><td></td><td class="r" data-l="EUA">0%</td></tr>`;
+  const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td>${t.ter ? `<td class="r" data-l="TER média">${t.ter}</td>` : '<td></td>'}<td class="r" data-l="EUA">${t.eua}</td></tr>`;
   const bar = vm.dist.map((s) => `<div style="flex:${s.w.toFixed(3)};background:${s.color}"${tipAttr(s.tip)}><span>${esc(s.lab)}<i> ${esc(pct(s.w))}</i></span></div>`).join('');
   const stats = vm.stats.map(([fig, txt, tag]) => `<div class="stat"><div class="fig d n">${fig}</div><div class="t">${esc(txt)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div></div>`).join('');
   el.innerHTML = `
 <div class="ptbl"><table class="n">
-  <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA*</th></tr></thead>
+  <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA</th></tr></thead>
   <tbody>${r}${conta}${tot}</tbody>
 </table></div>
 ${vm.custos ? `<p class="hmsg" id="pCustos">${esc(vm.custos)}</p>` : ''}

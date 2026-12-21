@@ -56,7 +56,7 @@ test('the demo: a sale today, with a low income and with its own', () => {
   const own = fiscVM(C, M, S, { tax: 0 }).opcao;
   assert.equal(own.linhas[0].chip, '28% sai mais barato');
   assert.match(own.linhas[0].txt, /998,87 € com englobamento, mais 190,54 €\. Com um rendimento coletável de 23\.089 € ou mais, nunca compensa\.$/);
-  assert.match(own.nota, /46\.178 € para o casal/);
+  assert.match(own.nota, /numa declaração individual\. .*confirma no simulador/);
 });
 
 test('the sales made count with the exclusion by holding period, alone and with a sale today', () => {

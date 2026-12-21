@@ -16,6 +16,7 @@ there, never here: this repository is public and holds code only.
 - Every personal choice is a setting kept in the browser, never a value in the code.
 - Never rename the browser keys `money.*` or the type `money-viewer-referencia`: browsers keep data under them. A new
   key is added to `PARTS` in `site/js/backup.js`.
-- A change to a calculation, a source or a limit updates the "Como se calcula" page (`site/js/calculos.js`) too.
+- A change to a calculation, a source or a limit updates the "Ficha Técnica" page (`site/js/calculos.js`) too, and a new
+  document its bibliography (`site/js/bibliografia.js`). The other pages keep no note on method or sources.
 - `npm test` passes before any commit.
 - Global rules apply by ID. CLOSE-01 is the only closing block.

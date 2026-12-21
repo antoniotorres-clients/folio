@@ -23,7 +23,7 @@ test('the demo: the last 12 whole months at market value, older ones at cost, to
   assert.deepEqual(v.hojeRow, { ...base.hojeRow, g: v.hojeRow.g, base: 'mercado', desde: v.hojeRow.desde }); // the closes add only the gain since the last month end
   assert.equal(v.mDots.length, 12);
   assert.match(v.pMkt, /^M[\d.]+ [\d.]+( L[\d.]+ [\d.]+){12}$/); // 12 month ends and today
-  assert.equal(v.mercado, 'Os meses de dez. 2025 a nov. 2026 aparecem a valor de mercado, ao fecho de cada mês (EODHD); os outros 14 aparecem ao custo de compra.');
+  assert.equal(v.mercado, 'Os meses de dez. 2025 a nov. 2026 aparecem a valor de mercado; os outros 14 aparecem ao custo de compra.');
   // Units held at the end of November times the month's closes.
   const nov = v.rows.find((r) => r.ym === '2026-11');
   const un = {};
