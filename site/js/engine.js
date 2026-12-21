@@ -53,6 +53,26 @@ export function saldoAte(M, ate) {
   return r2(c);
 }
 
+// The return a year that counts when each euro went in or out (TIR, the rate XIRR gives in a spreadsheet): the yearly
+// rate at which the money put in (every movement of the account except interest and dividends, as in depLiq) grows into
+// the total T on the date d. A fraction; null with less than a year since the first movement, because a few months made
+// into a year say nothing, and when no rate, or more than one, solves it.
+export function tir(mov, T, d) {
+  const day = {}; // by day: an account used for card payments has thousands
+  mov.forEach((m) => { if (m.t !== 'JUR' && m.t !== 'DIV' && m.v && m.d <= d) day[m.d] = (day[m.d] || 0) + m.v; });
+  const fl = Object.keys(day).sort().map((k) => [days(k, d) / 365, day[k]]);
+  if (!fl.length || fl[0][0] < 1) return null;
+  const g = (x) => fl.reduce((a, [y, v]) => a + v * Math.exp(x * y), -T); // x = ln(1 + rate)
+  const LO = Math.log(0.001), HI = Math.log(11), N = 160, at = (i) => LO + (HI - LO) * i / N; // from -99,9% to +1000%
+  let k = -1;
+  for (let i = 0; i < N; i++) if (g(at(i)) < 0 !== g(at(i + 1)) < 0) { if (k >= 0) return null; k = i; }
+  if (k < 0) return null;
+  let a = at(k), b = at(k + 1);
+  const neg = g(a) < 0;
+  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (g(m) < 0 === neg) a = m; else b = m; }
+  return Math.exp((a + b) / 2) - 1;
+}
+
 // Positions by FIFO lots, values at the latest prices, cash, deposits, interest, gains and the latent tax.
 // inst(isin, name) gives the instrument facts (instruments.js).
 export function calc(M, inst) {
@@ -115,7 +135,7 @@ export function calc(M, inst) {
     ref, av, pos: ps, posBy, lots, openLots, tx, realized, short,
     AC, DV, CASH: cash, T, dep: r2(dep), lev: r2(lev), depLiq: r2(dep - lev + out), jur: r2(jur), div: r2(div), out: r2(out),
     eqCost: r2(eqCost), dvCost: r2(dvCost), eqGain: r2(AC - eqCost), dvGain: r2(DV - dvCost), gain: r2(AC + DV - eqCost - dvCost),
-    taxable, irs: Math.max(0, IRS * taxable), usac, usEst, jurMes,
+    taxable, irs: Math.max(0, IRS * taxable), usac, usEst, jurMes, tir: tir(M.mov, T, av),
   };
 }
 
