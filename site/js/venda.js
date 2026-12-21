@@ -202,7 +202,7 @@ export function vendaVM(C, S, ui, hoje) {
   } else if (b.w) vm.frase += ' Não afasta as ações nem o defensivo das bandas do teu perfil.';
 
   const curtos = [...new Set(todas.filter((l) => l.curtos).map((l) => l.nome))];
-  if (curtos.length) vm.notas.push('Com mais-valia em lotes de menos de 365 dias: ' + curtos.join('; ') + '. Vê a regra do englobamento em «No ano da venda», no fim da página.');
+  if (curtos.length) vm.notas.push('Com mais-valia em lotes de menos de 365 dias: ' + curtos.join('; ') + '. Vê a regra do englobamento em «Lotes com menos de 365 dias e englobamento», na informação complementar.');
   if (Math.abs(tr) >= 0.005) vm.notas.push('O IRS conta com as vendas já feitas em ' + ano + ' (saldo tributável de ' + eur(tr) + '); numa espera até outro ano, já não.');
   let pd = null;
   C.pos.forEach((p) => { if (pd === null || p.pd < pd) pd = p.pd; });
@@ -225,6 +225,6 @@ export function renderVenda(vm) {
 <div role="status">${vm.erro ? `<p class="hmsg warn" id="fvErr">${esc(vm.erro)}</p>` : ''}${vm.frase ? `<p class="hmsg ${vm.tom}" id="fvFrase">${esc(vm.frase)}</p>` : ''}</div>
 ${vm.linhas ? `<div class="htbl"><table class="n"><thead><tr><th>Vender</th><th class="r">IRS a pôr de lado</th><th class="r">Unidades</th><th class="r">Valor da venda</th><th class="r">Ações depois</th><th class="r">Defensivo depois</th><th>Se esperares</th></tr></thead><tbody>${rows}</tbody></table></div>
 ${vm.curtas.length ? `<p class="fine">Sozinhos não chegam: ${esc(vm.curtas.map((c) => c.tk + ' (até ' + eur(c.max) + ')').join(', '))}.</p>` : ''}${vm.notas.map((n) => `<p class="fine">${esc(n)}</p>`).join('')}
-<p class="fine">O IRS não é retido na venda: paga-se com a declaração do ano seguinte. Não conta vendas noutras corretoras nem o englobamento por opção, que está em «No ano da venda», no fim da página.</p>` : ''}
+<p class="fine">O IRS não é retido na venda: paga-se com a declaração do ano seguinte. Não conta vendas noutras corretoras nem o englobamento por opção, que está em «Lotes com menos de 365 dias e englobamento», na informação complementar.</p>` : ''}
 ${vm.conta ? `<p class="fine">${esc(vm.conta)}</p>` : ''}</section>`;
 }

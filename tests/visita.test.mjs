@@ -45,13 +45,13 @@ test('every control a stop names exists', () => {
   // [the visit, the stop's page, words of its text, where the control is drawn, the control]
   const named = [
     [STOPS, 'resumo', 'O olho', 'site/index.html', /<button class="eye"/],
-    [STOPS, 'resumo', 'A frase por baixo', 'site/js/resumo.js', /class="verdict/],
+    [STOPS, 'resumo', 'A frase por cima', 'site/js/mais.js', /class="verdict/],
     [STOPS, 'risco', 'Arrasta a queda', 'site/js/risco.js', /type="range"/],
     [STOPS, 'projecao', 'Muda as taxas', 'site/js/projecao.js', /<input/],
     [STOPS, 'dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],
     [PRIMEIRA, 'resumo', 'O olho', 'site/index.html', /<button class="eye"/],
     [PRIMEIRA, 'resumo', 'Ficha Técnica', 'site/index.html', /<a class="nl" href="#calculos">Ficha Técnica<\/a>/],
-    [PRIMEIRA, 'resumo', 'A frase por baixo', 'site/js/resumo.js', /class="verdict/],
+    [PRIMEIRA, 'resumo', 'A frase por cima', 'site/js/mais.js', /class="verdict/],
     [PRIMEIRA, 'risco', 'Arrasta a queda', 'site/js/risco.js', /type="range"/],
     [PRIMEIRA, 'dados', 'extrato de transações', 'site/js/dados.js', /extrato de transações/],
   ];
