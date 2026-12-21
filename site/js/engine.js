@@ -1,7 +1,7 @@
 // The calculations of the "Carteira TR" tool, ported with the same arithmetic so that the same data gives the same
 // numbers. Pure functions: no DOM, no storage. Nothing personal lives here: every choice of the user (profile, plan,
-// emergency fund, scenario) arrives as a parameter from settings.js. Only public facts stay in code: Portuguese tax law
-// (28%, exclusion by holding period) and the instrument facts in instruments.js.
+// emergency fund, scenario, residence) arrives as a parameter from settings.js. Only public facts stay in code:
+// Portuguese tax law (the rates, in residencia.js, and the exclusion by holding period) and the facts in instruments.js.
 //
 // The model M, as the CSV import and the demo build it:
 //   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, h? (HH:MM of a quote), src } }, nomes: { ISIN: name },
@@ -11,7 +11,9 @@
 //   depLiq, the money put in: deposits less withdrawals, plus every other movement of the account (a card payment takes
 //   money out, a refund puts it back), so that only the investments and the interest make the return.
 
-export const IRS = 0.28; // autonomous rate on capital gains and interest
+import { CONTINENTE } from './residencia.js';
+
+export const IRS = CONTINENTE.mais; // autonomous rate on capital gains and interest in mainland Portugal
 
 // Numbers in pt-PT: 1.234,56 (no grouping library, so every browser and Node give the same text). Rounded on the
 // decimal value, half away from zero (1,005 is 1,01, which toFixed alone writes 1,00), and a value that rounds to zero
@@ -75,7 +77,8 @@ export function tir(mov, T, d) {
 
 // Positions by FIFO lots, values at the latest prices, cash, deposits, interest, gains and the latent tax.
 // inst(isin, name) gives the instrument facts (instruments.js).
-export function calc(M, inst) {
+// taxas: the rates of the user's residence (residencia.js taxasDe); they go with the result, as C.taxas.
+export function calc(M, inst, taxas = CONTINENTE) {
   const tx = M.tx.map((t, i) => ({ ...t, i }));
   // FIFO per ISIN; on the same day, buys before sells. Of each sale (venda), the part of each lot: aq has the costs of
   // buying in it (cAq, apart, for the IRS form).
@@ -136,7 +139,7 @@ export function calc(M, inst) {
     ref, av, pos: ps, posBy, lots, openLots, tx, realized, short,
     AC, DV, CASH: cash, T, dep: r2(dep), lev: r2(lev), depLiq: r2(dep - lev + out), jur: r2(jur), div: r2(div), out: r2(out),
     eqCost: r2(eqCost), dvCost: r2(dvCost), eqGain: r2(AC - eqCost), dvGain: r2(DV - dvCost), gain: r2(AC + DV - eqCost - dvCost),
-    taxable, irs: Math.max(0, IRS * taxable), usac, usEst, jurMes, tir: tir(M.mov, T, av),
+    taxable, taxas, irs: Math.max(0, taxas.mais * taxable), usac, usEst, jurMes, tir: tir(M.mov, T, av),
   };
 }
 

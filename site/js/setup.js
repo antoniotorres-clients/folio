@@ -11,6 +11,7 @@ import { readBackup, applyBackup } from './backup.js';
 import { reload } from './unload.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
 import { contaLiq, bcePossivel } from './settings.js';
+import { taxaConta } from './residencia.js';
 
 export const SEEN = 'money.setup.v1'; // the setup was opened once in this browser: it no longer opens by itself
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -95,11 +96,11 @@ export function mountSetup(el, pane, app) {
   };
 
   // What the whole portfolio would earn a year at the profile's targets: shares at the return chosen, the defensive
-  // class at the scenario's rate, the account at its own rate less 28% (the ECB's, or 2%, until step 6 gives it).
+  // class at the scenario's rate, the account at its own rate less the IRS (the ECB's, or 2%, until step 6 gives it).
   function rende(ce) {
     const nota = 'Uma hipótese para a Projeção, que mostra também 2 pontos abaixo e acima.';
     if (!ce || !d.perfil) return nota;
-    const b = app.mkt().bce, c = d.conta && typeof d.conta.bruta === 'number' ? contaLiq(d) : (b ? b.taxa : 2) * 0.72, p = d.perfil, i = nivelDe(p);
+    const b = app.mkt().bce, c = d.conta && typeof d.conta.bruta === 'number' ? contaLiq(d) : (b ? b.taxa : 2) * (1 - taxaConta(d)), p = d.perfil, i = nivelDe(p);
     const r = (a, df) => fmt((p.acoes.alvo * a + p.defensivo.alvo * df + p.liquidez.alvo * c) / 100, 1);
     return `${i >= 0 ? 'Com o perfil ' + NIVEIS[i].nome : 'Com o teu perfil'}, a carteira toda rende cerca de <b>${r(ce.acoes, ce.defensivo)}% ao ano</b> (de ${r(ce.prudente.acoes, ce.prudente.defensivo)} a ${r(ce.favoravel.acoes, ce.favoravel.defensivo)}%). ${nota}`;
   }

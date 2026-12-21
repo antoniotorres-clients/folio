@@ -8,6 +8,7 @@
 import { calc, fmt, pct, sg, dt, mLab, addY, excl, IRS, planExec, r2 } from './engine.js';
 import { SERIES_DIA, HICP_DIA } from './historico.js';
 import { makeInst } from './inst.js';
+import { RESIDENCIAS, taxaTxt } from './residencia.js';
 import { demoModel } from './demo.js';
 import { riscoVM, CRASH0 } from './risco.js';
 import { baseScenario } from './resumo.js';
@@ -198,12 +199,12 @@ export const FONTES = [
   },
   {
     id: 'lei', nome: 'Lei portuguesa (IRS)',
-    da: 'As regras dos impostos: a taxa de 28%, a exclusão pela antiguidade, o englobamento, os escalões e o anexo de cada venda.',
+    da: 'As regras dos impostos: as taxas do continente, dos Açores e da Madeira, a exclusão pela antiguidade, o englobamento, os escalões e o anexo de cada venda.',
     quem: 'O Código do IRS e o Orçamento do Estado de cada ano. Cada artigo, impresso e instrução que o Folio usa está na bibliografia, com a ligação para o texto oficial.',
     fiavel: 'É a lei, lida no Portal das Finanças. O Folio aplica-a a números que vês e podes conferir.',
     limites: [
       'As regras e os escalões mudam com cada Orçamento: o de 2027 foi aprovado a 24/11/2026 e, a ' + dt(VERIFICADO) + ', ainda não estava publicado.',
-      'As taxas são as de quem tem residência fiscal em Portugal continental: nos Açores e na Madeira há reduções, e quem reside noutro país segue outras regras (ver os limites da Fiscalidade).',
+      'Os Açores e a Madeira têm taxas próprias, em diplomas regionais, que podem mudar em datas diferentes das do continente. Quem reside noutro país segue outras regras, que o Folio não conhece.',
       'O Folio estima; não substitui a declaração nem o Relatório Fiscal da Trade Republic, que prevalece.',
     ],
     limite: 'Pública.', uso: 'Está no código da página.',
@@ -482,7 +483,7 @@ export function calcVM(now = new Date()) {
         'Custo por ano = valor de cada ETF × a sua TER. A TER média pesa cada ETF pelo valor; a conta fica de fora. O fundo já desconta a TER no preço, por isso não se subtrai do ganho.',
         'O custo inclui a comissão de cada ordem e o valor que algumas compras trazem na coluna do imposto. O ganho total inclui o defensivo.',
         'Exposição aos EUA: o valor de cada ETF de ações vezes o peso dos EUA nele. Num ETF sem esse dado, conta 60%.',
-        'IRS se vendesses hoje, na dica de cada fundo: 28% do ganho, com a parte isenta de cada lote à data de avaliação (ver Fiscalidade).',
+        'IRS se vendesses hoje, na dica de cada fundo: a taxa da tua residência fiscal sobre o ganho, com a parte isenta de cada lote à data de avaliação (ver Fiscalidade).',
         'Comissões de ordens: a soma das que o extrato mostra, em compras e vendas, também de ETF que já vendeste. O imposto retido não conta como comissão.',
         'Preço em uso: o mais recente entre o da última atualização, o que escreveste em Dados e o da última compra no extrato (o preço da ordem, sem custos).',
       ],
@@ -513,7 +514,6 @@ export function calcVM(now = new Date()) {
         'O que dois ETF têm em comum é estimado pelas regiões, não título a título: na mesma região, índices de fornecedores diferentes não têm exatamente as mesmas empresas, por isso o número real é um pouco menor.',
         'A repartição por regiões é arredondada, de fichas de 2026, e muda com os mercados.',
         'A simulação assume que os dois ETF rendem o mesmo antes de custos. Não conta a diferença entre o preço de compra e o de venda, o desvio de cada fundo face ao seu índice, nem o IRS dos dividendos de um fundo que os distribua (a página avisa quando um distribui e o outro acumula).',
-        'O IRS usa a taxa de 28% de quem reside no continente: nos Açores é mais baixa (ver os limites da Fiscalidade), e juntar custa menos do que a página mostra.',
         'O IRS da venda sai do que reinvestes no próprio dia; na prática só o pagas no ano seguinte.',
         'Um ETF fora da lista que a página conhece, ou de um setor ou país, fica por classificar e fora da estimativa.',
         'É uma estimativa: não decide por ti e não substitui o Relatório Fiscal da Trade Republic.',
@@ -616,7 +616,7 @@ export function calcVM(now = new Date()) {
       como: [
         'Mês a mês, durante 10, 20 ou 30 anos, a partir dos valores de hoje. A página abre no prazo do teu perfil; as contas das outras páginas ficam nos 10 anos.',
         'Cada classe cresce à sua taxa. A taxa anual passa a mensal com juro composto: (1 + taxa) elevado a 1/12, menos 1.',
-        'A conta rende a taxa bruta que indicaste menos os 28% de imposto, a taxa de quem reside no continente (ver os limites da Fiscalidade).',
+        'A conta rende a taxa bruta que indicaste menos o imposto sobre juros da tua residência fiscal: 28% no continente, 19,6% nos Açores e na Madeira (28% na Madeira se a conta ainda está na entidade alemã).',
         'No fim de cada mês entra o reforço, dividido como no Plano: com a fase 1 escolhida, vai todo para o defensivo sempre que este fica abaixo do alvo.',
         'Três cenários, prudente, base e favorável, com os retornos que escolheste.',
         'Valorização = valor projetado − (património de hoje + reforços). Em euros de hoje, cada reforço conta a partir da sua data.',
@@ -671,26 +671,28 @@ export function calcVM(now = new Date()) {
       mostra: 'Quanto IRS pagarias se vendesses, e como a antiguidade de cada lote baixa a taxa.',
       como: [
         'Mais-valia de um lote = valor de venda − custo de compra, com comissões. Vendem-se primeiro as unidades mais antigas de cada ETF (FIFO), e o custo da ordem de venda reparte-se pelos lotes vendidos.',
-        'IRS = 28% da mais-valia (taxa autónoma), para quem tem residência fiscal em Portugal continental.',
-        'Antiguidade: depois de 2 anos e 1 dia, 10% da mais-valia fica isenta; depois de 5 anos, 20%; depois de 8 anos, 30%. A taxa efetiva desce para 25,2%, 22,4% e 19,6%.',
-        'IRS latente = soma, lote a lote, de (valor − custo) × (1 − parte isenta) × 28%, à data de avaliação: a do preço mais antigo em uso, nunca antes do último movimento. Um só preço antigo atrasa a antiguidade de todos os lotes. A perda de um lote abate o ganho de outro.',
+        'IRS = mais-valia × a taxa autónoma da residência fiscal que escolhes em Dados: 28% no continente e na Madeira, 19,6% nos Açores (tabela abaixo). Sem escolha, a do continente.',
+        'Antiguidade: depois de 2 anos e 1 dia, 10% da mais-valia fica isenta; depois de 5 anos, 20%; depois de 8 anos, 30%. A taxa efetiva desce de 28% para 25,2%, 22,4% e 19,6%; nos Açores, de 19,6% para ' + [1, 2, 3].map((i) => taxaTxt(RESIDENCIAS.acores.mais * (10 - i) / 10)).join(', ').replace(/, ([^ ]+)$/, ' e $1') + '.',
+        'IRS latente = soma, lote a lote, de (valor − custo) × (1 − parte isenta) × taxa, à data de avaliação: a do preço mais antigo em uso, nunca antes do último movimento. Um só preço antigo atrasa a antiguidade de todos os lotes. A perda de um lote abate o ganho de outro.',
         'Uma venda hoje soma-se às vendas já feitas no mesmo ano: o IRS da venda é o que ela acrescenta ao imposto do ano.',
         'Venda total: hoje e, com o plano, o perfil e o cenário base definidos, nos anos 2, 5, 8 e 10, lote a lote, com a taxa de cada antiguidade. Capital investido = depósitos líquidos + reforços. Em euros de hoje, com ' + INFL + '% de inflação por ano. Não muda com os controlos da Projeção.',
         'Venda parcial: o que tens de vender = o que queres + o IRS dessa venda + ' + eur(ORDEM, 0) + ' por ordem, com os lotes mais antigos primeiro. A antiguidade conta à data de hoje e o valor aos preços em uso. Se a venda der perda e baixar o IRS do ano, essa baixa é dita mas não conta como dinheiro recebido. Os pesos de cada classe são os que ficam depois de gastares o dinheiro e pagares o IRS.',
         'Venda parcial, combinações: a página procura a mistura de ETF que paga menos IRS e mostra-a quando poupa 1 € ou mais. Se a venda mais barata afastar as ações ou o defensivo das bandas do teu perfil (mais do que estão hoje), procura também a mais barata que não o faz. A procura é por passos e fica, em regra, a menos de 1 € do mínimo. Nunca sugere vender mais do que o preciso para apanhar lotes com perda.',
         'Venda parcial, esperar: o primeiro dia em que a mesma venda, aos preços de hoje, paga pelo menos 1 € a menos, porque um lote passa para a taxa seguinte. Num dia de outro ano já não contam as vendas feitas este ano, nem as suas perdas.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
-        'Englobamento por opção: a página compara o IRS a 28% com o que a mesma mais-valia tributável acrescenta ao imposto do teu rendimento coletável, escalão a escalão: imposto(rendimento + mais-valia) − imposto(rendimento), com a taxa adicional de solidariedade acima de 80.000 €. A exclusão pela antiguidade é igual nos dois casos. Usa o ano do rendimento que indicaste em Dados, porque a escolha faz-se na declaração, no ano seguinte.',
-        'Escalões de 2026 (Decreto-Lei n.º 212/2026): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais; numa declaração conjunta, o limite é o dobro, ' + eur(2 * limiteDe(2026), 0) + ' para o casal. Os de 2027 (' + eur(limiteDe(2027), 0) + ' nesse limite) foram votados e, a ' + dt(VERIFICADO) + ', ainda não estavam publicados.',
-        'Ano com menos-valia: a opção pelo englobamento guarda-a para os 5 anos seguintes. O valor que a página mostra é o máximo, 28% da perda, e só existe se houver mais-valias nesses anos.',
+        'Englobamento por opção: a página compara o IRS à taxa autónoma com o que a mesma mais-valia tributável acrescenta ao imposto do teu rendimento coletável, escalão a escalão: imposto(rendimento + mais-valia) − imposto(rendimento), com a taxa adicional de solidariedade acima de 80.000 €. A exclusão pela antiguidade é igual nos dois casos. Usa o ano do rendimento que indicaste em Dados, porque a escolha faz-se na declaração, no ano seguinte.',
+        'Escalões de 2026 (Decreto-Lei n.º 212/2026): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais; numa declaração conjunta, o limite é o dobro, ' + eur(2 * limiteDe(2026), 0) + ' para o casal. Nos Açores e na Madeira cada taxa é 30% mais baixa. O limite dos Açores é o mesmo; o da Madeira sobe para ' + eur(limiteDe(2026, RESIDENCIAS.madeira), 0) + ', porque a taxa das mais-valias não baixa. Os de 2027 (' + eur(limiteDe(2027), 0) + ' nesse limite) foram votados e, a ' + dt(VERIFICADO) + ', ainda não estavam publicados.',
+        'Ano com menos-valia: a opção pelo englobamento guarda-a para os 5 anos seguintes. O valor que a página mostra é o máximo, a taxa das mais-valias vezes a perda, e só existe se houver mais-valias nesses anos.',
         'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
         'Linhas para a declaração: uma por lote vendido, com os campos dos impressos aprovados pela Portaria n.º 104/2026/1. O impresso pede as despesas à parte: o custo da ordem de compra sai da aquisição e junta-se ao da venda, na proporção das unidades, sem mudar a mais-valia. Os cêntimos de cada venda somam sempre o total dela.',
         'País da fonte: o do emitente, pelas duas primeiras letras do ISIN. País da contraparte: o da entidade que fez a venda, 620 pela sucursal portuguesa e 276 pela entidade alemã. Os códigos G20 e G22 são os dos fundos; num título que a página não reconhece como fundo, o código fica por confirmar.',
         'Juros e dividendos pagos pela entidade alemã: Anexo J, quadro 8A (juros com o código E21, dividendos com o E11), no ano em que são recebidos, e a conta nessa entidade no quadro 11. Os juros pagos pela sucursal portuguesa já trazem o imposto retido e não se declaram.',
         'Relatório Fiscal: os números que escreves em Dados conferem com o CSV quando a diferença é de 5 cêntimos ou menos. A diferença é o relatório menos o CSV. Quando diferem, prevalece o relatório.',
       ],
-      exemplo: fiscalidade,
-      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'Residência nos Açores: as taxas do IRS são 30% mais baixas, também as especiais, por isso a taxa sobre a mais-valia é 19,6% e não 28%. O Folio usa sempre 28%: o IRS que mostra é mais alto do que o teu.', 'Residência na Madeira: em 2026, os escalões e o imposto retido sobre juros e dividendos também são 30% mais baixos. Para as mais-valias não se encontrou um documento oficial que o confirme: pergunta à Autoridade Tributária antes de contares com isso. O Folio usa sempre 28%.', 'Residência fiscal noutro país: estas regras não são as tuas, e o IRS que a página mostra não se aplica.', 'A lei só dá a parte isenta pela antiguidade a títulos admitidos à negociação em bolsa e a fundos abertos. O Folio aplica-a a todos os lotes: num derivado (um knock-out, um warrant) ou num título fora de bolsa com mais de 2 anos, o IRS que mostra é baixo demais.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS. O englobamento por opção compara-se à parte, em «No ano da venda».', 'A comparação do englobamento por opção é para uma declaração individual e só conhece os ETF desta carteira: não conta outros rendimentos da categoria G, que a opção junta, nem perdas de anos anteriores, deduções à coleta, mínimo de existência, IRS Jovem ou as taxas dos Açores e da Madeira. Os juros da conta são de outra categoria, com uma opção à parte, que a página não compara.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
+      exemplo: fiscalidade, exemploNota: 'A demonstração usa as taxas do continente.',
+      residencias: [['Mais-valias', 'mais'], ['Juros e dividendos retidos em Portugal', 'retido'], ['Juros e dividendos pagos do estrangeiro (Anexo J)', 'mais']].map(([nome, k]) => ({ nome, v: Object.values(RESIDENCIAS).map((r) => taxaTxt(r[k])) }))
+        .concat([{ nome: 'Escalões de 2026', v: Object.values(RESIDENCIAS).map((r) => (r.escaloes === 1 ? 'nacionais' : '−' + fmt((1 - r.escaloes) * 100) + '%')) }]),
+      limites: ['É uma estimativa: a declaração é tua e o Relatório Fiscal da Trade Republic prevalece.', 'A residência fiscal é uma só para todos os anos: se mudaste de região, as vendas antigas aparecem com as taxas da atual.', 'Nos Açores e na Madeira (nesta, desde 2025), a retenção mais baixa sobre juros e dividendos depende de o banco saber onde resides. Se reteve 28%, podes reclamar à Autoridade Tributária no prazo de dois anos (informação vinculativa n.º 25858, sobre um caso dos Açores).', 'Os escalões da Madeira para 2027 ainda não estão aprovados: para esse ano, a página não compara o englobamento de quem lá reside.', 'Na Madeira, alguns guias de bancos indicam 19,6% também para as mais-valias. O diploma regional só baixa as taxas retidas e os escalões, e o Folio segue o diploma.', 'Residência fiscal noutro país: estas regras não são as tuas, e o IRS que a página mostra não se aplica.', 'A lei só dá a parte isenta pela antiguidade a títulos admitidos à negociação em bolsa e a fundos abertos. O Folio aplica-a a todos os lotes: num derivado (um knock-out, um warrant) ou num título fora de bolsa com mais de 2 anos, o IRS que mostra é baixo demais.', 'Uma menos-valia abate as mais-valias do mesmo ano; só passa para os anos seguintes com o englobamento, no ano da perda.', 'A venda parcial não conhece as vendas noutras corretoras, que contam para o mesmo IRS. O englobamento por opção compara-se à parte, em «No ano da venda».', 'A comparação do englobamento por opção é para uma declaração individual e só conhece os ETF desta carteira: não conta outros rendimentos da categoria G, que a opção junta, nem perdas de anos anteriores, deduções à coleta, mínimo de existência ou IRS Jovem. Os juros da conta são de outra categoria, com uma opção à parte, que a página não compara.', 'Quando a venda é feita pela sucursal, há fontes que mandam os fundos estrangeiros para o Anexo J. A página segue a lei (CIRS, artigo 18.º) e o guia da Ordem dos Contabilistas: Anexo G, desde que a sucursal comunique a venda à AT.', 'A correção monetária do custo, que a AT aplica sozinha às partes sociais com mais de 24 meses, não entra nestas contas.', 'A antiguidade conta-se lote a lote: é a leitura que a página faz da lei, que fala nos «ativos detidos» sem o dizer expressamente.', 'Nenhuma venda tem IRS retido: a lei não prevê retenção sobre mais-valias, e o imposto paga-se com a declaração.'],
       fontes: ['tr', 'lei'],
     },
   ];
@@ -714,6 +716,7 @@ function secao(s, F) {
   const ex = `<div class="cs-ex"><h3>Exemplo da demonstração</h3><dl class="cs-dl">${s.exemplo.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>${s.exemploNota ? `<p class="fine">${esc(s.exemploNota)}</p>` : ''}</div>`;
   const niveis = s.niveis ? `<h3>Os cinco perfis-modelo</h3>${table(['Perfil', 'Ações', 'Defensivo', 'Conta', 'Pior queda desde 1999', 'Tempo de recuperação'], s.niveis.map((n) => [n.nome, n.a, n.d, n.l, n.queda, n.rec]), 'cs-t')}` : '';
   const pesos = s.pesos ? `<h3>Peso de cada fator na nota</h3>${table(['Fator', CAT_LAB.nucleo, CAT_LAB.diversificar, CAT_LAB.degrau], s.pesos.map((p) => [p.fator, ...p.v]), 'cs-t')}` : '';
+  const residencias = s.residencias ? `<h3>Taxas por residência fiscal</h3>${table(['Rendimento', 'Continente', 'Açores', 'Madeira'], s.residencias.map((r) => [r.nome, ...r.v]), 'cs-t')}` : '';
   const tipos = s.tipos ? `<h3>Fora dos EUA, por tipo de índice</h3>${table(['Tipo de índice', 'Europa', 'Outros desenvolvidos', 'Emergentes'], s.tipos.map((t) => [t.nome, ...t.v]), 'cs-t')}` : '';
   const fontes = s.fontes.map((id) => F.find((x) => x.id === id)).filter(Boolean).map((x) => `<button type="button" class="textbtn" data-cs="cf-${x.id}">${esc(x.nome)}</button>`);
   const docs = citadas(s.id);
@@ -721,7 +724,7 @@ function secao(s, F) {
 <div class="hh"><h2 id="cs-${s.id}" tabindex="-1">${esc(s.titulo)}</h2>${s.pagina ? `<a class="cs-go" href="#${s.pagina}">${esc(s.paginaLab || 'Abrir ' + s.titulo)}</a>` : ''}</div>
 <p class="cs-what">${esc(s.mostra)}</p>
 <h3>Como se calcula</h3>${list(s.como)}
-${niveis}${pesos}${tipos}${ex}
+${niveis}${pesos}${tipos}${residencias}${ex}
 <h3>Limites</h3>${list(s.limites)}
 <h3>Fontes</h3><p class="cs-src">${fontes.join('')}</p>
 ${docs.length ? `<h3>Documentos consultados</h3><ul class="cs-docs">${docs.map((x) => `<li>${fora(x)}</li>`).join('')}</ul>` : ''}
@@ -760,7 +763,7 @@ ${list([
     'O que o extrato não tem (os preços de hoje e do passado, a inflação, os dados dos ETF) vem do servidor da página, que o pede a fontes públicas. O servidor recebe os ISIN e os símbolos de bolsa dos fundos, nunca quantidades nem valores.',
     'Só as entradas autorizadas no servidor recebem esses dados, porque as fontes dos preços só permitem uso pessoal. Numa entrada sem acesso, escreves os preços em Dados.',
     'O que é uma escolha tua (perfil, plano, fundo de emergência, cenários) escreves no perfil ou em Dados. O Folio não o adivinha.',
-    'As contas de impostos são para quem tem residência fiscal em Portugal continental. Nos Açores e na Madeira há taxas mais baixas, e quem reside noutro país segue outras regras: os limites da Fiscalidade dizem o que muda.',
+    'As contas de impostos usam as taxas da residência fiscal que escolhes em Dados: Portugal continental, Açores ou Madeira. Sem escolha, as do continente. Quem reside noutro país segue outras regras, que o Folio não conhece.',
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}

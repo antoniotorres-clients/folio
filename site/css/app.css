@@ -959,6 +959,8 @@ fieldset.conta .frow.suc .fld.wide { flex: 0 1 300px; }
 .tbl.irs td:first-child, .tbl.irs th:first-child { width: 100px; padding-left: 0; }
 .tbl.irs td:last-child { width: 70px; text-align: center; }
 fieldset.irs .frow { margin-top: 22px; }
+fieldset.irs .frow.resid { margin: 0 0 10px; }
+.hint.resid { margin: 14px 0 22px; }
 @media (max-width: 700px) {
   .cfi { flex-direction: column; gap: 6px; padding-bottom: 12px; }
   .tbl.irs thead { display: none; }

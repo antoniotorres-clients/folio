@@ -3,7 +3,7 @@
 // amount, the year in focus and the equity returns are adjustable on the page for the visit. The calculations are those of the "Carteira TR" tool (projM, its sale simulation); the amount, the returns, the phase rule and the
 // profile come from the settings (S). The prudent and favourable scenarios are optional settings: without them only
 // the base is drawn.
-import { fmt, pct, sg, dt, mLab, addM, excl, IRS, projM } from './engine.js';
+import { fmt, pct, sg, dt, mLab, addM, excl, projM } from './engine.js';
 import { contaLiq } from './settings.js';
 import { axLab } from './evolucao.js';
 
@@ -70,7 +70,7 @@ export function taxSim(C, S, anos = VENDAS[10]) {
   const lots = C.openLots.map((L) => ({ d: L.d, eq: C.posBy[L.isin].classe === 'Ações', v: L.valor, c: L.custo }));
   let A = C.AC, D = C.DV, K = C.CASH;
   const out = [{ n: 0, valor: C.T, irs: C.irs }];
-  const irsAt = (dRef) => { let t = 0; lots.forEach((l) => { t += (l.v - l.c) * (1 - excl(l.d, dRef)); }); return Math.max(0, IRS * t); };
+  const irsAt = (dRef) => { let t = 0; lots.forEach((l) => { t += (l.v - l.c) * (1 - excl(l.d, dRef)); }); return Math.max(0, C.taxas.mais * t); };
   for (let m = 1; m <= Math.round(12 * Math.max(...anos)); m++) {
     lots.forEach((l) => { l.v *= 1 + (l.eq ? ma : md); });
     A *= 1 + ma; D *= 1 + md; K *= 1 + mc;

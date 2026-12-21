@@ -22,7 +22,9 @@
 //   poupanca: what is left each month, on average, after the expenses (€); Plano compares the plan with it
 //   relatorio: [ { ano, juros?, rea?, aq? } ]  figures of the Trade Republic tax report, per year (€): interest of the
 //              German entity (Anexo J, E21), and the sales' realisation and acquisition with costs; Fiscalidade compares
-//   rendimento: { ano, v }  the year's taxable income (€) without the gains on ETFs, to decide the mandatory aggregation rule and compare the option with the 28%
+//   residencia: 'continente' | 'acores' | 'madeira'  the residence for tax, which gives the IRS rates (residencia.js);
+//              without it, the mainland's
+//   rendimento: { ano, v }  the year's taxable income (€) without the gains on ETFs, to decide the mandatory aggregation rule and compare the option with the residence's rate
 //   pontuais: [ { d, v (€), compras: { ISIN: € } } ]  the one-off reinforcements the user recorded in Plano (at most
 //              40); planExec leaves their buys out of the plan's count
 //   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
@@ -32,6 +34,7 @@
 
 import { TIPO_NOME, MAX_FORA } from './fora.js';
 import { OBJETIVOS, PRAZOS } from './sugestao.js';
+import { RESIDENCIAS, taxaConta } from './residencia.js';
 
 const KEY = 'money.settings.v1';
 export const CLASSES = [
@@ -77,10 +80,10 @@ export const MAX_PONTUAIS = 40;
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 
-// What the account earns a year, net of the 28% on interest, as the projections use it: the account's own gross rate
+// What the account earns a year, net of the IRS on interest, as the projections use it: the account's own gross rate
 // when it is set; settings saved before 2026-12-15 may still carry it in the base scenario.
 export function contaLiq(S) {
-  if (S.conta && num(S.conta.bruta)) return S.conta.bruta * 0.72;
+  if (S.conta && num(S.conta.bruta)) return S.conta.bruta * (1 - taxaConta(S));
   return S.cenario && num(S.cenario.conta) ? S.cenario.conta : 0;
 }
 // Whether the account can be set to follow the ECB: only with a rate to keep meanwhile, the ECB's last answer or the
@@ -157,6 +160,7 @@ export function check(s) {
       if (x.fundo && x.tipo !== 'conta') out.push(`Património fora da Trade Republic: só uma conta ou depósito pode ser o fundo de emergência (${nome}).`);
     });
   }
+  if (s.residencia !== undefined && !(typeof s.residencia === 'string' && Object.hasOwn(RESIDENCIAS, s.residencia))) out.push('Residência fiscal: escolhe Portugal continental, Açores ou Madeira.');
   if (s.poupanca !== undefined && s.poupanca !== null && !(num(s.poupanca) && s.poupanca >= 0)) out.push('Poupança mensal: indica um valor em euros, zero ou mais.');
   if (s.relatorio !== undefined) {
     const anos = {};

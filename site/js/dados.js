@@ -8,6 +8,7 @@ import { makeInst } from './inst.js';
 import { CLASSES, MAX_RELATORIO, bcePossivel } from './settings.js';
 import { lab, atraso } from './historico.js';
 import { TIPOS, MAX_FORA } from './fora.js';
+import { RESIDENCIAS } from './residencia.js';
 import { readForm, changedFields, carryOver } from './form-edits.js';
 import { askBeforeLeaving } from './unload.js';
 
@@ -192,13 +193,15 @@ export function mountDados(el, app) {
           <div class="row"><button type="button" class="btn ghost" data-act="foraAdd"${(S.fora || []).length >= MAX_FORA ? ' disabled' : ''}>Acrescentar uma linha</button><span class="hint">até ${MAX_FORA} linhas; uma linha vazia não conta</span></div>
           <div class="frow">${fld('Poupança mensal (€)', inp('po.mensal', S.poupanca, ''))}</div>
           <p class="hint">O que sobra por mês, em média, depois das despesas. O Plano compara-a com o reforço mensal.</p></fieldset>
-        <fieldset class="irs"><legend>Impostos: Relatório Fiscal e rendimento</legend>
+        <fieldset class="irs"><legend>Impostos: residência, Relatório Fiscal e rendimento</legend>
+          <div class="frow resid">${fld('Residência fiscal', `<select class="in" name="ir.resid"><option value="">por indicar (conta como continente)</option>${Object.values(RESIDENCIAS).map((r) => `<option value="${r.k}"${S.residencia === r.k ? ' selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>`, 'wide')}</div>
+          <p class="hint">Os Açores e a Madeira têm taxas de IRS próprias. A escolha vale para todos os anos da página.</p>
           <p class="hint">Copia do Relatório Fiscal da Trade Republic os valores de cada ano. A Fiscalidade compara-os com o que o CSV dá. Sem vendas nesse ano, deixa a realização e a aquisição vazias.</p>
           <table class="tbl irs"><thead><tr><th>Ano</th><th>Juros da entidade alemã (E21, €)</th><th>Vendas: realização (€)</th><th>Vendas: aquisição e despesas (€)</th><th><span class="vh">Apagar</span></th></tr></thead>
           <tbody id="dRel">${(S.relatorio && S.relatorio.length ? S.relatorio : [{}]).map(relRow).join('')}</tbody></table>
           <div class="row"><button type="button" class="btn ghost" data-act="relAdd"${(S.relatorio || []).length >= MAX_RELATORIO ? ' disabled' : ''}>Acrescentar um ano</button></div>
           <div class="frow">${fld('Ano do rendimento', `<input class="in n" type="text" inputmode="numeric" maxlength="4" autocomplete="off" name="ir.ano" value="${esc((S.rendimento || {}).ano || new Date().getFullYear())}">`)}${fld('Rendimento coletável (€)', inp('ir.v', (S.rendimento || {}).v, ''))}</div>
-          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano, sem as mais-valias dos ETF: a Fiscalidade soma as das vendas do CSV e as de uma venda hoje. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento, e se escolhê-lo sai mais barato do que os 28%. Para decidir na declaração do ano anterior, indica aqui o rendimento desse ano.</p></fieldset>
+          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano, sem as mais-valias dos ETF: a Fiscalidade soma as das vendas do CSV e as de uma venda hoje. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento, e se escolhê-lo sai mais barato do que a taxa das mais-valias. Para decidir na declaração do ano anterior, indica aqui o rendimento desse ano.</p></fieldset>
         <fieldset><legend>Plano de reforço</legend><div class="frow">
           ${fld('Início', `<input class="in n" type="date" name="pl.inicio" value="${esc(pl.inicio || '')}">`)}${fld('Valor por mês (€)', inp('pl.mensal', pl.mensal, ''))}
           ${fld('ETF defensivo', `<select class="in" name="pl.defIsin">${etfOptions(DEFENSIVE, heldBy('Defensivo'), pl.defIsin)}</select>`, 'wide')}
@@ -206,7 +209,7 @@ export function mountDados(el, app) {
           <label class="chk"><input type="checkbox" name="pl.fase1"${pl.fase1 ? ' checked' : ''}><span>Fase 1: todo o reforço vai para o ETF defensivo até o defensivo chegar ao alvo; depois divide-se pelos alvos do perfil.</span></label></fieldset>
         <fieldset><legend>Cenários: retorno anual esperado, em %</legend><div class="frow">
           ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}</div>
-          <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de 28%. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
+          <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de IRS. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
           ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>
         <fieldset class="conta"><legend>Conta</legend>
           <p class="hint">A taxa anual bruta que a conta paga. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda.</p>
@@ -216,7 +219,7 @@ export function mountDados(el, app) {
           <div class="frow" id="dTaxa"${co.bce ? ' hidden' : ''}>${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.bce ? '' : co.desde || '')}">`)}</div>
           <div class="frow suc">${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`, 'wide')}</div>
           <label class="chk"><input type="checkbox" name="k.alema"${S.sucursal === 'alema' ? ' checked' : ''}><span>A conta ainda está na entidade alemã (IBAN DE).</span></label>
-          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm retenção de 28% (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
+          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm o imposto retido (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
         <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
@@ -315,6 +318,7 @@ export function mountDados(el, app) {
       return r;
     }).filter(Boolean);
     if (relatorio.length) S.relatorio = relatorio;
+    if (get('ir.resid')) S.residencia = get('ir.resid');
     const rv2 = N('ir.v'), ra = get('ir.ano');
     if (rv2 !== undefined) S.rendimento = { ano: /^\d{4}$/.test(ra) ? Number(ra) : null, v: rv2 };
     // The points confirmed in Calendário are not on this form: they stay as they were.
