@@ -295,7 +295,7 @@ ${vm.dividendos ? '<div class="ft"><div class="fig d n">' + vm.taxa + '</div><b>
   ]);
   el.innerHTML = `${essencial(vm.frase)}
 <div class="ftiles">${vm.tiles.map((t) => `<div class="ft"><div class="fig d n">${esc(t.fig)}</div><b>${esc(t.b)}</b><p>${t.link ? `<a href="#fiscalidade/${t.link[0]}">${esc(t.link[1])}</a>` : esc(t.p)}</p></div>`).join('')}</div>
-<p class="hint resid">${esc(vm.resid.nota)} ${vm.resid.escolhida ? '<a href="#dados">Alterar em Dados</a>' : 'Se resides nos Açores ou na Madeira, <a href="#dados">indica-o em Dados</a>: as taxas são outras.'}</p>
+<p class="hint resid">${esc(vm.resid.nota)} ${vm.resid.escolhida ? '<a href="#dados/impostos">Alterar em Dados</a>' : 'Se resides nos Açores ou na Madeira, <a href="#dados/impostos">indica-o em Dados</a>: as taxas são outras.'}</p>
 ${M.ver}
 ${vm.porPagar ? irs : ''}
 ${venda}

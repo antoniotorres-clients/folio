@@ -223,7 +223,7 @@ export function renderResumo(el, vm) {
   const P = vm.fora;
   const fora = !P ? '' : `<div class="ptot">
 <table class="ptt n"><tbody>${P.rows.map((r) => `<tr class="${r.cls || ''}"><th scope="row">${esc(r.k)}${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</th><td>${esc(r.v)}</td></tr>`).join('')}</tbody></table>
-<p class="hint">${esc(P.nota)} <a href="#dados">Alterar em Dados</a></p></div>`;
+<p class="hint">${esc(P.nota)} <a href="#dados/perfil">Alterar em Dados</a></p></div>`;
   // A note with a warning (the emergency fund not covered, the backup due) stays in the essential part.
   const notas = (L) => (L.length ? `<div class="notes">${L.map(([k, v, tag, warn, link]) => `<div class="note${warn ? ' warn' : ''}"><b>${k}</b>${esc(v)}${tag ? ` <span class="tag">${tag}</span>` : ''}${link ? ` <a href="${link[0]}">${esc(link[1])}</a>` : ''}</div>`).join('')}</div>` : '');
   const de = (...ks) => vm.notes.filter((n) => ks.includes(n[0]) && !n[3]), mes = de('O que mudou'), fundo = de('Fundo de emergência');

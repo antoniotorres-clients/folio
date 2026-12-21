@@ -1,6 +1,6 @@
-// The Dados tab: the CSV import with its preview, today's prices, the account check, the user's preferences and the
-// data in use. The import, the prices and the check are ported from the "Carteira TR" tool; the preferences are new,
-// because nothing personal is in the code: every choice of the user is entered here and stays in this browser.
+// The Dados tab. In sight: whether the data is up to date, the CSV import with its preview and today's prices. In the
+// topics: the data in use and the user's preferences, one closed row per subject with what is set. Nothing personal is
+// in the code: every choice of the user is entered here and stays in this browser.
 import { calc, fmt, dt, isoToday, days } from './engine.js';
 import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum, summary, oldReading, oldReadingMsg } from './csv.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
@@ -11,10 +11,46 @@ import { TIPOS, MAX_FORA } from './fora.js';
 import { RESIDENCIAS } from './residencia.js';
 import { readForm, changedFields, carryOver } from './form-edits.js';
 import { askBeforeLeaving } from './unload.js';
+import { essencial, mais, abre } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const CLASS_COLOR = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
 const SHOWN = 40;
+const lista = (l) => l.join(', ').replace(/, ([^,]*)$/, ' e $1');
+const conta = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+
+// The conclusion of the page and the figure of each topic. The ages are those of Resumo (resumo.js): movements over
+// 35 days, prices over 7 days or older than the last movement.
+export function dadosVM(C, M, S, { broken = '', today = isoToday() } = {}) {
+  S = S || {};
+  const falta = (sem, o, v) => (!sem ? { v } : M ? { tone: 'warn', chip: o } : { v: o }); // without a portfolio, the import comes first
+  const pf = S.perfil, fi = S.filtros, rg = (S.regras || []).length, lb = (S.lembretes || []).length, co = S.conta;
+  const linhas = {
+    perfil: falta(!pf || !S.risco, !pf ? 'por definir' : 'falta a queda que aceitas', pf ? 'alvo ' + CLASSES.map(([k]) => numVal((pf[k] || {}).alvo)).join('/') : ''),
+    reserva: falta(!S.fundo, 'por definir', S.fundo ? conta(S.fundo.meses, 'mês', 'meses').replace('.', ',') + ' de despesas' : ''),
+    plano: falta(!S.plano || !S.cenario, !S.plano ? 'por definir' : 'falta o cenário base', S.plano ? fmt(S.plano.mensal, S.plano.mensal % 1 ? 2 : 0) + ' € por mês' : ''),
+    conta: { v: !co || typeof co.bruta !== 'number' ? 'taxa por definir' : numVal(co.bruta) + '% bruta' + (co.bce ? ', a do BCE' : '') },
+    impostos: { v: (RESIDENCIAS[S.residencia] || {}).nome || 'residência por indicar' },
+    regras: { v: rg || lb || S.revisao ? lista([rg && conta(rg, 'regra', 'regras'), lb && conta(lb, 'lembrete', 'lembretes'), S.revisao && 'revisões'].filter(Boolean)) : 'por escrever' },
+    etf: { v: fi ? 'TER até ' + numVal(fi.terMax) + '%' : 'filtros por definir' },
+  };
+  if (broken) return { linhas, frase: { tone: 'bad', t: 'A carteira guardada não se consegue ler: importa o extrato completo para a substituir.' } };
+  if (!C) return { linhas, frase: { tone: 'none', t: 'Falta o teu extrato: importa o CSV da Trade Republic para as páginas terem números.' } };
+  const idade = Math.max(0, days(C.ref, today)), velhos = C.pos.filter((p) => p.pd < C.ref || days(p.pd, today) > 7), pd = C.pos.map((p) => p.pd).sort()[0];
+  const fazer = [
+    C.short.length && ' Há vendas sem compras suficientes: importa o extrato completo.',
+    idade > 35 && ' O último movimento tem ' + idade + ' dias: importa um extrato novo.',
+    velhos.length && ' Atualiza ' + (velhos.length === 1 ? 'o preço de ' : 'os preços de ') + lista(velhos.map((p) => p.tk)) + '.',
+    Object.values(linhas).some((x) => x.tone) && ' Faltam preferências de que as outras páginas precisam.',
+  ].filter(Boolean);
+  return { linhas, frase: { tone: C.short.length || idade > 90 ? 'bad' : fazer.length ? 'warn' : 'ok',
+    t: 'Tens movimentos até ' + dt(C.ref) + (pd ? ' e preços de ' + dt(pd) + (C.pos.some((p) => p.pd !== pd) ? ' ou depois' : '') : '') + '.' + (fazer.join('') || ' Está tudo em dia.') } };
+}
+
+// The topic of a problem that check() found (settings.js), by how its message starts; '' when it is of no topic.
+const TOPICO = [[/^(Perfil|Risco|Concentração)/, 'perfil'], [/^(Fundo de emergência|Património fora|Poupança)/, 'reserva'], [/^(Plano|Cenário)/, 'plano'], [/^Conta/, 'conta'],
+  [/^(Residência|Relatório|Rendimento)/, 'impostos'], [/^(Regras|Revisões|Lembretes)/, 'regras'], [/^(Filtros|Instrumentos)/, 'etf']];
+export const topicoDe = (msg) => (TOPICO.find(([r]) => r.test(msg)) || [0, ''])[1];
 
 const msgs = (list, live = true) => `<div class="msgs"${live ? ' role="status"' : ''}>${(list || []).map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}</div>`;
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>`;
@@ -48,12 +84,18 @@ function foraRow(x = {}) {
 export function mountDados(el, app) {
   const ui = { imp: null, impMsgs: app.broken ? [{ t: 'A página não consegue ler a carteira guardada neste navegador: ' + app.broken + '. Não foi apagada: importar o extrato completo substitui-a.', tone: 'bad' }] : [], paste: false, txt: '', draft: {}, priceMsgs: [], prefMsgs: [], copy: '', confirm: '', held: '' };
   el.innerHTML = `
-    <p class="lede">Carrega o extrato de transações (CSV) da app Trade Republic e define as tuas preferências. A página refaz as posições, os lotes FIFO, os depósitos, os juros e o saldo da conta a partir das transações, e todas as páginas passam a usar esses números.<span class="demoonly"> Na demonstração, o que mudares aqui vale só para esta visita.</span></p>
-    <div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dPref"></div><div id="dRef"></div><div id="dInfo"></div>`;
+    <div id="dEss"></div><div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dPref"></div>`;
   const part = (id) => el.querySelector('#' + id);
   const inst = () => makeInst((app.S || {}).instrumentos);
   const C = () => (app.M ? calc(app.M, inst()) : null);
   const base = () => (app.sample ? null : app.M); // a file is never merged with the fictional demo portfolio
+
+  // ---------- The conclusion ----------
+  const vm = () => dadosVM(C(), app.M, app.S, { broken: app.broken });
+  function paintEss() {
+    const old = app.M && oldReading(app.M) ? `<p class="hint">${esc(oldReadingMsg(app.M))}</p>` : '';
+    part('dEss').innerHTML = essencial(vm().frase, old + '<p class="hint demoonly">Na demonstração, o que mudares aqui vale só para esta visita.</p>') + (ui.ver || '');
+  }
 
   // ---------- 1. Import ----------
   function paintImp() {
@@ -61,7 +103,7 @@ export function mountDados(el, app) {
     part('dImp').innerHTML = `<section class="step">${head(1, 'Importar o CSV')}
       <p class="hint">${b
         ? 'Serve o histórico completo ou só os meses mais recentes, desde que comece em ' + esc(dt(b.ref)) + ' ou antes. O que vier no ficheiro substitui o que a página tem entre a primeira e a última data do ficheiro; o resto mantém-se.'
-        : 'Usa o histórico completo, desde a abertura da conta: os lotes FIFO e as mais-valias precisam de todas as compras.'} Nada muda antes de carregares em Aplicar.</p>
+        : 'Carrega o extrato de transações (CSV) da app Trade Republic: a página refaz com ele as posições, os lotes, os depósitos, os juros e o saldo da conta. Usa o histórico completo, desde a abertura da conta: os lotes FIFO e as mais-valias precisam de todas as compras.'} Nada muda antes de carregares em Aplicar.</p>
       <div class="row"><button class="btn" type="button" data-act="pick">Escolher o ficheiro CSV</button><input type="file" id="dFile" accept=".csv,text/csv,text/plain" hidden>
       <button class="textbtn" type="button" data-act="paste" aria-expanded="${ui.paste}">${ui.paste ? 'Esconder o texto colado' : 'Colar o conteúdo do CSV em vez do ficheiro'}</button></div>
       ${ui.paste ? `<label class="fld wide"><span>Conteúdo do CSV, com a linha de cabeçalho</span><textarea class="in" id="dTxt" rows="6" spellcheck="false" placeholder="datetime,date,account_type,category,type,...">${esc(ui.txt)}</textarea></label>
@@ -139,7 +181,7 @@ export function mountDados(el, app) {
   }
 
   // ---------- 3. Preferences ----------
-  function heldKey() { const c = C(); return c ? c.pos.map((p) => p.isin).join(',') : ''; }
+  function heldKey() { const c = C(); return c ? c.pos.map((p) => p.isin).join(',') : null; }
 
   function etfOptions(list, extra, chosen) {
     const seen = new Set(), opts = [];
@@ -159,10 +201,16 @@ export function mountDados(el, app) {
     const n = edits().length, bar = part('dPref').querySelector('.psave');
     bar.classList.toggle('on', n > 0 || ui.prefMsgs.length > 0);
     bar.querySelector('.pend').hidden = !n;
+    const meus = new Set(edits().map(topico));
+    for (const d of form().querySelectorAll('.mt')) d.querySelector('.porg').hidden = !meus.has(d.id);
   }
+  // The topic a field of the form is in (its id), and a topic opened so that the reader sees what is there.
+  const topico = (k) => { const x = k[0] === '#' ? form().querySelector(k) : form().elements[k]; return (x.closest ? x : x[0]).closest('.mt').id; };
+  const abrir = (id) => abre('dados', id.replace('dados-', ''));
 
   function paintPref(fresh = false) {
     const old = form(), mine = fresh ? [] : edits(), typed = mine.length ? readForm(old, TABLES) : null;
+    for (const k of mine) abrir(topico(k)); // what is not saved is never only inside a closed row
     seen.S = app.S;
     const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, fx = S.filtros || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
@@ -171,19 +219,18 @@ export function mountDados(el, app) {
     const inp = (name, v, label, ph = '', cls = '') => `<input class="in n ${cls}" type="text" inputmode="decimal" autocomplete="off" name="${name}" value="${esc(numVal(v))}" aria-label="${esc(label)}"${ph ? ` placeholder="${esc(ph)}"` : ''}>`;
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
     const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
-    part('dPref').innerHTML = `<section class="step">${head(3, 'As tuas preferências')}
-      <div class="prog dperf"><p><b>Preferes responder passo a passo?</b> O perfil, o objetivo, a reserva, o plano e os hábitos também se preenchem em Perfil, uma pergunta de cada vez.</p><a class="btn ghost" href="#perfil">Abrir o Perfil</a></div>
-      <p class="hint">Tudo o que é escolha tua: o perfil, a queda que aceitas, o fundo de emergência, o que tens fora da Trade Republic, os valores do Relatório Fiscal, o plano de reforço, o cenário, a taxa da conta e as tuas regras. Um grupo vazio fica por definir, e as páginas que precisam dele dizem o que falta. Aceita vírgula ou ponto nas casas decimais.</p>
-      <form id="dPrefForm" novalidate>
-        <fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
+    const L = vm().linhas, tema = (id, t, html) => ({ id, t, ...L[id], html });
+    const M = mais('dados', [
+      { id: 'uso', t: 'Dados em uso e de referência', v: '', html: '<div id="dInfo"></div><div id="dRef"></div>' },
+      tema('perfil', 'Perfil e risco', `<fieldset><legend>Perfil: alvo e banda de cada classe, em % do património</legend>
           <div class="pgrid"><span class="e"></span><span class="ph">Alvo</span><span class="ph">Mínimo</span><span class="ph">Máximo</span><span class="ph fnh">Para que serve</span>
           ${CLASSES.map(([k, nome]) => { const x = pf[k] || {}; return `<span class="cl"><i style="background:${CLASS_COLOR[k]}"></i>${nome}</span>
             ${inp(`p.${k}.alvo`, x.alvo, nome + ', alvo (%)', 'alvo', 'pct')}${inp(`p.${k}.min`, x.min, nome + ', mínimo da banda (%)', 'mín.', 'pct')}${inp(`p.${k}.max`, x.max, nome + ', máximo da banda (%)', 'máx.', 'pct')}
             <input class="in fn" type="text" name="p.${k}.funcao" value="${esc(x.funcao || '')}" aria-label="${nome}, para que serve" placeholder="opcional">`; }).join('')}
           </div><p class="sum n" id="dSum"></p></fieldset>
         <fieldset><legend>Risco: a queda que aceitas, em % do património</legend><div class="frow">
-          ${fld('Queda temporária mínima', inp('r.min', ri.min, ''))}${fld('Queda temporária máxima', inp('r.max', ri.max, ''))}${fld('Perda num ano civil (opcional)', inp('r.ano', ri.ano, ''))}${fld('Peso máximo de um ETF nas ações (opcional)', inp('x.max', cx.max, ''))}</div></fieldset>
-        <fieldset><legend>Fundo de emergência</legend><div class="frow">
+          ${fld('Queda temporária mínima', inp('r.min', ri.min, ''))}${fld('Queda temporária máxima', inp('r.max', ri.max, ''))}${fld('Perda num ano civil (opcional)', inp('r.ano', ri.ano, ''))}${fld('Peso máximo de um ETF nas ações (opcional)', inp('x.max', cx.max, ''))}</div></fieldset>`),
+      tema('reserva', 'Fundo de emergência e património fora', `<fieldset><legend>Fundo de emergência</legend><div class="frow">
           ${fld('Despesas fixas por mês (€)', inp('f.despesas', fu.despesas, ''))}${fld('Meses de despesas', inp('f.meses', fu.meses, ''))}</div>
           <p class="hint">Se o fundo está noutro banco, marca essa conta em Património fora da Trade Republic. Sem marca, conta a liquidez da Trade Republic.</p></fieldset>
         <fieldset class="fora"><legend>Património fora da Trade Republic</legend>
@@ -192,17 +239,8 @@ export function mountDados(el, app) {
           <tbody id="dFora">${(S.fora && S.fora.length ? S.fora : [{}]).map(foraRow).join('')}</tbody></table>
           <div class="row"><button type="button" class="btn ghost" data-act="foraAdd"${(S.fora || []).length >= MAX_FORA ? ' disabled' : ''}>Acrescentar uma linha</button><span class="hint">até ${MAX_FORA} linhas; uma linha vazia não conta</span></div>
           <div class="frow">${fld('Poupança mensal (€)', inp('po.mensal', S.poupanca, ''))}</div>
-          <p class="hint">O que sobra por mês, em média, depois das despesas. O Plano compara-a com o reforço mensal.</p></fieldset>
-        <fieldset class="irs"><legend>Impostos: residência, Relatório Fiscal e rendimento</legend>
-          <div class="frow resid">${fld('Residência fiscal', `<select class="in" name="ir.resid"><option value="">por indicar (conta como continente)</option>${Object.values(RESIDENCIAS).map((r) => `<option value="${r.k}"${S.residencia === r.k ? ' selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>`, 'wide')}</div>
-          <p class="hint">Os Açores e a Madeira têm taxas de IRS próprias. A escolha vale para todos os anos da página.</p>
-          <p class="hint">Copia do Relatório Fiscal da Trade Republic os valores de cada ano. A Fiscalidade compara-os com o que o CSV dá. Sem vendas nesse ano, deixa a realização e a aquisição vazias.</p>
-          <table class="tbl irs"><thead><tr><th>Ano</th><th>Juros da entidade alemã (E21, €)</th><th>Vendas: realização (€)</th><th>Vendas: aquisição e despesas (€)</th><th><span class="vh">Apagar</span></th></tr></thead>
-          <tbody id="dRel">${(S.relatorio && S.relatorio.length ? S.relatorio : [{}]).map(relRow).join('')}</tbody></table>
-          <div class="row"><button type="button" class="btn ghost" data-act="relAdd"${(S.relatorio || []).length >= MAX_RELATORIO ? ' disabled' : ''}>Acrescentar um ano</button></div>
-          <div class="frow">${fld('Ano do rendimento', `<input class="in n" type="text" inputmode="numeric" maxlength="4" autocomplete="off" name="ir.ano" value="${esc((S.rendimento || {}).ano || new Date().getFullYear())}">`)}${fld('Rendimento coletável (€)', inp('ir.v', (S.rendimento || {}).v, ''))}</div>
-          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano, sem as mais-valias dos ETF: a Fiscalidade soma as das vendas do CSV e as de uma venda hoje. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento, e se escolhê-lo sai mais barato do que a taxa das mais-valias. Para decidir na declaração do ano anterior, indica aqui o rendimento desse ano.</p></fieldset>
-        <fieldset><legend>Plano de reforço</legend><div class="frow">
+          <p class="hint">O que sobra por mês, em média, depois das despesas. O Plano compara-a com o reforço mensal.</p></fieldset>`),
+      tema('plano', 'Plano de reforço e cenários', `<fieldset><legend>Plano de reforço</legend><div class="frow">
           ${fld('Início', `<input class="in n" type="date" name="pl.inicio" value="${esc(pl.inicio || '')}">`)}${fld('Valor por mês (€)', inp('pl.mensal', pl.mensal, ''))}
           ${fld('ETF defensivo', `<select class="in" name="pl.defIsin">${etfOptions(DEFENSIVE, heldBy('Defensivo'), pl.defIsin)}</select>`, 'wide')}
           ${fld('ETF de reforço das ações', `<select class="in" name="pl.acoesIsin">${etfOptions(heldBy('Ações'), EQUITY, pl.acoesIsin)}</select>`, 'wide')}</div>
@@ -210,8 +248,8 @@ export function mountDados(el, app) {
         <fieldset><legend>Cenários: retorno anual esperado, em %</legend><div class="frow">
           ${fld('Ações', inp('c.acoes', ce.acoes, ''))}${fld('Defensivo', inp('c.defensivo', ce.defensivo, ''))}</div>
           <p class="hint">A conta rende nos três cenários a taxa indicada em Conta, líquida de IRS. Opcional, para a Projeção comparar três cenários:</p><div class="frow">
-          ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>
-        <fieldset class="conta"><legend>Conta</legend>
+          ${fld('Ações, prudente', inp('c.p.acoes', (ce.prudente || {}).acoes, ''))}${fld('Defensivo, prudente', inp('c.p.defensivo', (ce.prudente || {}).defensivo, ''))}${fld('Ações, favorável', inp('c.f.acoes', (ce.favoravel || {}).acoes, ''))}${fld('Defensivo, favorável', inp('c.f.defensivo', (ce.favoravel || {}).defensivo, ''))}</div></fieldset>`),
+      tema('conta', 'Conta: taxa e entidade', `<fieldset class="conta"><legend class="vh">Conta</legend>
           <p class="hint">A taxa anual bruta que a conta paga. A Trade Republic segue a taxa de depósito do BCE, que muda quando o BCE a muda.</p>
           <div role="radiogroup" aria-label="Taxa da conta">
           <label class="chk"><input type="radio" name="k.modo" value="bce"${co.bce ? ' checked' : ''}${bcePossivel(app.mkt ? app.mkt().bce : null, co) ? '' : ' disabled'}><span>Segue a taxa do BCE<span class="ecbslot">${ecbLine()}</span></span></label>
@@ -219,16 +257,25 @@ export function mountDados(el, app) {
           <div class="frow" id="dTaxa"${co.bce ? ' hidden' : ''}>${fld('Taxa bruta anual (%)', inp('k.bruta', co.bruta, ''))}${fld('Desde (opcional)', `<input class="in n" type="date" name="k.desde" value="${esc(co.bce ? '' : co.desde || '')}">`)}</div>
           <div class="frow suc">${fld('Na sucursal portuguesa (IBAN PT) desde', `<input class="in n" type="date" name="k.pt" value="${esc(S.sucursal && S.sucursal !== 'alema' ? S.sucursal : '')}">`, 'wide')}</div>
           <label class="chk"><input type="checkbox" name="k.alema"${S.sucursal === 'alema' ? ' checked' : ''}><span>A conta ainda está na entidade alemã (IBAN DE).</span></label>
-          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm o imposto retido (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>
-        <fieldset><legend>As tuas regras (aparecem no Plano)</legend>
+          <p class="hint">Separa os juros que se declaram no Anexo J (entidade alemã) dos que já têm o imposto retido (sucursal portuguesa). Sem data, a Fiscalidade usa a da migração (MIGRATION) do CSV, se existir.</p></fieldset>`),
+      tema('impostos', 'Impostos: residência, Relatório Fiscal e rendimento', `<fieldset class="irs"><legend class="vh">Impostos: residência, Relatório Fiscal e rendimento</legend>
+          <div class="frow resid">${fld('Residência fiscal', `<select class="in" name="ir.resid"><option value="">por indicar (conta como continente)</option>${Object.values(RESIDENCIAS).map((r) => `<option value="${r.k}"${S.residencia === r.k ? ' selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>`, 'wide')}</div>
+          <p class="hint">Os Açores e a Madeira têm taxas de IRS próprias. A escolha vale para todos os anos da página.</p>
+          <p class="hint">Copia do Relatório Fiscal da Trade Republic os valores de cada ano. A Fiscalidade compara-os com o que o CSV dá. Sem vendas nesse ano, deixa a realização e a aquisição vazias.</p>
+          <table class="tbl irs"><thead><tr><th>Ano</th><th>Juros da entidade alemã (E21, €)</th><th>Vendas: realização (€)</th><th>Vendas: aquisição e despesas (€)</th><th><span class="vh">Apagar</span></th></tr></thead>
+          <tbody id="dRel">${(S.relatorio && S.relatorio.length ? S.relatorio : [{}]).map(relRow).join('')}</tbody></table>
+          <div class="row"><button type="button" class="btn ghost" data-act="relAdd"${(S.relatorio || []).length >= MAX_RELATORIO ? ' disabled' : ''}>Acrescentar um ano</button></div>
+          <div class="frow">${fld('Ano do rendimento', `<input class="in n" type="text" inputmode="numeric" maxlength="4" autocomplete="off" name="ir.ano" value="${esc((S.rendimento || {}).ano || new Date().getFullYear())}">`)}${fld('Rendimento coletável (€)', inp('ir.v', (S.rendimento || {}).v, ''))}</div>
+          <p class="hint">Da nota de liquidação do IRS, ou a tua estimativa para este ano, sem as mais-valias dos ETF: a Fiscalidade soma as das vendas do CSV e as de uma venda hoje. Decide se uma venda de lotes com menos de 365 dias obriga ao englobamento, e se escolhê-lo sai mais barato do que a taxa das mais-valias. Para decidir na declaração do ano anterior, indica aqui o rendimento desse ano.</p></fieldset>`),
+      tema('regras', 'Regras, revisões e lembretes', `<fieldset><legend>As tuas regras (aparecem no Plano)</legend>
           ${fld('Uma por linha, até 8', `<textarea class="in" name="g.regras" rows="4">${esc(rg.join('\n'))}</textarea>`, 'wide')}</fieldset>
         <fieldset><legend>Revisões da carteira (aparecem no Calendário)</legend><div class="frow">
           ${fld('Frequência', `<select class="in" name="v.freq"><option value="">sem revisões</option>${[[1, 'mensal'], [3, 'trimestral'], [6, 'semestral'], [12, 'anual']].map(([k, t]) => `<option value="${k}"${rv.freq === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}${fld('Data de uma revisão', `<input class="in n" type="date" name="v.desde" value="${esc(rv.desde || '')}">`)}</div></fieldset>
-        <fieldset><legend>Filtros dos ETF (Recomendações)</legend><div class="frow">
+        <fieldset><legend>Lembretes (aparecem no Calendário)</legend>
+          ${fld('Um por linha, até 12; uma data no início (dd/mm/aaaa) põe-no na data', `<textarea class="in" name="g.lembretes" rows="4">${esc(lb.map((r) => (r.d ? dt(r.d) + ' ' : '') + r.t).join('\n'))}</textarea>`, 'wide')}</fieldset>`),
+      tema('etf', 'Filtros e correções dos ETF', `<fieldset><legend>Filtros dos ETF (Recomendações)</legend><div class="frow">
           ${fld('TER máxima (%)', inp('x.terMax', fx.terMax, ''))}${fld('TER máxima em mais risco (opcional)', inp('x.terRisco', fx.terRisco, ''))}${fld('Dimensão mínima (M€)', inp('x.aumMin', fx.aumMin, ''))}${fld('Anos de histórico mínimos', inp('x.anosMin', fx.anosMin, ''))}${fld('Domicílios (códigos)', `<input class="in" name="x.dom" value="${esc((fx.domicilios || []).join(', '))}" placeholder="IE, LU">`)}</div>
           <label class="chk"><input type="checkbox" name="x.acc"${fx.acumulacao ? ' checked' : ''}><span>Só ETF de acumulação.</span></label></fieldset>
-        <fieldset><legend>Lembretes (aparecem no Calendário)</legend>
-          ${fld('Um por linha, até 12; uma data no início (dd/mm/aaaa) põe-no na data', `<textarea class="in" name="g.lembretes" rows="4">${esc(lb.map((r) => (r.d ? dt(r.d) + ' ' : '') + r.t).join('\n'))}</textarea>`, 'wide')}</fieldset>
         ${held.length ? `<fieldset><legend>Instrumentos: corrige o que a página assume</legend>
           <p class="hint">Vazio fica o valor público ou, num produto que a página não conhece, a classificação pelo nome.</p>
           <table class="tbl ins"><thead><tr><th>Produto</th><th>Classe</th><th>EUA (%)</th><th>TER (%)</th></tr></thead><tbody>
@@ -236,10 +283,18 @@ export function mountDados(el, app) {
             <td data-l="Classe"><select class="in" name="i.${esc(p.isin)}.classe" aria-label="Classe de ${esc(p.tk)}"><option value="">${esc(pb.classe)}${pb.auto ? ' (pelo nome)' : ''}</option>${['Ações', 'Defensivo'].map((k) => `<option${o.classe === k ? ' selected' : ''}>${k}</option>`).join('')}</select></td>
             <td data-l="EUA (%)">${inp(`i.${p.isin}.eua`, o.eua, 'Peso dos EUA em ' + p.tk + ' (%)', pb.eua === null ? 'n/d' : fmt(pb.eua, 1))}</td>
             <td data-l="TER (%)">${inp(`i.${p.isin}.ter`, o.ter, 'TER de ' + p.tk + ' (%)', pb.ter.replace('%', ''))}</td></tr>`; }).join('')}
-          </tbody></table></fieldset>` : ''}
-        <div class="psave"><div class="row"><button class="btn" type="submit">Guardar preferências</button><span class="pend" hidden><span role="status">Alterações por guardar</span> <button class="textbtn" type="button" data-act="prefUndo">Desfazer</button></span></div>
+          </tbody></table></fieldset>` : ''}`),
+    ], { nota: 'As tuas preferências, uma linha por tema com o que está definido, e os dados em uso. Um tema vazio fica por definir, e as páginas que precisam dele dizem o que falta.',
+      caixa: ([uso, ...temas]) => `${uso}
+      <form id="dPrefForm" novalidate>${temas.join('\n')}
+        <div class="psave"><p class="hint">Aceita vírgula ou ponto nas casas decimais. O perfil, o objetivo, a reserva, o plano e os hábitos também se preenchem passo a passo em <a href="#perfil">Perfil</a>.</p>
+        <div class="row"><button class="btn" type="submit">Guardar preferências</button><span class="pend" hidden><span role="status">Alterações por guardar</span> <button class="textbtn" type="button" data-act="prefUndo">Desfazer</button></span></div>
         ${msgs(ui.prefMsgs)}</div>
-      </form></section>`;
+      </form>` });
+    ui.ver = M.ver;
+    part('dPref').innerHTML = M.area;
+    for (const h of form().querySelectorAll('.mt > summary h3')) h.insertAdjacentHTML('afterend', '<span class="state warn porg" hidden>por guardar</span>');
+    paintEss(); paintInfo(); paintRef();
     form0 = readForm(form(), TABLES);
     if (typed) {
       carryOver(old, form(), typed, mine);
@@ -363,12 +418,17 @@ export function mountDados(el, app) {
     ui.prefMsgs = problems.length
       ? problems.map((t) => ({ t, tone: 'bad' }))
       : [{ t: app.demo ? 'Preferências aplicadas a esta visita. Na demonstração não ficam guardadas.' : 'Preferências guardadas neste navegador.', tone: 'ok' }];
-    if (problems.length) { part('dPref').querySelector('.msgs').outerHTML = msgs(ui.prefMsgs); mark(); return; }
+    if (problems.length) {
+      part('dPref').querySelector('.msgs').outerHTML = msgs(ui.prefMsgs); mark();
+      const ts = [...new Set(problems.map(topicoDe).filter(Boolean))].map(abrir).filter(Boolean);
+      if (ts.length) ts.sort((a, b) => a.offsetTop - b.offsetTop)[0].scrollIntoView({ block: 'start' });
+      return;
+    }
     paintAll(true, true);
     form().querySelector('[type="submit"]').focus({ preventScroll: true });
   }
 
-  // ---------- 5. Reference data (Histórico and Recomendações) ----------
+  // ---------- Reference data (Histórico and Recomendações) ----------
   app.refChanged = () => paintRef();
   function paintRef() {
     const r = app.refInfo ? app.refInfo() : { hist: null, reco: null, recebido: {} };
@@ -378,10 +438,10 @@ export function mountDados(el, app) {
     const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') + (falta ? '; atrasado: já devia ter ' + falta : '') : r.semAcesso ? 'esta entrada não as recebe do servidor' : 'ainda não chegaram do servidor';
     const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : r.semAcesso ? 'esta entrada não a recebe do servidor' : 'ainda não chegou do servidor';
     const what = 'As séries do Histórico e a base de ETF das Recomendações';
-    part('dRef').innerHTML = `<section class="step">${head(4, 'Dados de referência')}
+    part('dRef').innerHTML = `<h4>Dados de referência</h4>
       ${app.demo ? `<p class="hint">${what} chegam do servidor da página às entradas autorizadas nele. Na demonstração não há: o Histórico e as Recomendações dizem o que falta.</p>`
         : `<p class="hint">${what} chegam do servidor da página às entradas autorizadas nele, quando entras e em cada atualização. O servidor renova-as depois do fim de cada mês: não há nada a importar.</p>
-      ${kv([['Histórico', hist], ['Recomendações', reco]])}`}</section>`;
+      ${kv([['Histórico', hist], ['Recomendações', reco]])}`}`;
   }
 
   // ---------- Data in use ----------
@@ -409,8 +469,9 @@ export function mountDados(el, app) {
           <div class="row"><button class="btn danger" type="button" data-act="del">Apagar</button><button class="btn ghost" type="button" data-act="noDel">Cancelar</button></div></div>`
         : `<div class="row">${app.M || app.broken ? '<button class="textbtn" type="button" data-act="askData">Apagar a carteira deste navegador</button>' : ''}${app.hasSettings ? '<button class="textbtn" type="button" data-act="askPrefs">Apagar as preferências deste navegador</button>' : ''}</div>`;
     }
-    part('dInfo').innerHTML = `<section class="step">${head('', 'Dados em uso')}${body}${del}
-      <p class="privacy"><b>Privacidade.</b> O ficheiro é lido só neste navegador e não sai daqui. A página guarda apenas datas, ISIN, unidades, valores, preços e nomes de produtos, e as tuas preferências, no armazenamento local deste navegador; IBAN, descrições e referências são descartados na leitura. Noutro dispositivo, volta a importar o CSV e a definir as preferências. Linhas MIGRATION, cripto e moedas diferentes do euro ficam de fora.</p></section>`;
+    part('dInfo').innerHTML = `${body}${del}
+      <p class="privacy"><b>Privacidade.</b> O ficheiro é lido só neste navegador e não sai daqui. A página guarda apenas datas, ISIN, unidades, valores, preços e nomes de produtos, e as tuas preferências, no armazenamento local deste navegador; IBAN, descrições e referências são descartados na leitura. Noutro dispositivo, volta a importar o CSV e a definir as preferências. Linhas MIGRATION, cripto e moedas diferentes do euro ficam de fora.</p>`;
+    el.querySelector('#dados-uso .mv').textContent = !M ? 'sem carteira' : app.sample ? 'demonstração' : M.csv ? 'CSV de ' + dt(M.csv.em) : 'neste navegador';
   }
 
   // The ECB deposit rate of the last refresh, beside the choice of following it: each refresh brings the new one.
@@ -424,9 +485,9 @@ export function mountDados(el, app) {
   // seen: the portfolio and the settings the steps and the form were last painted from (sync).
   const seen = { M: undefined, S: undefined };
   function paintAll(withPref, fresh = false) {
-    paintImp(); paintPrev(); paintPx(); paintRef(); paintInfo();
+    paintImp(); paintPrev(); paintPx();
     seen.M = app.M;
-    if (withPref || ui.held !== heldKey()) paintPref(fresh);
+    if (withPref || ui.held !== heldKey()) paintPref(fresh); else { paintEss(); paintInfo(); paintRef(); }
   }
 
   // ---------- Events ----------
