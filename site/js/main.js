@@ -29,6 +29,7 @@ import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
 import { mountCalculos } from './calculos.js';
+import { indiceVM, renderIndice } from './indice.js';
 import { vendasIrsVM, renderVendasIrs, paraCopiar, paraCsv, UI as IUI } from './vendasirs.js';
 import { pontualVM, renderPontual, UI as XUI } from './pontual.js';
 import { vendaVM, renderVenda, UI as VUI } from './venda.js';
@@ -167,6 +168,8 @@ function start(gone, demo) {
   };
   // For the pages that only borrow a figure of Histórico: without it, they still draw.
   const histOr = () => { try { return hist(); } catch { return null; } };
+  // Evolução still draws when the comparison cannot; the demo's prices are fictional, so it has none.
+  const indiceOr = (inst) => { if (demo) return ''; try { return renderIndice(indiceVM(C, app.M, inst, D, mkt.fechos)); } catch { return ''; } };
   const paintHist = () => draw('historico', () => {
     const el = $('#historico .pb');
     if (!app.M) { renderHistMissing(el, '<b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.'); return; }
@@ -327,7 +330,7 @@ function start(gone, demo) {
       draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst)));
       paintSem();
       if (!draw('risco', () => { if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = histOr(); return h ? h.risco : ''; }); risco.onMove(paintHist); } })) risco = null;
-      draw('evolucao', () => renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos)));
+      draw('evolucao', () => renderEvo($('#evolucao .pb'), evoVM(app.M, C, inst, mkt.fechos), indiceOr(inst)));
       paintPlano();
       paintHist();
       paintProj();

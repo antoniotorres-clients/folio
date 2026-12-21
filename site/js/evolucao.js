@@ -200,7 +200,8 @@ const eur = (v) => fmt(v, 2) + ' €';
 // at: 'r' ends the label there, 'c' centres it. A shared helper of Evolução and Projeção.
 export const axLab = (x, y, lab, at, cls = '') => `<span class="${at === 'r' ? 'ly' : 'lx'}${cls ? ' ' + cls : ''}" style="${at === 'r' ? `right:${((W - x) / W * 100).toFixed(3)}%` : `left:${(x / W * 100).toFixed(3)}%`};top:${(y / H * 100).toFixed(3)}%">${esc(lab)}</span>`;
 
-export function renderEvo(el, vm) {
+// indice: the card of the comparison with one world ETF, already drawn (indice.js).
+export function renderEvo(el, vm, indice = '') {
   // The small points (deposits, buys, month ends) are 14 to 16 px and close together: on a phone they overlap and
   // cannot be told apart, so a narrow chart leaves them out (CSS, .hot.sm) and keeps today's; the table under it has
   // each month.
@@ -230,6 +231,7 @@ ${buys}
 <div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
 <p class="fine">${mk ? esc(vm.mercado) + ' O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.' : 'O CSV da Trade Republic tem o custo de cada compra e venda, mas não preços de mercado de datas passadas: o passado aparece ao custo e só hoje a valor de mercado. O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.'}</p>
 </section>
+${indice}
 <section class="hcard"><div class="hh"><h2>Mês a mês</h2></div>
 <div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th>${mk ? '<th class="r">Face aos depósitos</th>' : ''}</tr></thead>
 <tbody>${row({ ...vm.hojeRow, lab: 'Hoje, a valor de mercado' }, 'today')}${vm.rows.map((r) => row(r)).join('')}</tbody></table></div>
