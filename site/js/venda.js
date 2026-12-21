@@ -1,5 +1,5 @@
 // The partial sale of Fiscalidade: which ETF to sell to be left with X euros after tax. Each ETF alone, and the mixture
-// that pays the least IRS when it saves something. The tax is the page's own (28%, oldest lots first, exclusion by
+// that pays the least IRS when it saves something. The tax is the page's own (the residence's rate, oldest lots first, exclusion by
 // holding period, on top of the sales already made in the year), at the prices in use and with today's date for the
 // age of the lots. Nothing is withheld at the sale: the IRS is paid with the return of the following year, so it is
 // added to what has to be sold. The amount typed is kept for the visit only.
@@ -10,7 +10,7 @@ import { ORDEM } from './semelhancas.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const eur = (v) => fmt(v, 2) + ' €';
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
-const tax = (t) => Math.max(0, IRS * t);
+const tax = (t, mais) => Math.max(0, mais * t);
 const MIN = 0.01; // euros: less than this is no sale
 const POUPA = 1; // euros: a mixture, or a later day, is worth saying from here on
 
@@ -35,39 +35,39 @@ function trib(q, g) {
   const f = Math.min(1, (g - q.G[a]) / (q.G[b] - q.G[a]));
   return q.R[a] + f * (q.R[b] - q.R[a]) - ORDEM * (q.E[a] + f * (q.E[b] - q.E[a])) / g;
 }
-// The IRS a taxable gain t adds to a year whose sales already made tr: negative when a loss lowers it.
-const irsDe = (t, tr) => tax(tr + t) - tax(tr);
+// The IRS a taxable gain t adds to a year whose sales already made tr, at the rate mais: negative when a loss lowers it.
+const irsDe = (t, tr, mais) => tax(tr + t, mais) - tax(tr, mais);
 // What a sale leaves in hand: a lower tax on the year's other sales is not money of this one.
-const resta = (g, t, o, tr) => g - o * ORDEM - Math.max(0, irsDe(t, tr));
+const resta = (g, t, o, tr, mais) => g - o * ORDEM - Math.max(0, irsDe(t, tr, mais));
 
 // How much to sell of the queue m, with the others already chosen (v), to be left with X. null when it is not enough, or
 // when the others already leave more: selling more than was asked, to reach a lot with a loss, is no answer.
-function falta(Q, v, m, X, tr) {
+function falta(Q, v, m, X, tr, mais) {
   let g = 0, t = 0, o = 0;
   v.forEach((x, i) => { if (i !== m && x >= MIN) { g += x; t += trib(Q[i], x); o++; } });
-  const ja = resta(g, t, o, tr);
+  const ja = resta(g, t, o, tr, mais);
   if (ja >= X) return ja > X + MIN ? null : 0;
-  const net = (x) => resta(g + x, t + trib(Q[m], x), o + 1, tr);
+  const net = (x) => resta(g + x, t + trib(Q[m], x), o + 1, tr, mais);
   if (net(Q[m].top) < X) return null;
   let a = 0, b = Q[m].top;
   for (let i = 0; i < 40; i++) { const c = (a + b) / 2; if (net(c) < X) a = c; else b = c; }
   return b;
 }
 // The IRS and the cost of the orders of a choice.
-function conta(Q, v, tr) {
+function conta(Q, v, tr, mais) {
   let t = 0, o = 0;
   v.forEach((x, i) => { if (x >= MIN) { t += trib(Q[i], x); o++; } });
-  const irs = irsDe(t, tr);
+  const irs = irsDe(t, tr, mais);
   return { v, irs, c: irs + o * ORDEM };
 }
 
 // The least taxable gain for each value sold, in N steps of h euros, among the queues ix: f[s], and the choice behind it.
 const N = 300;
-function passos(Q, ix, h) {
+function passos(Q, ix, h, mais) {
   let f = Array(N + 1).fill(Infinity);
   f[0] = 0;
   const from = ix.map((i) => {
-    const q = Q[i], K = Math.floor(q.top / h + 1e-9), T = Array.from({ length: K + 1 }, (_, k) => (k ? trib(q, k * h) + ORDEM / IRS : 0));
+    const q = Q[i], K = Math.floor(q.top / h + 1e-9), T = Array.from({ length: K + 1 }, (_, k) => (k ? trib(q, k * h) + ORDEM / mais : 0));
     const nf = Array(N + 1).fill(Infinity), w = Array(N + 1).fill(0);
     for (let s = 0; s <= N; s++) if (f[s] < Infinity) for (let k = 0; k <= K && s + k <= N; k++) if (f[s] + T[k] < nf[s + k]) { nf[s + k] = f[s] + T[k]; w[s + k] = k; }
     f = nf;
@@ -82,31 +82,31 @@ function passos(Q, ix, h) {
 // nothing gets better. tests/venda.test.mjs compares it with every possible choice.
 //   regra: { grupos: [ix, ix], ok(v) }, for the least among the mixtures that ok accepts: the split between the two
 //   groups (shares and defensive) is tried step by step, since the rule may stop both in the middle of a lot.
-export function menosIrs(Q, X, tr, regra = null) {
+export function menosIrs(Q, X, tr, regra = null, mais = IRS) {
   const h = Math.min(Q.reduce((a, q) => a + q.top, 0), X * 1.4 + 20) / N, ok = regra ? regra.ok : () => true;
   let best = null;
   const tenta = (v, m) => {
-    const x = falta(Q, v, m, X, tr);
+    const x = falta(Q, v, m, X, tr, mais);
     if (x === null) return false;
-    const w = v.map((y, i) => (i === m ? x : y)), r = conta(Q, w, tr);
+    const w = v.map((y, i) => (i === m ? x : y)), r = conta(Q, w, tr, mais);
     if ((best && r.c > best.c - 0.005) || !ok(w)) return false;
     best = r;
     return true;
   };
   const starts = [Q.map(() => 0), Q.map((q) => q.top)];
   if (!regra) {
-    const p = passos(Q, Q.map((_, i) => i), h), all = [];
-    p.f.forEach((t, s) => { if (t < Infinity) { const v = p.escolha(s), q = conta(Q, v, tr); all.push({ v, d: Math.abs(s * h - (q.c - q.irs) - Math.max(0, q.irs) - X) }); } });
+    const p = passos(Q, Q.map((_, i) => i), h, mais), all = [];
+    p.f.forEach((t, s) => { if (t < Infinity) { const v = p.escolha(s), q = conta(Q, v, tr, mais); all.push({ v, d: Math.abs(s * h - (q.c - q.irs) - Math.max(0, q.irs) - X) }); } });
     starts.push(...all.sort((a, b) => a.d - b.d).slice(0, 3).map((s) => s.v));
   } else {
-    const [a, b] = regra.grupos.map((ix) => passos(Q, ix, h));
+    const [a, b] = regra.grupos.map((ix) => passos(Q, ix, h, mais));
     for (let s = 0; s <= N; s++) {
       if (a.f[s] === Infinity) continue;
       // The other group's value that leaves the nearest to X.
       let e = null;
       for (let k = Math.max(0, Math.floor(X / h) - s - 1); k <= N; k++) {
         if (b.f[k] === Infinity) continue;
-        const irs = Math.max(0, irsDe(a.f[s] + b.f[k], tr));
+        const irs = Math.max(0, irsDe(a.f[s] + b.f[k], tr, mais));
         if ((s + k) * h - irs >= X - h) { e = k; break; }
       }
       if (e !== null) { const u = b.escolha(e); starts.push(a.escolha(s).map((x, i) => x + u[i])); }
@@ -122,8 +122,9 @@ export function menosIrs(Q, X, tr, regra = null) {
 }
 
 export function vendaVM(C, S, ui, hoje) {
+  const mais = C.taxas.mais;
   const pos = C.pos.filter((p) => p.valor >= MIN), ano = hoje.slice(0, 4);
-  // The year's sales already made, as in the total sale: their balance shares the 28% with this one.
+  // The year's sales already made, as in the total sale: their balance shares the tax with this one.
   const doAno = (y) => C.realized.filter((r) => r.ano === y).reduce((a, r) => a + (r.rea - r.fee - r.aq) * (1 - r.excl), 0), tr = doAno(ano);
   const naTR = fundoNaTR(S), livre = naTR === null ? null : Math.max(0, r2(C.CASH - naTR));
   const conta0 = C.CASH < MIN ? '' : 'Na conta tens ' + eur(C.CASH) + (livre === null ? '' : livre >= C.CASH ? ', livres do fundo de emergência' : livre > 0 ? ', ' + eur(livre) + ' acima do fundo de emergência' : ', todos no fundo de emergência') +
@@ -146,7 +147,7 @@ export function vendaVM(C, S, ui, hoje) {
 
   const linha = (v0) => {
     // To the cent, never below what is needed.
-    const v = v0.map((x, i) => (x < MIN ? 0 : Math.min(Q[i].top, Math.ceil(x * 100 - 1e-6) / 100))), irs = r2(conta(Q, v, tr).irs), usa = [];
+    const v = v0.map((x, i) => (x < MIN ? 0 : Math.min(Q[i].top, Math.ceil(x * 100 - 1e-6) / 100))), irs = r2(conta(Q, v, tr, mais).irs), usa = [];
     let eq = 0, df = 0, curtos = 0;
     v.forEach((x, i) => {
       if (!x) return;
@@ -162,17 +163,17 @@ export function vendaVM(C, S, ui, hoje) {
     pos.forEach((p, i) => { let a = 0; p.lots.forEach((l) => { if (a < v[i] - MIN) for (const d of [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)]) if (d > hoje) dias.add(d); a += l.valor; }); });
     let espera = null;
     for (const d of [...dias].sort()) {
-      const x = r2(conta(noDia(d), v, d.slice(0, 4) === ano ? tr : 0).irs), menos = r2(irs - x);
+      const x = r2(conta(noDia(d), v, d.slice(0, 4) === ano ? tr : 0, mais).irs), menos = r2(irs - x);
       if (menos >= POUPA) { espera = { d, irs: x, menos }; break; }
     }
     return { usa, nome: usa.map((u) => u.tk).join(' + '), g: r2(v.reduce((a, x) => a + x, 0)), irs, w, pior, espera, curtos: curtos > 0.005, custo: irs + usa.length * ORDEM };
   };
 
-  const so = Q.map((_, i) => { const x = falta(Q, Q.map(() => 0), i, X, tr); return x === null ? null : linha(Q.map((__, j) => (j === i ? x : 0))); });
-  const chega = so.filter(Boolean).sort((a, b) => a.custo - b.custo), mista = menosIrs(Q, X, tr);
+  const so = Q.map((_, i) => { const x = falta(Q, Q.map(() => 0), i, X, tr, mais); return x === null ? null : linha(Q.map((__, j) => (j === i ? x : 0))); });
+  const chega = so.filter(Boolean).sort((a, b) => a.custo - b.custo), mista = menosIrs(Q, X, tr, null, mais);
   if (!mista) {
-    const all = Q.map((q) => q.top), t = conta(Q, all, tr);
-    vm.erro = 'Nem vendendo tudo chegas a ' + eur(X) + ': ficarias no máximo com ' + eur(resta(all.reduce((a, x) => a + x, 0), all.reduce((a, x, i) => a + trib(Q[i], x), 0), all.length, tr)) + ', depois de ' + eur(Math.max(0, t.irs)) + ' de IRS.';
+    const all = Q.map((q) => q.top), t = conta(Q, all, tr, mais);
+    vm.erro = 'Nem vendendo tudo chegas a ' + eur(X) + ': ficarias no máximo com ' + eur(resta(all.reduce((a, x) => a + x, 0), all.reduce((a, x, i) => a + trib(Q[i], x), 0), all.length, tr, mais)) + ', depois de ' + eur(Math.max(0, t.irs)) + ' de IRS.';
     return vm;
   }
   const M = linha(mista.v), combina = M.usa.length > 1 && (!chega.length || chega[0].custo - M.custo >= POUPA);
@@ -180,12 +181,12 @@ export function vendaVM(C, S, ui, hoje) {
   todas.sort((a, b) => a.custo - b.custo);
   // When the least tax moves the portfolio away from the profile: the least that does not, as one more mixture.
   if (todas[0].pior.length) {
-    const perto = menosIrs(Q, X, tr, { grupos: [defs, acoes], ok: (v) => !afasta(soma(v, acoes), soma(v, defs)).length }), L = perto && linha(perto.v), o = todas.find((l) => l.w && !l.pior.length);
+    const perto = menosIrs(Q, X, tr, { grupos: [defs, acoes], ok: (v) => !afasta(soma(v, acoes), soma(v, defs)).length }, mais), L = perto && linha(perto.v), o = todas.find((l) => l.w && !l.pior.length);
     if (L && L.usa.length > 1 && !L.pior.length && (!o || o.custo - L.custo >= POUPA)) { todas.push({ ...L, mista: 'combinação que não afasta do perfil' }); todas.sort((a, b) => a.custo - b.custo); }
   }
   vm.linhas = todas;
   // An ETF that is not enough by itself: how far it goes.
-  vm.curtas = pos.map((p, i) => (so[i] ? null : { tk: p.tk, max: r2(resta(Q[i].top, trib(Q[i], Q[i].top), 1, tr)) })).filter(Boolean);
+  vm.curtas = pos.map((p, i) => (so[i] ? null : { tk: p.tk, max: r2(resta(Q[i].top, trib(Q[i], Q[i].top), 1, tr, mais)) })).filter(Boolean);
 
   // The answer: the least tax, and, when that sale moves the portfolio away from the profile, the least among the others.
   const b = todas[0], paga = (l) => (l.irs > 0 ? eur(l.irs) + ' de IRS' : l.irs < 0 ? 'sem IRS, e baixa em ' + eur(-l.irs) + ' o das vendas já feitas em ' + ano : 'sem IRS');

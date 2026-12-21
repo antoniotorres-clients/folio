@@ -3,7 +3,8 @@
 // renderPos draws it in the compact table (9 columns, cards on a phone). The tool's "correção prevista" was a rule
 // of its owner (which ETFs not to reinforce, a ceiling for one of them): it is left out; only the user's own plan is
 // named.
-import { fmt, pct, sg, dt, excl, IRS } from './engine.js';
+import { fmt, pct, sg, dt, excl } from './engine.js';
+import { contaLiq } from './settings.js';
 import { fundoFora, fundoNaTR } from './fora.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -75,7 +76,7 @@ export function posVM(C, M, S, inst) {
     ];
     if (p.eua !== null) lines.push(['Exposição aos EUA', f(p.valor * p.eua / 100) + ' € (estimativa)']);
     if (K.por[p.isin] !== undefined) lines.push(['Custo por ano (TER de ' + p.ter + ')', f(K.por[p.isin], 2) + ' €']);
-    lines.push(['IRS se vendesse hoje', f(Math.max(0, IRS * txb), 2) + ' €']);
+    lines.push(['IRS se vendesse hoje', f(Math.max(0, C.taxas.mais * txb), 2) + ' €']);
     return {
       isin: p.isin, tk: p.tk, nome: p.nome, curto: short(p.nome), classe: p.classe, color: color(p),
       unidades: units(p.un), preco: f(p.preco, 2), valor: f(p.valor, 2), custo: f(p.custo, 2),
@@ -99,7 +100,7 @@ export function posVM(C, M, S, inst) {
   cl.push(['Juros líquidos recebidos', f(C.jur, 2) + ' €']);
   const conta = {
     valor: f(CASH, 2), peso: pct(wC), pesoN: wC,
-    tip: tip('Conta Trade Republic', cl, S.conta ? 'Remuneração: ' + f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido.' : 'Taxa da conta por definir em Dados.'),
+    tip: tip('Conta Trade Republic', cl, S.conta ? 'Remuneração: ' + f(S.conta.bruta, 1) + '% bruto, ' + f(contaLiq(S), 1) + '% líquido.' : 'Taxa da conta por definir em Dados.'),
   };
 
   const custo = C.eqCost + C.dvCost, usT = T ? C.usac / T * 100 : 0, usA = AC ? C.usac / AC * 100 : 0;

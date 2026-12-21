@@ -23,7 +23,7 @@ export const STOPS = [
   { page: 'projecao', at: '#projecao .evo', t: 'Até ao teu prazo',
     p: 'Três cenários, prudente, base e favorável, com o teu reforço mensal, a 10, 20 ou 30 anos. Muda as taxas e a curva acompanha.' },
   { page: 'fiscalidade', at: '#fiscalidade .hcard', t: 'O IRS, lote a lote',
-    p: 'Quanto pagarias se vendesses, e como a antiguidade de cada lote baixa a taxa de 28%.' },
+    p: 'Quanto pagarias se vendesses, e como a antiguidade de cada lote baixa a taxa.' },
   { page: 'dados', at: '#dImp', t: 'Agora com os teus números',
     p: 'Importa o extrato de transações da app Trade Republic. Os números ficam só neste navegador.' },
 ];
@@ -40,7 +40,7 @@ export const PRIMEIRA = [
   { page: 'risco', at: '#risco .crash', t: 'Numa queda forte',
     p: 'Arrasta a queda e vê quanto perderias, e se o defensivo e a conta chegam sem vender ações.' },
   { page: 'fiscalidade', at: '#fiscalidade .hcard', t: 'O IRS, lote a lote',
-    p: 'Quanto pagarias se vendesses hoje, e como a antiguidade de cada lote baixa a taxa de 28%.' },
+    p: 'Quanto pagarias se vendesses hoje, e como a antiguidade de cada lote baixa a taxa.' },
   { page: 'dados', at: '#dImp', t: 'O extrato, todos os meses',
     p: 'Os movimentos não entram sozinhos: importa aqui, uma vez por mês, o extrato de transações da Trade Republic.' },
 ];

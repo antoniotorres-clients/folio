@@ -194,3 +194,36 @@ test('the refresh asks the server, says how it went, and Histórico is drawn fro
   for (const id of PAGES) await p.go(id);
   assert.deepEqual(p.problems(), []);
 });
+
+test('the residence for tax: chosen in Dados, used in Fiscalidade, and still there after a reload', async (t) => {
+  const { model, settings } = demoModel();
+  const p = await open();
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  const guardada = () => p.ev(`JSON.parse(localStorage.getItem('money.settings.v1')).residencia || ''`);
+  await p.go('fiscalidade');
+  assert.match(await p.text('#fiscalidade .resid'), /^Taxas de quem reside em Portugal continental\. Se resides nos Açores ou na Madeira/);
+  for (const [r, nota, faixa] of [['acores', /^Taxas de quem reside nos Açores\./, '17,64% mais de 2 anos'], ['madeira', /^Taxas de quem reside na Madeira: 28% nas mais-valias, 19,6% com retenção/, '25,2% mais de 2 anos']]) {
+    await p.click('#fiscalidade .resid a');
+    await p.until(`!document.getElementById('dados').hidden`);
+    await p.ev(`(() => { const s = document.querySelector('[name="ir.resid"]'); s.value = '${r}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await p.click('#dados form [type="submit"]');
+    await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).residencia === '${r}'`);
+    await p.load();
+    await p.go('fiscalidade');
+    assert.match(await p.text('#fiscalidade .resid'), nota);
+    assert.ok((await p.text('#fiscalidade .legend')).includes(faixa), faixa);
+    assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
+    await p.go('dados');
+    assert.equal(await p.ev(`document.querySelector('[name="ir.resid"]').value`), r);
+  }
+  await p.type('[name="po.mensal"]', '1300');
+  await p.click('#dados form [type="submit"]');
+  await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).poupanca === 1300`);
+  assert.equal(await guardada(), 'madeira', 'saving another field keeps it');
+  await p.ev(`document.querySelector('[name="ir.resid"]').value = ''`);
+  await p.click('#dados form [type="submit"]');
+  await p.until(`!JSON.parse(localStorage.getItem('money.settings.v1')).residencia`);
+  assert.deepEqual(p.problems(), []);
+});

@@ -10,6 +10,7 @@
 // come from the settings (the plan's equity ETF, the base scenario) and the CSV; nothing here is a rule of the owner.
 import { fmt, pct, sg, dt, addY, excl, IRS } from './engine.js';
 import { stats, corr, lab as mesLab } from './historico.js';
+import { taxaTxt, retidoTxt } from './residencia.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -113,22 +114,22 @@ export function fichas(C, M, inst, base) {
 // the sales already made this year. The one kept returns r less the difference of cost. The tax of the sale comes out
 // of what is reinvested, each order costs ORDEM, and at the end of the horizon everything is sold in both cases, each
 // lot at the rate of its holding period (the lot bought today starts from zero).
-//   irs0: the IRS the sale adds to the year's (negative when a loss lowers it); irsSo: the IRS of the sale alone;
+//   mais: the residence's rate on gains; irs0: the IRS the sale adds to the year's (negative when a loss lowers it); irsSo: the IRS of the sale alone;
 //   poupTer: euros a year saved in costs, at today's value; fica, junta: the value after tax at the horizon, keeping
 //   and joining; delta: junta less fica; be: the first year from which joining is worth at least as much in every
 //   year up to MAX_ANOS (null: none; a year in which it pays may be followed by one in which it does not, when a lot
 //   kept reaches a rate the new lot has not yet); datas: the days on which a lot changes rate and the sale alone, at
 //   today's values, costs less.
-export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0 }) {
+export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0, mais = IRS }) {
   let V = 0, custo = 0, tr0 = 0;
   lots.forEach((l) => { V += l.valor; custo += l.custo; tr0 += (l.valor - l.custo) * (1 - excl(l.d, av)); });
-  const irs0 = Math.max(0, IRS * (trAno + tr0)) - Math.max(0, IRS * trAno);
+  const irs0 = Math.max(0, mais * (trAno + tr0)) - Math.max(0, mais * trAno);
   const dTer = terO === null || terD === null ? null : terO - terD;
-  const out = { V, custo, ganho: V - custo, tr0, irs0, irsSo: Math.max(0, IRS * tr0), dTer, poupTer: dTer === null ? null : V * dTer / 100, fica: null, junta: null, delta: null, be: null };
+  const out = { V, custo, ganho: V - custo, tr0, irs0, irsSo: Math.max(0, mais * tr0), dTer, poupTer: dTer === null ? null : V * dTer / 100, fica: null, junta: null, delta: null, be: null };
   const dias = new Set();
   lots.forEach((l) => [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)].forEach((d) => { if (d > av) dias.add(d); }));
   let antes = out.irsSo;
-  out.datas = [...dias].sort().map((d) => { let t = 0; lots.forEach((l) => { t += (l.valor - l.custo) * (1 - excl(l.d, d)); }); return { d, irs: Math.max(0, IRS * t) }; })
+  out.datas = [...dias].sort().map((d) => { let t = 0; lots.forEach((l) => { t += (l.valor - l.custo) * (1 - excl(l.d, d)); }); return { d, irs: Math.max(0, mais * t) }; })
     .filter((x) => { const desce = x.irs < antes - 0.005; if (desce) antes = x.irs; return desce; });
   const curtos = lots.filter((l) => addY(l.d, 0, 365) > av).map((l) => addY(l.d, 0, 365)).sort();
   out.curtos = curtos.length;
@@ -139,9 +140,9 @@ export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0 }) 
     const fim = addY(av, H), gO = Math.pow(1 + rO, H), gD = Math.pow(1 + rD, H);
     let t = 0;
     lots.forEach((l) => { t += (l.valor * gO - l.custo) * (1 - excl(l.d, fim)); });
-    const fica = V * gO - Math.max(0, IRS * t);
+    const fica = V * gO - Math.max(0, mais * t);
     const compra = V - ORDEM - irs0, fimV = (compra - ORDEM) * gD;
-    const junta = fimV - Math.max(0, IRS * (fimV - compra) * (1 - excl(av, fim)));
+    const junta = fimV - Math.max(0, mais * (fimV - compra) * (1 - excl(av, fim)));
     return { fica, junta, delta: junta - fica };
   };
   let ult = 0; // the last year in which keeping is worth more
@@ -157,6 +158,7 @@ export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0 }) 
 // it, and when the sale costs less. The detail of each row is in its tip.
 export function semVM(C, M, S, inst, base, D, ui) {
   const f = fmt, AV = C.av, AC = C.AC;
+  const irsDiv = taxaTxt(C.taxas.mais) + ' de IRS' + (retidoTxt(C.taxas) ? ' (' + retidoTxt(C.taxas) + ')' : '');
   const F = fichas(C, M, inst, base);
   if (F.length < 2) return { falta: F.length ? 'Só tens um ETF de ações (' + F[0].tk + '): não há fundos repetidos a apontar.' : 'Não tens ETF de ações: não há fundos repetidos a apontar.' };
   const by = Object.fromEntries(F.map((x) => [x.isin, x]));
@@ -206,7 +208,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
   const avisos = [];
   const linhas = F.filter((x) => x !== dest).map((x) => {
     const c = comum(x.v, dest.v), o = c ? c.o : null, parecido = o !== null && o >= PARECIDO;
-    const m = fusao(x.lots, x.ter, dest.ter, { av: AV, r, anos, trAno });
+    const m = fusao(x.lots, x.ter, dest.ter, { av: AV, r, anos, trAno, mais: C.taxas.mais });
     const usDepois = AC ? (C.usac - x.valor * euaDe(x) / 100 + x.valor * euaDe(dest) / 100) / AC * 100 : 0;
     // The decision, by the costs, between funds alike only: the simulation supposes the same return before costs.
     let st, tone, porque;
@@ -225,8 +227,8 @@ export function semVM(C, M, S, inst, base, D, ui) {
       if (Math.abs(usDepois - usA) >= 1) avisos.push(x.tk + ': juntar muda os EUA nas tuas ações de ' + p1(usA) + ' para ' + p1(usDepois) + '.');
       if (m.curtos) avisos.push(x.tk + ': ' + m.curtos + (m.curtos > 1 ? ' lotes têm' : ' lote tem') + ' menos de 365 dias, até ' + dt(m.ate365) + '. Vendidos com mais-valia, podem obrigar ao englobamento (ver Fiscalidade).');
     }
-    if (m.tr0 < -0.005 && m.irs0 > IRS * m.tr0 + 0.005) avisos.push(x.tk + ': a menos-valia só abate mais-valias do mesmo ano; o resto só passa para os anos seguintes com englobamento.');
-    if (x.pol && dest.pol && x.pol !== dest.pol) avisos.push(dest.pol === 'distribuicao' ? x.tk + ': o ' + dest.tk + ' distribui dividendos, que pagam 28% de IRS no ano em que chegam. A conta não o inclui.' : x.tk + ': distribui dividendos e o ' + dest.tk + ' acumula; deixas de pagar 28% de IRS sobre eles em cada ano. A conta não o inclui.');
+    if (m.tr0 < -0.005 && m.irs0 > C.taxas.mais * m.tr0 + 0.005) avisos.push(x.tk + ': a menos-valia só abate mais-valias do mesmo ano; o resto só passa para os anos seguintes com englobamento.');
+    if (x.pol && dest.pol && x.pol !== dest.pol) avisos.push(dest.pol === 'distribuicao' ? x.tk + ': o ' + dest.tk + ' distribui dividendos, que pagam ' + irsDiv + ' no ano em que chegam. A conta não o inclui.' : x.tk + ': distribui dividendos e o ' + dest.tk + ' acumula; deixas de pagar ' + irsDiv + ' sobre eles em cada ano. A conta não o inclui.');
     const lin = [['Valor', eur(m.V)], ['Custo', eur(m.custo)], ['Mais-valia latente', sg(m.ganho) + ' €', m.ganho >= 0 ? 'ok' : 'bad'], ['Mais-valia tributável (com as exclusões)', eur(m.tr0)], ['IRS da venda hoje', eur(m.irs0)], ['Ordens (venda e compra)', eur(2 * ORDEM)], ['TER', terTxt(x.ter) + ' para ' + terTxt(dest.ter)]];
     if (m.delta !== null) lin.push(['Manter, ao fim de ' + anos + ' anos, depois de IRS', eur(m.fica)], ['Juntar, ao fim de ' + anos + ' anos, depois de IRS', eur(m.junta)]);
     if (m.dTer !== null && m.dTer > 0.0005 && r !== null) lin.push(['Compensa a partir do ano', m.be === null ? 'nenhum até ao ' + MAX_ANOS : String(m.be)]);
@@ -238,7 +240,7 @@ export function semVM(C, M, S, inst, base, D, ui) {
 
   // The ones much alike the chosen ETF, sold in the same year: their IRS is the year's with them less the year's without.
   const par = linhas.filter((l) => l.parecido), tks = par.map((l) => l.tk);
-  const trJ = par.reduce((t, l) => t + l.m.tr0, 0), irsJ = Math.max(0, IRS * (trAno + trJ)) - Math.max(0, IRS * trAno);
+  const trJ = par.reduce((t, l) => t + l.m.tr0, 0), irsJ = Math.max(0, C.taxas.mais * (trAno + trJ)) - Math.max(0, C.taxas.mais * trAno);
   const poupJ = par.length && par.every((l) => l.m.poupTer !== null) ? par.reduce((t, l) => t + l.m.poupTer, 0) : null;
   const irsLinhas = par.reduce((t, l) => t + l.m.irs0, 0);
   const ano1 = +anoAV + 1;

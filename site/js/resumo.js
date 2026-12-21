@@ -3,6 +3,7 @@
 // it. Every personal value comes from the settings S; a part the user has not set yet is named, never guessed.
 import { fmt, pct, sg, dt, mLab, days, excl, addY, projM, planExec } from './engine.js';
 import { CLASSES, contaLiq } from './settings.js';
+import { taxaTxt, retidoTxt } from './residencia.js';
 import { oldReading, oldReadingMsg } from './csv.js';
 import { fundoFora, patrimonioVM } from './fora.js';
 
@@ -57,7 +58,7 @@ export function resumoVM(C, M, S, inst, today) {
     { lab: 'Depósitos líquidos', fig: f(C.depLiq, 2), sub: f(C.dep, 2) + ' € depositados, ' + f(C.lev, 2) + ' € levantados' + (C.out ? ', ' + sg(C.out) + ' € de outros movimentos' : '') },
     { lab: 'Retorno total', fig: sg(T - C.depLiq), sub: C.depLiq > 0 ? (T - C.depLiq >= 0 ? '+' : '') + pct((T - C.depLiq) / C.depLiq * 100) + ' sobre depósitos líquidos' + (C.tir === null ? '' : '; ' + (C.tir >= 0 ? '+' : '') + pct(C.tir * 100) + ' por ano (TIR)') : 'sem percentagem: os levantamentos chegam aos depósitos' },
     { lab: 'Mais-valia latente (ações)', fig: sg(C.eqGain), sub: (C.eqGain >= 0 ? '+' : '') + pct(C.eqCost ? C.eqGain / C.eqCost * 100 : 0) + ' sobre custo; não realizada' },
-    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(S.conta.bruta * 0.72, 1) + '% líquido' + (S.conta.bce ? ', taxa do BCE' : S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados' },
+    { lab: 'Juros recebidos na conta', fig: f(C.jur, 2), sub: S.conta ? f(S.conta.bruta, 1) + '% bruto, ' + f(contaLiq(S), 1) + '% líquido' + (S.conta.bce ? ', taxa do BCE' : S.conta.desde ? ', desde ' + dt(S.conta.desde) : '') : 'taxa da conta por definir em Dados' },
   ];
 
   // Projection of the base scenario: the month the defensive class reaches its target, the month shares come back
@@ -139,7 +140,7 @@ export function resumoVM(C, M, S, inst, today) {
   const n2 = C.openLots.filter((l) => excl(l.d, AV) > 0).length;
   // Accumulating funds pay no tax until the sale; dividends pay it in the year they come in.
   const pols = C.pos.map((p) => inst(p.isin, (M.nomes || {})[p.isin]).pol);
-  const rFisc = (C.div || pols.includes('distribuicao') ? 'os dividendos pagam IRS (28%) no ano em que são recebidos; as mais-valias, só na venda. '
+  const rFisc = (C.div || pols.includes('distribuicao') ? 'os dividendos pagam IRS (' + taxaTxt(C.taxas.mais) + (retidoTxt(C.taxas) ? '; ' + retidoTxt(C.taxas) : '') + ') no ano em que são recebidos; as mais-valias, só na venda. '
     : pols.every((x) => x === 'acumulacao') ? 'sem imposto até à venda (ETF de acumulação). '
       : 'sem imposto até à venda nos ETF de acumulação; confirma em Posições a política dos outros fundos. ') + (n2 ? 'Já há lotes com mais de 2 anos.' : lots2.length ? 'Primeiros lotes com mais de 2 anos a ' + dt(lots2[0]) + '.' : '');
 

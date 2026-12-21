@@ -5,6 +5,7 @@ import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
+import { taxasDe } from './residencia.js';
 import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce, MAX_PONTUAIS } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
 import { resumoVM, renderResumo, renderEmpty, copiaNote, mesNote } from './resumo.js';
@@ -356,7 +357,7 @@ function start(gone, demo) {
     if (!app.M) { renderEmpty($('#resumo .pb'), app.broken); renderPosEmpty($('#posicoes .pb')); renderSemEmpty($('#semelhancas .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
     let inst, vm = null;
     C = null;
-    try { inst = makeInst(app.S.instrumentos); C = calc(app.M, inst); } catch (e) { for (const id of FROM_C) draw(id, () => { throw e; }); risco = null; }
+    try { inst = makeInst(app.S.instrumentos); C = calc(app.M, inst, taxasDe(app.S)); } catch (e) { for (const id of FROM_C) draw(id, () => { throw e; }); risco = null; }
     if (C) {
       // Evolução's month by month, once for the two pages; a failure there leaves the Resumo without its note only.
       let E = null;
@@ -453,7 +454,7 @@ function start(gone, demo) {
     const showRep = calado ? () => {} : showReport;
     const h = lisbon(Date.now() / 1000).h;
     if (!key) { showRep(failVM({ noKey: true }, h)); return null; }
-    const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst), isins = C0.pos.map((p) => p.isin);
+    const inst = makeInst(app.S.instrumentos), before = app.M, C0 = calc(before, inst, taxasDe(app.S)), isins = C0.pos.map((p) => p.isin);
     // The monthly closes Evolução still needs, about a year back: asked in the same call.
     const hist = histAsk(C0.tx, mkt, isoToday());
     busy = true;
@@ -484,7 +485,7 @@ function start(gone, demo) {
   $('#calendario .pb').addEventListener('click', (e) => {
     const k = e.target.closest('[data-ics]');
     if (k && app.M) { // the dates as a file, for the user's own calendar
-      const inst = makeInst(app.S.instrumentos), C = calc(app.M, inst), ev = eventos(C, app.S, calVM(C, app.M, app.S, inst).irs, isoToday());
+      const inst = makeInst(app.S.instrumentos), C = calc(app.M, inst, taxasDe(app.S)), ev = eventos(C, app.S, calVM(C, app.M, app.S, inst).irs, isoToday());
       const name = demo ? 'folio-demonstracao.ics' : 'folio-calendario.ics', url = URL.createObjectURL(new Blob([paraIcs(ev, new Date())], { type: 'text/calendar;charset=utf-8' })), l = document.createElement('a');
       l.href = url; l.download = name;
       document.body.appendChild(l); l.click(); l.remove();
@@ -570,7 +571,7 @@ function start(gone, demo) {
   paint();
   draw('dados', () => { dados = mountDados($('#dados .pb'), app); });
   draw('calculos', () => mountCalculos($('#calculos .pb'))); // the same for everyone: worked examples from the demo, never the user's data
-  app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos)) : null);
+  app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos), taxasDe(app.S)) : null);
   draw('perfil', () => { setup = mountSetup($('#setup'), $('#perfil .pb'), app); });
   hide();
   if (!demo) watchIdle(() => A);
