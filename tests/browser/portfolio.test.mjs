@@ -65,6 +65,8 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   const pontuais = () => p.ev(`(JSON.parse(localStorage.getItem('money.settings.v1')).pontuais || []).map((x) => x.v).join()`);
   assert.equal(await pontuais(), '10000');
   await p.go('dados');
+  await p.ev(`location.hash = 'dados/reserva'`);
+  await p.until(`document.querySelector('#dados-reserva').open`);
   await p.type('[name="po.mensal"]', '1300');
   await p.click('#dados form [type="submit"]');
   await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).poupanca === 1300`);
@@ -91,6 +93,8 @@ test('with the amounts hidden no page shows one, and the eye brings them back', 
   assert.doesNotMatch(await p.text('#pjMeta'), /\d\s?€/);
   await p.click('.rail .eye');
   await p.go('dados');
+  await p.ev(`location.hash = 'dados/reserva'`);
+  await p.until(`document.querySelector('#dados-reserva').open`);
   await p.type('[name="po.mensal"]', '1400');
   await p.click('#dados form [type="submit"]');
   await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).poupanca === 1400`);
@@ -213,7 +217,7 @@ test('the residence for tax: chosen in Dados, used in Fiscalidade, and still the
   assert.match(await p.text('#fiscalidade .resid'), /^Taxas de quem reside em Portugal continental\. Se resides nos Açores ou na Madeira/);
   for (const [r, nota, faixa] of [['acores', /^Taxas de quem reside nos Açores\./, '17,64% mais de 2 anos'], ['madeira', /^Taxas de quem reside na Madeira: 28% nas mais-valias, 19,6% com retenção/, '25,2% mais de 2 anos']]) {
     await p.click('#fiscalidade .resid a');
-    await p.until(`!document.getElementById('dados').hidden`);
+    await p.until(`document.getElementById('dados-impostos').open`); // the link opens the topic of the field
     await p.ev(`(() => { const s = document.querySelector('[name="ir.resid"]'); s.value = '${r}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await p.click('#dados form [type="submit"]');
     await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).residencia === '${r}'`);
@@ -227,6 +231,8 @@ test('the residence for tax: chosen in Dados, used in Fiscalidade, and still the
     await p.go('dados');
     assert.equal(await p.ev(`document.querySelector('[name="ir.resid"]').value`), r);
   }
+  await p.ev(`location.hash = 'dados/reserva'`);
+  await p.until(`document.querySelector('#dados-reserva').open`);
   await p.type('[name="po.mensal"]', '1300');
   await p.click('#dados form [type="submit"]');
   await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).poupanca === 1300`);

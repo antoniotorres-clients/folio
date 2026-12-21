@@ -12,6 +12,9 @@ import { prepare, histVM, renderHist } from '../site/js/historico.js';
 import { planoVM, renderPlano } from '../site/js/plano.js';
 import { projVM, renderProj } from '../site/js/projecao.js';
 import { calVM, renderCal } from '../site/js/calendario.js';
+import { dadosVM, topicoDe } from '../site/js/dados.js';
+import { check } from '../site/js/settings.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const inst = makeInst({}), HOJE = '2026-12-21';
 const { model: M, settings: S } = demoModel(new Date(HOJE + 'T12:00:00Z'));
@@ -111,4 +114,44 @@ test('Calendário: the next three months, the next step and what is left to sett
   }
   const el = {}; renderCal(el, V(S));
   assert.ok(el.innerHTML.indexOf('id="cConf"') < el.innerHTML.indexOf('class="mais"'), 'what is to confirm stays in sight');
+});
+
+test('Dados: whether the data is up to date and what to do, with the preferences that are missing', () => {
+  const F = (m, s, o) => dadosVM(m && calc(m, inst), m, s, { today: HOJE, ...o }).frase, d = 'Tens movimentos até 19/12/2026 e preços de 21/12/2026.';
+  assert.deepEqual(F(M, S), { tone: 'ok', t: d + ' Está tudo em dia.' });
+  assert.deepEqual(F(M, {}), { tone: 'warn', t: d + ' Faltam preferências de que as outras páginas precisam.' });
+  assert.deepEqual(F(null, {}), { tone: 'none', t: 'Falta o teu extrato: importa o CSV da Trade Republic para as páginas terem números.' });
+  assert.equal(F(null, {}, { broken: 'x' }).tone, 'bad');
+  const velho = F(M, S, { today: '2027-01-25' });
+  assert.equal(velho.tone, 'warn');
+  assert.match(velho.t, /O último movimento tem 37 dias: importa um extrato novo\. Atualiza os preços de SXR8, VWCE, IWDA e XEON\.$/);
+  assert.equal(F(M, S, { today: '2027-04-01' }).tone, 'bad');
+  const um = { ...M, precos: { ...M.precos, [VWCE]: { ...M.precos[VWCE], d: '2026-12-10' } } };
+  assert.match(F(um, S).t, /e preços de 10\/12\/2026 ou depois\. Atualiza o preço de VWCE\.$/);
+  assert.equal(F({ ...M, tx: [], mig: [] }, S).t, 'Tens movimentos até 19/12/2026. Está tudo em dia.');
+  assert.match(F({ ...M, tx: M.tx.concat({ d: M.ref, t: 'S', isin: VWCE, un: 9999, amt: 10, fee: 0, tax: 0 }) }, S).t, /Há vendas sem compras suficientes/);
+});
+
+test('Dados: each topic says what is set, and warns only of what the other pages need', () => {
+  const L = (s, m = M) => dadosVM(m && calc(m, inst), m, s, { today: HOJE }).linhas, chips = (s, m) => Object.entries(L(s, m)).filter(([, x]) => x.tone).map(([k, x]) => k + ': ' + x.chip);
+  assert.deepEqual(Object.values(L(S)).map((x) => x.v), ['alvo 55/30/15', '6 meses de despesas', '800 € por mês', '2% bruta', 'residência por indicar', '3 regras, 2 lembretes e revisões', 'TER até 0,25%']);
+  assert.deepEqual(chips(S), []);
+  assert.deepEqual(chips({}), ['perfil: por definir', 'reserva: por definir', 'plano: por definir']);
+  assert.deepEqual(chips(sem('risco', 'cenario')), ['perfil: falta a queda que aceitas', 'plano: falta o cenário base']);
+  assert.deepEqual(chips({}, null), [], 'without a portfolio the import comes first');
+});
+
+test('Dados: every problem the form can have opens a topic, and every link to a topic of Dados finds it', () => {
+  const temas = Object.keys(dadosVM(null, null, {}).linhas);
+  const mau = { v: 1, perfil: {}, fundo: {}, plano: {}, cenario: { prudente: {} }, risco: { ano: 200 }, regras: [''], revisao: {}, lembretes: [{}], concentracao: { max: 0 }, filtros: { terRisco: 9 }, conta: {}, fora: [{}], residencia: 'x', poupanca: -1,
+    relatorio: [{}], rendimento: {}, sucursal: 'x', instrumentos: { [VWCE]: { classe: 'x', eua: 200, ter: 9 } } };
+  const p = check(mau);
+  assert.ok(p.length >= 20);
+  for (const t of p) assert.ok(temas.includes(topicoDe(t)), t);
+  assert.deepEqual([...new Set(p.map(topicoDe))].sort(), [...temas].sort());
+  assert.equal(topicoDe('Este navegador não deixou guardar as definições.'), '');
+  const dir = new URL('../site/js/', import.meta.url), js = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const links = [...js.matchAll(/href="#dados\/(\w+)"/g)].map((m) => m[1]);
+  assert.ok(links.length >= 4);
+  for (const id of links) assert.ok(temas.includes(id), id);
 });

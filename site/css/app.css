@@ -1036,8 +1036,6 @@ body.su { overflow: hidden; }
 .prog p { margin: 0; color: var(--ink2); }
 .prog b { color: var(--ink); }
 /* In Dados, under "As tuas preferências": the way to the same choices step by step, in Perfil. */
-.dperf { justify-content: flex-start; margin: 4px 0 18px; }
-.dperf p { flex: 0 1 62ch; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .prf { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
 /* The profile in words as a statement: the part, the sentence in the display face with the answers in ink, the link. */
@@ -1196,3 +1194,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .mt > summary h3 { flex-basis: calc(100% - 24px); }
   .mv, .mt > summary .state { margin-left: 23px; }
 }
+/* Dados: the preferences are a form inside the topics. */
+.mais .psave { padding: 18px 0 20px; border-top: 1px solid var(--line); }
+.mais .psave.on, .mais .tbl th { background: var(--surface); }
+.mais .psave.on > .hint { display: none; }
+.mb > fieldset:last-child { margin-bottom: 0; }
+.mb fieldset + fieldset { margin-top: 34px; }
+#dEss .hmsg { margin-bottom: 22px; }

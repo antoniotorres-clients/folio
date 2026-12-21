@@ -61,6 +61,33 @@ test('a slider rewrites the conclusion and keeps the focus and the open topic; t
   assert.deepEqual(p.problems(), []);
 });
 
+test('Dados: a closed topic says what is not saved, and one with an error opens by itself', async (t) => {
+  const p = await open(), porGuardar = () => p.ev(`[...document.querySelectorAll('#dados .porg')].filter((x) => !x.hidden).map((x) => x.closest('.mt').id).join()`);
+  t.after(p.stop);
+  await p.size(390, 844);
+  const { demoModel } = await import('../../site/js/demo.js'), { model, settings } = demoModel(), guardado = () => p.ev(`JSON.parse(localStorage.getItem('money.settings.v1')).perfil.acoes.max`);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  await p.go('dados');
+  assert.equal(await porGuardar(), '');
+  await p.click('#dados-perfil summary');
+  await p.type('[name="p.acoes.max"]', '50'); // under the target
+  await p.click('#dados-perfil summary');
+  await p.until(`!document.querySelector('#dados-perfil').open`);
+  assert.equal(await porGuardar(), 'dados-perfil');
+  await p.click('#dados form [type="submit"]');
+  await p.until(`document.querySelector('#dados-perfil').open`);
+  assert.match(await p.text('.psave .msgs'), /^Perfil: o alvo de Ações tem de estar dentro da banda\./);
+  const topo = await p.ev(`document.querySelector('#dados-perfil').getBoundingClientRect().top`);
+  assert.ok(topo >= 0 && topo < 400, 'on the screen: ' + topo);
+  assert.equal(await guardado(), 60);
+  await p.type('[name="p.acoes.max"]', '65');
+  await p.click('#dados form [type="submit"]');
+  await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).perfil.acoes.max === 65`);
+  assert.equal(await porGuardar(), '');
+  assert.equal(await p.ev(`document.querySelector('#dados-perfil').open`), true, 'it stays open after saving');
+  assert.deepEqual(p.problems(), []);
+});
+
 test('an address of a topic opens it on arrival, and a page without data offers no way down', async (t) => {
   const p = await open();
   t.after(p.stop);

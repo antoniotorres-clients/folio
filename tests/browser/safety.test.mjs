@@ -29,13 +29,15 @@ test('a preference typed in Dados survives another change, and is saved by its b
   t.after(p.stop);
   await p.start({ 'money.data.v1': DATA, 'money.settings.v1': SET });
   await p.go('dados');
+  await p.ev(`location.hash = 'dados/reserva'`);
+  await p.until(`document.querySelector('#dados-reserva').open`);
   await p.type('[name="f.despesas"]', '1234');
   await p.until(`!document.querySelector('.psave .pend').hidden`);
   await p.click('.rail .eye');
   await p.go('calendario');
   await p.click('#calendario [data-conf]');
   await p.go('dados');
-  assert.equal(await p.ev(`document.querySelector('[name="f.despesas"]').value`), '1234');
+  assert.equal(await p.ev(`document.querySelector('[name="f.despesas"]').value + document.querySelector('#dados-reserva').open`), '1234true');
   await p.click('.psave button[type="submit"]');
   await p.until(`JSON.parse(localStorage.getItem('money.settings.v1')).fundo?.despesas === 1234`);
   assert.deepEqual(p.problems(), []);
