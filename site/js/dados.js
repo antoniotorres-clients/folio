@@ -8,6 +8,8 @@ import { makeInst } from './inst.js';
 import { CLASSES, MAX_RELATORIO, bcePossivel } from './settings.js';
 import { lab } from './historico.js';
 import { TIPOS, MAX_FORA } from './fora.js';
+import { readForm, changedFields, carryOver } from './form-edits.js';
+import { askBeforeLeaving } from './unload.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const CLASS_COLOR = { acoes: 'var(--c-acoes)', defensivo: 'var(--c-def)', liquidez: 'var(--c-cash)' };
@@ -145,7 +147,21 @@ export function mountDados(el, app) {
     return '<option value="">por definir</option>' + opts.map((e) => `<option value="${esc(e.isin)}"${e.isin === chosen ? ' selected' : ''}>${esc(e.tk)}${e.nome ? ' · ' + esc(e.nome) : ''}</option>`).join('');
   }
 
-  function paintPref() {
+  // What the user typed and has not saved stays when the form is drawn again from settings changed elsewhere (the setup,
+  // Calendário, a refresh): only the fields they changed go on top of the new ones. fresh: drop it (saved, or undone).
+  const TABLES = ['dFora', 'dRel'];
+  let form0 = null; // the form as it was drawn, before any change
+  const form = () => part('dPref').querySelector('form');
+  const edits = () => (form0 && form() ? changedFields(form0, readForm(form(), TABLES)) : []);
+  // The line with the save button follows the reader down the form while there is something to save or to say.
+  function mark() {
+    const n = edits().length, bar = part('dPref').querySelector('.psave');
+    bar.classList.toggle('on', n > 0 || ui.prefMsgs.length > 0);
+    bar.querySelector('.pend').hidden = !n;
+  }
+
+  function paintPref(fresh = false) {
+    const old = form(), mine = fresh ? [] : edits(), typed = mine.length ? readForm(old, TABLES) : null;
     seen.S = app.S;
     const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, fx = S.filtros || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
     const c = C(), pub = makeInst({});
@@ -218,10 +234,18 @@ export function mountDados(el, app) {
             <td data-l="EUA (%)">${inp(`i.${p.isin}.eua`, o.eua, 'Peso dos EUA em ' + p.tk + ' (%)', pb.eua === null ? 'n/d' : fmt(pb.eua, 1))}</td>
             <td data-l="TER (%)">${inp(`i.${p.isin}.ter`, o.ter, 'TER de ' + p.tk + ' (%)', pb.ter.replace('%', ''))}</td></tr>`; }).join('')}
           </tbody></table></fieldset>` : ''}
-        <div class="row"><button class="btn" type="submit">Guardar preferências</button></div>
-        ${msgs(ui.prefMsgs)}
+        <div class="psave"><div class="row"><button class="btn" type="submit">Guardar preferências</button><span class="pend" hidden><span role="status">Alterações por guardar</span> <button class="textbtn" type="button" data-act="prefUndo">Desfazer</button></span></div>
+        ${msgs(ui.prefMsgs)}</div>
       </form></section>`;
+    form0 = readForm(form(), TABLES);
+    if (typed) {
+      carryOver(old, form(), typed, mine);
+      el.querySelector('#dTaxa').hidden = form().elements['k.modo'].value === 'bce';
+      el.querySelector('[data-act="foraAdd"]').disabled = el.querySelector('#dFora').children.length >= MAX_FORA;
+      el.querySelector('[data-act="relAdd"]').disabled = el.querySelector('#dRel').children.length >= MAX_RELATORIO;
+    }
     sum();
+    mark();
   }
 
   function sum() {
@@ -331,8 +355,9 @@ export function mountDados(el, app) {
     ui.prefMsgs = problems.length
       ? problems.map((t) => ({ t, tone: 'bad' }))
       : [{ t: app.demo ? 'Preferências aplicadas a esta visita. Na demonstração não ficam guardadas.' : 'Preferências guardadas neste navegador.', tone: 'ok' }];
-    if (problems.length) { part('dPref').querySelector('.msgs').outerHTML = msgs(ui.prefMsgs); return; }
-    paintAll(true);
+    if (problems.length) { part('dPref').querySelector('.msgs').outerHTML = msgs(ui.prefMsgs); mark(); return; }
+    paintAll(true, true);
+    form().querySelector('[type="submit"]').focus({ preventScroll: true });
   }
 
   // ---------- 5. Reference data (Histórico and Recomendações) ----------
@@ -388,10 +413,10 @@ export function mountDados(el, app) {
   }
   // seen: the portfolio and the settings the steps and the form were last painted from (sync).
   const seen = { M: undefined, S: undefined };
-  function paintAll(withPref) {
+  function paintAll(withPref, fresh = false) {
     paintImp(); paintPrev(); paintPx(); paintRef(); paintInfo();
     seen.M = app.M;
-    if (withPref || ui.held !== heldKey()) paintPref();
+    if (withPref || ui.held !== heldKey()) paintPref(fresh);
   }
 
   // ---------- Events ----------
@@ -416,6 +441,7 @@ export function mountDados(el, app) {
       if (tb.children.length >= MAX_FORA) return;
       tb.insertAdjacentHTML('beforeend', foraRow());
       tb.lastElementChild.querySelector('[data-f="nome"]').focus();
+      mark();
       b.disabled = tb.children.length >= MAX_FORA;
     } else if (act === 'foraDel') {
       const tr = b.closest('tr'), tb = tr.parentElement;
@@ -423,11 +449,13 @@ export function mountDados(el, app) {
       if (!tb.children.length) tb.insertAdjacentHTML('beforeend', foraRow());
       el.querySelector('[data-act="foraAdd"]').disabled = tb.children.length >= MAX_FORA;
       el.querySelector('[data-act="foraAdd"]').focus();
+      mark();
     } else if (act === 'relAdd') {
       const tb = el.querySelector('#dRel');
       if (tb.children.length >= MAX_RELATORIO) return;
       tb.insertAdjacentHTML('beforeend', relRow());
       tb.lastElementChild.querySelector('[data-r="ano"]').focus();
+      mark();
       b.disabled = tb.children.length >= MAX_RELATORIO;
     } else if (act === 'relDel') {
       const tr = b.closest('tr'), tb = tr.parentElement;
@@ -435,6 +463,11 @@ export function mountDados(el, app) {
       if (!tb.children.length) tb.insertAdjacentHTML('beforeend', relRow());
       el.querySelector('[data-act="relAdd"]').disabled = tb.children.length >= MAX_RELATORIO;
       el.querySelector('[data-act="relAdd"]').focus();
+      mark();
+    } else if (act === 'prefUndo') {
+      ui.prefMsgs = [];
+      paintPref(true);
+      form().querySelector('[type="submit"]').focus({ preventScroll: true });
     } else if (act === 'prices') savePrices();
     else if (act === 'refresh') app.refresh();
     else if (act === 'copy') {
@@ -448,11 +481,12 @@ export function mountDados(el, app) {
       ui.confirm = '';
       if (what === 'data') { ui.imp = null; ui.impMsgs = [{ t: 'Carteira apagada deste navegador.', tone: 'ok' }]; app.clearData(); }
       else { ui.prefMsgs = []; app.clearSettings(); ui.impMsgs = [{ t: 'Preferências apagadas deste navegador.', tone: 'ok' }]; }
-      paintAll(true);
+      paintAll(true, what === 'prefs');
       el.querySelector('[data-act="pick"]').focus();
     }
   });
   el.addEventListener('change', (e) => {
+    if (form() && form().contains(e.target)) queueMicrotask(mark);
     if (e.target.id === 'dConta' && ui.src) { run(ui.src.text, ui.src.nome, ui.src.enc, e.target.value); return; }
     if (e.target.name === 'k.modo') { el.querySelector('#dTaxa').hidden = e.target.value === 'bce'; return; }
     if (e.target.dataset && e.target.dataset.f === 'tipo') {
@@ -476,11 +510,19 @@ export function mountDados(el, app) {
     if (t.dataset.px) ui.draft[t.dataset.px] = t.value;
     else if (t.id === 'dTxt') ui.txt = t.value;
     else if (t.id === 'dNovos') { ui.novosOk = t.checked; const b = el.querySelector('[data-act="apply"]'); if (b) b.disabled = !t.checked; }
-    else if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
+    else if (form() && form().contains(t)) {
+      if (/^p\.\w+\.alvo$/.test(t.name || '')) sum();
+      if (ui.prefMsgs.length) { ui.prefMsgs = []; part('dPref').querySelector('.msgs').outerHTML = msgs([]); } // said about what was there before
+      mark();
+    }
   });
   el.addEventListener('submit', (e) => { e.preventDefault(); savePref(e.target); });
 
   paintAll(true);
+  app.unsaved = () => edits().length > 0;
+  askBeforeLeaving(app.unsaved);
+  // The word that it was saved is not repeated on coming back to the page.
+  addEventListener('hashchange', () => { if (ui.prefMsgs.some((m) => m.tone === 'ok')) { ui.prefMsgs = []; part('dPref').querySelector('.msgs').outerHTML = msgs([]); mark(); } });
   // After the Atualizar button: the prices and the ECB line, without repainting the preferences being edited.
   // Repaints what the portfolio or the settings changed since, when they were changed elsewhere (the setup, Calendário).
   const sync = () => { if (app.S !== seen.S) paintAll(true); else if (app.M !== seen.M) paintAll(false); };

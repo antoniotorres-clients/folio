@@ -5,6 +5,7 @@
 import { LOGIN } from './config.js';
 import { digest, stillIn, accessKey, keyOk } from './login.js';
 import { loadApp } from './app-settings.js';
+import { reload } from './unload.js';
 
 const KEY = 'money.login';
 const ACESSO = 'money.acesso'; // the key to the page's server (login.js accessKey), kept where the login is
@@ -113,7 +114,7 @@ export function enter(start) {
 // Only the login is forgotten: the imported portfolio stays in this browser until it is removed in Dados.
 export function leave() {
   forget();
-  location.reload();
+  reload();
 }
 
 // A new mode chosen in Definições, by who is in: the login moves to where that mode keeps it.

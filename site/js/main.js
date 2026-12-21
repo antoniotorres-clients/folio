@@ -466,6 +466,7 @@ function start(gone, demo) {
   draw('perfil', () => { setup = mountSetup($('#setup'), $('#perfil .pb'), app); });
   hide();
   if (!demo) watchIdle(() => A);
+  return app;
 }
 
 enter((gone, demo) => {
@@ -473,8 +474,8 @@ enter((gone, demo) => {
   $('#demoNote').hidden = !demo;
   nav();
   tips();
-  start(gone, demo);
-  $('#leaveBtn').addEventListener('click', leave);
+  const app = start(gone, demo);
+  $('#leaveBtn').addEventListener('click', () => { if (!app.unsaved || !app.unsaved() || confirm('Tens preferências por guardar em Dados. Sair sem as guardar?')) leave(); });
   // The demo opens with the guided visit (visita.js), once the splash is gone; the rail can show it again.
   if (demo) {
     const visit = mountVisit({ leave });

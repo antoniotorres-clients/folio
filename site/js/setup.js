@@ -8,6 +8,7 @@ import { makeInst } from './inst.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum } from './csv.js';
 import { readBackup, applyBackup } from './backup.js';
+import { reload } from './unload.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
 import { contaLiq, bcePossivel } from './settings.js';
 
@@ -343,7 +344,7 @@ export function mountSetup(el, pane, app) {
       const txt = await f.text();
       const r = readBackup(txt);
       if (!r.ok) { ui.msg = r.msgs[0]; draw(); return; }
-      if (applyBackup(r, localStorage)) { try { localStorage.setItem(SEEN, '1'); } catch { /* asks again */ } location.reload(); return; }
+      if (applyBackup(r, localStorage)) { try { localStorage.setItem(SEEN, '1'); } catch { /* asks again */ } reload(); return; }
       ui.msg = { t: 'Este navegador não deixou guardar a cópia: ficou tudo como estava.', tone: 'bad' }; draw();
     }
   });

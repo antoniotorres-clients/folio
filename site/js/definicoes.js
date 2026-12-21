@@ -4,6 +4,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 import { MINUTOS } from './app-settings.js';
 import { kept, makeBackup, leftOut, readBackup, applyBackup, ALL_KEYS, MAX_FILE } from './backup.js';
 import { dt, isoToday } from './engine.js';
+import { reload } from './unload.js';
 
 const TEMA = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Do sistema']];
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>';
@@ -127,13 +128,13 @@ export function mountDefinicoes(el, ctx) {
     else if (act === 'noRestore') { ui.restore = null; ui.msg.copia = null; }
     else if (act === 'restore') {
       if (!applyBackup(ui.restore, localStorage)) { ui.restore = null; ui.msg.copia = { t: 'Este navegador não deixou guardar a cópia: ficou tudo como estava.', tone: 'bad' }; }
-      else { try { sessionStorage.setItem(DONE, '1'); } catch { /* the page just says nothing */ } location.reload(); return; }
+      else { try { sessionStorage.setItem(DONE, '1'); } catch { /* the page just says nothing */ } reload(); return; }
     } else if (act === 'askWipe') ui.confirm = true;
     else if (act === 'noWipe') ui.confirm = false;
     else if (act === 'wipe') {
       for (const k of ALL_KEYS) try { localStorage.removeItem(k); } catch { /* nothing kept */ }
       for (const k of ['money.login', 'money.acesso']) try { sessionStorage.removeItem(k); } catch { /* nothing kept */ }
-      location.reload();
+      reload();
       return;
     } else return;
     paint();
