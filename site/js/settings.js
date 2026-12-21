@@ -28,6 +28,7 @@
 //   confirmados: { key: YYYY-MM-DD }  the points of "A confirmar" (Calendário) the user has confirmed, and when
 //   sobre:   { objetivo?, prazo? }  what the money is for and when it is needed (sugestao.js OBJETIVOS, PRAZOS): they
 //            only lead the setup to suggest a profile, and no calculation uses them
+//   meta:    { v, ano }  the goal: an amount in today's euros by the end of a year (Projeção, meta.js)
 
 import { TIPO_NOME, MAX_FORA } from './fora.js';
 import { OBJETIVOS, PRAZOS } from './sugestao.js';
@@ -180,6 +181,10 @@ export function check(s) {
   if (s.sobre !== undefined) {
     const o = s.sobre;
     if (!o || typeof o !== 'object' || (o.objetivo !== undefined && !OBJETIVOS.some((x) => x[0] === o.objetivo)) || (o.prazo !== undefined && !PRAZOS.some((x) => x[0] === o.prazo))) out.push('Objetivo: o objetivo ou o prazo não são válidos.');
+  }
+  if (s.meta !== undefined) {
+    const g = s.meta;
+    if (!g || typeof g !== 'object' || !num(g.v) || !(g.v > 0 && g.v <= 1e9) || !Number.isInteger(g.ano) || g.ano < 2000 || g.ano > 2100) out.push('Objetivo em euros: indica o valor, acima de zero, e o ano.');
   }
   for (const [isin, o] of Object.entries(s.instrumentos || {})) {
     const nome = (o && o.tk) || isin;

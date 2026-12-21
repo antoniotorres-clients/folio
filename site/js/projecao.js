@@ -18,6 +18,12 @@ export const PRAZOS_ANOS = [10, 20, 30];
 // The end of the horizon the user chose in the profile (settings sobre.prazo, sugestao.js PRAZOS), in years.
 const FIM = { p3: 3, p5: 5, p10: 10, p20: 20, pmais: 30 };
 export const prazoDe = (S) => FIM[(S.sobre || {}).prazo] || 10;
+// The goal of the settings (meta.js), with the months until the December of its year; null without one within 30 years.
+export function metaDe(C, S) {
+  if (!S.meta) return null;
+  const n = (S.meta.ano - +C.ref.slice(0, 4)) * 12 + 12 - +C.ref.slice(5, 7);
+  return n >= 1 && n <= 360 ? { ...S.meta, n } : null;
+}
 // Rows of the table and years of the sale's tax, by horizon.
 const LINHAS = { 10: [1, 2, 5, 8, 10], 20: [1, 5, 10, 15, 20], 30: [1, 5, 10, 20, 30] };
 const VENDAS = { 10: [2, 5, 8, 10], 20: [5, 10, 15, 20], 30: [5, 10, 20, 30] };
@@ -40,24 +46,24 @@ export function withRates(S, ui) {
 }
 export function resetUI() { Object.assign(UI, { reforco: null, anos: null, ano: null, hoje: false, rP: null, rB: null, rF: null }); }
 
-const cfgOf = (S, mensal, ra, rd) => {
+export const cfgOf = (S, mensal, ra, rd) => {
   const p = S.perfil;
   return { mensal, ra: ra / 100, rd: rd / 100, rc: contaLiq(S) / 100, fase1: !!S.plano.fase1, alvoDef: p.defensivo.alvo / 100, split: { a: p.acoes.alvo / 100, d: p.defensivo.alvo / 100, c: p.liquidez.alvo / 100 } };
 };
 const yearly = (C, cfg, anos) => projM(C, cfg, 12 * anos).filter((o, i) => i % 12 === 0);
-// The total after some years when, at the end of each year, shares above the profile's maximum are sold down to the
+// The total after some months when, at the end of each year, shares above the profile's maximum are sold down to the
 // targets: projM never sells, so over many years its shares outgrow the profile.
-function comPerfil(C, cfg, pf, anos) {
+export function comPerfil(C, cfg, pf, meses) {
   let c = C;
-  for (let y = 1; y <= anos; y++) {
-    const p = projM(c, cfg, 12)[12], T = p.T;
+  for (let i = 0; i < meses; i += 12) {
+    const k = Math.min(12, meses - i), p = projM(c, cfg, k)[k], T = p.T;
     c = p.A > T * pf.acoes.max / 100 ? { AC: T * pf.acoes.alvo / 100, DV: T * pf.defensivo.alvo / 100, CASH: T * pf.liquidez.alvo / 100 } : { AC: p.A, DV: p.D, CASH: p.C };
   }
   return c.AC + c.DV + c.CASH;
 }
 
 // A total sale in the base scenario with the plan's amount, lot by lot (FIFO), with the exclusion of each holding
-// period: the latent tax in some years (Fiscalidade: 2, 5, 8 and 10).
+// period: the latent tax in some years (Fiscalidade: 2, 5, 8 and 10), or parts of a year counted in months (n / 12).
 export function taxSim(C, S, anos = VENDAS[10]) {
   const cfg = cfgOf(S, S.plano.mensal, S.cenario.acoes, S.cenario.defensivo), tm = (r) => Math.pow(1 + r, 1 / 12) - 1;
   const ma = tm(cfg.ra), md = tm(cfg.rd), mc = tm(cfg.rc), ref = cfg.mensal;
@@ -65,7 +71,7 @@ export function taxSim(C, S, anos = VENDAS[10]) {
   let A = C.AC, D = C.DV, K = C.CASH;
   const out = [{ n: 0, valor: C.T, irs: C.irs }];
   const irsAt = (dRef) => { let t = 0; lots.forEach((l) => { t += (l.v - l.c) * (1 - excl(l.d, dRef)); }); return Math.max(0, IRS * t); };
-  for (let m = 1; m <= 12 * Math.max(...anos); m++) {
+  for (let m = 1; m <= Math.round(12 * Math.max(...anos)); m++) {
     lots.forEach((l) => { l.v *= 1 + (l.eq ? ma : md); });
     A *= 1 + ma; D *= 1 + md; K *= 1 + mc;
     const d = addM(C.ref, m);
@@ -76,7 +82,7 @@ export function taxSim(C, S, anos = VENDAS[10]) {
       if (a) lots.push({ d, eq: true, v: a, c: a });
       if (dd) lots.push({ d, eq: false, v: dd, c: dd });
     }
-    if (m % 12 === 0 && anos.includes(m / 12)) out.push({ n: m / 12, valor: A + D + K, irs: irsAt(d) });
+    if (anos.includes(m / 12)) out.push({ n: m / 12, valor: A + D + K, irs: irsAt(d) });
   }
   return out;
 }
@@ -92,8 +98,9 @@ export function projVM(C, S, ui, hist) {
   const ce = S.cenario, pl = S.plano, pf = S.perfil;
   const pru0 = ce.prudente || null, fav0 = ce.favoravel || null;
   const ref = ui.reforco == null ? pl.mensal : ui.reforco;
-  // The horizon, from the profile until one is chosen here; the year in focus starts at its end.
-  const prazo = prazoDe(S), N0 = PRAZOS_ANOS.find((n) => prazo <= n), N = PRAZOS_ANOS.includes(ui.anos) ? ui.anos : N0;
+  // The horizon, from the profile, or longer for the goal, until one is chosen here. The year in focus starts at the
+  // goal's, or at the end of the profile's horizon.
+  const meta = metaDe(C, S), prazo = meta ? Math.max(1, Math.round(meta.n / 12)) : prazoDe(S), N0 = PRAZOS_ANOS.find((n) => Math.max(prazo, prazoDe(S)) <= n), N = PRAZOS_ANOS.includes(ui.anos) ? ui.anos : N0;
   const ano = Math.max(1, Math.min(N, Math.round(ui.ano || (N === N0 ? prazo : N)))), hoje = !!ui.hoje, val = (v, y) => (hoje ? deHoje(v, y) : v);
   const rB = ui.rB == null ? ce.acoes : ui.rB;
   const rP = pru0 ? (ui.rP == null ? pru0.acoes : ui.rP) : null, rF = fav0 ? (ui.rF == null ? fav0.acoes : ui.rF) : null;
@@ -106,7 +113,10 @@ export function projVM(C, S, ui, hist) {
   const basT = tv(bas), pruT = tv(pru), favT = tv(fav);
 
   // Chart: one point a year, x from 60 to 630. In today's euros a line may fall, so the top is the highest of any year.
-  const top = Math.max(...basT, ...inv, ...(pruT || []), ...(favT || []));
+  let top = Math.max(...basT, ...inv, ...(pruT || []), ...(favT || []));
+  // The goal, rising with the prices in the euros of each year; left out when so high that it would flatten the rest.
+  const alvo = meta ? inv.map((_, y) => (hoje ? meta.v : meta.v / deHoje(1, y))) : null, cabe = !!alvo && alvo[N] <= 2 * top;
+  if (cabe) top = Math.max(top, alvo[N]);
   // Four grid lines on a round step just above a quarter of the top.
   const q = Math.max(top / 4, 1), mag = Math.pow(10, Math.floor(Math.log10(q)));
   const ymax = 4 * mag * [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * mag >= q);
@@ -126,6 +136,7 @@ export function projVM(C, S, ui, hist) {
     if (pruT) l.push(['Prudente (' + f(rP, 1) + '%)', f(pruT[i]) + ' €']);
     l.push(['Base (' + f(rB, 1) + '%)', f(basT[i]) + ' €']);
     if (favT) l.push(['Favorável (' + f(rF, 1) + '%)', f(favT[i]) + ' €']);
+    if (alvo) l.push(['Objetivo', f(alvo[i]) + ' €']);
     l.push(['Valorização (base)', (Math.round(gv) >= 0 ? '+' : '') + f(gv) + ' € (' + sgp(gv, inv[i]) + ')', tone(gv)]);
     if (pruT && favT) l.push(['Intervalo prudente a favorável', f(Math.abs(favT[i] - pruT[i])) + ' €']);
     const w = (v) => pct(bbt ? v / bbt * 100 : 0);
@@ -136,6 +147,7 @@ export function projVM(C, S, ui, hist) {
   const xl = [0, 1, 2, 3, 4, 5].map((i) => i * N / 5).map((y, i) => ({ x: X(y), lab: i === 0 || i === 5 ? mLab(REF, 12 * y) : String(y0 + y) }));
   const chart = {
     pBase: path(basT), pPru: pruT ? path(pruT) : '', pFav: favT ? path(favT) : '', pInv: path(inv), area,
+    pMeta: cabe ? path(alvo) : '', meta: cabe && meta.n <= 12 * N ? { x: X(meta.n / 12), y: Y(hoje ? meta.v : meta.v / deHoje(1, meta.n / 12)) } : null,
     grid: [1, 2, 3, 4].map((i) => ({ y: Y(ymax * i / 4), lab: k(ymax * i / 4) })), xl, mx: X(ano),
     dots: [favT ? ['fav', Y(favT[ano])] : null, pruT ? ['pru', Y(pruT[ano])] : null, ['base', Y(basT[ano])]].filter(Boolean),
     cols: anoTT.map((t, i) => ({ l: Math.max(0, X(i) - 28.5) / 640 * 100, w: (Math.min(640, X(i) + 28.5) - Math.max(0, X(i) - 28.5)) / 640 * 100, tip: t, sel: i === ano })).filter((_, i) => i % (N / 10) === 0),
@@ -153,7 +165,7 @@ export function projVM(C, S, ui, hist) {
   // The year in focus in both kinds of euros, and the shares above the profile's band.
   const quando = mLab(REF, 12 * ano), r100 = (v) => Math.round(v / 100) * 100;
   const frase = 'Em ' + quando + ', no cenário base: ' + f(bt) + ' €, que compram o que hoje compram ' + f(deHoje(bt, ano)) + ' €.';
-  const acima = sh(b.A) > pf.acoes.max + 0.05 ? 'Nesse ano as ações seriam ' + pct(sh(b.A)) + ' da carteira, acima do máximo do teu perfil (' + pf.acoes.max + '%): o valor supõe mais risco do que escolheste. Se as repusesses no alvo uma vez por ano, sempre que passassem do máximo, seriam cerca de ' + f(r100(val(comPerfil(C, cfgB, pf, ano), ano))) + ' €' + (hoje ? ' de hoje' : '') + ', sem contar o IRS dessas vendas.' : '';
+  const acima = sh(b.A) > pf.acoes.max + 0.05 ? 'Nesse ano as ações seriam ' + pct(sh(b.A)) + ' da carteira, acima do máximo do teu perfil (' + pf.acoes.max + '%): o valor supõe mais risco do que escolheste. Se as repusesses no alvo uma vez por ano, sempre que passassem do máximo, seriam cerca de ' + f(r100(val(comPerfil(C, cfgB, pf, 12 * ano), ano))) + ' €' + (hoje ? ' de hoje' : '') + ', sem contar o IRS dessas vendas.' : '';
 
   // Notes. The fall two years before the end and the tax use the plan's own amount and the base scenario of the settings.
   const yq = N - 2, b8 = yearly(C, cfgOf(S, pl.mensal, ce.acoes, ce.defensivo), yq)[yq];
@@ -165,6 +177,7 @@ export function projVM(C, S, ui, hist) {
   return {
     falta: '', intro, ref, refFmt: f(ref), refMax: Math.max(2000, Math.ceil(pl.mensal * 2 / 50) * 50), ano, anos: N, hoje, frase, acima, anoLabel: quando, rP, rB, rF, hasP: !!pru0, hasF: !!fav0,
     chart, tabela, comp,
+    metaLab: cabe ? 'objetivo (' + f(meta.v) + ' € de hoje)' : '',
     partidaLab: 'partida (património de ' + dt(REF) + ', ' + f(T, 2) + ' €) mais reforços',
     projNota: 'Valorização = valor menos (património de ' + dt(REF) + ' + reforços' + (hoje ? ', cada um em euros de hoje a partir da sua data' : '') + '), ' + moeda + '. Não inclui os ' + f(Math.abs(T - C.depLiq), 2) + ' € já ' + (T - C.depLiq < 0 ? 'perdidos' : 'ganhos') + ' até ' + dt(REF) + '; a página Fiscalidade mede o ganho face aos depósitos líquidos.',
     projQueda: 'Queda de ' + CRASH_Y8 + '% nas ações no ano ' + yq + ' (base): cerca de -' + f(r100(val(CRASH_Y8 / 100 * b8.A, yq))) + ' € (' + f(b8.T ? CRASH_Y8 / 100 * b8.A / b8.T * 100 : 0) + '% do património); o defensivo vale então cerca de ' + f(r100(val(b8.D, yq))) + ' €.',
@@ -174,7 +187,8 @@ export function projVM(C, S, ui, hist) {
   };
 }
 
-export function renderProj(el, vm) {
+// meta: the card of the goal (meta.js renderMeta).
+export function renderProj(el, vm, meta = '') {
   if (vm.falta) { el.innerHTML = `<p class="hmsg warn">${esc(vm.falta)} <a href="#perfil" data-setup="falta">Completar o perfil</a></p>`; return; }
   const c = vm.chart;
   const num = (id, lab, v, cls) => `<label class="fld pr ${cls}"><span>${lab}</span><input class="in n" type="text" inputmode="decimal" id="${id}" value="${v === null ? '' : esc(String(v).replace('.', ','))}"></label>`;
@@ -199,13 +213,14 @@ ${c.grid.map((g) => `<line x1="60" y1="${g.y.toFixed(1)}" x2="630" y2="${g.y.toF
 <line x1="60" y1="250" x2="630" y2="250" class="ax"/>
 ${c.area ? `<path d="${c.area}" class="p-area"/>` : ''}
 <line x1="${c.mx}" y1="14" x2="${c.mx}" y2="250" class="p-mk"/>
-<path d="${c.pInv}" class="p-inv"/>${c.pPru ? `<path d="${c.pPru}" class="p-pru"/>` : ''}${c.pFav ? `<path d="${c.pFav}" class="p-fav"/>` : ''}<path d="${c.pBase}" class="p-base"/>
-${c.dots.map(([k, y]) => `<circle cx="${c.mx}" cy="${y.toFixed(1)}" r="${k === 'base' ? 6 : 5}" class="d-${k}"/>`).join('')}
+<path d="${c.pInv}" class="p-inv"/>${c.pMeta ? `<path d="${c.pMeta}" class="p-meta"/>` : ''}${c.pPru ? `<path d="${c.pPru}" class="p-pru"/>` : ''}${c.pFav ? `<path d="${c.pFav}" class="p-fav"/>` : ''}<path d="${c.pBase}" class="p-base"/>
+${c.dots.map(([k, y]) => `<circle cx="${c.mx}" cy="${y.toFixed(1)}" r="${k === 'base' ? 6 : 5}" class="d-${k}"/>`).join('')}${c.meta ? `<circle cx="${c.meta.x.toFixed(1)}" cy="${c.meta.y.toFixed(1)}" r="8" class="d-meta"/>` : ''}
 </svg>
 <div class="axl" aria-hidden="true">${c.grid.map((g) => axLab(52, g.y, g.lab, 'r')).join('')}${c.xl.map((t, i) => axLab(t.x, 270, t.lab, 'c', i === c.xl.length - 2 ? 'opt' : t.x > 600 ? 'end' : '')).join('')}</div>
 <div class="hots">${cols}</div>
 </div>
-<div class="legend"><span><i class="k-inv"></i>${esc(vm.partidaLab)}</span>${vm.hasP ? '<span><i class="k-pru"></i>prudente</span>' : ''}<span><i class="k-base"></i>base</span>${vm.hasF ? '<span><i class="k-fav"></i>favorável</span>' : ''}${vm.hasP && vm.hasF ? '<span><i class="k-area"></i>intervalo prudente a favorável</span>' : ''}</div>
+<div class="legend"><span><i class="k-inv"></i>${esc(vm.partidaLab)}</span>${vm.metaLab ? `<span><i class="k-meta"></i>${esc(vm.metaLab)}</span>` : ''}${vm.hasP ? '<span><i class="k-pru"></i>prudente</span>' : ''}<span><i class="k-base"></i>base</span>${vm.hasF ? '<span><i class="k-fav"></i>favorável</span>' : ''}${vm.hasP && vm.hasF ? '<span><i class="k-area"></i>intervalo prudente a favorável</span>' : ''}</div>
+${meta}
 <section class="hcard"><div class="htbl"><table class="n pjt"><thead><tr>${th.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>
 <section class="hcard"><div class="hh"><h2>Composição no cenário base, ${esc(vm.anoLabel)}: ${cm.tot} €</h2></div>
 <div class="pbar"${tipAttr(cm.tip)}><div class="pseg" style="width:${cm.a.toFixed(2)}%;background:var(--c-acoes)"><span>Ações ${esc(pct(cm.a))}</span></div><div class="pseg" style="width:${cm.d.toFixed(2)}%;background:var(--c-def)"><span>Defensivo ${esc(pct(cm.d))}</span></div><div class="pseg" style="width:${cm.c.toFixed(2)}%;background:var(--c-cash)"><span>Conta ${esc(pct(cm.c))}</span></div></div>
