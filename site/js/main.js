@@ -29,6 +29,7 @@ import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
 import { mountCalculos } from './calculos.js';
+import { vendasIrsVM, renderVendasIrs, paraCopiar, paraCsv, UI as IUI } from './vendasirs.js';
 import { pontualVM, renderPontual, UI as XUI } from './pontual.js';
 import { vendaVM, renderVenda, UI as VUI } from './venda.js';
 import { semVM, renderSem, renderSemEmpty, UI as SUI } from './semelhancas.js';
@@ -234,14 +235,34 @@ function start(gone, demo) {
   $('#projecao .pb').addEventListener('click', (e) => { if (e.target.id === 'pjReset') { resetProj(); paintProj(); paintHist(); } });
   // Fiscalidade: the moment of the simulated sale and the amount of the partial one are kept for the visit; the pressed
   // button, or the field, keeps the focus.
+  const irsVM = () => vendasIrsVM(C, app.M, app.S, makeInst(app.S.instrumentos), IUI);
   const paintFisc = () => draw('fiscalidade', () => {
     if (!app.M || !C) return;
     const el = $('#fiscalidade .pb'), a = document.activeElement, on = a && el.contains(a) ? a : null;
-    const keep = !on ? '' : on.dataset.tax !== undefined ? `[data-tax="${on.dataset.tax}"]` : on.id.startsWith('fv') ? '#' + on.id : '';
-    renderFisc(el, fiscVM(C, app.M, app.S, FUI), renderVenda(vendaVM(C, app.S, VUI, isoToday())));
+    const keep = !on ? '' : on.dataset.tax !== undefined ? `[data-tax="${on.dataset.tax}"]` : on.dataset.irsano ? `[data-irsano="${on.dataset.irsano}"]` : on.dataset.irscopy ? `[data-irscopy="${on.dataset.irscopy}"]` : on.dataset.irscsv ? `[data-irscsv="${on.dataset.irscsv}"]` : on.id.startsWith('fv') ? '#' + on.id : '';
+    renderFisc(el, fiscVM(C, app.M, app.S, FUI), renderVenda(vendaVM(C, app.S, VUI, isoToday())), renderVendasIrs(irsVM()));
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
   });
   $('#fiscalidade .pb').addEventListener('click', (e) => { const b = e.target.closest('[data-tax]'); if (b) { FUI.tax = Number(b.dataset.tax); paintFisc(); } });
+  // The lines for the IRS: the year, the copy and the file, made here and sent nowhere.
+  $('#fiscalidade .pb').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-irsano],[data-irscopy],[data-irscsv]');
+    if (!b) return;
+    const say = (t, tone) => { IUI.msg = { t, tone }; paintFisc(); };
+    if (b.dataset.irsano) { IUI.ano = b.dataset.irsano; IUI.msg = null; paintFisc(); return; }
+    const vm = irsVM(), a = b.dataset.irscopy || b.dataset.irscsv, x = vm && vm.anexos.find((q) => q.a === a);
+    if (!x) return;
+    if (b.dataset.irscopy) {
+      const ko = () => say('O navegador não deixou copiar. Descarrega o CSV.', 'warn');
+      try { navigator.clipboard.writeText(paraCopiar(x.linhas, a)).then(() => say('Linhas do Anexo ' + a + ' copiadas: cola-as numa folha de cálculo.', 'ok'), ko); } catch { ko(); }
+      return;
+    }
+    const name = 'folio-irs-' + vm.ano + '-anexo-' + a + '.csv', url = URL.createObjectURL(new Blob([paraCsv(x.linhas, a)], { type: 'text/csv;charset=utf-8' })), l = document.createElement('a');
+    l.href = url; l.download = name;
+    document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say('Guardado no ficheiro ' + name + ', na pasta de transferências do navegador.', 'ok');
+  });
   $('#fiscalidade .pb').addEventListener('input', (e) => { if (e.target.id === 'fvAmt') VUI.txt = e.target.value; });
   $('#fiscalidade .pb').addEventListener('submit', (e) => {
     e.preventDefault();

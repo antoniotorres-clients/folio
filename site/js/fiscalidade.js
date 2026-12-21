@@ -220,8 +220,8 @@ export function fiscVM(C, M, S, ui) {
   return { rel, engl, bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': 30/06/' + (yIrs + 1) };
 }
 
-// venda: the partial sale's card, already drawn (venda.js).
-export function renderFisc(el, vm, venda = '') {
+// venda and irs: the cards of the partial sale (venda.js) and of the lines for the IRS (vendasirs.js), already drawn.
+export function renderFisc(el, vm, venda = '', irs = '') {
   const cls = ['b28', 'b25', 'b22', 'b19'];
   const bars = vm.bands.map((b, i) => `<div class="xb"${tipAttr(b.tip)} aria-label="${esc(b.nome)}: ${b.irs1k} € por 1.000 €"><b class="n">${b.irs1k} €</b><i class="${cls[i]}" style="--h:${(b.h / 100).toFixed(2)}"></i></div>`).join('');
   const blab = vm.bands.map((b, i) => `<div><b>${esc(b.nome.toLowerCase())}</b><br>${i * 10}% excluído<br>taxa ${b.tx}</div>`).join('');
@@ -260,6 +260,7 @@ ${venda}
 <div class="pbar sbar"${tipAttr(s.tip)} aria-label="Capital investido, ganho líquido e IRS"><div class="pseg sb0" style="width:${s.bB.toFixed(2)}%"><span>${s.perda ? 'capital que volta' : 'capital investido'}</span></div><div class="pseg sb1" style="width:${s.bL.toFixed(2)}%"><span>ganho líquido</span></div><div class="pseg sb2" style="width:${s.bI.toFixed(2)}%"><span>IRS</span></div></div>
 <p class="fine">${esc(vm.fiscNota)}</p></section>
 ${vendas}
+${irs}
 ${vm.rel ? `<section class="hcard"><div class="hh"><h2>Relatório Fiscal e CSV</h2><span class="state ${vm.rel.tone}">${esc(vm.rel.chip)}</span></div>
 <div class="htbl"><table class="n"><thead><tr><th>Ano</th><th>Valor</th><th class="r">Relatório Fiscal</th><th class="r">CSV</th><th class="r">Diferença</th><th>Estado</th></tr></thead><tbody>${vm.rel.rows.map((r) => `<tr><td>${esc(r.ano)}</td><td>${esc(r.o)}</td><td class="r">${esc(r.rel)}</td><td class="r">${esc(r.csv)}</td><td class="r">${esc(r.dif)}</td><td><span class="state ${r.tone}">${esc(r.st)}</span></td></tr>`).join('')}</tbody></table></div>
 <p class="fine">${esc(vm.rel.nota)}</p></section>` : ''}

@@ -77,17 +77,18 @@ export function tir(mov, T, d) {
 // inst(isin, name) gives the instrument facts (instruments.js).
 export function calc(M, inst) {
   const tx = M.tx.map((t, i) => ({ ...t, i }));
-  // FIFO per ISIN; on the same day, buys before sells.
+  // FIFO per ISIN; on the same day, buys before sells. Of each sale (venda), the part of each lot: aq has the costs of
+  // buying in it (cAq, apart, for the IRS form).
   tx.sort((a, b) => { if (a.d !== b.d) return a.d < b.d ? -1 : 1; if (a.t !== b.t) return a.t === 'B' ? -1 : 1; return a.i - b.i; });
   const open = {}, lots = [], realized = [], short = [];
   let n = 0;
   tx.forEach((t) => {
-    if (t.t === 'B') { n++; const L = { n, d: t.d, isin: t.isin, un: t.un, custo: t.amt, fee: t.fee || 0 }; lots.push(L); (open[t.isin] = open[t.isin] || []).push(L); return; }
+    if (t.t === 'B') { n++; const L = { n, d: t.d, isin: t.isin, un: t.un, custo: t.amt, fee: t.fee || 0, un0: t.un, custos: (t.fee || 0) + (t.tax || 0) }; lots.push(L); (open[t.isin] = open[t.isin] || []).push(L); return; }
     let q = t.un;
     (open[t.isin] || []).forEach((L) => {
       if (q <= 1e-9 || L.un <= 1e-9) return;
       const take = Math.min(q, L.un), cost = L.custo * take / L.un, k = take / t.un;
-      realized.push({ d: t.d, ano: t.d.slice(0, 4), n: L.n, isin: t.isin, un: take, dAq: L.d, aq: cost, rea: t.amt * k, fee: (t.fee || 0) * k, excl: excl(L.d, t.d) });
+      realized.push({ d: t.d, ano: t.d.slice(0, 4), n: L.n, isin: t.isin, un: take, dAq: L.d, aq: cost, rea: t.amt * k, fee: (t.fee || 0) * k, excl: excl(L.d, t.d), venda: t.i, cAq: L.custos * take / L.un0 });
       L.custo -= cost; L.un -= take; q -= take;
       if (L.un < 1e-9) { L.un = 0; L.custo = 0; }
     });
