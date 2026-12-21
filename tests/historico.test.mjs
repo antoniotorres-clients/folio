@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { calc } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
-import { prepare, stats, mix, histMap, allocTable, histVM, lab, dur } from '../site/js/historico.js';
+import { prepare, stats, mix, histMap, allocTable, histVM, atraso, lab, dur } from '../site/js/historico.js';
 
 const N = 335;
 // Shares: +1% a month with a 40% fall over 2008; the overnight rate +0,1% a month; bonds flat. HICP +0,2% a month.
@@ -89,4 +89,19 @@ test('the view takes the target and limits from the settings, and leaves them ou
   assert.equal(b.crises[0].ta, '');
   assert.equal(b.proj[0].proj, 'por definir');
   assert.doesNotMatch(b.risco, /alvo|limites/);
+});
+
+test('late: only when a month that should be there is missing, and the page says it', () => {
+  const s = (ate, hoje) => atraso(ate, '10/2099', hoje).series, h = (hicp, hoje) => atraso('2099-01', hicp, hoje).inflacao;
+  assert.equal(s('2026-11', '2026-12-21'), '');
+  assert.equal(s('11/2026', '2027-01-09'), '', 'until the 10th the server is still collecting');
+  assert.equal(s('11/2026', '2027-01-10'), '12/2026');
+  assert.equal(s('10/2026', '2027-01-02'), '11/2026');
+  assert.equal(h('10/2026', '2026-12-31'), '', 'Eurostat has the last month only in the middle of the next');
+  assert.equal(h('10/2026', '2027-01-04'), '');
+  assert.equal(h('10/2026', '2027-01-05'), '11/2026');
+  const vm = (hoje) => histVM(C, S, inst, D(), { prof: 'alvo', eq: 50, def: 'ca' }, { ...ctx, hoje }).lateMsg;
+  assert.equal(vm('2026-12-14'), '');
+  assert.equal(vm(undefined), '');
+  assert.match(vm('2027-01-12'), /^As séries vão até 11\/2026 e já deviam incluir 12\/2026.* A inflação vai até 10\/2026 e já devia incluir 11\/2026/);
 });

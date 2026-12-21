@@ -6,7 +6,7 @@ import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum, summary, oldReading, ol
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { makeInst } from './inst.js';
 import { CLASSES, MAX_RELATORIO, bcePossivel } from './settings.js';
-import { lab } from './historico.js';
+import { lab, atraso } from './historico.js';
 import { TIPOS, MAX_FORA } from './fora.js';
 import { readForm, changedFields, carryOver } from './form-edits.js';
 import { askBeforeLeaving } from './unload.js';
@@ -365,7 +365,9 @@ export function mountDados(el, app) {
   function paintRef() {
     const r = app.refInfo ? app.refInfo() : { hist: null, reco: null, recebido: {} };
     const em = (d, f) => (d ? ', ' + f + ' a ' + dt(d) : '');
-    const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') : r.semAcesso ? 'esta entrada não as recebe do servidor' : 'ainda não chegaram do servidor';
+    const late = r.D ? atraso(lab(r.D, r.D.r.sp.length), r.D.hicpAte, isoToday()) : {};
+    const falta = [late.series && 'as séries de ' + late.series, late.inflacao && 'a inflação de ' + late.inflacao].filter(Boolean).join(' e ');
+    const hist = r.hist === 'instalação' ? 'ficheiro desta instalação' : r.D ? 'séries até ' + lab(r.D, r.D.r.sp.length) + em(r.recebido.hist, 'recebidas') + (falta ? '; atrasado: já devia ter ' + falta : '') : r.semAcesso ? 'esta entrada não as recebe do servidor' : 'ainda não chegaram do servidor';
     const reco = r.reco === 'instalação' ? 'ficheiro desta instalação' : r.reco ? r.reco.n + ' ETF' + (r.reco.ref ? ', fecho de ' + dt(r.reco.ref) : '') + em(r.recebido.etf, 'recebidos') : r.semAcesso ? 'esta entrada não a recebe do servidor' : 'ainda não chegou do servidor';
     const what = 'As séries do Histórico (Curvo Backtest, Eurostat) e a base de ETF das Recomendações (lista da Xetra, fechos da Alpha Vantage, fichas dos emitentes)';
     part('dRef').innerHTML = `<section class="step">${head(4, 'Dados de referência')}

@@ -9,6 +9,7 @@
 // functions, the requests, and the drawing of the report.
 import { dt, fmt, days, addM } from './engine.js';
 import { unitsAt } from './evolucao.js';
+import { atraso } from './historico.js';
 
 export const MKT_KEY = 'money.mkt.v1';
 // The refresh code typed in Definições before 2026-12-17, when the login became the key: removed where it is left.
@@ -200,8 +201,9 @@ export function mergeEtf(raw, etf) {
 // The rows of the reference data in the report. e (main.js, the result of asking the server): { ok, status, hist: {
 // ate, hicpAte, inst } | null, reco: { n, ref (the figures' day), mes (the Worker's month: completo, feitos, total,
 // config), mg (mergeEtf, when a month came), kept, inst } | null }. inst: the part comes from this installation's files.
+// today: YYYY-MM-DD, to say when the series are late.
 const MES = (ym) => ym.slice(5) + '/' + ym.slice(0, 4);
-export function refRows(e) {
+export function refRows(e, today) {
   if (!e) return [];
   if (!e.ok) {
     const s = e.status;
@@ -212,7 +214,12 @@ export function refRows(e) {
   const nada = 'O servidor ainda não tem estes dados: quem gere a página publica-os uma vez com <code>tools/etf-base.mjs publicar</code>.';
   if (h && h.inst) rows.push({ k: 'Histórico', st: 'ficheiro local', tone: 'none', html: 'Séries do ficheiro desta instalação.' });
   else if (!h) rows.push({ k: 'Histórico', st: 'por publicar', tone: 'warn', html: nada });
-  else rows.push({ k: 'Histórico', st: 'em dia', tone: 'ok', html: `<b>Séries até ${esc(MES(h.ate))}</b> (Curvo Backtest) e inflação de Portugal até ${esc(h.hicpAte)} (Eurostat). O servidor junta o mês novo no início de cada mês.` });
+  else {
+    const base = `<b>Séries até ${esc(MES(h.ate))}</b> (Curvo Backtest) e inflação de Portugal até ${esc(h.hicpAte)} (Eurostat).`, a = atraso(h.ate, h.hicpAte, today);
+    const falta = [a.series && 'as séries de ' + a.series, a.inflacao && 'a inflação de ' + a.inflacao].filter(Boolean).join(' e ');
+    if (!falta) rows.push({ k: 'Histórico', st: 'em dia', tone: 'ok', html: base + ' O servidor junta o mês novo no início de cada mês.' });
+    else rows.push({ k: 'Histórico', st: 'atrasado', tone: 'warn', html: base + ` Já devia ter ${esc(falta)}. O servidor volta a tentar todos os dias e, até lá, o <a href="#historico">Histórico</a> usa o que tem. Se continuar assim daqui a uma semana, quem gere a página confirma a tarefa agendada do Worker no Cloudflare.` });
+  }
   const k = 'Recomendações';
   if (r && r.inst) rows.push({ k, st: 'ficheiro local', tone: 'none', html: 'Base de ETF do ficheiro desta instalação.' });
   else if (!r) rows.push({ k, st: 'por publicar', tone: 'warn', html: nada });
@@ -291,7 +298,7 @@ export function reportVM(ctx) {
 
   const n = iso(ref) ? days(ref, today) : null;
   rows.push({ k: 'Movimentos', st: 'manual', tone: 'none', html: (iso(ref) ? `CSV até ${esc(dt(ref))} (${n === 0 ? 'de hoje' : 'há ' + n + (n === 1 ? ' dia' : ' dias')}). ` : '') + 'Os movimentos só entram importando o CSV em <a href="#dados">Dados</a>: a Trade Republic não tem uma API para isto.' });
-  rows.push(...refRows(refe));
+  rows.push(...refRows(refe, today));
 
   const avisos = rows.filter((r) => r.tone === 'warn' || r.tone === 'bad').length;
   return {

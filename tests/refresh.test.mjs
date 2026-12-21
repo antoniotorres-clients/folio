@@ -234,7 +234,7 @@ test('the month\'s figures replace those of the base; an ETF the month did not b
 });
 
 test('the report says where the reference data stand', () => {
-  const rows = (refe) => refRows(refe);
+  const rows = (refe) => refRows(refe, '2026-12-15');
   const by = (refe, k) => rows(refe).find((r) => r.k === k);
   assert.deepEqual(rows(null), []);
   // The server refused or could not be reached: one row, nothing changed.
@@ -248,6 +248,13 @@ test('the report says where the reference data stand', () => {
   assert.equal(by({ ok: true, hist: null, reco: null }, 'Histórico').st, 'por publicar');
   assert.match(by({ ok: true, hist: null, reco: null }, 'Recomendações').html, /etf-base\.mjs publicar/);
   assert.equal(by({ ok: true, hist: { inst: true }, reco: { inst: true } }, 'Recomendações').st, 'ficheiro local');
+  // Histórico: on time, or late with what is missing.
+  const hist = (ate, hicpAte) => by({ ok: true, hist: { ate, hicpAte }, reco: null }, 'Histórico');
+  assert.equal(hist('2026-11', '10/2026').st, 'em dia');
+  assert.equal(hist('2026-10', '09/2026').st, 'atrasado');
+  assert.equal(hist('2026-10', '09/2026').tone, 'warn');
+  assert.match(hist('2026-10', '09/2026').html, /Séries até 10\/2026.*Já devia ter as séries de 11\/2026 e a inflação de 10\/2026\./);
+  assert.match(hist('2026-11', '09/2026').html, /Já devia ter a inflação de 10\/2026\./);
   // The month: not configured, half done, done.
   const reco = (o) => by({ ok: true, hist: { ate: '2026-11', hicpAte: '10/2026' }, reco: { n: 35, ref: '2026-11-27', ...o } }, 'Recomendações');
   let r = reco({ mes: { config: true } });

@@ -5,6 +5,7 @@
 // everyone. The sources' limits were checked on each source's own pages on VERIFICADO; this page names no address of a
 // source (the smoke test forbids it), only the institutions.
 import { calc, fmt, pct, sg, dt, mLab, addY, excl, IRS, planExec } from './engine.js';
+import { SERIES_DIA, HICP_DIA } from './historico.js';
 import { makeInst } from './inst.js';
 import { demoModel } from './demo.js';
 import { riscoVM, CRASH0 } from './risco.js';
@@ -110,7 +111,7 @@ export const FONTES = [
       'Antes de um fundo existir, usa o índice como se o fundo o seguisse na perfeição.',
       'Não diz de que fornecedor vem cada índice e não publica limites de pedidos.',
     ],
-    limite: 'Gratuito, sem limite publicado.', uso: 'Uma vez por hora, só depois do fim de cada mês, até ter todas as séries; se falhar, tenta no dia seguinte.',
+    limite: 'Gratuito, sem limite publicado.', uso: 'Uma vez por hora, só depois do fim de cada mês, até ter todas as séries; se falhar, tenta no dia seguinte. Se a partir do dia ' + SERIES_DIA + ' ainda faltar o mês anterior, a página avisa que o Histórico está atrasado.',
   },
   {
     id: 'eurostat', nome: 'Eurostat',
@@ -121,7 +122,7 @@ export const FONTES = [
       'Gratuito e sem chave; não publica um limite de pedidos.',
       'O mês chega cerca de duas semanas depois de acabar: até lá, o Histórico para no mês anterior.',
     ],
-    limite: 'Gratuito, sem chave e sem limite publicado.', uso: 'Uma vez por dia depois do fim de cada mês, até o mês aparecer.',
+    limite: 'Gratuito, sem chave e sem limite publicado.', uso: 'Uma vez por dia depois do fim de cada mês, até o mês aparecer. Se a partir do dia ' + HICP_DIA + ' faltar a inflação de há dois meses, a página avisa.',
   },
   {
     id: 'xetra', nome: 'Deutsche Börse (lista de ETF do Xetra)',
