@@ -33,6 +33,7 @@ for (const day of ['2026-12-14T12:00:00Z', '2027-03-02T09:00:00Z', '2028-07-31T2
     assert.equal(C.AC + C.DV + C.CASH, C.T);
     assert.ok(R['Depósitos líquidos'].endsWith('= ' + eur(C.depLiq)));
     assert.ok(R['Retorno total'].includes('= ' + sg(C.T - C.depLiq) + ' €'));
+    assert.ok(R['Retorno por ano (TIR)'].includes(pct(C.tir * 100) + ':'));
     assert.ok(R['Peso das ações'].includes('= ' + pct(C.AC / C.T * 100)));
 
     const p = C.pos[0], P = ex(vm, 'posicoes');

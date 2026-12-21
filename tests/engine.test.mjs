@@ -1,11 +1,12 @@
 // The calculations (site/js/engine.js), the demo and the settings check, on fictional data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fmt, excl, calc, projM, planExec, mLab, saldoAte } from '../site/js/engine.js';
+import { fmt, excl, calc, projM, planExec, mLab, saldoAte, tir } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
 import { check, DEMO } from '../site/js/settings.js';
 import { resumoVM } from '../site/js/resumo.js';
+import { evoVM } from '../site/js/evolucao.js';
 
 const inst = makeInst();
 const A = 'IE00BK5BQT80', D = 'LU0290358497';
@@ -24,6 +25,35 @@ test('numbers are written in pt-PT', () => {
   assert.equal(fmt(-0.04, 1), '0,0');
   assert.equal(fmt(1234567.891, 2), '1.234.567,89');
   assert.equal(mLab('2026-11-15', 2), 'jan. 2027');
+});
+
+test('the return a year counts the day of each movement, as XIRR does', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' is not ' + b);
+  near(tir([{ d: '2025-12-21', t: 'DEP', v: 1000 }], 1100, '2026-12-21'), 0.1);
+  // The example in Excel's own help for XIRR: 37,3362535%.
+  near(tir([{ d: '2008-01-01', t: 'DEP', v: 10000 }, { d: '2008-03-01', t: 'LEV', v: -2750 }, { d: '2008-10-30', t: 'LEV', v: -4250 }, { d: '2009-02-15', t: 'LEV', v: -3250 }], 2750, '2009-04-01'), 0.373362535);
+  // Interest and dividends are gains, not money put in; another movement of the account is.
+  const two = [{ d: '2024-12-21', t: 'DEP', v: 1000 }, { d: '2025-06-01', t: 'JUR', v: 50 }, { d: '2025-07-01', t: 'DIV', v: 20 }];
+  near(tir(two, 1210, '2026-12-21'), 0.1);
+  assert.ok(tir(two.concat({ d: '2026-01-01', t: 'OUT', v: -100 }), 1210, '2026-12-21') > 0.1);
+  near(tir([{ d: '2024-12-21', t: 'DEP', v: 1000 }], 810, '2026-12-21'), -0.1);
+});
+
+test('no return a year with less than a year, with nothing left, or when no single rate solves it', () => {
+  assert.equal(tir([{ d: '2025-12-22', t: 'DEP', v: 1000 }], 1100, '2026-12-21'), null);
+  assert.equal(tir([], 0, '2026-12-21'), null);
+  assert.equal(tir([{ d: '2024-12-21', t: 'DEP', v: 1000 }], 0, '2026-12-21'), null);
+  assert.equal(tir([{ d: '2024-12-21', t: 'DEP', v: 1000 }, { d: '2025-12-21', t: 'LEV', v: -2300 }, { d: '2026-12-21', t: 'DEP', v: 1320 }], 0, '2026-12-21'), null, 'both 10% and 20%');
+});
+
+test('Resumo and Evolução show the return a year, and only after a year', () => {
+  const now = new Date('2026-12-21T12:00:00Z'), { model, settings, fechos } = demoModel(now), C = calc(model, inst);
+  assert.equal(fmt(C.tir * 100, 1), '6,6');
+  assert.match(resumoVM(C, model, settings, inst, '2026-12-21').tiles[1].sub, /^\+9,2% sobre depósitos líquidos; \+6,6% por ano \(TIR\)$/);
+  assert.match(evoVM(model, C, inst, fechos).resumo, /rendeu \+6,6% por ano \(TIR\)\.$/);
+  const young = { ...model, mov: [{ d: '2026-03-01', t: 'DEP', v: 40000 }], tx: [] }, Y = calc(young, inst);
+  assert.equal(Y.tir, null);
+  assert.doesNotMatch(resumoVM(Y, young, settings, inst, '2026-12-21').tiles[1].sub + evoVM(young, Y, inst, fechos).resumo, /TIR/);
 });
 
 test('the exclusion grows with the holding period, on the exact dates', () => {
