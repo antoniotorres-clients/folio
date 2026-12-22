@@ -62,7 +62,7 @@ export function calVM(C, M, S, inst) {
   C.openLots.forEach((l) => {
     const tk = C.posBy[l.isin].tk;
     [['365', addY(l.d, 0, 365)], ['2a', addY(l.d, 2, 1)]].forEach((k) => {
-      if (k[1] < AV) return;
+      if (k[1] < AV || (l.sx && k[0] === '2a')) return;
       const q = k[0] + '|' + k[1].slice(0, 4) + 'T' + Math.floor((+k[1].slice(5, 7) - 1) / 3);
       if (!grp[q]) { grp[q] = { kind: k[0], dates: {} }; gOrd.push(q); }
       (grp[q].dates[k[1]] = grp[q].dates[k[1]] || []).push({ n: l.n, tk });
@@ -83,7 +83,7 @@ export function calVM(C, M, S, inst) {
     items.push([ds[0], lab, '', head + joinE(seg) + tail, g.kind]);
   });
   let first5 = null, first8 = null;
-  C.openLots.forEach((l) => { const a = addY(l.d, 5), b = addY(l.d, 8); if (a >= AV && (!first5 || a < first5)) first5 = a; if (b >= AV && (!first8 || b < first8)) first8 = b; });
+  C.openLots.filter((l) => !l.sx).forEach((l) => { const a = addY(l.d, 5), b = addY(l.d, 8); if (a >= AV && (!first5 || a < first5)) first5 = a; if (b >= AV && (!first8 || b < first8)) first8 = b; });
   if (first5) items.push([first5, dt(first5), '', 'Primeiros lotes com 5 anos: exclusão de 20%.']);
   if (first8) items.push([first8, dt(first8), '', 'Primeiros lotes com 8 anos: exclusão de 30%.']);
 

@@ -242,3 +242,18 @@ test('the residence for tax: chosen in Dados, used in Fiscalidade, and still the
   await p.until(`!JSON.parse(localStorage.getItem('money.settings.v1')).residencia`);
   assert.deepEqual(p.problems(), []);
 });
+
+test('a product of a class without the exclusion: Fiscalidade says so, and every page opens', async (t) => {
+  const { model, settings } = demoModel();
+  const p = await open();
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1, classes: { IE00B5BMR087: 'DERIVATIVE' } }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  await p.go('fiscalidade');
+  await p.ev(`location.hash = 'fiscalidade/lotes'`);
+  await p.until(`document.querySelector('#fiscalidade-lotes').open`);
+  assert.match(await p.text('#fiscalidade-lotes .hmsg.warn'), /lotes? de SXR8 \(DERIVATIVE\) não t[eê]m? exclusão.*28% sobre todo o ganho/);
+  assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
+  for (const id of PAGES) await p.go(id);
+  assert.deepEqual(p.problems(), []);
+});

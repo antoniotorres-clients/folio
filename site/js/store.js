@@ -25,6 +25,7 @@ export function checkData(m) {
   if (!iso(m.ref) && !(m.ref == null && !m.tx.length && !m.mov.length)) out.push('falta a data de referência ou não é válida');
   if (m.precos !== undefined && !(obj(m.precos) && Object.values(m.precos).every((p) => obj(p) && num(p.p) && iso(p.d)))) out.push('os preços não são válidos');
   if (m.nomes !== undefined && !(obj(m.nomes) && Object.values(m.nomes).every((x) => typeof x === 'string'))) out.push('os nomes dos produtos não são válidos');
+  if (m.classes !== undefined && !(obj(m.classes) && Object.values(m.classes).every((x) => typeof x === 'string'))) out.push('as classes dos produtos não são válidas');
   if (m.csv !== undefined && !(obj(m.csv) && ['em', 'de', 'ate'].every((k) => iso(m.csv[k])))) out.push('os dados do último ficheiro importado não são válidos');
   return out;
 }
