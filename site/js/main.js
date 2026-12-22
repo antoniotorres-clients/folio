@@ -29,6 +29,7 @@ import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './his
 import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
+import { guarda, dito } from './guardar.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
@@ -89,7 +90,12 @@ function nav() {
 // script of index.html; from here on it also follows the device when the choice is "Do sistema".
 let A = loadApp();
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const theme = () => document.documentElement.setAttribute('data-theme', shownTheme(A.tema, dark.matches));
+const theme = () => {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', shownTheme(A.tema, dark.matches));
+  $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--mbar-bg').trim(); // the phone's own bar
+};
+theme();
 dark.addEventListener('change', theme);
 // Hiding the amounts and the units (mask.js), with the eye next to the total or in Definições.
 const mask = createMask();
@@ -295,11 +301,8 @@ function start(gone, demo) {
       try { navigator.clipboard.writeText(paraCopiar(x.linhas, a)).then(() => say('Linhas do Anexo ' + a + ' copiadas: cola-as numa folha de cálculo.', 'ok'), ko); } catch { ko(); }
       return;
     }
-    const name = 'folio-irs-' + vm.ano + '-anexo-' + a + '.csv', url = URL.createObjectURL(new Blob([paraCsv(x.linhas, a)], { type: 'text/csv;charset=utf-8' })), l = document.createElement('a');
-    l.href = url; l.download = name;
-    document.body.appendChild(l); l.click(); l.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    say('Guardado no ficheiro ' + name + ', na pasta de transferências do navegador.', 'ok');
+    const name = 'folio-irs-' + vm.ano + '-anexo-' + a + '.csv';
+    guarda(name, paraCsv(x.linhas, a), 'text/csv;charset=utf-8').then((como) => { const m = dito(como, name, 'Guardado'); say(m.t, m.tone); });
   });
   $('#fiscalidade .pb').addEventListener('input', (e) => { if (e.target.id === 'fvAmt') VUI.txt = e.target.value; });
   $('#fiscalidade .pb').addEventListener('submit', (e) => {
@@ -488,11 +491,11 @@ function start(gone, demo) {
     const k = e.target.closest('[data-ics]');
     if (k && app.M) { // the dates as a file, for the user's own calendar
       const inst = makeInst(app.S.instrumentos), C = calc(app.M, inst, taxasDe(app.S)), ev = eventos(C, app.S, calVM(C, app.M, app.S, inst).irs, isoToday());
-      const name = demo ? 'folio-demonstracao.ics' : 'folio-calendario.ics', url = URL.createObjectURL(new Blob([paraIcs(ev, new Date())], { type: 'text/calendar;charset=utf-8' })), l = document.createElement('a');
-      l.href = url; l.download = name;
-      document.body.appendChild(l); l.click(); l.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      $('#calendario .ics [role="status"]').innerHTML = '<p class="hmsg ok">' + ev.length + (ev.length === 1 ? ' data guardada' : ' datas guardadas') + ' no ficheiro ' + name + ', na pasta de transferências do navegador' + (demo ? '. São da demonstração, não tuas' : '') + '.</p>';
+      const name = demo ? 'folio-demonstracao.ics' : 'folio-calendario.ics';
+      guarda(name, paraIcs(ev, new Date()), 'text/calendar;charset=utf-8').then((como) => {
+        const m = dito(como, name, ev.length + (ev.length === 1 ? ' data guardada' : ' datas guardadas'));
+        $('#calendario .ics [role="status"]').innerHTML = `<p class="hmsg ${m.tone}">${m.t}${demo ? ' São da demonstração, não tuas.' : ''}</p>`;
+      });
       return;
     }
     const b = e.target.closest('[data-conf],[data-unconf]');

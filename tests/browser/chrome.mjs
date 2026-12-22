@@ -12,7 +12,7 @@ import { digest } from '../../site/js/login.js';
 export const USER = 'visitante', PASS = 'ficticia';
 export const PAGES = [...readFileSync('site/index.html', 'utf8').matchAll(/<section class="pane" id="(\w+)"/g)].map((m) => m[1]);
 const SALT = '00', HASH = await digest(USER, PASS, SALT);
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const CHROME = [process.env.CHROME_PATH, '/usr/bin/google-chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p));
 const LIMIT = 15000; // ms: how long a condition may take before the test fails
@@ -91,7 +91,7 @@ export async function open(api = {}) {
   } catch (e) { await stop(); throw e; }
 
   const page = {
-    home, origin, stop,
+    home, origin, stop, send,
     // Errors since the last call: exceptions, console errors, files not found and what the content policy blocked.
     problems: () => problems.splice(0),
     // The value of an expression in the page.
