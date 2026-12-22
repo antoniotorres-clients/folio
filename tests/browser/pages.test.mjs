@@ -56,3 +56,18 @@ test('a link to a section of the Ficha Técnica opens on it, from a page and fro
   await p.until(`!document.getElementById('calculos').hidden`);
   assert.deepEqual(p.problems(), []);
 });
+
+test('the setup says in the line, without a box, that a profile fell more than the user can take', async (t) => {
+  const p = await open(), { demoModel } = await import('../../site/js/demo.js'), { model, settings } = demoModel();
+  t.after(p.stop);
+  await p.size(1366, 768);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, risco: { ...settings.risco, max: 10 }, v: 1 }) });
+  await p.go('perfil');
+  await p.click('#perfil [data-abre]');
+  await p.click('#setup [data-ir="3"]');
+  await p.click('#setup [data-nivel="2"]');
+  await p.until(`/que aguentas/.test(document.querySelector('#setup .facto b')?.textContent)`);
+  assert.equal(await p.ev(`(() => { const s = getComputedStyle(document.querySelector('#setup .facto b')); return [s.padding, s.borderTopWidth, s.backgroundColor].join(' '); })()`), '0px 0px rgba(0, 0, 0, 0)');
+  assert.equal(await p.ev(`document.querySelector('#setup .facto').offsetWidth === document.querySelector('#setup .alv').offsetWidth`), true, 'as wide as the table above it');
+  assert.deepEqual(p.problems(), []);
+});
