@@ -860,6 +860,8 @@ body.menu .vring, body.menu .visit { display: none; }
 /* The backup and "Apagar tudo" in Definições. */
 .sset .kv { max-width: 640px; }
 .sset .confirm .row { margin-top: 10px; }
+.stog.cifrar { margin-top: 18px; }
+.sset .frow, .frow.cif { margin-top: 16px; }
 .sprev { margin: 18px 0 0; }
 .sprev .hint { margin-top: 10px; }
 .btn.danger-o { border: 1px solid var(--down); background: transparent; color: var(--down); }
