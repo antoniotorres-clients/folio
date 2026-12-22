@@ -22,7 +22,7 @@ function fila(p, d) {
   const G = [0], R = [0], E = [0];
   p.lots.forEach((l) => {
     if (!(l.valor > 0)) return;
-    const k = 1 - excl(l.d, d), n = G.length - 1;
+    const k = 1 - excl(l.d, d, l.sx), n = G.length - 1;
     G.push(G[n] + l.valor); R.push(R[n] + (l.valor - l.custo) * k); E.push(E[n] + l.valor * k);
   });
   return { G, R, E, top: G[G.length - 1] };
@@ -160,7 +160,7 @@ export function vendaVM(C, S, ui, hoje) {
     const w = pesos(eq, df), pior = afasta(eq, df);
     // The first day on which the same sale pays less. In another year the sales of this one no longer count.
     const dias = new Set();
-    pos.forEach((p, i) => { let a = 0; p.lots.forEach((l) => { if (a < v[i] - MIN) for (const d of [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)]) if (d > hoje) dias.add(d); a += l.valor; }); });
+    pos.forEach((p, i) => { let a = 0; p.lots.forEach((l) => { if (a < v[i] - MIN && !l.sx) for (const d of [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)]) if (d > hoje) dias.add(d); a += l.valor; }); });
     let espera = null;
     for (const d of [...dias].sort()) {
       const x = r2(conta(noDia(d), v, d.slice(0, 4) === ano ? tr : 0, mais).irs), menos = r2(irs - x);

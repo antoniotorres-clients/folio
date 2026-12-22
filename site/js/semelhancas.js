@@ -123,14 +123,14 @@ export function fichas(C, M, inst, base) {
 //   today's values, costs less.
 export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0, mais = IRS }) {
   let V = 0, custo = 0, tr0 = 0;
-  lots.forEach((l) => { V += l.valor; custo += l.custo; tr0 += (l.valor - l.custo) * (1 - excl(l.d, av)); });
+  lots.forEach((l) => { V += l.valor; custo += l.custo; tr0 += (l.valor - l.custo) * (1 - excl(l.d, av, l.sx)); });
   const irs0 = Math.max(0, mais * (trAno + tr0)) - Math.max(0, mais * trAno);
   const dTer = terO === null || terD === null ? null : terO - terD;
   const out = { V, custo, ganho: V - custo, tr0, irs0, irsSo: Math.max(0, mais * tr0), dTer, poupTer: dTer === null ? null : V * dTer / 100, fica: null, junta: null, delta: null, be: null };
   const dias = new Set();
-  lots.forEach((l) => [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)].forEach((d) => { if (d > av) dias.add(d); }));
+  lots.filter((l) => !l.sx).forEach((l) => [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)].forEach((d) => { if (d > av) dias.add(d); }));
   let antes = out.irsSo;
-  out.datas = [...dias].sort().map((d) => { let t = 0; lots.forEach((l) => { t += (l.valor - l.custo) * (1 - excl(l.d, d)); }); return { d, irs: Math.max(0, mais * t) }; })
+  out.datas = [...dias].sort().map((d) => { let t = 0; lots.forEach((l) => { t += (l.valor - l.custo) * (1 - excl(l.d, d, l.sx)); }); return { d, irs: Math.max(0, mais * t) }; })
     .filter((x) => { const desce = x.irs < antes - 0.005; if (desce) antes = x.irs; return desce; });
   const curtos = lots.filter((l) => addY(l.d, 0, 365) > av).map((l) => addY(l.d, 0, 365)).sort();
   out.curtos = curtos.length;
@@ -140,7 +140,7 @@ export function fusao(lots, terO, terD, { av, r = null, anos = 10, trAno = 0, ma
   const em = (H) => {
     const fim = addY(av, H), gO = Math.pow(1 + rO, H), gD = Math.pow(1 + rD, H);
     let t = 0;
-    lots.forEach((l) => { t += (l.valor * gO - l.custo) * (1 - excl(l.d, fim)); });
+    lots.forEach((l) => { t += (l.valor * gO - l.custo) * (1 - excl(l.d, fim, l.sx)); });
     const fica = V * gO - Math.max(0, mais * t);
     const compra = V - ORDEM - irs0, fimV = (compra - ORDEM) * gD;
     const junta = fimV - Math.max(0, mais * (fimV - compra) * (1 - excl(av, fim)));

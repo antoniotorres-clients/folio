@@ -1,7 +1,8 @@
 // Reading the Trade Republic Transaction export (CSV), ported from the "Carteira TR" tool with the same rules, so the
 // same file gives the same portfolio. Pure functions: the file never leaves the browser, and only dates, ISIN, units,
 // amounts, prices and product names are kept; IBAN, descriptions and references are dropped while reading.
-import { fmt, dt, r2, addY, isoToday, calc } from './engine.js';
+import { fmt, dt, r2, addY, isoToday, calc, semExcl } from './engine.js';
+import { EQUITY, DEFENSIVE } from './instruments.js';
 
 // The largest file read: the export of years of card payments stays well below it.
 export const MAX_CSV = 20000000;
@@ -231,7 +232,7 @@ export function csvParse(text, opts = {}) {
   const longas = data.filter((r) => r.length > H.length);
   const rabo = longas.length === data.length && longas.every((r) => r.length === longas[0].length && r.slice(H.length).every((x) => !String(x).trim()));
 
-  const tx = [], mov = [], mig = [], names = {}, lastPx = {}, bad = [], warn = [], avisos = [], ids = {}, ign = {}, cnt = { B: 0, S: 0, DEP: 0, LEV: 0, JUR: 0, DIV: 0, OUT: 0, dup: 0 };
+  const tx = [], mov = [], mig = [], names = {}, classes = {}, lastPx = {}, bad = [], warn = [], avisos = [], ids = {}, ign = {}, cnt = { B: 0, S: 0, DEP: 0, LEV: 0, JUR: 0, DIV: 0, OUT: 0, dup: 0 };
   const addIgn = (k) => { ign[k] = (ign[k] || 0) + 1; };
   // Things said once for the whole file, with their count and total: key -> { n, total, its: [...] }.
   const grupos = {};
@@ -307,6 +308,7 @@ export function csvParse(text, opts = {}) {
     const recebe = sh > 0 && amount > 0 && !inKind && !BENEFIT.test(type) && !payout && (semTroca || (cat === 'CASH' && !/BUY|SELL/.test(type) && !UNDO.test(type)));
     // Units without a trade: decided after the whole file (see below).
     if (sh && validIsin && !/BUY|SELL/.test(type) && !recebe && (inKind || (!payout && !(sh < 0 && ENDING.test(type)) && semTroca))) {
+      if (ac) classes[isin] = ac;
       titulos.push({ L, d, type, isin, sh: sh * (pct[isin] ? 0.01 : 1), px, amount, feeS, taxS, nome: g(r, iN), beneficio: BENEFIT.test(type) && !inKind, inKind });
       continue;
     }
@@ -327,6 +329,7 @@ export function csvParse(text, opts = {}) {
       if (byName === null) warn.push(L + ': tipo ' + type + ' tratado como ' + (sell ? 'venda' : 'compra') + (amount === null ? ' a 0 € (as unidades deixam de existir e a linha não tem valor)' : contra ? ': as unidades (' + fmt(sh, 6).replace(/,?0+$/, '') + ') têm o sinal contrário ao do valor (' + fmt(amt, 2) + ' €), e conta o valor, que é o que mexe na conta. Confirma na app' : undo ? ' (anula uma operação: lida pelo sinal do valor)' : ' (tem unidades e valor)') + '.');
       if (byName === false && amt > 0) comprasPos++;
       if (g(r, iN)) names[isin] = g(r, iN);
+      if (ac) classes[isin] = ac;
       if (ac && !PLAIN_CLASSES.has(ac) && ac !== 'BOND') soma('classe ' + ac, 0, isin);
       novo(type, amt);
       // A bond quoted in % of the nominal counts its units in blocks of 100 € of nominal, so that its price is the quote
@@ -434,6 +437,8 @@ export function csvParse(text, opts = {}) {
   if (G('obrigacao')) avisos.push(G('obrigacao').its.join(', ') + ': obrigações. ' + (G('obrigacao').its.some((i) => pct[i]) ? 'Cotadas em percentagem do valor nominal, contam em unidades de 100 € de nominal (1.000 € são 10 unidades), para o preço ser o da cotação. ' : '') + 'O custo é o valor de cada linha, com os juros corridos. Confirma a classe (Defensivo) em Instrumentos e o valor na app.');
   if (G('cupao')) avisos.push(G('cupao').n + ' linha(s) de juros de um título (' + G('cupao').its.join(', ') + ', ' + fmt(G('cupao').total, 2) + ' €) contam como rendimento do título, com os dividendos, e não como juros da conta.');
   Object.keys(grupos).filter((k) => /^classe /.test(k)).forEach((k) => avisos.push('Classe de ativo ' + k.slice(7) + ' (' + G(k).its.join(', ') + '): lida como compras e vendas, com a classe dada pelo nome. Confirma a classe em Instrumentos: o risco destes produtos é outro.'));
+  const semEx = Object.keys(classes).filter((i) => semExcl(classes[i]) && tx.some((t) => t.isin === i));
+  if (semEx.length) avisos.push(semEx.map((i) => i + ' (' + classes[i] + ')').join(', ') + ': sem a exclusão de 10%, 20% ou 30% pela antiguidade, que a lei só dá a valores mobiliários admitidos à negociação e a fundos abertos (Código do IRS, artigo 43.º, n.º 5). Um derivado, um warrant ou um certificado (ETC incluído) paga IRS sobre todo o ganho.');
   if (cnt.B && !negativos) avisos.push('O ficheiro não tem nenhum valor negativo: os sinais parecem ter sido tirados (por exemplo, ao gravá-lo noutro programa). As compras contam como saída na mesma, mas os outros movimentos não se distinguem. Exporta de novo da app.');
   else if (comprasPos) avisos.push(comprasPos + ' compra(s) com valor positivo: contam como saída da conta. Confirma o ficheiro.');
   if (!tx.length && !mov.length) {
@@ -441,24 +446,30 @@ export function csvParse(text, opts = {}) {
     return { ok: false, msgs: [{ t: 'Nenhuma transação reconhecida no ficheiro' + (why ? ' (ignoradas: ' + why + ')' : '') + '.', tone: 'bad' }].concat(bad.slice(0, 5).map((b) => ({ t: b, tone: 'bad' }))) };
   }
   const novos = Object.keys(tipos).sort().map((k) => ({ tipo: k, n: tipos[k].n, total: r2(tipos[k].total) }));
-  return { ok: true, delim: P.delim, decimal: dec === ';' ? ',' : '.', linhas: data.length, tx, mov, mig, names, lastPx, bad, warn: avisos.concat(warn), ign, cnt, de, ate, novos, extraCols, contas: listaContas, conta, ordem, titulos: naoEntram };
+  return { ok: true, delim: P.delim, decimal: dec === ';' ? ',' : '.', linhas: data.length, tx, mov, mig, names, classes, lastPx, bad, warn: avisos.concat(warn), ign, cnt, de, ate, novos, extraCols, contas: listaContas, conta, ordem, titulos: naoEntram };
 }
 
-// The reading of the file in use: 3 since 2026-12-20 (any account and any export file), 2 since 2026-12-15 (fees and tax
+// The reading of the file in use: 4 since 2026-12-22 (the asset class of each ISIN, for the exclusion by holding period), 3 since 2026-12-20 (any account and any export file), 2 since 2026-12-15 (fees and tax
 // apart from the gross amount). Data read by an earlier one stays as it was until a full file replaces it.
-export const READING = 3;
+export const READING = 4;
 // Data imported before the reading of 2026-12-15 that it would change: sales, interest or dividends with tax, card
 // top-ups and inbound rows counted by their sign. Data of the reading of 2026-12-15, which left out the money of crypto
 // trades and read rewards in units, bonds, coupons and units without a trade otherwise: the stored data does not
 // keep what it left out, so all of it is flagged. A full file reads them again.
 export const OLD_READING = 'Os dados foram lidos por uma versão anterior do import, que lia mal a comissão e o imposto das vendas, dos juros, dos dividendos e dos carregamentos com cartão. Carrega de novo o CSV com o histórico completo para os corrigir.';
 export const OLD_READING_2 = 'Os dados foram lidos por uma versão anterior do import, que deixava de fora o dinheiro das compras e vendas de cripto e lia de outra forma o saveback, as obrigações, os cupões e os títulos que entram ou saem sem compra. Se o teu ficheiro tiver algum destes, o saldo ou as posições podem estar diferentes da app: carrega de novo o CSV com o histórico completo.';
+// Data of the reading of 2026-12-20 lacks the asset classes: it matters only with a product outside the list of known
+// ETFs, which may be a derivative or a certificate without the exclusion by holding period.
+export const OLD_READING_3 = 'Os dados foram lidos antes de o Folio guardar a classe de cada produto. Há produtos fora da lista de ETF conhecidos: se algum for um derivado, um warrant ou um certificado (ETC incluído), não tem a exclusão pela antiguidade, e o IRS que a página mostra fica baixo demais. Carrega de novo o CSV com o histórico completo.';
+// Data of the first reading lacks the classes too: it is flagged for either reason, with the message of the first.
+const CONHECIDOS = new Set(EQUITY.concat(DEFENSIVE).map((i) => i.isin));
+const semClasse = (M) => M.tx.some((t) => !CONHECIDOS.has(t.isin) && !(M.classes || {})[t.isin]);
+const primeira = (M) => M.imp !== 2 && M.imp !== 3 && (M.tx.some((t) => t.t === 'S') || M.mov.some((m) => m.tax > 0 || /INPAYMENT|INBOUND|DEPOSIT/.test(m.orig || '')));
 export function oldReading(M) {
   if (!M || !M.csv || M.imp >= READING) return false;
-  if (M.imp === 2) return true;
-  return M.tx.some((t) => t.t === 'S') || M.mov.some((m) => m.tax > 0 || /INPAYMENT|INBOUND|DEPOSIT/.test(m.orig || ''));
+  return M.imp === 2 || primeira(M) || semClasse(M);
 }
-export const oldReadingMsg = (M) => (M && M.imp === 2 ? OLD_READING_2 : OLD_READING);
+export const oldReadingMsg = (M) => (M && M.imp === 2 ? OLD_READING_2 : M && primeira(M) ? OLD_READING : OLD_READING_3);
 
 // The account a file was read for: the one chosen, or the only one it has.
 const contaDe = (P) => P.conta || (P.contas && P.contas.length === 1 ? P.contas[0].id : '');
@@ -474,10 +485,10 @@ export function merge(base, P, nome, today = isoToday()) {
   const keep = (e) => !full && (e.d < P.de || e.d > P.ate);
   const precos = { ...(b.precos || {}) };
   for (const k in P.lastPx) if (!precos[k] || P.lastPx[k].d > precos[k].d) precos[k] = P.lastPx[k];
-  const nomes = { ...(b.nomes || {}), ...P.names };
+  const nomes = { ...(b.nomes || {}), ...P.names }, classes = { ...(b.classes || {}), ...(P.classes || {}) };
   return {
     v: 1, fonte: 'csv', ref: full ? P.ate : (P.ate > b.ref ? P.ate : b.ref),
-    tx: b.tx.filter(keep).concat(P.tx), mov: b.mov.filter(keep).concat(P.mov), mig: (b.mig || []).filter(keep).concat(P.mig || []), precos, nomes,
+    tx: b.tx.filter(keep).concat(P.tx), mov: b.mov.filter(keep).concat(P.mov), mig: (b.mig || []).filter(keep).concat(P.mig || []), precos, nomes, classes,
     // imp: the reading (READING); data kept from an earlier one keeps its mark until a full file replaces it.
     imp: full ? READING : b.imp || 1,
     csv: { nome: nome || 'texto colado', em: today, de: P.de, ate: P.ate, linhas: P.linhas, full, ...(contaDe(P) ? { conta: contaDe(P) } : {}) },

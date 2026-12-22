@@ -154,8 +154,10 @@ export function resumoVM(C, M, S, inst, today) {
     rPlano = planoTxt + (PX.txt ? ' Execução: ' + PX.txt.charAt(0).toLowerCase() + PX.txt.slice(1) : '');
   }
 
-  const lots2 = C.openLots.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
-  const n2 = C.openLots.filter((l) => excl(l.d, AV) > 0).length;
+  // Lots outside the exclusion (a derivative, a certificate) never reach a lower rate.
+  const exL = C.openLots.filter((l) => !l.sx);
+  const lots2 = exL.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
+  const n2 = exL.filter((l) => excl(l.d, AV) > 0).length;
   // Accumulating funds pay no tax until the sale; dividends pay it in the year they come in.
   const pols = C.pos.map((p) => inst(p.isin, (M.nomes || {})[p.isin]).pol);
   const rFisc = (C.div || pols.includes('distribuicao') ? 'os dividendos pagam IRS (' + taxaTxt(C.taxas.mais) + (retidoTxt(C.taxas) ? '; ' + retidoTxt(C.taxas) : '') + ') no ano em que são recebidos; as mais-valias, só na venda. '

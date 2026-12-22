@@ -5,6 +5,7 @@
 //
 // The model M, as the CSV import and the demo build it:
 //   { ref: 'YYYY-MM-DD' (last movement), precos: { ISIN: { p, d, h? (HH:MM of a quote), src } }, nomes: { ISIN: name },
+//     classes: { ISIN: asset_class of the export (FUND, STOCK, DERIVATIVE...) }, absent in data read before 2026-12-22,
 //     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax, ent? (the type of a row that brought
 //           units without a buy: saveback, an offer, a transfer in) }],  in a sale amt is gross and fee includes tax
 //     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros) }] }
@@ -44,8 +45,13 @@ export function isoToday(now = new Date()) {
 }
 
 // Exclusion by holding period (Portuguese law for gains on securities held long): 10% after 2 years (purchase date
-// + 2 years + 1 day), 20% after 5 and 30% after 8, on the exact date.
-export function excl(dAq, d) { if (d >= addY(dAq, 8)) return 0.3; if (d >= addY(dAq, 5)) return 0.2; if (d >= addY(dAq, 2, 1)) return 0.1; return 0; }
+// + 2 years + 1 day), 20% after 5 and 30% after 8, on the exact date. Only for securities admitted to trading and units
+// of open funds (CIRS art. 43, no. 5, on the gains of art. 10, no. 1, b)): sx, a lot outside it, gets none.
+// The export's asset classes that keep it; any other one (DERIVATIVE, ETC, a class not known yet) does not. A position
+// without a class (data read before the classes were kept, the demo) keeps it.
+export const COM_EXCL = new Set(['FUND', 'ETF', 'STOCK', 'BOND']);
+export const semExcl = (ac) => !!ac && !COM_EXCL.has(String(ac).toUpperCase());
+export function excl(dAq, d, sx = false) { if (sx) return 0; if (d >= addY(dAq, 8)) return 0.3; if (d >= addY(dAq, 5)) return 0.2; if (d >= addY(dAq, 2, 1)) return 0.1; return 0; }
 
 // Account balance up to a date, inclusive; without a date, to the end.
 export function saldoAte(M, ate) {
@@ -83,15 +89,15 @@ export function calc(M, inst, taxas = CONTINENTE) {
   // FIFO per ISIN; on the same day, buys before sells. Of each sale (venda), the part of each lot: aq has the costs of
   // buying in it (cAq, apart, for the IRS form).
   tx.sort((a, b) => { if (a.d !== b.d) return a.d < b.d ? -1 : 1; if (a.t !== b.t) return a.t === 'B' ? -1 : 1; return a.i - b.i; });
-  const open = {}, lots = [], realized = [], short = [];
+  const open = {}, lots = [], realized = [], short = [], cls = M.classes || {};
   let n = 0;
   tx.forEach((t) => {
-    if (t.t === 'B') { n++; const L = { n, d: t.d, isin: t.isin, un: t.un, custo: t.amt, fee: t.fee || 0, un0: t.un, custos: (t.fee || 0) + (t.tax || 0) }; lots.push(L); (open[t.isin] = open[t.isin] || []).push(L); return; }
+    if (t.t === 'B') { n++; const L = { n, d: t.d, isin: t.isin, sx: semExcl(cls[t.isin]), un: t.un, custo: t.amt, fee: t.fee || 0, un0: t.un, custos: (t.fee || 0) + (t.tax || 0) }; lots.push(L); (open[t.isin] = open[t.isin] || []).push(L); return; }
     let q = t.un;
     (open[t.isin] || []).forEach((L) => {
       if (q <= 1e-9 || L.un <= 1e-9) return;
       const take = Math.min(q, L.un), cost = L.custo * take / L.un, k = take / t.un;
-      realized.push({ d: t.d, ano: t.d.slice(0, 4), n: L.n, isin: t.isin, un: take, dAq: L.d, aq: cost, rea: t.amt * k, fee: (t.fee || 0) * k, excl: excl(L.d, t.d), venda: t.i, cAq: L.custos * take / L.un0 });
+      realized.push({ d: t.d, ano: t.d.slice(0, 4), n: L.n, isin: t.isin, un: take, dAq: L.d, aq: cost, rea: t.amt * k, fee: (t.fee || 0) * k, excl: excl(L.d, t.d, L.sx), sx: L.sx, venda: t.i, cAq: L.custos * take / L.un0 });
       L.custo -= cost; L.un -= take; q -= take;
       if (L.un < 1e-9) { L.un = 0; L.custo = 0; }
     });
@@ -109,7 +115,7 @@ export function calc(M, inst, taxas = CONTINENTE) {
     if (!pr) tx.forEach((t) => { if (t.isin === isin && t.t === 'B') pr = { p: t.amt / t.un, d: t.d, src: 'compra (com custos)' }; });
     const valor = r2(p.un * pr.p);
     p.lots.forEach((L) => { L.valor = valor * L.un / p.un; });
-    return { isin, tk: I.tk, nome: I.nome, classe: I.classe, eua: I.eua, ter: I.ter, auto: I.auto || '', un: p.un, custo: r2(p.custo), preco: pr.p, pd: pr.d, ph: pr.h || null, psrc: pr.src, valor, lots: p.lots };
+    return { isin, tk: I.tk, nome: I.nome, classe: I.classe, ac: cls[isin] || '', sx: semExcl(cls[isin]), eua: I.eua, ter: I.ter, auto: I.auto || '', un: p.un, custo: r2(p.custo), preco: pr.p, pd: pr.d, ph: pr.h || null, psrc: pr.src, valor, lots: p.lots };
   });
   ps.sort((a, b) => (a.classe === 'Ações' ? 0 : 1) - (b.classe === 'Ações' ? 0 : 1));
   const posBy = {};
@@ -133,7 +139,7 @@ export function calc(M, inst, taxas = CONTINENTE) {
   ps.forEach((p) => { if (av === null || p.pd < av) av = p.pd; });
   if (av === null || av < ref) av = ref;
   let taxable = 0;
-  openLots.forEach((L) => { taxable += (L.valor - L.custo) * (1 - excl(L.d, av)); });
+  openLots.forEach((L) => { taxable += (L.valor - L.custo) * (1 - excl(L.d, av, L.sx)); });
   const jurMes = Object.keys(jm).sort().map((k) => ({ k, lab: mLab(k + '-01', 0), v: r2(jm[k]) }));
   return {
     ref, av, pos: ps, posBy, lots, openLots, tx, realized, short,

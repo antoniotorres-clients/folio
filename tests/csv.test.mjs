@@ -1,7 +1,7 @@
 // The CSV import (site/js/csv.js), on fictional files only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvNum, csvRows, csvParse, merge, preview, typedNum, oldReading, oldReadingMsg, OLD_READING_2, decodeCsv, isoDate } from '../site/js/csv.js';
+import { csvNum, csvRows, csvParse, merge, preview, typedNum, oldReading, oldReadingMsg, OLD_READING_2, READING, decodeCsv, isoDate } from '../site/js/csv.js';
 import { calc, planExec } from '../site/js/engine.js';
 import { mensalDe } from '../site/js/sugestao.js';
 import { makeInst } from '../site/js/inst.js';
@@ -166,7 +166,7 @@ test('a negative dividend (a reversal) keeps its sign', () => {
 });
 
 test('a file read now carries the mark of this reading; data kept from an earlier one keeps its own', () => {
-  assert.equal(merge(null, csvParse(official()), 'a.csv', '2026-12-15').imp, 3);
+  assert.equal(merge(null, csvParse(official()), 'a.csv', '2026-12-15').imp, READING);
   const old = { tx: [], mov: [{ d: '2026-01-05', t: 'DEP', v: 5000 }], precos: {}, nomes: {}, ref: '2026-01-05' };
   const later = official([{ date: '2026-02-01', category: 'CASH', type: 'CUSTOMER_INBOUND', amount: '10.00', transaction_id: 'p1' }]);
   assert.equal(merge(old, csvParse(later), 'b.csv', '2026-12-15').imp, 1);
@@ -537,7 +537,7 @@ test('data of the reading of 2026-12-15 is flagged, also under a partial file, t
   const v = preview(official([{ ...D0, date: '2026-04-01', amount: '100.00' }]), 'b.csv', M2, inst, '2026-12-15');
   assert.equal(v.M.imp, 2);
   assert.ok(v.log.some((l) => l.t === OLD_READING_2));
-  assert.equal(preview(official([D0, B0]), 'c.csv', M2, inst, '2026-12-15').M.imp, 3);
+  assert.equal(preview(official([D0, B0]), 'c.csv', M2, inst, '2026-12-15').M.imp, READING);
 });
 
 test('rows without an account, when one account is chosen, are read with it and said', () => {

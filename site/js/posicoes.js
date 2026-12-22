@@ -66,7 +66,7 @@ export function posVM(C, M, S, inst) {
   const rows = C.pos.map((p) => {
     const g = p.valor - p.custo, gp = p.custo ? g / p.custo * 100 : 0, cl = p.classe === 'Ações' ? AC : DV;
     let txb = 0;
-    p.lots.forEach((l) => { txb += (l.valor - l.custo) * (1 - excl(l.d, AV)); });
+    p.lots.forEach((l) => { txb += (l.valor - l.custo) * (1 - excl(l.d, AV, l.sx)); });
     const lines = [
       ['Preço médio de compra', f(p.un ? p.custo / p.un : 0, 2) + ' €'],
       ['Preço em uso', f(p.preco, 2) + ' € (' + dt(p.pd) + ')'],

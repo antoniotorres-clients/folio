@@ -6,7 +6,8 @@ import { addY, dt } from './engine.js';
 import { nextReviews, FREQ, ANOS_ICS as ANOS } from './calendario.js';
 
 // How far ahead (ANOS): a lot bought after the export changes rate more than two years later, so the file holds that long.
-// The lots' dates that lower the tax. The 365 days only matter near the top bracket: they stay on the page.
+// The lots' dates that lower the tax, for the lots that have the exclusion (not a derivative or a certificate, sx). The
+// 365 days only matter near the top bracket: they stay on the page.
 const FAIXAS = [['2a', (d) => addY(d, 2, 1), 10], ['5a', (d) => addY(d, 5), 20], ['8a', (d) => addY(d, 8), 30]];
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36);
 
@@ -22,7 +23,7 @@ export function eventos(C, S, irs, hoje) {
   }
   FAIXAS.forEach(([k, em, p]) => {
     const dias = {};
-    C.openLots.forEach((l) => { const d = em(l.d); if (dentro(d)) (dias[d] = dias[d] || new Set()).add(C.posBy[l.isin].tk + ' de ' + dt(l.d)); });
+    C.openLots.forEach((l) => { const d = em(l.d); if (dentro(d) && !l.sx) (dias[d] = dias[d] || new Set()).add(C.posBy[l.isin].tk + ' de ' + dt(l.d)); });
     for (const d of Object.keys(dias)) poe('lote-' + k + '-' + d, d, (dias[d].size > 1 ? 'Lotes ' : 'Lote ') + [...dias[d]].join(', ') + ': ' + p + '% da mais-valia fica isenta', 'A partir deste dia, uma venda paga menos IRS. Vê a página Fiscalidade do Folio.');
   });
   if (S.revisao) nextReviews(S.revisao.desde, S.revisao.freq, hoje, Math.ceil(12 * ANOS / S.revisao.freq) + 1).forEach((d) => poe('revisao-' + d, d, 'Revisão ' + FREQ[S.revisao.freq] + ' da carteira', 'As decisões pendentes estão no Calendário do Folio.'));

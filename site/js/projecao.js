@@ -68,10 +68,10 @@ export function comPerfil(C, cfg, pf, meses) {
 export function taxSim(C, S, anos = VENDAS[10]) {
   const cfg = cfgOf(S, S.plano.mensal, S.cenario.acoes, S.cenario.defensivo), tm = (r) => Math.pow(1 + r, 1 / 12) - 1;
   const ma = tm(cfg.ra), md = tm(cfg.rd), mc = tm(cfg.rc), ref = cfg.mensal;
-  const lots = C.openLots.map((L) => ({ d: L.d, eq: C.posBy[L.isin].classe === 'Ações', v: L.valor, c: L.custo }));
+  const lots = C.openLots.map((L) => ({ d: L.d, sx: L.sx, eq: C.posBy[L.isin].classe === 'Ações', v: L.valor, c: L.custo }));
   let A = C.AC, D = C.DV, K = C.CASH;
   const out = [{ n: 0, valor: C.T, irs: C.irs }];
-  const irsAt = (dRef) => { let t = 0; lots.forEach((l) => { t += (l.v - l.c) * (1 - excl(l.d, dRef)); }); return Math.max(0, C.taxas.mais * t); };
+  const irsAt = (dRef) => { let t = 0; lots.forEach((l) => { t += (l.v - l.c) * (1 - excl(l.d, dRef, l.sx)); }); return Math.max(0, C.taxas.mais * t); };
   for (let m = 1; m <= Math.round(12 * Math.max(...anos)); m++) {
     lots.forEach((l) => { l.v *= 1 + (l.eq ? ma : md); });
     A *= 1 + ma; D *= 1 + md; K *= 1 + mc;

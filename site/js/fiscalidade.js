@@ -63,23 +63,25 @@ export function fiscVM(C, M, S, ui) {
   // The effective rate of each band, and the tax on 1.000 € of gain in it.
   const rates = BANDS.map((_, i) => taxaTxt(X.mais * (10 - i) / 10)), por1k = BANDS.map((_, i) => r2(100 * X.mais * (10 - i)));
   const eur1k = (v) => f(v, Number.isInteger(v) ? 0 : 2);
-  const lots2 = C.openLots.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
-  const n2 = C.openLots.filter((l) => excl(l.d, AV) > 0).length;
+  // Lots outside the exclusion (a derivative, a certificate): no band and no date of their own, but said.
+  const exL = C.openLots.filter((l) => !l.sx), sxL = C.openLots.filter((l) => l.sx);
+  const lots2 = exL.map((l) => addY(l.d, 2, 1)).filter((d) => d > AV).sort();
+  const n2 = exL.filter((l) => excl(l.d, AV) > 0).length;
 
-  // The four bands of the exclusion, with today's lots in each.
-  const brk = [0, 0.1, 0.2, 0.3].map((ex) => { const o = { n: 0, g: 0 }; C.openLots.forEach((l) => { if (excl(l.d, AV) === ex) { o.n++; o.g += l.valor - l.custo; } }); return o; });
+  // The four bands of the exclusion, with today's lots in each (a lot without it is in none: the bands are of age).
+  const brk = [0, 0.1, 0.2, 0.3].map((ex) => { const o = { n: 0, g: 0 }; exL.forEach((l) => { if (excl(l.d, AV) === ex) { o.n++; o.g += l.valor - l.custo; } }); return o; });
   const bands = BANDS.map((nome, i) => ({ nome, tx: rates[i], irs1k: por1k[i], por1k: eur1k(por1k[i]), h: 100 - 10 * i,
     tip: tip(nome, [['Parte excluída', (i * 10) + '%'], ['Taxa efetiva', rates[i]], ['IRS por 1.000 € de ganho', eur1k(por1k[i]) + ' €'], ['Poupança face a ' + tx, eur1k(r2(por1k[0] - por1k[i])) + ' €', i ? 'ok' : null], ['Lotes nesta faixa hoje', String(brk[i].n)], ['Mais-valia latente desses lotes', brk[i].n ? sg(brk[i].g) + ' €' : 'n/d', brk[i].n ? tone(brk[i].g) : null]], 'À data de avaliação (' + dt(AV) + ').') }));
 
   // Timeline: from January of the first lot's year to after the 8-year mark of the newest (10 years at least, in steps of 5).
-  const y0 = C.openLots.length ? +C.openLots.map((l) => l.d).sort()[0].slice(0, 4) : +REF.slice(0, 4);
+  const y0 = exL.length ? +exL.map((l) => l.d).sort()[0].slice(0, 4) : +REF.slice(0, 4);
   let lastD8 = (y0 + 9) + '-12-31';
-  C.openLots.forEach((l) => { const d8 = addY(l.d, 8); if (d8 > lastD8) lastD8 = d8; });
+  exL.forEach((l) => { const d8 = addY(l.d, 8); if (d8 > lastD8) lastD8 = d8; });
   const spanY = Math.max(10, Math.ceil((+lastD8.slice(0, 4) + 1 - y0) / 5) * 5);
   const L0 = Date.UTC(y0, 0, 1), L1 = Date.UTC(y0 + spanY, 0, 1);
   const fx = [0, 1, 2, 3, 4, 5].map((i) => String(y0 + spanY * i / 5));
   const lp = (iso) => { const p = iso.split('-'); return (Date.UTC(+p[0], +p[1] - 1, +p[2]) - L0) / (L1 - L0) * 100; };
-  const lotes = C.openLots.map((l) => {
+  const lotes = exL.map((l) => {
     const tk = C.posBy[l.isin].tk, d2 = addY(l.d, 2, 1), d5 = addY(l.d, 5), d8 = addY(l.d, 8);
     const g = l.valor - l.custo, ex = excl(l.d, AV), dd = days(l.d, AV);
     const nx = ex === 0 ? [d2, rates[1]] : ex === 0.1 ? [d5, rates[2]] : ex === 0.2 ? [d8, rates[3]] : null;
@@ -92,10 +94,15 @@ export function fiscVM(C, M, S, ui) {
   });
   const words = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis'];
   let lotBox;
-  if (n2 === 0 && lots2.length) {
+  if (!exL.length && sxL.length) lotBox = 'Nenhum lote tem a exclusão pela antiguidade.';
+  else if (n2 === 0 && lots2.length) {
     const kk = lots2.filter((d) => d === lots2[0]).length;
     lotBox = 'Nenhum lote tem ainda mais de 2 anos. ' + (kk === 1 ? 'O primeiro passa a ' : 'Os primeiros ' + (words[kk] || kk) + ' passam a ') + dt(lots2[0]) + '.';
   } else lotBox = n2 + (n2 === 1 ? ' lote já tem' : ' lotes já têm') + ' mais de 2 anos (exclusão de 10% ou mais).' + (lots2.length ? ' Próximo a passar os 2 anos: ' + dt(lots2[0]) + '.' : '');
+  if (sxL.length) {
+    const um = sxL.length === 1, tks = [...new Set(sxL.map((l) => C.posBy[l.isin].tk + ' (' + C.posBy[l.isin].ac + ')'))];
+    lotBox += ' ' + sxL.length + (um ? ' lote' : ' lotes') + ' de ' + tks.join(', ') + ' não ' + (um ? 'tem' : 'têm') + ' exclusão: a lei só a dá a ações, obrigações e fundos abertos, e ' + (um ? 'paga ' : 'pagam ') + tx + ' sobre todo o ganho, seja qual for a antiguidade.';
+  }
 
   // The year of a sale: lots held under 365 days, the annex of a sale today and, in Anexo J, the country of each fund.
   const g365 = {};
@@ -236,7 +243,7 @@ export function fiscVM(C, M, S, ui) {
         : 'Enquanto não venderes, não pagas IRS pelos ganhos. ' + (paga ? 'Vender tudo hoje custava ' + f(irsHoje, 2) + ' €.' : 'Vender tudo hoje também não pagava: não há ganho tributável.'),
     C.div > 0 ? 'Os dividendos pagam no ano em que chegam.' : []).join(' ') };
   // The next day a lot changes rate, with the lots that change on it.
-  const passos = C.openLots.flatMap((l) => [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)].map((d, i) => ({ d, tx: rates[i + 1], l }))).filter((p) => p.d > AV).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  const passos = exL.flatMap((l) => [addY(l.d, 2, 1), addY(l.d, 5), addY(l.d, 8)].map((d, i) => ({ d, tx: rates[i + 1], l }))).filter((p) => p.d > AV).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const nesse = passos.filter((p) => p.d === passos[0].d && p.tx === passos[0].tx).map((p) => p.l.n + ' (' + C.posBy[p.l.isin].tk + ')');
   const tiles = [
     temLotes && { fig: f(C.T - irsHoje, 2) + ' €', b: 'ficavas, vendendo tudo hoje', p: 'Com o dinheiro da conta, depois de ' + f(irsHoje, 2) + ' € de IRS. Estimativa, aos preços em uso.' },
