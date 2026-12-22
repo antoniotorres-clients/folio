@@ -6,6 +6,8 @@ import { kept, makeBackup, leftOut, readBackup, applyBackup, ALL_KEYS } from './
 import { MIN_FRASE, MAX_CIFRADA, NAO_ABRE, checkFrase, encrypt, readLocked, decrypt } from './cifra.js';
 import { dt, isoToday } from './engine.js';
 import { reload } from './unload.js';
+import { guarda, guardado, dito } from './guardar.js';
+import { aparelho, passos } from './instalar.js';
 import { isKept, askToKeep } from './keep.js';
 
 const TEMA = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Do sistema']];
@@ -21,8 +23,9 @@ const DONE = 'money.restored'; // in this tab: the restore reloads the page, whi
 export function mountDefinicoes(el, ctx) {
   // cifrar: the backup is to be saved with a passphrase; frase: what is typed in its fields (a, b) and in that of a
   // restore (r), kept only while they are in use, as the page is drawn again; locked: an encrypted file still to open;
-  // busy: 'save' or 'open' while the key is derived.
-  const ui = { msg: {}, restore: null, confirm: false, keeps: null, cifrar: false, frase: {}, locked: null, busy: '' };
+  // busy: 'save' or 'open' while the key is derived; pronto: a backup made that the browser would not save without
+  // another tap (guardar.js).
+  const ui = { msg: {}, restore: null, confirm: false, keeps: null, cifrar: false, frase: {}, locked: null, busy: '', pronto: null };
   try { if (sessionStorage.getItem(DONE)) { sessionStorage.removeItem(DONE); ui.msg.copia = { t: 'Cópia restaurada: a página já usa o que o ficheiro tinha.', tone: 'ok' }; } } catch { /* nothing to say */ }
 
   const aspeto = () => {
@@ -64,6 +67,13 @@ export function mountDefinicoes(el, ctx) {
       <p class="snote">${LOCK}<span>Uma entrada autorizada recebe também os dados do Histórico e das Recomendações. A página só envia os ISIN, nunca unidades nem valores.</span></p>`);
   };
 
+  // How to install Folio on this device; nothing once it is, nor in the demo.
+  const instalar = () => {
+    const p = ctx.demo ? null : passos(aparelho(navigator, matchMedia('(display-mode: standalone)').matches));
+    return p ? sec('Instalar', `<p class="hint">O Folio pode ter um ícone próprio e abrir numa janela só dele. Continua a precisar de ligação à internet.</p>
+      <ol class="passos">${p.passos.map((x) => `<li>${esc(x)}</li>`).join('')}</ol><p class="hint">${esc(p.nota)}</p>`) : '';
+  };
+
   // The backup: save one file with everything, with a passphrase or not, or restore one after seeing what it has. Not in
   // the demo, which keeps nothing in this browser. The fields are no form of login: the browser is asked not to fill
   // them with the page's password.
@@ -86,7 +96,7 @@ export function mountDefinicoes(el, ctx) {
       ${ui.cifrar ? `<div class="frow">${frase('a', `Frase-passe, ${MIN_FRASE} caracteres ou mais`, 'new-password')}${frase('b', 'Repete a frase-passe', 'new-password')}</div>` : ''}
       <p class="msg warn">${ui.cifrar ? 'Sem a frase-passe ninguém abre o ficheiro, nem tu, e não há forma de a recuperar. O Folio não a guarda: guarda-a tu, longe do ficheiro.' : 'O ficheiro tem os números da tua carteira, sem cifra. Guarda-o num sítio só teu.'}</p>
       <div class="row"><button class="btn" type="button" data-act="save"${has.length ? '' : ' disabled'}${busy('save')}>${ui.busy === 'save' ? 'A cifrar…' : 'Guardar uma cópia'}</button><button class="btn ghost" type="button" data-act="pick">Restaurar de um ficheiro</button>${ui.keeps === false && has.length ? '<button class="btn ghost" type="button" data-act="keep">Pedir ao navegador que não apague</button>' : ''}<input type="file" id="sFile" accept=".json,application/json" hidden></div>
-      ${K ? '' : msg(ui.msg.copia)}${prev}`);
+      ${K ? '' : msg(ui.msg.copia)}${ui.pronto ? '<div class="row"><button class="btn" type="button" data-act="entregar">Guardar o ficheiro pronto</button></div>' : ''}${prev}`);
   };
 
   // Everything this browser keeps for the page, gone in one step, after a confirmation.
@@ -103,7 +113,7 @@ export function mountDefinicoes(el, ctx) {
     // The focus stays on the control that was used, as the page is drawn again.
     const a = document.activeElement, keep = a && el.contains(a) ? [...a.attributes].map((x) => x.name).find((n) => n.startsWith('data-')) : null;
     const sel = keep ? `[${keep}="${a.getAttribute(keep)}"]` : '', at = a && a.matches('[data-frase]') ? [a.selectionStart, a.selectionEnd] : null;
-    el.innerHTML = (ctx.demo ? '<p class="msg info sdemo">Na demonstração, o que mudares aqui vale só para esta visita.</p>' : '') + visita() + aspeto() + privacidade() + entrada() + atualizacao() + copia() + apagar();
+    el.innerHTML = (ctx.demo ? '<p class="msg info sdemo">Na demonstração, o que mudares aqui vale só para esta visita.</p>' : '') + visita() + aspeto() + privacidade() + entrada() + atualizacao() + instalar() + copia() + apagar();
     for (const f of el.querySelectorAll('[data-frase]')) f.value = ui.frase[f.dataset.frase] || ''; // never in the HTML
     const f = sel && el.querySelector(sel);
     if (f) { f.focus(); if (at) f.setSelectionRange(...at); }
@@ -111,6 +121,7 @@ export function mountDefinicoes(el, ctx) {
 
   // Saves one file with everything; with a passphrase, encrypted first.
   async function save() {
+    ui.pronto = null;
     let copy = makeBackup(get, new Date().toISOString());
     const fora = leftOut(get, copy);
     const falta = fora.length ? 'Ficou de fora o que a página não consegue ler: ' + fora.join(' · ') + '.' : '';
@@ -129,14 +140,16 @@ export function mountDefinicoes(el, ctx) {
       if (text === null) { ui.msg.copia = { t: 'Este navegador não conseguiu cifrar a cópia: nenhum ficheiro foi guardado.', tone: 'bad' }; paint(); return; }
     }
     const name = 'folio-copia-' + (ui.cifrar ? 'cifrada-' : '') + hoje + '.json';
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    ctx.set({ copia: hoje });
-    ui.msg.copia = { t: 'Cópia guardada no ficheiro ' + name + ', na pasta de transferências do navegador.' + (ui.cifrar ? ' Só abre com a frase-passe.' : '') + (falta ? ' ' + falta : ''), tone: falta ? 'warn' : 'ok' };
+    await entrega({ name, text, hoje, extra: (ui.cifrar ? ' Só abre com a frase-passe.' : '') + (falta ? ' ' + falta : ''), falta });
+  }
+  // Hands the file over. Only then is there a backup, with its date; a file that still needs a tap waits for it.
+  async function entrega(f) {
+    const como = await guarda(f.name, f.text, 'application/json'), m = dito(como, f.name, 'Cópia guardada'), ok = guardado(como);
+    if (ok) ctx.set({ copia: f.hoje });
+    ui.pronto = ok || como === 'falhou' ? null : f;
+    ui.msg.copia = { t: m.t + (ok ? f.extra : ''), tone: ok && f.falta ? 'warn' : m.tone };
     paint();
+    if (!el.contains(document.activeElement)) { const b = el.querySelector('[data-act="save"]'); if (b) b.focus({ preventScroll: true }); } // its button is gone
   }
 
   // What the text of a chosen file has, to see before restoring.
@@ -161,7 +174,7 @@ export function mountDefinicoes(el, ctx) {
 
   el.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.dataset.cifrar) { if (!ui.busy) { ui.cifrar = t.checked; ui.frase = { r: ui.frase.r }; ui.msg.copia = null; } }
+    if (t.dataset.cifrar) { if (!ui.busy) { ui.cifrar = t.checked; ui.frase = { r: ui.frase.r }; ui.msg.copia = null; ui.pronto = null; } }
     else if (t.dataset.esconder) saved('privacidade', ctx.set({ esconder: t.checked }));
     else if (t.dataset.login) saved('entrada', ctx.set({ login: t.dataset.login }));
     else if (t.dataset.minutos) saved('entrada', ctx.set({ minutos: Number(t.value) }));
@@ -183,6 +196,7 @@ export function mountDefinicoes(el, ctx) {
     if (act === 'visita') { ctx.visita(); return; }
     if (b.dataset.tema) saved('aspeto', ctx.set({ tema: b.dataset.tema }));
     else if (act === 'save') { save(); return; }
+    else if (act === 'entregar') { entrega(ui.pronto); return; }
     else if (act === 'keep') {
       askToKeep().then((v) => {
         ui.keeps = v;
@@ -217,7 +231,7 @@ export function mountDefinicoes(el, ctx) {
     const f = e.target.files[0];
     e.target.value = '';
     if (ui.busy) return;
-    ui.restore = null; ui.locked = null; ui.frase.r = '';
+    ui.restore = null; ui.locked = null; ui.pronto = null; ui.frase.r = '';
     if (f.size > MAX_CIFRADA) ui.msg.copia = { t: 'O ficheiro é grande demais para uma cópia do Folio.', tone: 'bad' };
     else {
       const text = await f.text(), box = readLocked(text);

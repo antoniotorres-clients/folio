@@ -5,12 +5,17 @@
 <!-- What the browser may run and load: the page's own files, the two scripts written in this file (by their hashes;
      tests/security.test.mjs gives the new one when a script changes) and calls to the page's own address, nothing else.
      Styles written on the elements stay allowed: the charts need them. The Worker adds what only a header can say. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nycYk1cdLNGcNLDgMCf9hrHrWqocI+CjJzYMUbYlW4M=' 'sha256-eT2I7TcKYBXbPJIoe7ATfCJdOXvs+1MtkztTB6d8LGk='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nycYk1cdLNGcNLDgMCf9hrHrWqocI+CjJzYMUbYlW4M=' 'sha256-eT2I7TcKYBXbPJIoe7ATfCJdOXvs+1MtkztTB6d8LGk='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Folio</title>
 <link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- Installed on a phone or a computer (js/instalar.js says how). The colour is that of the bar on top of a phone in the
+     dark theme; main.js keeps it in step with the theme. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1310">
 <!-- Preview shown when the address is shared (WhatsApp, Teams): apps that show it run no script, so every address is
      absolute. og-image.png (1200x630) is drawn from the splash in the dark theme: the wavy tint, the name over a
      hairline and the tagline. No amount at all, not even the demo's. A new image takes a new ?v=, so caches and chat apps
