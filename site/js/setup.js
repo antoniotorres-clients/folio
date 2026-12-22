@@ -8,6 +8,7 @@ import { makeInst } from './inst.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum } from './csv.js';
 import { readBackup, applyBackup } from './backup.js';
+import { NAO_ABRE, readLocked, decrypt } from './cifra.js';
 import { reload } from './unload.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
 import { contaLiq, bcePossivel } from './settings.js';
@@ -187,7 +188,8 @@ export function mountSetup(el, pane, app) {
     if (at === 0) {
       main = `<h1 id="suH" tabindex="-1">Vamos preencher o teu perfil</h1>
         <p class="lead">Seis passos, quase tudo a escolher de listas. Das tuas respostas saem o plano, a projeção, o calendário e as recomendações.</p>
-        <div class="row"><button type="button" class="btn" data-ir="1">Começar</button><button type="button" class="btn ghost" data-do="copia">Restaurar uma cópia</button><input type="file" data-file="copia" accept=".json,application/json" hidden></div>${msg(ui.msg)}
+        <div class="row"><button type="button" class="btn${ui.locked ? ' ghost' : ''}" data-ir="1">Começar</button><button type="button" class="btn ghost" data-do="copia">Restaurar uma cópia</button><input type="file" data-file="copia" accept=".json,application/json" hidden></div>${ui.locked ? `<div class="frow cif"><label class="fld wide"><span>Frase-passe da cópia</span><input class="in" type="password" data-frase="r" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
+        <div class="row cif"><button type="button" class="btn" data-do="abrir">Abrir e restaurar</button><button type="button" class="textbtn" data-do="naoAbrir">Cancelar</button></div>` : ''}${msg(ui.msg)}
         <p class="qn ini">Cada passo fica guardado, só neste navegador. Podes parar e voltar. <button type="button" class="textbtn" data-do="fechar">Agora não</button></p>`;
     } else if (at === FIM) {
       const falta = F.filter((x) => x === false).length;
@@ -302,6 +304,8 @@ export function mountSetup(el, pane, app) {
     if (D.outro) { ui['o:' + D.outro] = true; draw(`[data-own="${D.outro}"]`); return; }
     if (D.nivel) { d.perfil = perfilDe(NIVEIS[Number(D.nivel)], d.perfil); aplica(); draw(`[data-nivel="${D.nivel}"]`); return; }
     if (D.do === 'csv' || D.do === 'copia') el.querySelector(`[data-file="${D.do}"]`).click();
+    else if (D.do === 'abrir') abre(b);
+    else if (D.do === 'naoAbrir') { ui.locked = null; ui.msg = null; draw('[data-do="copia"]'); }
     else if (D.do === 'aplicar') { usa(ui.imp.M); go(1); }
     else if (D.do === 'seguinte') {
       const p = at > 1 ? app.setSettings(d) : [];
@@ -311,6 +315,25 @@ export function mountSetup(el, pane, app) {
     else if (D.do === 'fechar') close(b);
     else if (D.do === 'plano') { const to = app.M && feito()[4] ? '#plano' : '#resumo'; if (!close(b)) location.hash = to; }
   });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.frase) { e.preventDefault(); el.querySelector('[data-do="abrir"]').click(); } });
+  // A backup, restored at once: a new browser has nothing to lose. An encrypted one asks for its passphrase first.
+  function restaura(txt) {
+    const r = readBackup(txt);
+    ui.locked = null;
+    if (!r.ok) { ui.msg = r.msgs[0]; draw(); return; }
+    if (applyBackup(r, localStorage)) { try { localStorage.setItem(SEEN, '1'); } catch { /* asks again */ } reload(); return; }
+    ui.msg = { t: 'Este navegador não deixou guardar a cópia: ficou tudo como estava.', tone: 'bad' }; draw();
+  }
+  async function abre(b) {
+    const u = ui, f = el.querySelector('[data-frase]');
+    if (b.getAttribute('aria-busy')) return;
+    b.setAttribute('aria-busy', 'true'); b.textContent = 'A abrir…';
+    const txt = await decrypt(u.locked, f.value);
+    // Left meanwhile (another step, "Agora não", Cancelar, another file): nothing is restored.
+    if (ui !== u || !b.isConnected || fechando || el.hidden) return;
+    if (txt === null) { ui.msg = { t: NAO_ABRE, tone: 'bad' }; draw('[data-frase]'); return; }
+    restaura(txt);
+  }
   // A file is applied at once only when it has nothing to read first (no error, no warning beyond the notes on new
   // products); otherwise its messages show, with the button to use it as it is.
   function le(src, conta) {
@@ -342,11 +365,10 @@ export function mountSetup(el, pane, app) {
       const { text, enc } = decodeCsv(await f.arrayBuffer());
       le({ text, enc, nome: f.name });
     } else {
-      const txt = await f.text();
-      const r = readBackup(txt);
-      if (!r.ok) { ui.msg = r.msgs[0]; draw(); return; }
-      if (applyBackup(r, localStorage)) { try { localStorage.setItem(SEEN, '1'); } catch { /* asks again */ } reload(); return; }
-      ui.msg = { t: 'Este navegador não deixou guardar a cópia: ficou tudo como estava.', tone: 'bad' }; draw();
+      const txt = await f.text(), box = readLocked(txt);
+      if (!box) { restaura(txt); return; }
+      ui.locked = box.ok ? box : null; ui.msg = box.ok ? null : box.msgs[0];
+      draw('[data-frase]');
     }
   });
 

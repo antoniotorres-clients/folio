@@ -1,7 +1,8 @@
 // The backup (Definições): everything this browser keeps for the page, in one JSON file the user saves where they
 // want, to move to another computer or to come back after clearing the browser. Never the login: another computer asks
 // for it anyway. A restore checks every part with the page's own checks, shows what the file has, and then replaces
-// what this browser keeps; if the browser refuses halfway, what it had is put back.
+// what this browser keeps; if the browser refuses halfway, what it had is put back. With a passphrase the same file is
+// encrypted (cifra.js).
 import { check as checkSettings } from './settings.js';
 import { readRef } from './refdata.js';
 import { APP_KEY, DEFAULT, checkApp } from './app-settings.js';
