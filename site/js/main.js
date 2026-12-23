@@ -30,6 +30,7 @@ import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { guarda, dito } from './guardar.js';
+import { mountImprimir } from './imprimir.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
@@ -578,6 +579,7 @@ function start(gone, demo) {
   draw('calculos', () => mountCalculos($('#calculos .pb'))); // the same for everyone: worked examples from the demo, never the user's data
   app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos), taxasDe(app.S)) : null);
   draw('perfil', () => { setup = mountSetup($('#setup'), $('#perfil .pb'), app); });
+  mountImprimir({ escondido: () => A.esconder, nota: () => (!demo ? '' : app.sample ? 'Demonstração com dados fictícios' : 'Demonstração') });
   hide();
   if (!demo) watchIdle(() => A);
   return app;

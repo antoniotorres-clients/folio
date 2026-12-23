@@ -249,7 +249,7 @@ export function renderEvo(el, vm, indice = '') {
   const M = mais('evolucao', [
     { id: 'meses', t: 'Mês a mês, em tabela', v: vm.rows.length + (vm.rows.length === 1 ? ' mês' : ' meses'), html: `<div class="htbl"><table class="n evt"><thead><tr><th>Mês</th><th class="r">Depósitos líquidos</th><th class="r">Títulos</th><th class="r">Dinheiro</th><th class="r">Total</th>${mk ? '<th class="r">Face aos depósitos</th>' : ''}${vm.temMes ? '<th class="r">Ganho do mês</th>' : ''}</tr></thead>
 <tbody>${row({ ...vm.hojeRow, lab: 'Hoje, a valor de mercado' }, 'today')}${vm.rows.map((r) => row(r)).join('')}</tbody></table></div>
-<p class="fine">Passa o rato ou o foco por uma linha para ver o que entrou e saiu.${vm.temMes ? ' O ganho do mês fica «n/d» quando o fim desse mês ou o do anterior não está a valor de mercado.' : ''}</p>` },
+<p class="fine"><span class="soecra">Passa o rato ou o foco por uma linha para ver o que entrou e saiu.</span>${vm.temMes ? ' O ganho do mês fica «n/d» quando o fim desse mês ou o do anterior não está a valor de mercado.' : ''}</p>` },
     { id: 'mundial', t: 'Face a um só ETF mundial', v: 'simulação', html: indice },
     vm.juros.length && { id: 'juros', t: 'Juros mensais creditados na conta', v: vm.jurTot, html: `<div class="jbars">${bars}</div>
 <div class="jl"><span>${esc(vm.jurL1)}</span><span>mín.: ${esc(vm.jurL2)}</span><span>${esc(vm.jurL3)}</span></div>` },
@@ -267,7 +267,7 @@ ${buys}
 <div class="hots">${hot}</div>
 </div>
 <div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
-<p class="fine">${mk ? esc(vm.mercado) + ' O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.' : 'O passado aparece ao custo de compra e só hoje a valor de mercado. O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.'}</p>
+<p class="fine">${mk ? esc(vm.mercado) + ' <span class="soecra">O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.</span>' : 'O passado aparece ao custo de compra e só hoje a valor de mercado. <span class="soecra">O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.</span>'}</p>
 </section>
 ${M.ver}
 ${M.area}`;
