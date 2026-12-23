@@ -16,6 +16,7 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascri
 const CHROME = [process.env.CHROME_PATH, '/usr/bin/google-chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p));
 const LIMIT = 15000; // ms: how long a condition may take before the test fails
+const START = 60000; // ms: how long Chrome may take to open; the first ones on a new machine took over 15 s
 // Not found on purpose: the optional local data, which is never published, the icon a browser asks for at the root of the
 // address, and a server without its secrets.
 const EXPECTED = /\/data\/(reco|historico)\.js$|\/\/[^/]+\/favicon\.ico$|\/api\/\w+$/;
@@ -69,7 +70,7 @@ export async function open(api = {}) {
   });
 
   try {
-    for (const end = Date.now() + LIMIT; !ws; await sleep(100)) {
+    for (const end = Date.now() + START; !ws; await sleep(100)) {
       if (Date.now() > end) throw new Error('Chrome did not open');
       try {
         const port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
