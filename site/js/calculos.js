@@ -17,7 +17,8 @@ import { contaLiq } from './settings.js';
 import { NIVEIS, PRAZOS, OBJETIVOS, QUEDAS, sugere, mensalDe } from './sugestao.js';
 import { WEIGHTS, CAT_LAB, norm, analyse } from './recomendacoes.js';
 import { JUMP, HIST_MONTHS, MAX_HIST } from './refresh.js';
-import { TOPO, ESCALOES, limiteDe, ganhoMax, compara } from './englobamento.js';
+import { TOPO, limiteDe, ganhoMax, compara } from './englobamento.js';
+import { ESCALOES, ORIGEM, ULTIMO, porPublicar } from './factos.js';
 import { vendaVM } from './venda.js';
 import { custosDe } from './posicoes.js';
 import { pontualVM } from './pontual.js';
@@ -203,7 +204,7 @@ export const FONTES = [
     quem: 'O Código do IRS e o Orçamento do Estado de cada ano. Cada artigo, impresso e instrução que o Folio usa está na bibliografia, com a ligação para o texto oficial.',
     fiavel: 'É a lei, lida no Portal das Finanças. O Folio aplica-a a números que vês e podes conferir.',
     limites: [
-      'As regras e os escalões mudam com cada Orçamento: o de 2027 foi aprovado a 24/11/2026 e, a ' + dt(VERIFICADO) + ', ainda não estava publicado.',
+      'As regras e os escalões mudam com cada Orçamento' + (porPublicar(ULTIMO) ? ': o de ' + ULTIMO + ' foi aprovado a ' + dt(ORIGEM[ULTIMO].votado) + ' e, a ' + dt(ORIGEM[ULTIMO].visto) + ', ainda não estava publicado.' : '. Os mais recentes que o Folio conhece são os de ' + ULTIMO + ' (' + ORIGEM[ULTIMO].lei + ').'),
       'Os Açores e a Madeira têm taxas próprias, em diplomas regionais, que podem mudar em datas diferentes das do continente. Quem reside noutro país segue outras regras, que o Folio não conhece.',
       'O Folio estima; não substitui a declaração nem o Relatório Fiscal da Trade Republic, que prevalece.',
     ],
@@ -688,7 +689,7 @@ export function calcVM(now = new Date()) {
         'Venda parcial, esperar: o primeiro dia em que a mesma venda, aos preços de hoje, paga pelo menos 1 € a menos, porque um lote passa para a taxa seguinte. Num dia de outro ano já não contam as vendas feitas este ano, nem as suas perdas.',
         'Englobamento obrigatório: só se, no mesmo ano, venderes lotes com menos de 365 dias com saldo positivo e o teu rendimento coletável, com esse saldo, chegar ao último escalão (' + eur(TOPO[2026], 0) + ' em 2026).',
         'Englobamento por opção: a página compara o IRS à taxa autónoma com o que a mesma mais-valia tributável acrescenta ao imposto do teu rendimento coletável, escalão a escalão: imposto(rendimento + mais-valia) − imposto(rendimento), com a taxa adicional de solidariedade acima de 80.000 €. A exclusão pela antiguidade é igual nos dois casos. Usa o ano do rendimento que indicaste em Dados, porque a escolha faz-se na declaração, no ano seguinte.',
-        'Escalões de 2026 (Decreto-Lei n.º 212/2026): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais; numa declaração conjunta, o limite é o dobro, ' + eur(2 * limiteDe(2026), 0) + ' para o casal. Nos Açores e na Madeira cada taxa é 30% mais baixa. O limite dos Açores é o mesmo; o da Madeira sobe para ' + eur(limiteDe(2026, RESIDENCIAS.madeira), 0) + ', porque a taxa das mais-valias não baixa. Os de 2027 (' + eur(limiteDe(2027), 0) + ' nesse limite) foram votados e, a ' + dt(VERIFICADO) + ', ainda não estavam publicados.',
+        'Escalões de 2026 (' + ORIGEM[2026].lei + '): ' + ESCALOES[2026].map(([l, t], i, a) => (l === Infinity ? 'acima de ' + eur(a[i - 1][0], 0) : 'até ' + eur(l, 0)) + ', ' + pct(t)).join('; ') + '. Por isso a opção nunca compensa com um rendimento coletável de ' + eur(limiteDe(2026), 0) + ' ou mais; numa declaração conjunta, o limite é o dobro, ' + eur(2 * limiteDe(2026), 0) + ' para o casal. Nos Açores e na Madeira cada taxa é 30% mais baixa. O limite dos Açores é o mesmo; o da Madeira sobe para ' + eur(limiteDe(2026, RESIDENCIAS.madeira), 0) + ', porque a taxa das mais-valias não baixa. Os de ' + ULTIMO + ' (' + eur(limiteDe(ULTIMO), 0) + ' nesse limite) ' + (porPublicar(ULTIMO) ? 'foram votados e, a ' + dt(ORIGEM[ULTIMO].visto) + ', ainda não estavam publicados.' : 'são os do ' + ORIGEM[ULTIMO].lei + '.'),
         'Ano com menos-valia: a opção pelo englobamento guarda-a para os 5 anos seguintes. O valor que a página mostra é o máximo, a taxa das mais-valias vezes a perda, e só existe se houver mais-valias nesses anos.',
         'Anexo de cada venda: pela sucursal portuguesa da Trade Republic (desde a data da mudança, em Dados ou no CSV), Anexo G, quadro 9, código G22, porque a mais-valia paga através de um estabelecimento em Portugal conta como obtida em Portugal; pela entidade alemã, Anexo J, quadro 9.2A, código G20. O saldo do ano junta os dois anexos.',
         'Linhas para a declaração: uma por lote vendido, com os campos dos impressos aprovados pela Portaria n.º 104/2026/1. O impresso pede as despesas à parte: o custo da ordem de compra sai da aquisição e junta-se ao da venda, na proporção das unidades, sem mudar a mais-valia. Os cêntimos de cada venda somam sempre o total dela.',

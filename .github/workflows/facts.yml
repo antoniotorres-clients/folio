@@ -1,0 +1,22 @@
+name: Dated facts
+
+# Fails, and GitHub sends an e-mail, when a tax fact of the page is due. It never stops a merge or a deploy.
+on:
+  schedule:
+    - cron: '23 8 1,16 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  facts:
+    name: Tax facts up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Look for facts that are due
+        run: node tools/factos.mjs

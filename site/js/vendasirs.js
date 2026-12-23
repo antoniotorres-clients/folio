@@ -5,6 +5,7 @@
 import { fmt, dt, addY } from './engine.js';
 import { ptDesde, anexoDe } from './fiscalidade.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
+import { IMPRESSO } from './factos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
@@ -89,5 +90,5 @@ ${x.linhas.map((l) => `<tr><td>${esc(l.tk)}</td>${x.a === 'J' ? `<td>${l.fonte}<
 ${vm.semData ? '<p class="hmsg warn">Indica em Dados, em Conta, desde quando a tua conta está na sucursal portuguesa: é essa data que decide entre o Anexo G e o Anexo J.</p>' : ''}
 ${tb}<div role="status">${vm.msg ? `<p class="hmsg ${vm.msg.tone}">${esc(vm.msg.t)}</p>` : ''}</div>
 ${vm.notas.map(([t, n]) => `<p class="${t ? 'hmsg ' + t : 'fine'}">${esc(n)}</p>`).join('')}
-${vm.anexos.length ? '<p class="fine">Campos do impresso em vigor em 2026; o do ano seguinte pode mudar. O Relatório Fiscal da Trade Republic prevalece.</p>' : ''}</section>`;
+${vm.anexos.length ? '<p class="fine">Campos do impresso em vigor em ' + IMPRESSO + '; o do ano seguinte pode mudar. O Relatório Fiscal da Trade Republic prevalece.</p>' : ''}</section>`;
 }

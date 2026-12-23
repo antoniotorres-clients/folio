@@ -7,14 +7,8 @@
 //   - art. 68-A: 2,5% more over 80.000 €, 5% over 250.000 €.
 import { fmt, addY, r2 } from './engine.js';
 import { CONTINENTE, taxaTxt } from './residencia.js';
+import { ESCALOES, porPublicar, ULTIMO } from './factos.js';
 
-// The brackets of art. 68, no. 1: [upper limit, rate in %]. 2026: Decreto-Lei 212/2026, for the income of the whole year.
-// 2027: the budget voted on 24/11/2026, not published yet; confirm it when the law comes out, then take it off POR_PUBLICAR.
-export const ESCALOES = {
-  2026: [[8342, 12.2], [12587, 15.2], [17838, 20.7], [23089, 23.6], [29397, 30.6], [43090, 34.6], [46566, 43.1], [86634, 44.6], [Infinity, 48]],
-  2027: [[8666, 12.2], [13075, 15.2], [18530, 20.7], [23985, 23.6], [30538, 30.6], [44762, 34.6], [48373, 43.1], [89995, 44.6], [Infinity, 48]],
-};
-const POR_PUBLICAR = [2027];
 // Where the top bracket starts, for the mandatory rule.
 export const TOPO = Object.fromEntries(Object.entries(ESCALOES).map(([a, t]) => [a, t[t.length - 2][0]]));
 
@@ -23,6 +17,12 @@ export const TOPO = Object.fromEntries(Object.entries(ESCALOES).map(([a, t]) => 
 export function escaloesDe(ano, t = CONTINENTE) {
   if (!ESCALOES[ano] || t.porConfirmar.includes(ano)) return null;
   return t.escaloes === 1 ? ESCALOES[ano] : ESCALOES[ano].map(([lim, tx]) => [lim, Math.round(tx * t.escaloes * 100) / 100]);
+}
+// The year whose brackets to show for a date: its own, or the newest one known there before it.
+export function anoEscaloes(d, taxas = CONTINENTE) {
+  let a = Math.min(+d.slice(0, 4), ULTIMO);
+  while (!escaloesDe(a, taxas) && a > 2026) a--;
+  return Math.max(a, 2026);
 }
 // The tax on a taxable income, bracket by bracket (within 0,25 € of the law's table of average rates, which are rounded).
 export function coletaDe(R, ano, taxas = CONTINENTE) {
@@ -78,5 +78,5 @@ export function opcaoVM(C, S, AV) {
   });
   if (!linhas.length) return null;
   linhas.forEach((l, i) => { l.feita = !uteis[i].hoje; }); // about sales already made, not about one today
-  return { linhas, nota: 'Conta com o rendimento coletável de ' + ano + ' que indicaste (' + eur(R, 0) + '), numa declaração individual' + (X === CONTINENTE ? '' : ' de quem reside ' + X.em) + (POR_PUBLICAR.includes(ano) ? ', e com os escalões de ' + ano + ', votados no Orçamento e ainda por publicar' : '') + '. Só conhece esta carteira, e a opção junta também as vendas noutras corretoras: confirma no simulador do Portal das Finanças antes de entregar a declaração.' };
+  return { linhas, nota: 'Conta com o rendimento coletável de ' + ano + ' que indicaste (' + eur(R, 0) + '), numa declaração individual' + (X === CONTINENTE ? '' : ' de quem reside ' + X.em) + (porPublicar(ano) ? ', e com os escalões de ' + ano + ', votados no Orçamento e ainda por publicar' : '') + '. Só conhece esta carteira, e a opção junta também as vendas noutras corretoras: confirma no simulador do Portal das Finanças antes de entregar a declaração.' };
 }
