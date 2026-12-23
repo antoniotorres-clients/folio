@@ -6,7 +6,8 @@ import { calc, IRS } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
 import { demoModel } from '../site/js/demo.js';
 import { fiscVM, renderFisc } from '../site/js/fiscalidade.js';
-import { ESCALOES, TOPO, coletaDe, limiteDe, ganhoMax, compara, opcaoVM } from '../site/js/englobamento.js';
+import { ESCALOES } from '../site/js/factos.js';
+import { TOPO, coletaDe, limiteDe, ganhoMax, compara, opcaoVM } from '../site/js/englobamento.js';
 
 const { model: M, settings: S } = demoModel(new Date('2026-12-21T12:00:00Z'));
 const inst = makeInst({}), C = calc(M, inst), X = 'IE00B5BMR087', V = 'IE00BK5BQT80';

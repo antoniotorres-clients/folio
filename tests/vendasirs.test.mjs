@@ -71,6 +71,7 @@ test('the year: the last one with sales first, the one chosen after, and its sum
   for (const a of v.anexos) for (const k of ['rea', 'aq', 'desp']) perto(a[k], soma(a.linhas, (l) => l[k]), 0.001);
   assert.deepEqual([ver(m, S, { ano: '2025' }).ano, ver(m, S, { ano: '1999' }).ano], ['2025', '2026']);
   assert.match(renderVendasIrs(v), /aria-pressed="true">2026/);
+  assert.match(renderVendasIrs(v), /Campos do impresso em vigor em 20\d\d; o do ano seguinte/);
 });
 
 test('without the day of the move the page asks for it instead of choosing an annex', () => {

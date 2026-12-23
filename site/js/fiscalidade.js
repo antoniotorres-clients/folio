@@ -7,7 +7,8 @@ import { fmt, pct, sg, dt, mLab, addY, days, excl, r2 } from './engine.js';
 import { contaLiq } from './settings.js';
 import { CONTINENTE, taxaConta, taxaTxt, retidoTxt } from './residencia.js';
 import { taxSim } from './projecao.js';
-import { TOPO, limiteDe, opcaoVM } from './englobamento.js';
+import { TOPO, limiteDe, anoEscaloes, opcaoVM } from './englobamento.js';
+import { ORIGEM, porPublicar } from './factos.js';
 import { essencial, mais } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -16,8 +17,8 @@ const tip = (title, lines, note) => ({ title, lines: lines.map((q) => q.filter((
 const sgp = (v, base) => (v >= 0 ? '+' : '') + fmt(base ? v / base * 100 : 0, 1) + '%';
 const tone = (v) => (v >= 0 ? 'ok' : 'bad');
 
-// The top bracket of the IRS (taxable income a year), for the rule on lots held under 365 days.
-const ESCALAO = fmt(TOPO[2026]) + ' € em 2026; ' + fmt(TOPO[2027]) + ' € em 2027, no OE aprovado a 24/11/2026 e ainda por publicar';
+// The top bracket of the IRS (taxable income a year) in the two newest years, for the rule on lots held under 365 days.
+const ESCALAO = Object.keys(TOPO).slice(-2).map((a) => fmt(TOPO[a]) + ' € em ' + a + (porPublicar(a) ? ', no OE aprovado a ' + dt(ORIGEM[a].votado) + ' e ainda por publicar' : '')).join('; ');
 const num = (v) => typeof v === 'number' && isFinite(v);
 const TOL = 0.05; // a figure of the tax report matches the CSV within 5 cents
 // Trade Republic paid interest from its German entity (IBAN DE, declared in Anexo J); its Portuguese branch (IBAN PT)
@@ -252,7 +253,7 @@ export function fiscVM(C, M, S, ui) {
   ].filter(Boolean);
 
   const resid = { nota: 'Taxas de quem reside ' + X.em + (retidoTxt(X) ? ': ' + tx + ' nas mais-valias, ' + retidoTxt(X) + ' nos juros e nos dividendos' : '') + '.', escolhida: !!S.residencia };
-  return { frase, tiles, porPagar: porPagar.length > 0, taxas: rates[0] + ' a ' + rates[3], fimIrs, resid, taxa: tx, div: tx + (retidoTxt(X) ? ' (' + retidoTxt(X) + ')' : ''), limite: limiteDe(2026, X), rel, engl, opcao: opcaoVM(C, S, AV), bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': ' + fimIrs };
+  return { frase, tiles, porPagar: porPagar.length > 0, taxas: rates[0] + ' a ' + rates[3], fimIrs, resid, taxa: tx, div: tx + (retidoTxt(X) ? ' (' + retidoTxt(X) + ')' : ''), limite: limiteDe(anoEscaloes(AV, X), X), limiteAno: anoEscaloes(AV, X), rel, engl, opcao: opcaoVM(C, S, AV), bands, fx, hx: lp(AV), lotes, lotBox, hojeLab: 'Linha vertical: data de avaliação (' + dt(AV) + ')', fisc365, pills, sim, chip, fiscNota, vendas, obrig, dividendos: C.div > 0, prazo: 'Prazo do IRS de ' + yIrs + ': ' + fimIrs };
 }
 
 // The essential part is the sale: what is due, what selling costs, and the partial sale; with sales whose tax is not yet
@@ -272,7 +273,7 @@ export function renderFisc(el, vm, venda = '', irs = '') {
   const agir = vm.engl && vm.engl.tone === 'bad' ? vm.engl : vm.opcao && vm.opcao.linhas.find((l) => l.feita && (l.tone === 'ok' || l.tone === 'warn'));
   const M = mais('fiscalidade', [
     { id: 'declarar', t: 'O que declarar todos os anos', v: 'até ' + vm.fimIrs, html: `<p class="hint">${esc(vm.obrig)}</p><span class="state warn">${esc(vm.prazo)}</span>` },
-    { id: 'englobamento', t: 'Lotes com menos de 365 dias e englobamento', v: vm.opcao ? vm.opcao.linhas.at(-1).chip : vm.engl ? vm.engl.chip : 'falta o teu rendimento', ...(agir ? { tone: agir.tone === 'bad' ? 'bad' : 'warn', chip: agir.chip } : {}), html: `<div class="pn"><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento, e se escolhê-lo sai mais barato do que os ' + vm.taxa + ': só pode compensar com menos de ' + fmt(vm.limite) + ' € (em 2026).</p>'}${vm.opcao ? `<p class="decide"><b>Escolher o englobamento compensa?</b></p>${vm.opcao.linhas.map((l) => `<p class="decide"><span class="state ${l.tone}">${esc(l.chip)}</span> ${esc(l.txt)}</p>`).join('')}${vm.opcao.nota ? `<p class="decide hint">${esc(vm.opcao.nota)}</p>` : ''}` : ''}</div>` },
+    { id: 'englobamento', t: 'Lotes com menos de 365 dias e englobamento', v: vm.opcao ? vm.opcao.linhas.at(-1).chip : vm.engl ? vm.engl.chip : 'falta o teu rendimento', ...(agir ? { tone: agir.tone === 'bad' ? 'bad' : 'warn', chip: agir.chip } : {}), html: `<div class="pn"><p>${esc(vm.fisc365)}</p>${vm.engl ? `<p class="decide"><span class="state ${vm.engl.tone}">${esc(vm.engl.chip)}</span> ${esc(vm.engl.txt)}</p>` : '<p class="decide hint">Indica em Dados o rendimento coletável do ano para a página decidir se uma venda hoje obriga ao englobamento, e se escolhê-lo sai mais barato do que os ' + vm.taxa + ': só pode compensar com menos de ' + fmt(vm.limite) + ' € (em ' + vm.limiteAno + ').</p>'}${vm.opcao ? `<p class="decide"><b>Escolher o englobamento compensa?</b></p>${vm.opcao.linhas.map((l) => `<p class="decide"><span class="state ${l.tone}">${esc(l.chip)}</span> ${esc(l.txt)}</p>`).join('')}${vm.opcao.nota ? `<p class="decide hint">${esc(vm.opcao.nota)}</p>` : ''}` : ''}</div>` },
     { id: 'lotes', t: 'Os teus lotes e quando a taxa de cada um baixa', v: vm.lotes.length + (vm.lotes.length === 1 ? ' lote' : ' lotes'), html: `${vm.lotes.length ? `<div class="ltl"><div class="lax">${vm.fx.map((y, i) => `<span style="left:${i * 20}%">${y}</span>`).join('')}</div>${tl}</div>
 <div class="legend"><span><i class="lk b28"></i>${vm.bands[0].tx} até 2 anos</span><span><i class="lk b25"></i>${vm.bands[1].tx} mais de 2 anos</span><span><i class="lk b22"></i>${vm.bands[2].tx} 5 a 8 anos</span><span><i class="lk b19"></i>${vm.bands[3].tx} 8 anos ou mais</span><span>${esc(vm.hojeLab)}</span></div>
 <p class="hmsg warn">${esc(vm.lotBox)}</p>
