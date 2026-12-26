@@ -520,7 +520,7 @@ textarea.in[name="g.regras"] { max-width: 640px; min-height: 96px; font-family: 
 .legend .lk { width: 14px; height: 10px; border-radius: 2px; }
 .ltb { margin-top: 18px; }
 .htbl.sim { max-width: 680px; margin-top: 10px; }
-#fvForm, #rpForm .row { align-items: flex-end; }
+#fvForm, #rpForm .row, #rcForm .row { align-items: flex-end; }
 #fVenda .htbl, #pPontual .htbl { margin-top: 16px; }
 #fVenda .htbl td, #pPontual .htbl td, #fIrs .htbl td { vertical-align: top; }
 #eIndice td:first-child, #eIndice th { white-space: normal; }
@@ -1183,6 +1183,32 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .rcmp.curta tr > :last-child { padding-right: 0; }
 }
 .mb .rcmp th:first-child { background: var(--surface); }
+/* The three scenarios of Recomendações: the question, then one column for each. */
+#rcForm { margin-top: 6px; }
+#rcForm .segs { margin: 14px 0 0; }
+.cnh { margin: 26px 0 0; }
+.cnh + .rcmp { margin-top: 10px; }
+.rcmp.cen th small { display: block; margin-top: 2px; font-size: var(--fs-cap); font-weight: 400; color: var(--ink3); white-space: normal; }
+.rcmp.cen tbody th[scope="row"] { color: var(--ink); }
+.rcmp.cen td b { font-family: var(--f-fig); font-weight: var(--fig-w); font-size: var(--fs-lede); color: var(--ink); }
+.rcmp.cen tr.ci:first-of-type th, .rcmp.cen tr.ci:first-of-type td { border-top: 1px solid var(--line); }
+.rcmp.cen tr.ci td { white-space: normal; }
+.rcmp.cen td[data-tip]:hover, .rcmp.cen td[data-tip]:focus-visible { background: var(--row-hover); }
+.rcmp.cen .state { margin-top: 4px; }
+.cant { max-width: 76ch; margin: 0; padding: 0; list-style: none; }
+.cant li { padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: var(--fs-text); line-height: 1.5; color: var(--ink2); }
+.cant li .state { margin-right: 6px; }
+.cout td { vertical-align: top; }
+@media screen and (max-width: 760px) {
+  .rcmp.cen td b { font-size: var(--fs-text); }
+  .rcmp.cen th:first-child { width: 28%; }
+  .rcmp.cen thead th { min-width: 0; }
+  .rcmp.cen thead .t { font-size: var(--fs-text); font-weight: 650; }
+  .rcmp.cen .btn { min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .cout thead { display: none; }
+  .cout tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .cout td, .cout td.wrap { display: block; min-width: 0; padding: 2px 0; border: 0; }
+}
 .mb > .hint:last-child { margin-bottom: 0; }
 .ess + .segs { margin-top: 0; }
 .segs + .ftiles { margin-top: 22px; }

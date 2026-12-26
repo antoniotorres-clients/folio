@@ -1,6 +1,7 @@
-// The Recomendações tab: the best ETF of three categories (global base, diversify, diversify with more risk) from a
-// base of ETF data, filtered by the user's own filters (Dados) and scored by the page's method. The calculations are
-// those of the "Carteira TR" tool. The base is built by tools/etf-base.mjs (costs from the Xetra list, returns and
+// The Recomendações tab. It opens with what to do with an amount: three scenarios (prudent, moderate, bolder), all
+// inside the user's profile (cenarios.js). Their share buys are filled with the best ETF of three categories (global
+// base, diversify, diversify with more risk) from a base of ETF data, filtered by the user's own filters (Dados) and
+// scored by the page's method; that part is the "Carteira TR" tool's, unchanged. The base is built by tools/etf-base.mjs (costs from the Xetra list, returns and
 // risk computed from Alpha Vantage weekly closes, fichas from the issuers; `metodo: 'folio'`); a base collected on justETF before
 // 2026-12-15 still loads. It is third-party data and is not in git (site/data/reco.js, or the reference data file
 // imported in Dados). A base pasted as JSON before 2026-12-15, when the box that pasted it (a prompt for Claude in
@@ -8,6 +9,7 @@
 import { fmt, dt, days, mLab } from './engine.js';
 import { baseScenario } from './resumo.js';
 import { essencial, mais } from './mais.js';
+import { cenariosVM, renderCenarios } from './cenarios.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -26,8 +28,9 @@ export const WEIGHTS = {
 const DOM = { IE: ['Irlanda', 'na Irlanda'], LU: ['Luxemburgo', 'no Luxemburgo'], DE: ['Alemanha', 'na Alemanha'], FR: ['França', 'em França'], NL: ['Países Baixos', 'nos Países Baixos'] };
 const domName = (c, i) => (DOM[c] ? DOM[c][i] : (i ? 'em ' : '') + c);
 
-// The state of the visit: the pasted base (or null), the amount to simulate and the open parts.
-export const UI = { ds: null, msgs: [], amount: null, ter: false, rest: false };
+// The state of the visit: the pasted base (or null), the open parts, and the question of the scenarios: the amount as
+// typed (txt) and as a number (valor, null until asked), whether it is already in the account, and the satellite.
+export const UI = { ds: null, msgs: [], ter: false, rest: false, txt: '', valor: null, naConta: false, sat: true };
 
 // ---------- Reading a base (the embedded one or pasted JSON) ----------
 export function recoNum(v) {
@@ -264,7 +267,8 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   const pl = S.plano || null, pf = S.perfil || null, F = S.filtros || null;
   const baseDs = R.base || null, ds = ui.ds || baseDs;
   const tkA = pl ? inst(pl.acoesIsin).tk : '', fase = pl && pl.fase1 ? ' (fase 2)' : '';
-  const amount = ui.amount == null ? (pl ? pl.mensal : 1000) : ui.amount;
+  // The amount of the scenarios, when there is one; else the plan's monthly amount, for what each ETF would change.
+  const amount = ui.valor == null ? (pl ? pl.mensal : 1000) : ui.valor;
 
   // Before buying: the equity against the profile and what the plan does next.
   let antes = '';
@@ -287,20 +291,23 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   }
 
   const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds };
-  if (!ds) return { ...vm, falta: 'A base de ETF ainda não chegou do servidor da página. Chega quando entras e em cada atualização; na demonstração não há.', faltaDados: true };
+  // The scenarios need no base: without it, or without the filters, they use the plan's ETF and name the rest.
+  const sem = (o) => ({ ...vm, ...o, cen: cenariosVM(C, M, S, inst, null, ui, today) });
+  if (!ds) return sem({ falta: 'A base de ETF ainda não chegou do servidor da página. Chega quando entras e em cada atualização; na demonstração não há.', faltaDados: true });
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const feitos = ds.folio ? 'calculados a ' : 'recolhidos a ';
   const whenLab = (ds.dataRef ? 'fecho de ' + dt(ds.dataRef) + ' · ' + feitos : feitos) + (ds.data ? dt(ds.data) : 'data desconhecida') + (ds.hora ? ', ' + ds.hora : '');
   vm.dataLab = 'Dados do ' + (ds.fonte || 'justETF') + ': ' + whenLab + (ui.ds ? ' (colados)' : '') + ' · ' + (age === null ? 'idade desconhecida' : (ds.dataRef ? 'fecho ' : 'recolha ') + (age <= 0 ? 'de hoje' : 'há ' + age + (age === 1 ? ' dia' : ' dias'))) + ' · não é tempo real';
   vm.dataTone = age === null || age > 90 ? 'bad' : age > 35 ? 'warn' : 'ok';
   vm.nEtf = ds.etfs.length;
-  if (!F) return { ...vm, falta: 'Para escolher os ETF, define em Dados os teus filtros (TER máxima, dimensão mínima, anos de histórico, acumulação e domicílio).' };
+  if (!F) return sem({ falta: 'Para escolher os ETF, define em Dados os teus filtros (TER máxima, dimensão mínima, anos de histórico, acumulação e domicílio).' });
 
   // Left out by the plan: equity ETF already held, other than the plan's equity ETF.
   const excl = {}, exclTk = [];
   if (pl) C.pos.forEach((p) => { if (p.classe === 'Ações' && p.isin !== pl.acoesIsin) { excl[p.isin] = 'Já em carteira e fora do plano, que reforça as ações em ' + tkA + '.'; exclTk.push(p.tk); } });
   const an = analyse(ds, F, ui.ter && F.terRisco > F.terMax, excl, baseDs, today);
-  if (!an) return { ...vm, falta: 'A base não tem o ETF de referência (categoria "ref").' };
+  if (!an) return sem({ falta: 'A base não tem o ETF de referência (categoria "ref").' });
+  vm.cen = cenariosVM(C, M, S, inst, an, ui, today);
   const basePct = T ? AC / T * 100 : 0, baseUS = AC ? USAC / AC * 100 : 0;
   const fNm = { eficiencia: 'Retorno por risco', risco: 'Risco', custo: 'Custo', solidez: 'Dimensão', divers: 'Menos EUA' };
   const itTip = (it, cat) => {
@@ -315,7 +322,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
     if (fo.custos) l.push(['Custos e réplica', fo.custos]);
     if (fo.risco) l.push(['Retornos e risco', fo.risco + (it.fechosDe ? '; fechos do ' + it.fechosDe.tk + ' (' + it.fechosDe.isin + '), outro ISIN' : '')]);
     if (fo.ficha) l.push(['Dimensão, posições, EUA', fo.ficha]);
-    return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + 'O montante a simular muda-se por cima da comparação.');
+    return tip(it.tk + (it.nome ? ' · ' + it.nome : ''), l, (it.foco ? it.foco + '. ' : '') + (ui.valor == null ? 'Com o reforço mensal do plano; ' : '') + 'o valor muda-se no topo da página.');
   };
   const eqPx = 'ações a preços de ' + ([...new Set(C.pos.filter((p) => p.classe === 'Ações').map((p) => dt(p.pd)))].join(', ') || 'n/d');
   vm.picks = an.picks.map((pk, i) => {
@@ -338,11 +345,11 @@ export function recoVM(C, M, S, inst, R, ui, today) {
       tags };
   });
 
-  // The conclusion: the pick of each category, and whether the plan's own ETF is one of them.
-  const nomes = { nucleo: 'base global', diversificar: 'diversificar', degrau: 'diversificar com mais risco' }, tem = vm.picks.filter((p) => p.tk), sem = vm.picks.filter((p) => !p.tk), noPlano = pl && tem.find((p) => p.isin === pl.acoesIsin);
-  vm.frase = { tone: '', t: !tem.length ? 'Nenhum ETF passou os teus filtros.'
+  // The picks in one sentence: the pick of each category, and whether the plan's own ETF is one of them.
+  const nomes = { nucleo: 'base global', diversificar: 'diversificar', degrau: 'diversificar com mais risco' }, tem = vm.picks.filter((p) => p.tk), nenhum = vm.picks.filter((p) => !p.tk), noPlano = pl && tem.find((p) => p.isin === pl.acoesIsin);
+  vm.escolhas = !tem.length ? 'Nenhum ETF passou os teus filtros.'
     : (tem.length === 1 ? 'O melhor para os teus filtros: ' : 'Os melhores para os teus filtros: ') + tem.map((p) => p.tk + ' (' + nomes[p.cat] + ')').join(', ').replace(/, ([^,]*)$/, ' e $1') + '.'
-      + (sem.length ? ' Nenhum passou em ' + sem.map((p) => '«' + nomes[p.cat] + '»').join(' nem em ') + '.' : '') + (noPlano ? ' O ' + noPlano.tk + ' já é o do teu plano.' : '') };
+      + (nenhum.length ? ' Nenhum passou em ' + nenhum.map((p) => '«' + nomes[p.cat] + '»').join(' nem em ') + '.' : '') + (noPlano ? ' O ' + noPlano.tk + ' já é o do teu plano.' : '');
 
   const rank = { nucleo: 0, diversificar: 1, degrau: 2 };
   const sorted = an.items.slice().sort((a, b) => {
@@ -428,31 +435,31 @@ export function renderReco(el, vm) {
   const msgs = vm.msgs.map((q) => `<p class="rmsg ${q.tone}">${esc(q.t)}</p>`).join('');
   const colados = vm.hasBase && vm.pasted ? '<div class="rbtns"><button type="button" class="btn ghost" id="rcReset">Repor a base guardada</button></div>' : '';
   const upd = msgs || colados ? `<section class="hcard">${msgs}${colados}</section>` : '';
-  const intro = `<div class="rhead"><p>Filtra os ETF pelos teus filtros (página Dados) e escolhe o melhor de cada categoria: base global (ações), diversificar, e diversificar com mais risco.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
-  if (vm.falta) {
-    el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>${intro}<p class="hmsg warn">${esc(vm.falta)} ${vm.faltaDados ? '<a href="#dados/etf">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>${upd}`;
-    return;
-  }
+  const intro = `<div class="rhead"><p>As compras de ações dos cenários usam o melhor ETF de cada categoria, pelos teus filtros (página Dados): base global (ações), diversificar, e diversificar com mais risco.</p>${vm.dataLab ? `<span class="state ${vm.dataTone}">${esc(vm.dataLab)}</span> <span class="state none">${vm.nEtf} ETF na base</span>` : ''}</div>`;
+  // The scenarios first: what to do with an amount. The ETF behind each part, and how they were picked, are topics.
+  const cen = vm.cen, K = renderCenarios(cen);
   const M = mais('recomendacoes', [
-    { id: 'porque', t: 'Porquê estes, e o que mudava na tua carteira', v: 'com ' + fmt(vm.amount) + ' € novos', html: `<div class="rmeta"><label class="fld"><span>Montante a simular (€)</span><input class="in n" id="rcAmt" inputmode="decimal" value="${vm.amount}"></label></div>
-<div class="rwhy">${picks.map(why).join('')}</div>` },
-    named && { id: 'numeros', t: 'Todos os números das escolhas', v: named.stats.length + ' indicadores', html: compara(scoreRow + statRows()) },
-    { id: 'tabela', t: 'Todos os ETF comparados', v: vm.nEtf + ' na base', html: `<p class="fine n">${esc(vm.meta)}</p>
+    { id: 'cenarios', t: 'Como se chega a cada cenário', v: cen.valor ? 'com ' + fmt(cen.valor) + ' €' : 'falta o valor', html: K.porque },
+    { id: 'antes', t: 'Antes de investir', v: cen.antes.some((x) => x.tone === 'none') ? 'há pontos por definir' : 'tudo em ordem', ...(cen.agir ? { tone: 'warn', chip: cen.agir === 1 ? '1 ponto a ver' : cen.agir + ' pontos a ver' } : {}), html: K.antes + (vm.antes ? `<p class="hint">${esc(vm.antes)}</p>` : '') },
+    { id: 'outros', t: 'Cripto e outros investimentos', v: 'só no arrojado', html: K.outros },
+    !vm.falta && { id: 'etf', t: 'O melhor ETF de cada categoria', v: picks.filter((p) => p.tk).map((p) => p.tk).join(', ') || 'nenhum elegível', html: `<p class="hint">${esc(vm.escolhas)}</p>${compara(scoreRow + statRows(/^(TER|EUA|Queda máx\. \d)/) + antesDe, ' curta')}` },
+    !vm.falta && { id: 'porque', t: 'Porquê estes ETF, e o que mudava na tua carteira', v: 'com ' + fmt(vm.amount) + ' € novos', html: `<div class="rwhy">${picks.map(why).join('')}</div>` },
+    !vm.falta && named && { id: 'numeros', t: 'Todos os números das escolhas', v: named.stats.length + ' indicadores', html: compara(scoreRow + statRows()) },
+    !vm.falta && { id: 'tabela', t: 'Todos os ETF comparados', v: vm.nEtf + ' na base', html: `<p class="fine n">${esc(vm.meta)}</p>
 <h4>Os 3 primeiros de cada categoria</h4>
-<div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rows.map(row).join('')}</tbody></table></div>
-<button type="button" class="btn ghost rrest" id="rcRest" aria-expanded="${vm.showRest}">${vm.showRest ? 'Esconder os restantes' : 'Ver os restantes ' + vm.rest.length + ' (referência, excluídos e abaixo do 3.º lugar)'}</button>
+<div class="htbl rtbl"><table class="n">${head}<tbody>${(vm.rows || []).map(row).join('')}</tbody></table></div>
+<button type="button" class="btn ghost rrest" id="rcRest" aria-expanded="${vm.showRest}">${vm.showRest ? 'Esconder os restantes' : 'Ver os restantes ' + (vm.rest || []).length + ' (referência, excluídos e abaixo do 3.º lugar)'}</button>
 ${vm.showRest ? `<div class="htbl rtbl"><table class="n">${head}<tbody>${vm.rest.map(row).join('')}</tbody></table></div>` : ''}
 <p class="fine">${esc(vm.filtros)} Réplica sintética (swap): antes de comprar, ler no KID o swap, a contraparte e o colateral.${vm.terToggle ? ' A exceção de TER só se aplica a diversificar com mais risco.' : ''}</p>` },
   ]);
   el.innerHTML = `<p class="hhead"><span class="state none">indicativo, não é aconselhamento financeiro</span></p>
-${essencial(vm.frase)}
-${vm.antes ? `<p class="hmsg bad">${esc(vm.antes)}</p>` : ''}
-${compara(scoreRow + statRows(/^(TER|EUA|Queda máx\. \d)/) + antesDe, ' curta')}
+${essencial(cen.frase, cen.semPerfil ? '<p class="hint"><a href="#perfil" data-setup="falta">Completar o perfil</a></p>' : '')}
+${K.topo}
 ${vm.terToggle ? `<p><button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button></p>` : ''}
-${intro}
-${upd}
-<p class="fine">A nota é um critério de seleção, não uma previsão. Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>
 ${M.ver}
+${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)} ${cen.semPerfil ? '' : 'Até lá, os cenários usam os ETF do teu plano. '}${vm.faltaDados ? '<a href="#dados/etf">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>` : intro}
+${upd}
+<p class="fine">${cen.semPerfil ? '' : 'Os cenários são um método, não uma previsão nem um conselho: a decisão é tua. '}${vm.falta ? '' : 'A nota de cada ETF é um critério de seleção. '}Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>
 ${M.area}`;
 }
 

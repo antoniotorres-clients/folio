@@ -21,7 +21,8 @@ import { TOPO, limiteDe, ganhoMax, compara } from './englobamento.js';
 import { ESCALOES, ORIGEM, ULTIMO, porPublicar } from './factos.js';
 import { vendaVM } from './venda.js';
 import { custosDe } from './posicoes.js';
-import { pontualVM } from './pontual.js';
+import { pontualVM, PEQUENA } from './pontual.js';
+import { cenariosVM, piorQueda, acoesDaQueda, CENARIOS, FASEAR, EUA_MUNDO } from './cenarios.js';
 import { linhasIrs } from './vendasirs.js';
 import { projVM, deHoje, postoHoje, INFL, CRASH_Y8 } from './projecao.js';
 import { metaVM, UI as GUI } from './meta.js';
@@ -395,7 +396,31 @@ export function calcVM(now = new Date()) {
     ['Faz 8 anos (30% isento)', dt(addY(Ln.d, 8))],
   ];
 
-  // Recomendações.
+  // Recomendações: the three scenarios for 50.000 € of new money, then the score of one ETF.
+  const cv = cenariosVM(C, M, S, inst, null, { txt: '50000', valor: 50000, naConta: false, sat: true }, today), [cp, cm, ca] = cv.cols, RK = S.risco;
+  const p0 = (v) => f(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1) + '%', alvosTxt = (c) => p0(c.t[0]) + ' de ações, ' + p0(c.t[1]) + ' de defensivo, ' + p0(c.t[2]) + ' na conta';
+  const compraTxt = (c) => [['base global', c.v.nuc], ['diversificar', c.v.div], ['mais risco', c.v.deg], ['satélite', c.v.sat], ['defensivo', c.v.def], ['conta', c.v.conta]].filter((x) => x[1] > 0).map((x) => x[0] + ' ' + eur(x[1], 0)).join(', ');
+  const entre = (w) => { const P = [[0, 0], ...NIVEIS.map((n) => [n.a[0], n.queda])], i = Math.max(1, P.findIndex((q) => w <= q[0])); return 'entre ' + P[i - 1][0] + '% de ações (−' + P[i - 1][1] + '%) e ' + P[i][0] + '% (−' + P[i][1] + '%)'; };
+  const cenarios = [
+    ['Reforço', eur(50000, 0) + ' de dinheiro novo, numa carteira de ' + eur(T) + ' com ' + pct(C.AC / T * 100) + ' de ações, ' + pct(C.DV / T * 100) + ' de defensivo e ' + pct(C.CASH / T * 100) + ' na conta'],
+    ['Ações que a queda aceite permite', 'aceitas até ' + RK.max + '%: ' + pct(acoesDaQueda(RK.max)) + ' de ações, lido ' + entre(acoesDaQueda(RK.max))],
+    ['Prudente procura', alvosTxt(cp) + (cp.teto ? ' (o mínimo da banda: a meio caminho, ' + p0((pf.acoes.min + pf.acoes.alvo) / 2) + ', passava do que a queda aceite permite)' : ' (ações a meio caminho entre ' + pf.acoes.min + '% e ' + pf.acoes.alvo + '%)')],
+    ['Prudente compra', compraTxt(cp)],
+    ['Moderado procura', alvosTxt(cm) + ' (os alvos do perfil)'],
+    ['Moderado compra', compraTxt(cm)],
+    ['Arrojado procura', alvosTxt(ca) + (ca.teto ? ' (o alvo: a meio caminho, ' + p0((pf.acoes.alvo + pf.acoes.max) / 2) + ', passava do que a queda aceite permite)' : ' (ações a meio caminho entre ' + pf.acoes.alvo + '% e ' + pf.acoes.max + '%)')],
+    ['Arrojado compra', compraTxt(ca)],
+    ['Diversificar, no moderado', cm.v.div ? 'o menor de ' + Math.round(CENARIOS[1].div * 100) + '% × ' + eur(cm.G, 0) + ' = ' + eur(CENARIOS[1].div * cm.G, 0) + ' e do que levava os EUA das ações de ' + pct(C.usac / C.AC * 100) + ' a ' + pct(EUA_MUNDO) + ': ficam em ' + pct(cm.eua) : 'nada: ' + (cm.G ? 'as ações não têm mais EUA do que um índice mundial' : 'o moderado não compra ações')],
+    ['Pior queda, no moderado', pct(cm.w[0]) + ' de ações depois, ' + entre(cm.w[0]) + ': −' + pct(cm.queda.pct) + ', ou ' + eur(cm.queda.eur, 0) + ' em ' + eur(cm.T1, 0)],
+    ['Entrada, no prudente', !cp.Ge ? 'sem compras de ações' : cp.n > 1 ? eur(cp.Ge, 0) + ' de ações são mais de ' + FASEAR + '% de ' + eur(T + 50000, 0) + ': ' + cp.n + ' partes de ' + eur(cp.parte, 0) + ', uma por mês' : eur(cp.Ge, 0) + ' de ações: de uma vez'],
+  ];
+  const receita = [
+    { fator: 'Ações procuradas', v: ['a meio entre o mínimo da banda e o alvo', 'o alvo do perfil', 'a meio entre o alvo e o máximo da banda'] },
+    { fator: 'Diversificar (até)', v: CENARIOS.map((c) => (c.div ? Math.round(c.div * 100) + '% das compras de ações' : 'nada')) },
+    { fator: 'Diversificar com mais risco', v: CENARIOS.map((c) => (c.deg ? Math.round(c.deg * 100) + '% das compras de ações' : 'nada')) },
+    { fator: 'Satélite de alto risco (até)', v: CENARIOS.map((c) => (c.sat ? Math.round(c.sat * 100) + '% das compras de ações' : 'nada')) },
+    { fator: 'Entrada das compras de ações', v: CENARIOS.map((c) => (c.fases > 1 ? 'até ' + c.fases + ' meses' : 'de uma vez')) },
+  ];
   const it = recoExemplo(S.filtros, today), NM = { eficiencia: 'Retorno por risco', risco: 'Risco', custo: 'Custo', solidez: 'Dimensão', divers: 'Menos EUA' };
   const reco = [
     ['ETF de exemplo', 'TER 0,12%, dimensão 5.000 M€, 60% nos EUA, volatilidade 15%, queda máxima −25%, retorno 10% por ano (5 anos)'],
@@ -653,9 +678,17 @@ export function calcVM(now = new Date()) {
     },
     {
       id: 'recomendacoes', titulo: 'Recomendações', pagina: 'recomendacoes',
-      mostra: 'Os fundos que melhor cumprem os teus filtros, em três categorias.',
+      mostra: 'O que fazer com um valor para investir, em três cenários dentro do teu perfil, e os fundos que melhor cumprem os teus filtros, em três categorias.',
       como: [
-        'Parte de uma base de ETF com os custos da lista do Xetra, os retornos e o risco calculados pelo Folio e os dados das fichas dos emitentes.',
+        'Cenários: o valor que escreves é dividido de três maneiras, sempre sem vender e sempre dentro das bandas do teu perfil. O que muda de um para outro é o peso de ações que procuram, de que são feitas as compras de ações e em quantos meses entram (tabela abaixo). Um cenário é prudente ou arrojado no seu todo, não em cada compra.',
+        'Cenários, a divisão: é a do reforço pontual do Plano (a menor soma dos quadrados das distâncias aos pesos procurados, sem vender, com o fundo de emergência primeiro e ' + eur(ORDEM, 0) + ' por ordem), com os pesos de cada cenário. No moderado os pesos são os alvos do perfil, por isso dá o mesmo que o Plano. O que as ações cedem no prudente vai para o defensivo, até ao máximo da banda dele, e só depois para a conta; no arrojado é ao contrário.',
+        'Cenários, a queda que aceitas: a pior queda de cada cenário é a de uma carteira com o mesmo peso de ações desde 1999, lida entre os cinco perfis-modelo do Perfil (por exemplo, a meio entre 40% e 60% de ações fica a meio entre −' + NIVEIS[2].queda + '% e −' + NIVEIS[3].queda + '%). Se o peso do prudente passar do que a queda aceite permite, desce até ao mínimo da banda. O arrojado nunca sobe acima desse peso, nem desce abaixo do alvo. Com um prazo de 5 anos ou menos, o arrojado fica no alvo.',
+        'Cenários, as compras de ações: a base global é o ETF de ações do teu plano (sem plano, o melhor da categoria). A parte para diversificar é só a que leva o peso dos EUA nas tuas ações até ao de um índice mundial (' + pct(EUA_MUNDO) + ', o do FTSE All-World), até ao limite da tabela; usa um fundo sem EUA que já tenhas, ou o melhor da categoria. A parte de mais risco usa o melhor de «Diversificar com mais risco». Uma parte de menos de ' + eur(PEQUENA, 0) + ' junta-se à base global.',
+        'Cenários, o satélite de alto risco (cripto ou outro): só no arrojado, é opcional e só entra se tiveres definido a queda que aceitas e o fundo de emergência, se o fundo ficar completo, se o prazo for de mais de 5 anos e se a pior queda, com o satélite contado como perdido por inteiro, não passar do teu limite. O Folio não acompanha cripto: o satélite fica fora dos pesos da carteira depois das compras.',
+        'Cenários, a entrada: quando as compras de ações passam de ' + FASEAR + '% da carteira depois do reforço, entram em partes mensais iguais (tabela abaixo), cada uma de pelo menos ' + eur(PEQUENA, 0) + ' por ETF. O defensivo compra-se de uma vez; o que espera fica na conta.',
+        'Cenários, registar: o cenário que seguires fica guardado como reforços pontuais (um por mês de entrada), para a «Execução do plano» não contar essas compras como desvio. Só se pode registar um cenário em que cada compra tem um ETF escolhido.',
+        '«Antes de investir» confere o que vem antes de qualquer compra: o fundo de emergência, as outras dívidas que escreveste em Dados, o prazo, a queda que aceitas e as bandas de hoje.',
+        'Os ETF: parte de uma base de ETF com os custos da lista do Xetra, os retornos e o risco calculados pelo Folio e os dados das fichas dos emitentes.',
         'Primeiro filtra: domicílio, acumulação, TER máxima, dimensão mínima, anos de histórico, e só ETF com retorno, volatilidade e queda máxima de 3 ou 5 anos.',
         'Depois dá uma nota de 0 a 100 com cinco fatores, cada um entre 0 e 1: custo = (TER máxima − TER) ÷ TER máxima; dimensão = log10(dimensão ÷ dimensão mínima) ÷ 2; menos EUA = 1 − peso dos EUA; risco = metade pela volatilidade e metade pela queda máxima; retorno por risco = retorno por ano ÷ volatilidade.',
         'Cada categoria pesa os fatores à sua maneira (tabela abaixo). Custo e dimensão contam a partir dos teus limites: a nota do custo é zero na TER máxima e a da dimensão sobe até 100 vezes a dimensão mínima. Na dica de cada ETF, os pontos são a contribuição de cada fator para a nota.',
@@ -666,10 +699,11 @@ export function calcVM(now = new Date()) {
         'Retorno a 1, 3 e 5 anos: do fecho na mesma data 1, 3 ou 5 anos antes até ao último fecho do mês anterior. Volatilidade: desvio padrão dos retornos semanais vezes a raiz de 52. Queda máxima: a maior descida desde um pico, de fecho a fecho. Os fechos são os do Xetra, em euros e ajustados aos dividendos.',
         'Se colaste uma base antiga do justETF, os retornos, a volatilidade e as quedas são os que o justETF calculou, com o fecho do dia útil anterior à recolha. O justETF só mostra os 4 maiores países de cada fundo.',
       ],
-      exemplo: reco, exemploNota: 'A demonstração não tem a base de ETF (o servidor só a dá às entradas autorizadas nele): este exemplo usa um ETF fictício e os filtros da demonstração.',
-      pesos,
-      limites: ['Fechos semanais escondem quedas dentro da semana: a volatilidade e a queda saem um pouco menores do que com fechos diários.', 'Os números são do fim do mês anterior.', 'A janela de 5 anos não inclui as quedas de 2020 nem de 2008, e a de 3 anos não inclui a de 2022: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.', 'Notas próximas entre ETF de índices parecidos refletem sobretudo a dimensão e o custo, não exposições diferentes.', 'A nota é um método, não um conselho: confirma o fundo na app e lê o KID antes de comprar.'],
-      fontes: ['alpha', 'xetra', 'emitentes', 'justetf'],
+      exemplo: cenarios.concat(reco), exemploNota: 'A demonstração não tem a base de ETF (o servidor só a dá às entradas autorizadas nele): nos cenários, o fundo para diversificar fica por escolher e não há parte de mais risco; a nota usa um ETF fictício e os filtros da demonstração.',
+      receita, pesos,
+      limites: ['Fechos semanais escondem quedas dentro da semana: a volatilidade e a queda saem um pouco menores do que com fechos diários.', 'Os números são do fim do mês anterior.', 'A janela de 5 anos não inclui as quedas de 2020 nem de 2008, e a de 3 anos não inclui a de 2022: por isso os cartões mostram também a pior queda desde o primeiro fecho de cada ETF.', 'Notas próximas entre ETF de índices parecidos refletem sobretudo a dimensão e o custo, não exposições diferentes.', 'A nota é um método, não um conselho: confirma o fundo na app e lê o KID antes de comprar.',
+        'Os cenários são um método, não uma previsão nem um conselho: as percentagens de cada um são uma regra fixa do Folio, igual para todos; os limites são os teus.', 'A pior queda de cada cenário é uma estimativa: lê entre cinco carteiras-modelo de ações mundiais e monetário, com dados mensais desde 1999, e não mede os fundos que tens. O futuro pode trazer pior.', 'Entrar em partes baixa o risco de comprar tudo antes de uma queda, mas deixa dinheiro à espera: se o mercado subir, as partes seguintes compram mais caro.', 'Os pesos depois das compras usam os preços em uso e não contam o IRS nem o que o satélite vier a valer.'],
+      fontes: ['tr', 'curvo', 'alpha', 'xetra', 'emitentes', 'justetf'],
     },
     {
       id: 'fiscalidade', titulo: 'Fiscalidade', pagina: 'fiscalidade',
@@ -723,6 +757,7 @@ const fora = (x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener noref
 function secao(s, F) {
   const ex = `<div class="cs-ex"><h3>Exemplo da demonstração</h3><dl class="cs-dl">${s.exemplo.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="n">${esc(v)}</dd></div>`).join('')}</dl>${s.exemploNota ? `<p class="fine">${esc(s.exemploNota)}</p>` : ''}</div>`;
   const niveis = s.niveis ? `<h3>Os cinco perfis-modelo</h3>${table(['Perfil', 'Ações', 'Defensivo', 'Conta', 'Pior queda desde 1999', 'Tempo de recuperação'], s.niveis.map((n) => [n.nome, n.a, n.d, n.l, n.queda, n.rec]), 'cs-t')}` : '';
+  const receita = s.receita ? `<h3>A receita de cada cenário</h3>${table(['', ...CENARIOS.map((c) => c.nome)], s.receita.map((p) => [p.fator, ...p.v]), 'cs-t')}` : '';
   const pesos = s.pesos ? `<h3>Peso de cada fator na nota</h3>${table(['Fator', CAT_LAB.nucleo, CAT_LAB.diversificar, CAT_LAB.degrau], s.pesos.map((p) => [p.fator, ...p.v]), 'cs-t')}` : '';
   const residencias = s.residencias ? `<h3>Taxas por residência fiscal</h3>${table(['Rendimento', 'Continente', 'Açores', 'Madeira'], s.residencias.map((r) => [r.nome, ...r.v]), 'cs-t')}` : '';
   const tipos = s.tipos ? `<h3>Fora dos EUA, por tipo de índice</h3>${table(['Tipo de índice', 'Europa', 'Outros desenvolvidos', 'Emergentes'], s.tipos.map((t) => [t.nome, ...t.v]), 'cs-t')}` : '';
@@ -732,7 +767,7 @@ function secao(s, F) {
 <div class="hh"><h2 id="cs-${s.id}" tabindex="-1">${esc(s.titulo)}</h2>${s.pagina ? `<a class="cs-go" href="#${s.pagina}">${esc(s.paginaLab || 'Abrir ' + s.titulo)}</a>` : ''}</div>
 <p class="cs-what">${esc(s.mostra)}</p>
 <h3>Como se calcula</h3>${list(s.como)}
-${niveis}${pesos}${tipos}${residencias}${ex}
+${niveis}${receita}${pesos}${tipos}${residencias}${ex}
 <h3>Limites</h3>${list(s.limites)}
 <h3>Fontes</h3><p class="cs-src">${fontes.join('')}</p>
 ${docs.length ? `<h3>Documentos consultados</h3><ul class="cs-docs">${docs.map((x) => `<li>${fora(x)}</li>`).join('')}</ul>` : ''}

@@ -9,7 +9,7 @@ import { CLASSES } from './settings.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const eur = (v) => fmt(v, Math.abs(v - Math.round(v)) < 0.005 ? 0 : 2) + ' €';
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
-const PEQUENA = 100; // euros: under this the order's cost is more than 1%, and the buy joins the other one
+export const PEQUENA = 100; // euros: under this the order's cost is more than 1%, and the buy joins the other one
 
 export const UI = { txt: '', valor: null, naConta: false };
 
@@ -30,6 +30,19 @@ export function divide(V, X, t, piso = 0) {
   return x[2] >= min ? x : [...enche(gap.slice(0, 2), X - min), min];
 }
 
+// The buys that division asks for, in whole euros: c, [shares, defensive]; conta, what stays in the account; fundo,
+// whether the emergency fund (falta: what the account still needs for it) took part of the amount. A small buy joins
+// the other one, and a buy that would not pay its own order is not made. The scenarios of Recomendações (cenarios.js)
+// divide with it too, each by its own targets.
+export function compras(V, X, t, falta = 0) {
+  const livre = divide(V, X, t), x = divide(V, X, t, falta);
+  const c = [Math.round(x[0]), Math.round(x[1])], g = c[0] >= c[1] ? 0 : 1, p = 1 - g;
+  if (c[p] < PEQUENA && c[g] >= PEQUENA) { c[g] += c[p]; c[p] = 0; }
+  if (x[2] < 1 || c[0] + c[1] > X) c[g] = Math.max(0, Math.floor(X - c[p] + 1e-6));
+  for (const i of [0, 1]) if (c[i] <= ORDEM) c[i] = 0;
+  return { c, conta: Math.round((X - c[0] - c[1]) * 100) / 100, fundo: x[2] > livre[2] + 0.5 };
+}
+
 export function pontualVM(C, M, S, inst, ui) {
   const pf = S.perfil;
   if (!pf) return null;
@@ -48,13 +61,9 @@ export function pontualVM(C, M, S, inst, ui) {
 
   // Money already in the account leaves it first, so that it is not counted twice.
   const V = [C.AC, C.DV, C.CASH - (ui.naConta ? X : 0)], t = CLASSES.map(([k]) => pf[k].alvo), T0 = V[0] + V[1] + V[2];
-  const naTR = fundoNaTR(S), falta = naTR === null ? 0 : Math.max(0, naTR - V[2]), livre = divide(V, X, t), x = divide(V, X, t, falta), fundo = x[2] > livre[2] + 0.5;
-  // Whole euros in the buys; the account keeps the rest. A small buy joins the other one.
-  const c = [Math.round(x[0]), Math.round(x[1])], g = c[0] >= c[1] ? 0 : 1, p = 1 - g;
-  if (c[p] < PEQUENA && c[g] >= PEQUENA) { c[g] += c[p]; c[p] = 0; }
-  if (x[2] < 1 || c[0] + c[1] > X) c[g] = Math.max(0, Math.floor(X - c[p] + 1e-6));
-  for (const i of [0, 1]) if (c[i] <= ORDEM) c[i] = 0;
-  const conta = Math.round((X - c[0] - c[1]) * 100) / 100, isin = pl ? [pl.acoesIsin, pl.defIsin] : [null, null];
+  // Whole euros in the buys; the account keeps the rest.
+  const naTR = fundoNaTR(S), falta = naTR === null ? 0 : Math.max(0, naTR - V[2]), { c, conta, fundo } = compras(V, X, t, falta);
+  const isin = pl ? [pl.acoesIsin, pl.defIsin] : [null, null];
   const depois = [V[0] + (c[0] ? c[0] - ORDEM : 0), V[1] + (c[1] ? c[1] - ORDEM : 0), V[2] + conta], T1 = depois[0] + depois[1] + depois[2];
   const hoje = [C.AC, C.DV, C.CASH], w0 = hoje.map((v) => (C.T > 0 ? v / C.T * 100 : 0)), w1 = depois.map((v) => v / T1 * 100);
 

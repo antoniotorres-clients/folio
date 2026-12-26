@@ -340,15 +340,30 @@ function start(gone, demo) {
     if (b.id === 'rcTer') RUI.ter = !RUI.ter;
     else if (b.id === 'rcRest') RUI.rest = !RUI.rest;
     else if (b.id === 'rcReset') resetPasted(RB.base);
+    else if (b.id === 'rcSat') RUI.sat = !RUI.sat;
+    else if (b.dataset.rcv) { RUI.valor = Number(b.dataset.rcv); RUI.txt = String(RUI.valor); }
+    else if (b.dataset.rcreg) return registaCenario(b.dataset.rcreg);
     else return;
     paintReco();
   });
-  $('#recomendacoes .pb').addEventListener('change', (e) => {
-    if (e.target.id !== 'rcAmt') return;
-    const v = typedNum(e.target.value);
-    if (v !== null && v >= 0 && v <= 1000000) RUI.amount = v;
+  // The question of the scenarios: the amount is read when the form is sent, as in Plano's one-off reinforcement.
+  $('#recomendacoes .pb').addEventListener('input', (e) => { if (e.target.id === 'rcAmt') RUI.txt = e.target.value; });
+  $('#recomendacoes .pb').addEventListener('change', (e) => { if (e.target.name === 'rcOnde') { RUI.naConta = e.target.value === 'conta'; paintReco(); } });
+  $('#recomendacoes .pb').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = typedNum(RUI.txt);
+    RUI.valor = v !== null && v > 0 && v <= 100000000 ? Math.round(v * 100) / 100 : null;
     paintReco();
   });
+  // Following a scenario records its buys with the one-off reinforcements (settings `pontuais`), one a month, so that
+  // the plan's execution leaves them out. They are seen and removed in Plano.
+  const registaCenario = (k) => {
+    if (!app.S || !app.M || !C) return;
+    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday()), r = ((vm.cen || {}).registos || []).find((x) => x && x.k === k);
+    if (!r || r.feito) return;
+    const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
+    if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }
+  };
   let setup = null, dados = null;
   // Dados keeps what the user is typing, so it is repainted only while out of sight: behind another page or under the
   // setup. Its own changes repaint it themselves. Otherwise its form would keep what the page had when it opened, and

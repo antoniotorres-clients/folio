@@ -16,6 +16,7 @@ import { baseScenario } from '../site/js/resumo.js';
 import { evoVM } from '../site/js/evolucao.js';
 import { contaLiq } from '../site/js/settings.js';
 import { JUMP } from '../site/js/refresh.js';
+import { cenariosVM } from '../site/js/cenarios.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const html = read('site/index.html');
@@ -72,6 +73,18 @@ for (const day of ['2026-12-14T12:00:00Z', '2027-03-02T09:00:00Z', '2028-07-31T2
     assert.equal(D['Faz 8 anos (30% isento)'], dt(addY(Ln.d, 8)));
   });
 }
+
+test('the Recomendações example gives the scenarios the page gives for the demo', () => {
+  const now = new Date('2026-12-14T12:00:00Z'), E = ex(calcVM(now), 'recomendacoes');
+  const { model: M, settings: S } = demoModel(now), inst = makeInst({}), C = calc(M, inst);
+  const [pru, mod] = cenariosVM(C, M, S, inst, null, { txt: '50000', valor: 50000, naConta: false, sat: true }, '2026-12-14').cols;
+  assert.equal(E['Prudente compra'], 'base global ' + eur(pru.v.nuc, 0) + ', defensivo ' + eur(pru.v.def, 0) + ', conta ' + eur(pru.v.conta, 0));
+  assert.equal(E['Moderado procura'], '55% de ações, 30% de defensivo, 15% na conta (os alvos do perfil)');
+  assert.ok(E['Moderado compra'].startsWith('base global ' + eur(mod.v.nuc, 0) + ', diversificar ' + eur(mod.v.div, 0)));
+  assert.ok(E['Pior queda, no moderado'].includes('−' + pct(mod.queda.pct) + ', ou ' + eur(mod.queda.eur, 0)));
+  assert.match(E['Ações que a queda aceite permite'], /^aceitas até 22%: 43,3% de ações, lido entre 40% de ações \(−20%\) e 60% \(−32%\)$/);
+  assert.match(E['Entrada, no prudente'], /: 6 partes de [\d.]+ €, uma por mês$/);
+});
 
 test('the Recomendações example is scored by the page\'s own method', () => {
   const nota = ex(calcVM(new Date('2026-12-14T12:00:00Z')), 'recomendacoes');
