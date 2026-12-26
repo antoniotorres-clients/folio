@@ -94,3 +94,34 @@ test('Recomendações takes the money by where it is: to come in and in the acco
   assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
   assert.deepEqual(p.problems(), []);
 });
+
+test('Recomendações with a plan in a US fund: not called a global base, and no scenario adds to the US weight', async (t) => {
+  // The demo's portfolio, with the plan's equity ETF set to its S&P 500 fund and a small drop accepted.
+  const { demoModel } = await import('../../site/js/demo.js'), { model, settings } = demoModel();
+  const meu = { ...settings, plano: { ...settings.plano, acoesIsin: 'IE00B5BMR087' }, risco: { min: 6, max: 12 } };
+  const p = await open();
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...meu, v: 1 }) });
+  await p.go('recomendacoes');
+  await p.type('#rcAmt', '60000');
+  await p.type('#rcConta', '4000');
+  await p.click('#rcBtn');
+  await p.until(`!!document.querySelector('#recomendacoes .cprod')`);
+  const tudo = (await p.ev(`document.querySelector('#recomendacoes').textContent`)).replace(/\s+/g, ' ');
+  assert.match(tudo, /Nenhum dos três cabe nos 12% de queda que aceitas: até o prudente, o de menos ações, teria caído cerca de [\d,]+% na pior queda desde 1999\./);
+  assert.match(tudo, /Ações: ETF do plano ?SXR8 · só EUA/);
+  assert.doesNotMatch(tudo, /Ações: base global|o mais espalhado/);
+  assert.match(tudo, /O ETF de ações do teu plano \(SXR8\) segue só uma parte do mundo \(EUA\), com 97,4% em empresas dos EUA: não é uma base global\./);
+  assert.match(tudo, /as ações do alvo, entrada de uma vez/);
+  assert.doesNotMatch(tudo, /mais ações, dentro da banda/);
+  // The US weight of the shares after each scenario's buys is no higher than today's.
+  const eua = await p.ev(`(() => { const r = [...document.querySelectorAll('#recomendacoes .rcmp.cen tr.ci')].find((x) => /EUA nas ações/.test(x.textContent)); return [r.querySelector('th small').textContent].concat([...r.querySelectorAll('td')].map((x) => x.textContent)); })()`);
+  const n = (x) => Number(String(x).match(/([\d,]+)%/)[1].replace(',', '.'));
+  assert.match(eua[0], /^hoje [\d,]+% · índice mundial 60,3%$/);
+  eua.slice(1).forEach((x) => { assert.ok(n(x) <= n(eua[0]), x + ' against ' + eua[0]); assert.doesNotMatch(x, /sobe/); });
+  // The account's money buys the class that is furthest under what each scenario looks for: here, the defensive ETF.
+  assert.match(tudo, /Hoje, com o que já está na conta: 4\.000 € de XEON\./);
+  assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
+  assert.deepEqual(p.problems(), []);
+});

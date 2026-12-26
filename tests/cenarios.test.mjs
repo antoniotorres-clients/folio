@@ -12,7 +12,7 @@ import { NIVEIS } from '../site/js/sugestao.js';
 import { pontualVM, PEQUENA } from '../site/js/pontual.js';
 import { prepare, stats } from '../site/js/historico.js';
 import { EQUITY } from '../site/js/instruments.js';
-import { CENARIOS, FASEAR, EUA_MUNDO, piorQueda, acoesDaQueda, alvosDe, cenario, cenariosVM, renderCenarios, factos, filtra, daLista, lePergunta, GARANTIA } from '../site/js/cenarios.js';
+import { CENARIOS, FASEAR, EUA_MUNDO, piorQueda, acoesDaQueda, alvosDe, cenario, cenariosVM, renderCenarios, factos, filtra, daLista, lePergunta, GARANTIA, duasQuedas, usVisto } from '../site/js/cenarios.js';
 
 const D = '2026-12-21', inst = makeInst({}), { model: M, settings: S } = demoModel(new Date(D + 'T12:00:00Z')), C = calc(M, inst);
 const LARGO = { ...S, risco: { min: 25, max: 40 } }; // a drop accepted that leaves room above the profile's target
@@ -84,7 +84,10 @@ test('the demo: the drop accepted is under the profile\'s target, so nothing goe
   assert.equal(v.satLigavel, false);
   assert.ok(v.cols.every((c) => c.queda.tone === 'bad'));
   assert.equal(v.frase.tone, 'warn');
-  assert.match(v.frase.t, /^Com 50\.000 €, o cenário moderado, o que segue os alvos do teu perfil, compra 19\.701 € de VWCE, 4\.925 € de EXUS e 18\.194 € de XEON e deixa 7\.180 € na conta\. O prudente compra menos 8\.987 € de ações\. Uma carteira assim caiu 29,0% na pior queda desde 1999, mais do que os 22% que aceitas\.$/);
+  assert.equal(v.frase.t, 'Com 50.000 €, o cenário moderado, o que segue os alvos do teu perfil, compra 19.701 € de VWCE, 4.925 € de EXUS e 18.194 € de XEON e deixa 7.180 € na conta. O prudente compra menos 8.987 € de ações. Nenhum dos três cabe nos 22% de queda que aceitas: até o prudente, o de menos ações, teria caído cerca de 23,0% na pior queda desde 1999. Pelas carteiras-modelo, só com cerca de 43% de ações é que cabia, e a tua banda começa em 45%. Decide primeiro, no Perfil, se aceitas mais queda ou se queres menos ações.');
+  // The words under each name are true for the amounts shown: the bold scenario has no more shares than the target here.
+  assert.deepEqual(v.cols.map((c) => c.lema), ['menos ações do que o alvo', 'os alvos do teu perfil', 'as ações do alvo, entrada de uma vez']);
+  assert.match(v.antes.find((x) => x.k === 'risco').t, /^Depois das compras do moderado, o cenário que segue os alvos do teu perfil, a carteira fica com 55,0% de ações e teria caído cerca de 29,0% .* Nenhum dos três cenários cabe nesse limite\./);
   assert.equal(v.antes.find((x) => x.k === 'risco').tone, 'warn');
   assert.equal(v.agir, 2);
   // With 5.000 €, shares already weigh more than any scenario looks for.
@@ -348,12 +351,16 @@ test('money still to come in and money in the account are divided together, and 
   const row = v.indic.find((r) => r.k === 'hoje');
   assert.equal(row.nome, 'Comprar já');
   assert.equal(so.indic.some((r) => r.k === 'hoje'), false, 'only with money in both places');
+  // The demo has shares above every scenario's and the defensive class under it: the account's money buys the defensive ETF.
   const sem = { ...S, fundo: { ...S.fundo, despesas: 1 } }, w = ver(47000, sem, { conta: 3000 });
   assert.deepEqual(w.indic.find((r) => r.k === 'hoje').cel.map((x) => x.t), ['3.000 €', '3.000 €', '3.000 €']);
-  assert.match(w.porque[2].ordens, /^Hoje, com o que já está na conta: 3\.000 € de VWCE\. Quando os 47\.000 € entrarem: [\d.]+ € de VWCE/);
+  assert.match(w.porque[2].ordens, /^Hoje, com o que já está na conta: 3\.000 € de XEON\. Quando os 47\.000 € entrarem: [\d.]+ € de XEON, [\d.]+ € de VWCE/);
   // The two parts of the first month add up to it.
-  const n = (t) => Number(t.replace(/\./g, '')), [, a, b] = w.porque[2].ordens.match(/: ([\d.]+) € de VWCE\. .*?: ([\d.]+) € de VWCE/);
-  assert.equal(n(a) + n(b), w.cols[2].v.nuc);
+  const n = (t) => Number(t.replace(/\./g, '')), [, a, b] = w.porque[2].ordens.match(/: ([\d.]+) € de XEON\. .*?: ([\d.]+) € de XEON/);
+  assert.equal(n(a) + n(b), w.cols[2].v.def);
+  // With shares further under what the scenario looks for than the defensive class, shares come first.
+  const baixo = { ...sem, perfil: { acoes: { alvo: 80, min: 70, max: 90 }, defensivo: { alvo: 12, min: 5, max: 20 }, liquidez: { alvo: 8, min: 3, max: 13 } }, risco: { min: 35, max: 45 } };
+  assert.match(ver(47000, baixo, { conta: 3000 }).porque[1].ordens, /^Hoje, com o que já está na conta: 3\.000 € de VWCE\./);
   // The records of the plan do not change with where the money is.
   assert.deepEqual(w.registos[2].lista[0].compras[S.plano.acoesIsin], w.cols[2].v.nuc);
 });
@@ -369,7 +376,377 @@ test('more in the bank than the deposit guarantee covers is said, with the balan
 test('recovery times that hardly differ come with the reason and the euros that do', () => {
   const v = comBase(50000, LARGO, {}, { D: HD() }), rec = v.cols.map((c) => c.hist.rec);
   assert.ok(Math.max(...rec) - Math.min(...rec) <= 18, `${rec}`);
-  assert.match(v.nota, /^O tempo até recuperar muda pouco entre os cenários porque/);
-  assert.match(renderCenarios(v).topo, /<p class="hint">O tempo até recuperar muda pouco/);
-  assert.equal(ver(50000).nota, '', 'nothing to explain without the series');
+  assert.match(v.notas[0], /^O tempo até recuperar muda pouco entre os cenários porque/);
+  assert.match(renderCenarios(v).topo, /<p class="hint cnota">O tempo até recuperar muda pouco/);
+  assert.deepEqual(ver(50000).notas, [], 'nothing to explain without the series');
+});
+
+// ---------- A plan whose equity ETF is not a fund of the whole world, a small drop accepted and two crises in a row ----------
+const SP = 'IE00B5BMR087', EUA = { ...S, plano: { ...S.plano, acoesIsin: SP }, risco: { min: 6, max: 12 } };
+// Shares fall from 08/2000 to 03/2003, rise for a time and fall again from 04/2007: the US series rises less in between.
+const duas = (up) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? -0.0215 : i < 100 ? up : i < 121 ? -0.029 : 0.0105));
+const HD2 = () => prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(duas(0.0088)), aw: int(duas(0.0125)), wd: int(duas(0.0088)), eu: int(duas(0.0125)), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) },
+  h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
+const UI2 = { txt: '60000', txtConta: '4000', valor: 60000, conta: 4000, sat: true };
+
+test('a base that is not a world fund is not called global, and it is said before investing', () => {
+  const v = cenariosVM(C, M, EUA, inst, AN, UI2, D), demo = comBase(50000);
+  assert.deepEqual([v.linhas[0].nome, v.linhas[0].onde], ['Ações: ETF do plano', 'SXR8 · só EUA']);
+  assert.deepEqual([demo.linhas[0].nome, demo.linhas[0].onde], ['Ações: base global', 'VWCE']);
+  assert.equal(v.produtos[0].papel, 'Ações: ETF do plano');
+  const a = v.antes.find((x) => x.k === 'base');
+  assert.equal(a.tone, 'warn');
+  assert.equal(a.t, 'O ETF de ações do teu plano (SXR8) segue só uma parte do mundo (EUA), com 97,4% em empresas dos EUA: não é uma base global. Os cenários compram-no porque é o teu plano, e juntam-lhe o que é preciso para o peso dos EUA nas tuas ações não subir. Trocar de base é uma mudança ao plano, que se faz em Dados.');
+  // Before an amount is written nothing is promised about what the scenarios will do.
+  assert.equal(ver(null, EUA).antes.find((x) => x.k === 'base').t, 'O ETF de ações do teu plano (SXR8) segue só uma parte do mundo (EUA), com 97,4% em empresas dos EUA: não é uma base global. Os cenários compram-no porque é o teu plano. Trocar de base é uma mudança ao plano, que se faz em Dados.');
+  // A plan with no equity ETF written does not break the page.
+  assert.doesNotThrow(() => cenariosVM(C, M, { ...S, plano: { ...S.plano, acoesIsin: undefined } }, inst, AN, UI2, D));
+  assert.equal(demo.antes.some((x) => x.k === 'base'), false);
+  assert.equal(ver(null, EUA).antes.some((x) => x.k === 'base'), true, 'said before any amount is written');
+  v.porque.forEach((p) => assert.ok(p.linhas.includes('A base é o ETF de ações do teu plano (SXR8), de foco «EUA»: não é um fundo do mundo inteiro.')));
+  assert.doesNotMatch(JSON.stringify(v.porque), /base global|o mais espalhado/);
+  // The orders and the sentence keep the plain ticker.
+  assert.match(v.frase.t, /compra [\d.]+ € de SXR8, /);
+  // A plan in a fund of Europe is not a world base either, and has no US weight to speak of.
+  const eu = ver(null, { ...S, plano: { ...S.plano, acoesIsin: 'LU0908500753' } }).antes.find((x) => x.k === 'base');
+  assert.equal(eu.t, 'O ETF de ações do teu plano (LYP6) segue só uma parte do mundo (Europa): não é uma base global. Os cenários compram-no porque é o teu plano. Trocar de base é uma mudança ao plano, que se faz em Dados.');
+  // A fund the public list does not know: nothing is claimed about it.
+  const ZZ = 'IE0000000ZZ9', comZZ = { ...S, plano: { ...S.plano, acoesIsin: ZZ } };
+  const novo = cenariosVM(C, M, comZZ, inst, null, UI2, D);
+  assert.equal(novo.linhas[0].nome, 'Ações: ETF do plano');
+  assert.equal(novo.antes.some((x) => x.k === 'base'), false);
+  // The ETF base knows it: its focus counts, in the warning as in the row, and a focus the page cannot read claims nothing.
+  const naBase = (foco) => cenariosVM(C, M, comZZ, inst, { items: ITEMS.concat(fundo(ZZ, 'ZZZ1', 'ref', foco, { eua: 99 })), picks: AN.picks }, UI2, D);
+  const eua = naBase('Ações, EUA');
+  assert.equal(eua.linhas[0].onde, 'ZZZ1 · só EUA');
+  assert.match(eua.antes.find((x) => x.k === 'base').t, /^O ETF de ações do teu plano \(ZZZ1\) segue só uma parte do mundo \(EUA\), com 99,0% em empresas dos EUA: não é uma base global\./);
+  const tema = naBase('Ações, EUA (Nasdaq 100)');
+  assert.deepEqual([tema.linhas[0].nome, tema.linhas[0].onde, tema.antes.some((x) => x.k === 'base')], ['Ações: ETF do plano', 'ZZZ1', false]);
+  assert.doesNotMatch(JSON.stringify(tema.porque), /base global|o mais espalhado/);
+  assert.ok(tema.cols.every((c) => !c.sobe), 'and its US weight still counts');
+  const mundo = naBase('Ações, mundo desenvolvido');
+  assert.deepEqual([mundo.linhas[0].nome, mundo.antes.some((x) => x.k === 'base')], ['Ações: base global', false]);
+});
+
+test('no scenario raises the US weight of the shares above today\'s and the world\'s', () => {
+  const v = cenariosVM(C, M, EUA, inst, AN, UI2, D), [pru, mod, arr] = v.cols, us0 = C.usac / C.AC * 100;
+  assert.ok(us0 > EUA_MUNDO);
+  // The prudent scenario has no diversifying part in its recipe, and still buys what keeps the US weight where it is.
+  assert.deepEqual([pru.divPor, mod.divPor, arr.divPor], ['manter', 'manter', 'receita']);
+  for (const c of [pru, mod]) {
+    assert.ok(c.v.div > CENARIOS.find((x) => x.k === c.k).div * c.G, 'more than the recipe alone');
+    assert.ok(c.euaSem > us0 + 5, 'the base alone would raise it');
+    assert.ok(c.eua <= us0 + 1e-9 && c.eua > us0 - 0.05, `${c.k}: ${c.eua} against ${us0}`);
+    assert.equal(c.sobe, false);
+    assert.ok(Math.abs(soma(c) - 64000) < 0.01);
+  }
+  assert.ok(arr.eua < us0 - 5, 'the recipe of the bold scenario goes further, towards the world');
+  assert.match(v.porque[0].linhas.join(' '), /vão para fora dos EUA \(DIV1: Europa desenvolvida\): sem esta parte, as tuas ações passavam de 75,6% para [\d,]+% em empresas dos EUA\. Assim ficam com 75,6%: este cenário não aumenta o peso dos EUA\./);
+  assert.equal(v.indic.find((r) => r.k === 'eua').sub, 'hoje 75,6% · índice mundial 60,3%');
+  assert.ok(v.indic.find((r) => r.k === 'eua').cel.every((x) => !x.chip));
+  // With a world fund as the base the rule changes nothing: the demo's amounts are the ones of the recipe.
+  const demo = comBase(50000);
+  assert.deepEqual(demo.cols.map((c) => c.divPor), ['', 'receita', 'receita']);
+  assert.equal(demo.cols[0].v.div, 0);
+  // Shares with less of the US than the world: the base may take them up to the world's weight, no further.
+  const pouco = cenario(CENARIOS[0], { V: [20000, 10000, 5000], X: 60000, pf: S.perfil, usac: 2000, us: { nuc: 0.9743, div: 0, deg: null } });
+  // (a little under it here: the part grows to what each of the six months needs)
+  assert.ok(pouco.eua <= EUA_MUNDO + 1e-9 && pouco.eua > EUA_MUNDO - 1.5, `${pouco.eua}`);
+  assert.deepEqual([pouco.divPor, pouco.n, pouco.v.div >= 6 * PEQUENA], ['manter', 6, true]);
+  // No fund to diversify with: the weight rises, and the page says so instead of hiding it.
+  const semDiv = cenariosVM(C, M, EUA, inst, { items: ITEMS, picks: [{ best: ITEMS[0] }, { best: null }, { best: null }] }, UI2, D);
+  assert.ok(semDiv.cols.every((c) => c.v.div === 0));
+  assert.ok(semDiv.cols.every((c) => c.sobe));
+  assert.deepEqual(semDiv.indic.find((r) => r.k === 'eua').cel.map((x) => x.chip && x.chip.t), ['sobe', 'sobe', 'sobe']);
+  assert.match(semDiv.porque[0].linhas.join(' '), /As compras em SXR8 sobem o peso dos EUA nas tuas ações de 75,6% para [\d,]+%: não há um fundo sem EUA que passe os teus filtros para o evitar\./);
+  assert.deepEqual(semDiv.cols.map((c) => c.sobePor), ['sem', 'sem', 'sem']);
+  assert.match(semDiv.antes.find((x) => x.k === 'base').t, /Os cenários compram-no porque é o teu plano, e nos três cenários as compras sobem o peso dos EUA nas tuas ações \(linha «EUA nas ações»\)\. Trocar/);
+  // The reasons a weight still rises, each with its own words: a part too small to buy, a fund with no less US.
+  const P0 = { V: [50000, 20000, 10000], pf: S.perfil, usac: 37500 };
+  const peq = cenario(CENARIOS[0], { ...P0, V: [20000, 30000, 30000], usac: 15000, X: 400, us: { nuc: 0.9743, div: 0, deg: null } });
+  assert.deepEqual([peq.v.nuc > 0, peq.v.div, peq.sobe, peq.sobePor], [true, 0, true, 'pequena']);
+  const igual = cenario(CENARIOS[1], { ...P0, V: [20000, 30000, 30000], usac: 15000, X: 30000, us: { nuc: 0.9743, div: 0.98, deg: null } });
+  assert.deepEqual([igual.v.div, igual.sobe, igual.sobePor], [0, true, 'igual']);
+  // Shares with less of the US than the world, or no shares at all: the words do not speak of a rise from today's.
+  const menos = { ...M, tx: M.tx.filter((t) => t.isin !== 'IE00B5BMR087' && t.isin !== 'IE00B4L5Y983') }, inst40 = makeInst({ IE00BK5BQT80: { eua: 40 } }), Cm = calc(menos, inst40);
+  if (Cm.AC > 0 && Cm.usac / Cm.AC * 100 < EUA_MUNDO) {
+    const vv = cenariosVM(Cm, menos, EUA, inst40, AN, { txt: '60000', txtConta: '', valor: 60000, conta: 0, sat: true }, D);
+    vv.cols.forEach((c) => assert.ok(c.eua <= EUA_MUNDO + 0.05, `${c.k} ${c.eua}`));
+    assert.match(JSON.stringify(vv.porque), /sem esta parte, as tuas ações ficavam com [\d,]+% em empresas dos EUA, mais do que um índice mundial \(60,3%\)\. Assim ficam com [\d,]+%, sem passar de um índice mundial \(60,3%\)\./);
+    assert.doesNotMatch(JSON.stringify(vv.porque), /não aumenta o peso|as tuas ações têm 40,0% em empresas dos EUA, mais do que/);
+    // Whatever the amount, shares with less of the US than the world are never said to have more.
+    for (let x = 5000; x <= 9000; x += 5) assert.doesNotMatch(JSON.stringify(cenariosVM(Cm, menos, EUA, inst40, AN, { txt: String(x), txtConta: '', valor: x, conta: 0, sat: true }, D).porque), /as tuas ações têm 40,0% em empresas dos EUA, mais do que/, String(x));
+    assert.match(vv.antes.find((x) => x.k === 'base').t, /o que é preciso para as tuas ações não ficarem com mais EUA do que um índice mundial \(60,3%\)\./);
+  } else assert.fail('the fictional case no longer has shares under the world\'s US weight');
+});
+
+test('two falls in a row are found between a peak and the month a portfolio is back at it', () => {
+  //            peak  low        high (2% under)  second low      back
+  const V = [100, 120, 90, 80, 100, 117.6, 100, 85, 95, 110, 121, 125];
+  assert.deepEqual(duasQuedas(V, 1, 10), { h: 5, dist: 2.0000000000000018, queda: (1 - 85 / 117.6) * 100 });
+  assert.equal(duasQuedas([100, 120, 90, 80, 100, 121, 100], 1, 5), null, 'back at the peak before the next fall');
+  assert.equal(duasQuedas([100, 120, 100, 95, 99, 93, 100, 121], 1, 7), null, 'a rally that recovers less than half of the fall');
+  assert.equal(duasQuedas([100, 120, 90, 80, 100, 117, 110, 121], 1, 7), null, 'a dip of less than 10% on the way up');
+  // Never back: searched to the last month.
+  assert.equal(duasQuedas([100, 120, 80, 115, 90, 95], 1, 5).h, 3);
+  // The nearest high to the peak is the one given.
+  assert.equal(duasQuedas([100, 120, 80, 105, 90, 118, 100, 121], 1, 7).h, 5);
+});
+
+test('a scenario caught by a second fall just under its peak says so, with the dates', () => {
+  const v = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: HD2() }), [pru, mod, arr] = v.cols;
+  // The moderate one was 0,4% under its peak when shares fell again; the other two had just made it back.
+  assert.deepEqual([pru.hist.seg, arr.hist.seg], [null, null]);
+  assert.deepEqual([mod.hist.de, mod.hist.volta, mod.hist.seg.alto], ['08/2000', '09/2012', '04/2007']);
+  assert.ok(mod.hist.seg.dist < 0.5 && mod.hist.seg.queda > 20, JSON.stringify(mod.hist.seg));
+  assert.ok(mod.hist.rec > pru.hist.rec + 60 && mod.hist.rec > arr.hist.rec + 60);
+  const row = v.indic.find((r) => r.k === 'recupera');
+  assert.deepEqual(row.cel.map((x) => [x.t, x.sub, x.chip && x.chip.t]), [['6 anos e 3 meses', 'de 08/2000 a 11/2006', null], ['12 anos e 1 mês', 'de 08/2000 a 09/2012', 'duas quedas seguidas'], ['6 anos e 7 meses', 'de 08/2000 a 03/2007', null]]);
+  assert.equal(v.notas[0], 'O moderado estava a 0,4% do pico de 08/2000 em 04/2007, quando veio outra queda, de 25,5%: só voltou a esse pico em 09/2012, 12 anos e 1 mês depois. O prudente e o arrojado já tinham voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda.');
+  assert.match(v.porque[1].linhas.join(' '), /Duas quedas seguidas: em 04\/2007 a carteira estava a 0,4% do pico de 08\/2000 quando caiu outra vez, 25,5%\./);
+  assert.doesNotMatch(v.porque[0].linhas.join(' '), /Duas quedas/);
+  // A fund measured on another index is named under the table, not only in a tip.
+  assert.equal(v.notas[1], 'No histórico, DIV1 conta como o STOXX Europe 600, por não ter série própria.');
+  const K = renderCenarios(v);
+  assert.match(K.topo, />12 anos e 1 mês<small>de 08\/2000 a 09\/2012<\/small><span class="state none">duas quedas seguidas<\/span><\/td>/);
+  assert.equal((K.topo.match(/<p class="hint cnota">/g) || []).length, 2);
+  // A deeper second fall: the others' worst drop is then the second one, from a later peak, and the note says the
+  // times do not measure the same fall instead of guessing.
+  const fundo2 = (up) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? -0.0215 : i < 100 ? up : i < 121 ? -0.037 : 0.0105));
+  const HD3 = prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(fundo2(0.0088)), aw: int(fundo2(0.0125)), wd: int(fundo2(0.0088)), eu: int(fundo2(0.0125)), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) }, h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
+  const u = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: HD3 });
+  assert.deepEqual(u.cols.map((c) => [c.hist.de, !!c.hist.seg]), [['04/2007', false], ['08/2000', true], ['04/2007', false]]);
+  assert.match(u.notas[0], /^O moderado estava a 0,4% do pico de 08\/2000 em 04\/2007, quando veio outra queda, de 31,3%: só voltou a esse pico em 09\/2013, 13 anos e 1 mês depois\. No prudente \(pico em 04\/2007\) e no arrojado \(pico em 04\/2007\) a pior queda é a segunda: os tempos não contam desde o mesmo pico\.$/);
+  assert.doesNotMatch(u.notas[0], /já tinham voltado/);
+  // The cells carry the dates that tell the two falls apart: the moderate and the bold scenarios are back in the same
+  // month, with twice the time for the one whose count starts at the earlier peak.
+  assert.deepEqual(u.indic.find((r) => r.k === 'recupera').cel.map((x) => [x.t, x.sub]), [['5 anos e 10 meses', 'de 04/2007 a 02/2013'], ['13 anos e 1 mês', 'de 08/2000 a 09/2013'], ['6 anos e 5 meses', 'de 04/2007 a 09/2013']]);
+  // When every scenario had the two falls, one note says it for the three.
+  const cedo = prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(duas(0.0083)), aw: int(duas(0.0083)), wd: int(duas(0.0083)), eu: int(duas(0.0083)), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) }, h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
+  const t = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: cedo });
+  assert.ok(t.cols.every((c) => c.hist.seg));
+  assert.match(t.notas[0], /^Nos três cenários houve duas quedas seguidas: a carteira ainda estava abaixo do pico \(entre [\d,]+% e [\d,]+%\) em 04\/2007 quando caiu outra vez\./);
+  assert.equal(t.notas.filter((x) => /^O (prudente|moderado|arrojado) estava/.test(x)).length, 0);
+});
+
+test('the drop accepted against the three scenarios: none fits, only some fit, all fit', () => {
+  const frase = (s, o) => cenariosVM(C, M, s, inst, AN, UI2, D, o).frase.t;
+  // None, on the scenarios' own history: the sentence gives the prudent one's drop, as the table has it.
+  const v = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: HD2() });
+  assert.match(v.frase.t, new RegExp('Nenhum dos três cabe nos 12% de queda que aceitas: até o prudente, o de menos ações, caiu ' + String(Math.round(v.cols[0].queda.pct * 10) / 10).replace('.', ',') + '% na pior queda desde 1999\\. Pelas carteiras-modelo, só com cerca de 28% de ações é que cabia, e a tua banda começa em 45%\\. Decide primeiro, no Perfil'));
+  assert.match(v.antes.find((x) => x.k === 'risco').t, /^Depois das compras do moderado, .* e caiu [\d,]+% na pior queda desde 1999: mais do que os 12% que aceitas\. Nenhum dos três cenários cabe nesse limite\./);
+  // Only the prudent one fits: the sentence speaks of the moderate one, as before.
+  const meio = { ...EUA, risco: { min: 10, max: 24 } }, m = cenariosVM(C, M, meio, inst, AN, UI2, D);
+  assert.deepEqual(m.cols.map((c) => c.queda.tone), ['warn', 'bad', 'bad']);
+  assert.match(m.frase.t, /Uma carteira assim teria caído cerca de [\d,]+% na pior queda desde 1999, mais do que os 24% que aceitas\.$/);
+  assert.doesNotMatch(m.frase.t, /Nenhum dos três cabe/);
+  // The profile's target is over the limit on the model portfolios, but the moderate scenario, on its own history, is
+  // not: the point before investing gives both figures, each with its source, and stays a point to see.
+  const calmo = prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(Array(NM).fill(0.006)), aw: int(Array(NM).fill(0.006)), wd: int(Array(NM).fill(0.006)), eu: int(Array(NM).fill(0.006)), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) }, h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
+  const semQ = cenariosVM(C, M, EUA, inst, AN, { ...UI2, sat: false }, D, { D: calmo }), rq = semQ.antes.find((x) => x.k === 'risco');
+  assert.equal(ver(null, EUA).antes.find((x) => x.k === 'risco').tone, 'warn', 'without an amount, the estimate for the target');
+  assert.deepEqual([rq.tone, rq.t], ['warn', 'Pelas carteiras-modelo do Perfil, uma carteira com 55% de ações, o alvo do teu perfil, caiu 29,0% na pior queda desde 1999: mais do que os 12% que aceitas. Depois das compras do moderado, o cenário que segue os alvos do teu perfil, a carteira fica com 55,0% de ações e caiu 0,0% na pior queda desde 1999: dentro desse limite. Decide primeiro se aceitas mais queda ou se queres menos ações no alvo.']);
+  assert.doesNotMatch(semQ.frase.t, /queda/);
+  // All fit: nothing is said, and the point before investing is in order.
+  const largo = { ...EUA, risco: { min: 25, max: 45 } };
+  assert.doesNotMatch(frase(largo), /queda/);
+  assert.equal(cenariosVM(C, M, largo, inst, AN, UI2, D).antes.find((x) => x.k === 'risco').tone, 'ok');
+});
+
+test('the words under each scenario follow the shares it looks for', () => {
+  const lemas = (s, an = AN) => cenariosVM(C, M, s, inst, an, UI2, D).cols.map((c) => c.lema);
+  assert.deepEqual(lemas(LARGO), ['menos ações do que o alvo', 'os alvos do teu perfil', 'mais ações, dentro da banda']);
+  assert.deepEqual(lemas(EUA), ['menos ações do que o alvo', 'os alvos do teu perfil', 'as ações do alvo, entrada de uma vez']);
+  assert.deepEqual(lemas(EUA, null), ['menos ações do que o alvo', 'os alvos do teu perfil', 'as ações do alvo, entrada de uma vez']);
+  const semFolga = { ...LARGO, perfil: { ...S.perfil, acoes: { alvo: 55, min: 55, max: 55 } } };
+  // With the satellite bought, the bold scenario still takes more risk than the target's; without it, it only enters at once.
+  assert.deepEqual(lemas(semFolga, null), ['as ações do alvo, sem partes de mais risco', 'os alvos do teu perfil', 'as ações do alvo, compras com mais risco']);
+  assert.deepEqual(lemas({ ...semFolga, risco: undefined }, null), ['as ações do alvo, sem partes de mais risco', 'os alvos do teu perfil', 'as ações do alvo, entrada de uma vez']);
+});
+
+// ---------- Invariants, over every fund of the public list as the plan's equity ETF ----------
+test('every fund of the public list as the plan\'s ETF: the euros add up, nothing is claimed that is not so', () => {
+  const Hd = HD2(), world = (e) => /^Ações, mundo/.test(e.foco) && !/sem EUA/.test(e.foco);
+  let n = 0;
+  for (const e of EQUITY) for (const risco of [S.risco, { min: 5, max: 10 }, { min: 25, max: 45 }, undefined]) for (const [novo, conta] of [[500, 0], [0, 4000], [20000, 3000], [250000, 6000]]) for (const an of [AN, null]) for (const O of [{}, { D: Hd }]) {
+    const s = { ...S, plano: { ...S.plano, acoesIsin: e.isin }, risco }, X = novo + conta, tag = `${e.tk} ${X} ${risco ? risco.max : '-'} ${an ? 'base' : 'lista'} ${O.D ? 'D' : ''}`;
+    const v = cenariosVM(C, M, s, inst, an, { txt: String(novo), txtConta: String(conta), valor: novo, conta, sat: true }, D, O);
+    assert.equal(v.erro, '', tag);
+    assert.equal(v.linhas[0].nome === 'Ações: base global', world(e), tag);
+    assert.equal(v.antes.some((x) => x.k === 'base'), !world(e), tag);
+    const us0 = C.usac / C.AC * 100, lim = Math.max(us0, EUA_MUNDO);
+    for (const c of v.cols) {
+      assert.ok(Math.abs(soma(c) - X) < 0.01, tag + ' sum ' + soma(c));
+      assert.ok(Object.values(c.v).every((x) => x >= 0), tag + ' ' + JSON.stringify(c.v));
+      assert.ok(Math.abs(c.w[0] + c.w[1] + c.w[2] - 100) < 1e-6, tag);
+      assert.ok(c.n >= 1 && Math.abs(c.parte * c.n - c.Ge) < 1e-6, tag);
+      // The US weight: never above today's and the world's, unless the page flags it; diversifying never raises it.
+      if (c.Ge > 0) { assert.equal(c.sobe, usVisto(c.eua) > usVisto(lim), tag); assert.ok(c.eua <= c.euaSem + 1e-9, tag); }
+      if (c.sobe) assert.ok(!v.etfs.div || c.v.nuc < PEQUENA || c.euaSem - c.eua < 1 || c.G < 2 * PEQUENA, tag + ' rises with a fund to avoid it: ' + c.eua + ' ' + JSON.stringify(c.v));
+      // The words under the name.
+      if (/^mais ações/.test(c.lema)) assert.ok(c.t[0] > s.perfil.acoes.alvo, tag);
+      if (/^menos ações/.test(c.lema)) assert.ok(c.t[0] < s.perfil.acoes.alvo, tag);
+      // The satellite never takes the drop above what is accepted.
+      if (c.v.deg && risco) assert.ok(Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
+      if (c.v.sat) assert.ok(risco && Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
+      if (O.D) assert.ok(c.hist.rec === null || c.hist.rec > 0, tag);
+    }
+    // What is bought today is never more than the account has, and the orders name every euro of the first month.
+    const hj = v.indic.find((r) => r.k === 'hoje');
+    if (hj) hj.cel.forEach((x) => assert.ok(x.t === 'nada' || Number(x.t.replace(/[^\d]/g, '')) <= conta, tag));
+    v.cols.forEach((c, i) => { if (c.sobe) assert.doesNotMatch(v.porque[i].linhas.join(' '), /não aumenta o peso|sem passar de/, tag); else assert.doesNotMatch(v.porque[i].linhas.join(' '), /sobem o peso|deixam as tuas ações com/, tag); });
+    const ab = v.antes.find((x) => x.k === 'base');
+    if (ab && v.cols.some((c) => c.sobe)) assert.doesNotMatch(ab.t, /não subir|não ficarem com mais/, tag);
+    assert.doesNotMatch(JSON.stringify(v.porque), /nenhum cenário|passavam de ([\d,]+%) para \1/, tag);
+    const html = Object.values(renderCenarios(v)).join('') + JSON.stringify(v.porque) + v.frase.t + JSON.stringify(v.antes) + JSON.stringify(v.notas);
+    assert.doesNotMatch(html, /\bNaN\b|undefined|\bnull\b|Infinity|\[object|[\u2013\u2014]/, tag);
+    if (!world(e)) assert.doesNotMatch(html, /base global \(|o mais espalhado/, tag);
+    n++;
+  }
+  assert.equal(n, EQUITY.length * 4 * 4 * 2 * 2);
+});
+
+// ---------- Cases found by an independent review of the rules above ----------
+const serieDe = (ret, o = {}) => prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(o.sp || ret), aw: int(o.aw || ret), wd: int(o.wd || ret), eu: int(o.eu || ret), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) },
+  h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
+
+test('one fall with rallies inside it is not two falls in a row', () => {
+  assert.equal(duasQuedas([100, 120, 119.9, 119.95, 90, 80, 100, 121], 1, 7), null, 'a dip of less than 10% before the fall');
+  assert.equal(duasQuedas([100, 120, 106, 113, 90, 80, 100, 121], 1, 7), null, 'a rally that stays more than 5% under the peak');
+  assert.deepEqual(duasQuedas([100, 120, 106, 115, 90, 80, 100, 121], 1, 7), { h: 3, dist: (1 - 115 / 120) * 100, queda: (1 - 80 / 115) * 100 });
+  // A bear market of three years that zigzags down, then a steady rise: every scenario has one fall, and the page says
+  // what it always said about times that hardly differ.
+  const zig = [-0.05, 0.03, -0.04, -0.03, 0.01, -0.035], urso = Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? zig[(i - 20) % 6] : 0.01));
+  const v = cenariosVM(C, M, LARGO, inst, AN, UI2, D, { D: serieDe(urso) });
+  assert.ok(v.cols.every((c) => !c.hist.seg), JSON.stringify(v.cols.map((c) => c.hist.seg)));
+  assert.ok(v.indic.find((r) => r.k === 'recupera').cel.every((x) => !x.chip));
+  assert.match(v.notas[0], /^O tempo até recuperar muda pouco entre os cenários porque/);
+  assert.doesNotMatch(JSON.stringify(v.porque) + JSON.stringify(v.notas), /[Dd]uas quedas/);
+});
+
+test('what is said of the other scenarios in a note on two falls is what their own months show', () => {
+  // Europe starts to fall two months before the rest: the bold scenario's peak is earlier, but its worst fall is the
+  // same one and it was back at its peak before the second fall.
+  const eu = duas(0.0125).map((x, i) => (i === 18 || i === 19 ? -0.12 : x));
+  const v = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(duas(0.0125), { sp: duas(0.0088), wd: duas(0.0088), eu }) }), nota = v.notas[0];
+  v.cols.forEach((c) => {
+    const dito = { voltou: new RegExp('(O|e o|, o) ' + c.nome.toLowerCase() + '[^.]*já tinham? voltado').test(nota), segunda: new RegExp('o ' + c.nome.toLowerCase() + ' \\(pico em[^.]*a pior queda é a segunda').test(nota) };
+    if (dito.voltou) assert.ok(!c.hist.seg && c.hist.recI !== null && c.hist.recI <= v.cols.find((x) => x.hist.seg).hist.seg.h, c.k);
+    if (dito.segunda) assert.ok(c.hist.pI >= v.cols.find((x) => x.hist.seg).hist.seg.h, c.k);
+  });
+  assert.doesNotMatch(nota, /a pior queda é a segunda/, 'every worst fall here starts in 2000');
+  // Two falls of near size, and the peak reached again between them: the US fell more in the first, the others in the
+  // second, so the scenarios' worst falls are not the same one, and it is said as it is.
+  const s2 = (f1, f2) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? f1 : i < 105 ? 0.016 : i < 136 ? f2 : 0.0105));
+  const w = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(s2(-0.019, -0.025), { sp: s2(-0.022, -0.018), wd: s2(-0.022, -0.018) }) });
+  assert.deepEqual(w.cols.map((c) => [c.hist.de, !!c.hist.seg]), [['08/2000', false], ['08/2000', false], ['09/2007', false]]);
+  assert.equal(w.notas[0], 'A pior queda não é a mesma em todos os cenários: no prudente começa em 08/2000, no moderado começa em 08/2000 e no arrojado começa em 09/2007. Os tempos até recuperar não contam desde o mesmo pico.');
+  assert.doesNotMatch(JSON.stringify(w.notas), /muda pouco/);
+  // Less than a twentieth of a point under the peak is not written as 0,0%, which would read as being at it.
+  const x = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(duas(0.0125), { sp: duas(0.009), wd: duas(0.009) }) });
+  assert.ok(x.cols[1].hist.seg.dist < 0.05);
+  assert.match(x.notas[0], /^O moderado estava a menos de 0,1% do pico de 08\/2000 em 04\/2007/);
+  assert.match(x.porque[1].linhas.join(' '), /a carteira estava a menos de 0,1% do pico/);
+  assert.match(JSON.stringify(x.indic.find((r) => r.k === 'recupera').cel[1].tip), /\(a menos de 0,1% do pico\)/);
+  assert.doesNotMatch(JSON.stringify([x.notas, x.porque, x.indic]), /a 0,0% do pico/);
+});
+
+test('each scenario speaks for itself about the US weight, and a rise too small to count buys nothing', () => {
+  // An amount so small that the prudent scenario cannot buy the part that would hold the weight.
+  const v = cenariosVM(C, M, EUA, inst, AN, { txt: '15500', txtConta: '', valor: 15500, conta: 0, sat: true }, D);
+  assert.doesNotMatch(JSON.stringify(v.porque), /nenhum cenário/);
+  v.cols.forEach((c, i) => { const t = v.porque[i].linhas.join(' '); if (c.sobe) assert.doesNotMatch(t, /não aumenta o peso/, c.k); if (/este cenário não aumenta o peso dos EUA/.test(t)) assert.ok(usVisto(c.eua) <= usVisto(C.usac / C.AC * 100), c.k); });
+  assert.deepEqual(v.cols.map((c) => c.sobe), [true, false, false]);
+  assert.match(v.porque[1].linhas.join(' '), /este cenário não aumenta o peso dos EUA/);
+  assert.match(v.antes.find((x) => x.k === 'base').t, /e no prudente as compras sobem o peso dos EUA nas tuas ações \(linha «EUA nas ações»\)/);
+  // A rise that does not change the weight shown is not one: no second order in a new fund for it.
+  // (Here the part that would hold it exactly is over 100 €, so only the rule stops it.)
+  const c = cenario(CENARIOS[0], { V: [400000, 360000, 140000], X: 750, pf: S.perfil, usac: 400000 * 0.752, us: { nuc: 0.9743, div: 0, deg: null } });
+  assert.ok(c.G * (0.9743 - 0.752) / 0.9743 > PEQUENA && c.euaSem > 75.2);
+  assert.deepEqual([c.v.nuc, c.v.div, c.sobe], [750, 0, false]);
+  // The riskier part is not blamed on the base: the sentence speaks of the part, not of the fund.
+  const soMundo = { ...M, tx: M.tx.filter((t) => t.isin === 'IE00BK5BQT80' || t.isin === 'LU0290358497') }, Cw = calc(soMundo, inst);
+  const arr = cenariosVM(Cw, soMundo, { ...LARGO, plano: { ...S.plano, acoesIsin: 'IE00BK5BQT80' } }, inst, { items: ITEMS.slice(0, 2).concat(fundo('IE0000000AH8', 'DEG9', 'degrau', 'Ações, EUA', { eua: 100 })), picks: [{ best: ITEMS[0] }, { best: ITEMS[1] }, { best: fundo('IE0000000AH8', 'DEG9', 'degrau', 'Ações, EUA', { eua: 100 }) }] }, { txt: '30000', txtConta: '', valor: 30000, conta: 0, sat: true }, D);
+  assert.doesNotMatch(JSON.stringify(arr.porque), /só com ele/);
+});
+
+test('the part that holds the US weight does not cost the prudent scenario its months', () => {
+  // A portfolio without the S&P 500 fund, a plan in a developed-world fund (more US than the shares have today).
+  const sem = { ...M, tx: M.tx.filter((t) => t.isin !== 'IE00B5BMR087') }, Cs = calc(sem, inst), s = { ...LARGO, plano: { ...S.plano, acoesIsin: 'IE00B4L5Y983' } };
+  for (const x of [6000, 10000, 20000]) {
+    const pru = cenariosVM(Cs, sem, s, inst, AN, { txt: String(x), txtConta: '', valor: x, conta: 0, sat: true }, D).cols[0];
+    assert.deepEqual([pru.divPor, pru.n], ['manter', 6], `${x}`);
+    // The months of the same buys with the base alone.
+    const so = cenario(CENARIOS[0], { V: [Cs.AC, Cs.DV, Cs.CASH], X: x, pf: s.perfil, falta: 0, usac: Cs.usac, R: s.risco, us: { nuc: 0.7081, div: null, deg: null } });
+    assert.equal(so.n, 6, 'the comparison is worked out');
+    assert.ok(pru.n >= Math.min(so.n, Math.floor(pru.G / 2 / PEQUENA)), `${x}: ${pru.n} against ${so.n}`);
+    assert.ok(pru.v.div >= pru.n * PEQUENA && (pru.v.nuc === 0 || pru.v.nuc >= pru.n * PEQUENA), JSON.stringify(pru.v));
+    assert.ok(usVisto(pru.eua) <= usVisto(Cs.usac / Cs.AC * 100));
+  }
+});
+
+test('the profile\'s target over the limit stays a point to see when the amount is small', () => {
+  // Only the defensive ETF held: 2.000 € do not take the portfolio anywhere near the target.
+  const soDef = { ...M, tx: M.tx.filter((t) => t.isin === 'LU0290358497') }, Cd = calc(soDef, inst);
+  const antes = (ui) => cenariosVM(Cd, soDef, S, inst, AN, ui, D), a0 = antes({ txt: '' }), a1 = antes({ txt: '2000', txtConta: '', valor: 2000, conta: 0, sat: true });
+  assert.equal(a0.antes.find((x) => x.k === 'risco').tone, 'warn');
+  const r1 = a1.antes.find((x) => x.k === 'risco');
+  assert.equal(r1.tone, 'warn');
+  assert.match(r1.t, /^Pelas carteiras-modelo do Perfil, uma carteira com 55% de ações, o alvo do teu perfil, caiu 29,0% na pior queda desde 1999: mais do que os 22% que aceitas\. Depois das compras do moderado, .* dentro desse limite\./);
+  assert.ok(a1.agir >= a0.agir);
+});
+
+test('thousands of fictional portfolios: every euro placed, no order too small, a rise always marked', () => {
+  let seed = 12345;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (a) => a[Math.floor(rnd() * a.length)];
+  let n = 0, manter = 0, sobe = 0;
+  for (let i = 0; i < 30000; i++) {
+    const alvo = pick([40, 55, 60, 70, 80]), dA = pick([12, 20, 30]), lq = 100 - alvo - dA;
+    if (lq < 0) continue;
+    const pf = { acoes: { alvo, min: alvo - pick([0, 5, 10]), max: alvo + pick([0, 5, 10]) }, defensivo: { alvo: dA, min: Math.max(0, dA - 10), max: dA + 10 }, liquidez: { alvo: lq, min: 0, max: lq + 10 } };
+    const V = [pick([0, 500, 8000, 25000, 120000]) * rnd(), pick([0, 3000, 20000]) * rnd(), pick([0, 2000, 9000]) * rnd()], X = Math.round(pick([150, 800, 3000, 12000, 60000, 300000]) * (0.3 + rnd()));
+    const usac = V[0] * pick([0, 0.3, 0.6033, 0.7, 0.97]), us = { nuc: pick([0, 0.6033, 0.7081, 0.9743, 1]), div: pick([null, 0, 0, 0, 0.3, 0.6, 1]), deg: pick([null, 0, 0, 0.59, 1]) };
+    const def = pick(CENARIOS), R = pick([null, { min: 5, max: 10 }, { min: 15, max: 25 }, { min: 30, max: 45 }]), c = cenario(def, { V, X, pf, falta: pick([0, 0, 1500]), usac, R, us, curto: rnd() < 0.1, satNao: rnd() < 0.5 ? 'x' : '' });
+    if (R && c.v.deg) assert.ok(Math.round(c.queda.pct * 10) / 10 <= R.max, 'a riskier part over the drop accepted ' + JSON.stringify(c.v));
+    const v = c.v, tag = JSON.stringify({ k: def.k, V: V.map(Math.round), X, usac: Math.round(usac), us, v, n: c.n });
+    assert.ok(Math.abs(soma(c) - X) < 0.01, 'sum ' + tag);
+    assert.ok(Object.values(v).every((x) => x >= 0 && Number.isFinite(x)), tag);
+    assert.ok([v.div, v.deg, v.sat].every((x) => !x || x >= PEQUENA), 'an order under a small buy ' + tag);
+    if (c.n > 1) assert.ok([v.nuc, v.div, v.deg].every((x) => !x || Math.floor(x / c.n) >= PEQUENA), 'a monthly part under a small buy ' + tag);
+    if (c.divPor === 'manter') assert.ok(!v.nuc || v.nuc >= PEQUENA, 'the base under a small buy ' + tag);
+    const teto = Math.max(EUA_MUNDO, V[0] > 0 ? usac / V[0] * 100 : EUA_MUNDO);
+    if (c.Ge > 0) {
+      assert.equal(c.sobe, usVisto(c.eua) > usVisto(teto), 'a rise not marked ' + tag);
+      assert.equal(!!c.sobePor, c.sobe, tag);
+      assert.ok(c.eua <= c.euaSem + 1e-9, 'diversifying raises the weight ' + tag);
+      // With a fund without US companies and no riskier part above the ceiling, the weight only rises for want of a part worth buying.
+      if (c.sobe && us.div === 0 && us.nuc > 0 && (us.deg || 0) * 100 <= teto) assert.equal(c.sobePor, 'pequena', tag);
+    }
+    n++; if (c.divPor === 'manter') manter++; if (c.sobe) sobe++;
+  }
+  assert.ok(n > 25000 && manter > 2000 && sobe > 1000, `${n} ${manter} ${sobe}`);
+});
+
+test('over the drop accepted the bold scenario has no riskier part, and its euros do not go to the US', () => {
+  const arr = (s, an = AN) => { const v = cenariosVM(C, M, s, inst, an, UI2, D); return { c: v.cols[2], t: v.porque[2].linhas.join(' '), v }; };
+  const fora = arr(EUA), dentro = arr({ ...EUA, risco: { min: 25, max: 45 } }), semLimite = arr({ ...EUA, risco: undefined });
+  // Within the limit, or with no limit set, the part stays.
+  for (const x of [dentro, semLimite]) assert.ok(x.c.v.deg > 0 && x.c.nao.deg === '');
+  assert.deepEqual([fora.c.v.deg, fora.c.v.sat, fora.c.nao.deg, fora.c.nao.sat], [0, 0, 'queda', 'queda']);
+  assert.ok(Math.abs(soma(fora.c) - 64000) < 0.01);
+  assert.match(fora.t, /Sem parte de mais risco: com ela, a pior queda passava do que aceitas \(12%\)\. O valor dela vai para diversificar, até ao peso dos EUA de um índice mundial, e o resto para a base\./);
+  assert.equal(fora.v.linhas.some((l) => l.k === 'deg'), false);
+  assert.equal(fora.v.produtos.some((q) => q.tk === 'DEG1'), false);
+  // The base buys what it would have bought with the part (no limit, no satellite), not more: the US weight stays.
+  const com = cenario(CENARIOS[2], { V: [C.AC, C.DV, C.CASH - 4000], X: 64000, pf: S.perfil, usac: C.usac, us: { nuc: 0.9743, div: 0, deg: 0 }, curto: true, satNao: 'x' });
+  assert.ok(com.v.deg > 0);
+  assert.deepEqual([fora.c.v.nuc, fora.c.v.div], [com.v.nuc, com.v.div + com.v.deg]);
+  assert.equal(usVisto(fora.c.eua), usVisto(com.eua));
+  // With a world fund as the base the part stops at the world's weight: diversifying never goes past it.
+  const mundo = arr({ ...EUA, plano: S.plano }).c;
+  assert.equal(mundo.nao.deg, 'queda');
+  assert.ok(mundo.eua >= EUA_MUNDO - 0.01, `${mundo.eua}`);
+  // No fund to diversify with: the words do not promise one.
+  const semDiv = arr(EUA, { items: ITEMS, picks: [{ best: ITEMS[0] }, { best: null }, { best: ITEMS[2] }] });
+  assert.match(semDiv.t, /passava do que aceitas \(12%\)\. O valor dela vai para a base\./);
 });

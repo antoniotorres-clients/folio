@@ -15,6 +15,7 @@ import { EQUITY, DEFENSIVE } from './instruments.js';
 import { CLASSES } from './settings.js';
 import { typedNum } from './csv.js';
 import { stats, histMap, lab, dur } from './historico.js';
+import { universoDe } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => (t ? ` data-tip="${esc(JSON.stringify(t))}" tabindex="0"` : '');
@@ -22,12 +23,16 @@ const eur = (v) => fmt(v, Math.abs(v - Math.round(v)) < 0.005 ? 0 : 2) + ' €';
 const joinE = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join(''));
 
 // div, deg, sat: the most of a scenario's share buys that goes to "diversificar", to "diversificar com mais risco" and
-// to the high-risk satellite; fases: in how many monthly parts the share buys go in.
+// to the high-risk satellite; fases: in how many monthly parts the share buys go in. lema: the scenario in a few words;
+// lemaAlvo and lemaRisco take its place when the limits leave its shares at the profile's target, so that the words
+// under the name are true for the amounts shown.
 export const CENARIOS = [
-  { k: 'prudente', nome: 'Prudente', lema: 'menos ações do que o alvo', div: 0, deg: 0, sat: 0, fases: 6 },
+  { k: 'prudente', nome: 'Prudente', lema: 'menos ações do que o alvo', lemaAlvo: 'as ações do alvo, sem partes de mais risco', div: 0, deg: 0, sat: 0, fases: 6 },
   { k: 'moderado', nome: 'Moderado', lema: 'os alvos do teu perfil', div: 0.2, deg: 0, sat: 0, fases: 3 },
-  { k: 'arrojado', nome: 'Arrojado', lema: 'mais ações, dentro da banda', div: 0.25, deg: 0.2, sat: 0.05, fases: 1 },
+  { k: 'arrojado', nome: 'Arrojado', lema: 'mais ações, dentro da banda', lemaAlvo: 'as ações do alvo, entrada de uma vez', lemaRisco: 'as ações do alvo, compras com mais risco', div: 0.25, deg: 0.2, sat: 0.05, fases: 1 },
 ];
+// The US weight of the shares as the page shows it, to one decimal place: a rise is one that changes it.
+export const usVisto = (x) => Math.round(x * 10) / 10;
 export const FASEAR = 5; // % of the portfolio after the buys: share buys above it go in monthly parts
 export const VALORES = [5000, 10000, 25000, 50000]; // the amounts offered beside the field
 // The weight of US companies in a world index, where "diversificar" stops: the FTSE All-World ETF of the public list.
@@ -72,8 +77,10 @@ export function alvosDe(pf, k, teto = Infinity) {
 //   no ETF to buy; satNao: why the page leaves the satellite out ('' when it may come in);
 //   pior: the worst drop, as a fraction, of the portfolio after the buys ({ dep, v }) on its own history, when the
 //   page has the series; without it the drop is read between the model profiles.
-// Gives the euros of each part (v), the classes after (dep, w, fora), the US weight of the shares after (eua), the
-// worst drop (queda), the monthly parts (n, parte) and why a part of the recipe is missing (nao).
+// Gives the euros of each part (v), the classes after (dep, w, fora), the US weight of the shares after (eua; euaSem,
+// without the diversifying part; sobe, when it ends above today's and the world's), why there is a diversifying part
+// (divPor: the recipe, or to keep the US weight from rising; sobePor, why it rises all the same), the worst drop (queda), the monthly parts (n, parte) and
+// why a part of the recipe is missing (nao).
 export function cenario(def, P) {
   const { V, X, pf, falta = 0, usac = 0, R = null, curto = false, us, pior = null } = P;
   const lim = R ? acoesDaQueda(R.max) : Infinity, breve = curto && def.k === 'arrojado';
@@ -84,33 +91,61 @@ export function cenario(def, P) {
   const G = c[0], m = EUA_MUNDO / 100, nao = { div: '', deg: '', sat: '' };
   const parte = (v) => { const r = Math.round(v); return r < PEQUENA ? 0 : r; };
 
-  const faz = (comSat) => {
-    const deg = us.deg === null ? 0 : parte(def.deg * G), sat = comSat ? parte(def.sat * G) : 0, B = G - deg - sat;
-    // What brings the US weight of the shares down to the world's, after the riskier part, and no more than the recipe
-    // allows.
-    const neutro = us.div !== null && us.nuc > us.div ? (usac + B * us.nuc + deg * (us.deg || 0) - m * (V[0] + G - sat)) / (us.nuc - us.div) : 0;
-    const div = parte(Math.min(def.div * G, Math.max(0, neutro)));
-    nao.div = !def.div || div ? '' : us.div === null ? 'sem' : neutro < PEQUENA ? 'neutro' : 'pequena';
-    nao.deg = !def.deg || deg ? '' : us.deg === null ? 'sem' : 'pequena';
+  // In parts when the share buys weigh enough in the portfolio, each part of each ETF no smaller than a small buy.
+  const nDe = (partes, sat) => {
+    const e = partes.filter((x) => x > 0), Ge = e.reduce((a, x) => a + x, 0);
+    return def.fases > 1 && Ge > FASEAR / 100 * (V[0] + V[1] + V[2] + X - sat) ? Math.max(1, Math.min(def.fases, Math.floor(Math.min(...e) / PEQUENA))) : 1;
+  };
+
+  const faz = (comSat, comDeg = true) => {
+    const deg = us.deg === null || !comDeg ? 0 : parte(def.deg * G), sat = comSat ? parte(def.sat * G) : 0, B = G - deg - sat;
+    // The diversifying part, after the riskier one: what brings the US weight of the shares down to the world's, and no
+    // more than the recipe allows (receita); and never less than what keeps that weight from rising above today's, or
+    // above the world's when today's is under it (manter), whatever the recipe, up to all of the base's buys. A rise
+    // that does not change the weight shown is not one.
+    const A1 = V[0] + G - sat, usMax = Math.max(m, V[0] > 0 ? usac / V[0] : m), semDiv = usac + B * us.nuc + deg * (us.deg || 0);
+    const ate = (w) => (us.div !== null && us.nuc > us.div ? (semDiv - w * A1) / (us.nuc - us.div) : 0);
+    const neutro = ate(m), receita = parte(Math.min((def.div + (comDeg ? 0 : def.deg)) * G, Math.max(0, neutro)));
+    let manter = A1 > 0 && usVisto(semDiv / A1 * 100) > usVisto(usMax * 100) ? parte(Math.min(B, Math.ceil(Math.max(0, ate(usMax)) - 1e-6))) : 0;
+    if (manter > receita) {
+      // A part bought only to hold the US weight does not cost the entry its months: it grows to what each month needs,
+      // and takes the whole of the base's buys when what is left for the base is less than a small buy.
+      const n0 = nDe([B - receita, receita, deg], sat);
+      if (manter < n0 * PEQUENA) manter = Math.min(B, n0 * PEQUENA);
+      if (B - manter < PEQUENA) manter = B;
+    }
+    const div = Math.max(receita, manter), divPor = !div ? '' : manter > receita ? 'manter' : 'receita';
+    nao.div = div ? '' : us.div === null ? (def.div ? 'sem' : '') : !def.div ? '' : neutro < PEQUENA ? 'neutro' : 'pequena';
+    nao.deg = !def.deg || deg ? '' : us.deg === null ? 'sem' : comDeg ? 'pequena' : 'queda';
     const nuc = G - div - deg - sat, etfs = [nuc, div, deg].filter((x) => x > 0), Ge = nuc + div + deg;
-    // In parts when the share buys weigh enough in the portfolio, each part of each ETF no smaller than a small buy.
-    const n = def.fases > 1 && Ge > FASEAR / 100 * (V[0] + V[1] + V[2] + X - sat) ? Math.max(1, Math.min(def.fases, Math.floor(Math.min(...etfs) / PEQUENA))) : 1;
+    const n = nDe([nuc, div, deg], sat);
     // After, at today's prices and less the cost of each order. The satellite leaves the portfolio these pages measure.
     const dep = [V[0] + Ge - ORDEM * etfs.length * n, V[1] + c[1] - (c[1] ? ORDEM : 0), V[2] + conta], T1 = dep[0] + dep[1] + dep[2];
     const w = dep.map((x) => (T1 > 0 ? x / T1 * 100 : 0));
     const fora = CLASSES.map(([k], i) => (w[i] > pf[k].max + 0.05 ? 'acima' : w[i] < pf[k].min - 0.05 ? 'abaixo' : ''));
     const eua = V[0] + Ge > 0 ? (usac + nuc * us.nuc + div * (us.div || 0) + deg * (us.deg || 0)) / (V[0] + Ge) * 100 : null;
+    // sobe: the buys leave the shares with more US than today and than the world, and why (sobePor): no fund to
+    // diversify with, one with no less US than the base, a part too small to buy, or not enough even with all of the
+    // base's buys. euaSem: that weight had the diversifying part gone to the base.
+    const sobe = Ge > 0 && usVisto(eua) > usVisto(usMax * 100), euaSem = A1 > 0 ? semDiv / A1 * 100 : null;
+    const sobePor = !sobe ? '' : us.div === null ? 'sem' : us.nuc <= us.div ? 'igual' : div ? 'curto' : 'pequena';
+    const usTeto = usMax * 100;
     // The worst drop of a portfolio with these shares, with the satellite counted as lost whole.
     const fr = pior ? pior({ dep, v: { nuc, div, deg, def: c[1] } }) : piorQueda(w[0]) / 100;
     const perda = fr * T1 + sat, q = T1 + sat > 0 ? perda / (T1 + sat) * 100 : 0, q1 = Math.round(q * 10) / 10;
     const tone = !R ? 'none' : q1 < R.min ? 'ok' : q1 <= R.max ? 'warn' : 'bad';
-    return { k: def.k, nome: def.nome, lema: def.lema, t, teto, fundo, v: { nuc, div, deg, sat, def: c[1], conta }, G, Ge, n, parte: Ge / n, dep, T1, w, fora, eua, queda: { pct: q, eur: perda, tone }, nao };
+    const noAlvo = Math.abs(t[0] - pf.acoes.alvo) < 0.05, lema = def.k === 'moderado' || !noAlvo ? def.lema : (deg || sat) && def.lemaRisco ? def.lemaRisco : def.lemaAlvo;
+    return { k: def.k, nome: def.nome, lema, t, teto, fundo, v: { nuc, div, deg, sat, def: c[1], conta }, G, Ge, n, parte: Ge / n, dep, T1, w, fora, eua, euaSem, usTeto, sobe, sobePor, divPor, queda: { pct: q, eur: perda, tone }, nao };
   };
 
   nao.sat = !def.sat ? '' : P.satNao || (falta - conta > 0.5 ? 'fundo' : '');
+  // Over the drop accepted, the parts that add risk go: the satellite first, then the riskier ETF, whose share of the
+  // recipe joins the diversifying part: left to the base, it would add to the US weight when the base is a US fund.
+  const passa = () => !!R && Math.round(r.queda.pct * 10) / 10 > R.max;
   let r = faz(!!def.sat && !nao.sat);
-  if (r.v.sat && R && Math.round(r.queda.pct * 10) / 10 > R.max) { nao.sat = 'queda'; r = faz(false); }
+  if (r.v.sat && passa()) { nao.sat = 'queda'; r = faz(false); }
   else if (def.sat && !nao.sat && !r.v.sat) nao.sat = 'pequena';
+  if (r.v.deg && passa()) r = faz(false, false);
   return r;
 }
 
@@ -164,6 +199,33 @@ export function daLista(papel, F, fora = []) {
 const CAMPOS = { novo: 'Por depositar', conta: 'Já na conta (Cash)' };
 export const GARANTIA = 100000; // euros: the limit of the deposit guarantee, by client and by bank
 const REC_PERTO = 18; // months: recovery times closer than this get the note that says why
+const OUTRO_PICO = 12; // months: peaks further apart than this are of different falls
+export const SEGUNDA = 10; // %: the least each of two falls in a row has to be
+export const QUASE = 5; // %: how near its peak a portfolio has to have been for a new fall to count as a second one
+
+// Two falls in a row: after a fall of SEGUNDA % or more from the peak p, the portfolio came back to less than QUASE %
+// under that peak without reaching it (the high h), and then fell SEGUNDA % or more again, before the month it was back
+// at the peak (fim; the last month when it never was). Gives the highest such high: h, how far under the peak it was
+// (dist, %) and the fall after it (queda, %); null when there is none. The rallies inside one fall do not count: they
+// do not come that near the peak. It is what makes a portfolio take years longer to recover than another that was back
+// at its peak just before the second fall.
+export function duasQuedas(V, p, fim) {
+  let best = null, lo = p;
+  for (let h = p + 1; h < fim; h++) {
+    if (V[h] < V[lo]) { lo = h; continue; }
+    if (V[lo] > V[p] * (1 - SEGUNDA / 100) || V[h] >= V[p] || V[h] <= V[p] * (1 - QUASE / 100) || (best && V[h] <= V[best.h])) continue;
+    let min = V[h];
+    for (let k = h + 1; k <= fim; k++) if (V[k] < min) min = V[k];
+    const queda = (1 - min / V[h]) * 100;
+    if (queda >= SEGUNDA) best = { h, dist: (1 - V[h] / V[p]) * 100, queda };
+  }
+  return best;
+}
+// A fund of the whole world, by the kind of index its focus names (as Semelhanças reads it): the world, with or
+// without emerging markets. null when the focus is not one the page knows: nothing is then said about the fund.
+const mundial = (foco) => { const u = universoDe(foco); return u ? u === 'gl' || u === 'dm' : null; };
+const perto = (d) => (d < 0.05 ? 'a menos de 0,1%' : 'a ' + pct(d));
+const focoDe = (foco) => String(foco || '').replace(/^Ações, /, '').replace(/ \(.*$/, '');
 
 // The two amounts as typed (txt, txtConta) into numbers: valor (new money, null while nothing was asked) and conta, and
 // mau, the first field that is not an amount. An empty field is zero.
@@ -179,7 +241,7 @@ export function lePergunta(ui) {
 }
 
 // ---------- The view ----------
-const NOMES = { nuc: 'Ações: base global', div: 'Ações: diversificar', deg: 'Ações: mais risco', sat: 'Satélite de alto risco', def: 'Defensivo', conta: 'Conta' };
+const NOMES = { nuc: 'Ações: base', div: 'Ações: diversificar', deg: 'Ações: mais risco', sat: 'Satélite de alto risco', def: 'Defensivo', conta: 'Conta' };
 const QUEDA_TAG = { ok: 'dentro do que aceitas', warn: 'no limite do que aceitas', bad: 'acima do que aceitas', none: 'sem limite definido' };
 
 // an: the analysis of the ETF base (recomendacoes.js analyse), or null without the base or the filters.
@@ -189,7 +251,7 @@ const QUEDA_TAG = { ok: 'dentro do que aceitas', warn: 'no limite do que aceitas
 // an amount, the three scenarios (cols), the rows of the table (linhas, indic) and why each one is as it is (porque).
 export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const f = fmt, pf = S.perfil || null, pl = S.plano || null, R = S.risco || null, nomes = M.nomes || {};
-  const vm = { txt: ui.txt, txtConta: ui.txtConta || '', mau: '', sat: ui.sat, valor: null, novo: 0, naConta: 0, erro: '', cols: null, linhas: [], indic: [], porque: [], produtos: [], antes: [], nota: '', satLigavel: false, chip: 'estimativa' };
+  const vm = { txt: ui.txt, txtConta: ui.txtConta || '', mau: '', sat: ui.sat, valor: null, novo: 0, naConta: 0, erro: '', cols: null, linhas: [], indic: [], porque: [], produtos: [], antes: [], notas: [], satLigavel: false, chip: 'estimativa' };
 
   // ---- The money, by where it is: new money still to come in, and what the account already has.
   const pediu = !!pf && ui.valor !== null, novo = pediu ? ui.valor : 0, conta = (pediu && ui.conta) || 0, X = Math.round((novo + conta) * 100) / 100;
@@ -221,7 +283,16 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   // Everything the bank holds for the client is added up against the limit of the deposit guarantee.
   const noBanco = H[2] + novo;
   if (pediu && !vm.erro && noBanco > GARANTIA) vm.antes.push({ k: 'garantia', tone: 'warn', t: (novo ? 'Quando os ' + eur(novo) + ' entrarem, ficas' : 'Tens') + (novo ? ' com ' : ' ') + eur(Math.round(noBanco)) + ' em depósitos na Trade Republic, até comprares. A garantia de depósitos cobre até ' + eur(GARANTIA) + ' por cliente em cada banco: ' + (novo ? 'deposita por partes, ou compra o defensivo logo que o dinheiro entre.' : 'o que compras em ETF sai desta conta.') });
-  vm.agir = vm.antes.filter((x) => x.tone === 'warn').length;
+  // The plan's equity ETF, by the same facts as its product card: the ETF base first, then the public list.
+  const F = S.filtros || null, D = O.D || null, base = {}, refDate = (O.ds && O.ds.data) || today;
+  if (O.ds) O.ds.etfs.forEach((e) => { base[e.isin] = e; });
+  if (an) an.items.forEach((it) => { if (!base[it.isin]) base[it.isin] = it; });
+  const base0 = pl && pl.acoesIsin ? factos(pl.acoesIsin, inst(pl.acoesIsin, nomes[pl.acoesIsin]), base[pl.acoesIsin] || null, refDate) : null;
+  // What the scenarios did about the US weight is added once they are worked out (avisoBase).
+  const avisoBase = (fim) => 'O ETF de ações do teu plano (' + base0.tk + ') segue só uma parte do mundo (' + focoDe(base0.foco) + ')' + (base0.eua > EUA_MUNDO ? ', com ' + pct(base0.eua) + ' em empresas dos EUA' : '') + ': não é uma base global. Os cenários compram-no porque é o teu plano' + fim + '. Trocar de base é uma mudança ao plano, que se faz em Dados.';
+  if (base0 && mundial(base0.foco) === false) vm.antes.push({ k: 'base', tone: 'warn', t: avisoBase('') });
+  const agir = () => { vm.agir = vm.antes.filter((x) => x.tone === 'warn').length; };
+  agir();
 
   if (!pf) {
     vm.frase = { tone: 'none', t: 'Falta o teu perfil para dividir o dinheiro em cenários: são os alvos e as bandas de cada classe que dizem quanto risco cabe na carteira.' };
@@ -238,9 +309,6 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   Object.assign(vm, { valor: X, novo, naConta: conta });
 
   // ---- The product of each part: the plan's, one already held, the pick of the ETF base, then the public list.
-  const F = S.filtros || null, D = O.D || null, base = {}, refDate = (O.ds && O.ds.data) || today;
-  if (O.ds) O.ds.etfs.forEach((e) => { base[e.isin] = e; });
-  if (an) an.items.forEach((it) => { if (!base[it.isin]) base[it.isin] = it; });
   const prod = (isin, k, extra = {}) => {
     const q = factos(isin, inst(isin, nomes[isin]), base[isin] || null, refDate);
     return { ...q, k, us: q.eua === null || q.eua === undefined ? (k === 'nuc' ? EUA_MUNDO / 100 : k === 'def' ? 0 : 1) : q.eua / 100, tem: !!C.posBy[isin], ...extra };
@@ -252,6 +320,8 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const deg = pick(2) ? prod(pick(2), 'deg') : null;
   const dvI = pl ? pl.defIsin : daL('def'), dv = dvI ? prod(dvI, 'def', { plano: !!pl }) : { k: 'def', isin: null, tk: '', us: 0, tem: false };
   const E = { nuc, div, deg, def: dv };
+  // The base is called global only when it is a fund of the whole world.
+  const eGlobal = mundial(nuc.foco), baseNome = eGlobal ? 'base global' : 'base', nomeDe = { ...NOMES, nuc: eGlobal ? 'Ações: base global' : nuc.plano ? 'Ações: ETF do plano' : NOMES.nuc };
 
   // ---- Each scenario on its own history, when the page has the series: the euros of each series after the buys. A
   // fund without a series of its own uses the FTSE All-World, or the STOXX Europe 600 when it is a fund of Europe.
@@ -279,27 +349,28 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   vm.satLigavel = arr.v.sat > 0 || (!ui.sat && faz(CENARIOS[2], semSat).v.sat > 0);
   const sinal = (v) => (v >= 0 ? '+' : '') + pct(v), per = D ? { de: lab(D, 1), ate: lab(D, D.r.sp.length) } : null;
   if (D) cols.forEach((c) => {
-    const st = stats(D, pesos(c)), ys = st.years.filter((y) => !y.parcial), wy = ys.reduce((x, y) => (y.r < x.r ? y : x), ys[0]), r10 = st.roll[10];
-    c.hist = { cagr: st.cagr * 100, real: st.real * 100, dd: st.mdd.dd * 100, de: lab(D, st.mdd.p), ate: lab(D, st.mdd.t), rec: st.mdd.rec === null ? null : st.mdd.rec - st.mdd.p, ano: wy.y, anoR: wy.r * 100, n10: r10.n, loss10: r10.loss };
+    const st = stats(D, pesos(c)), ys = st.years.filter((y) => !y.parcial), wy = ys.reduce((x, y) => (y.r < x.r ? y : x), ys[0]), r10 = st.roll[10], Vh = st.V, { p, t, rec } = st.mdd;
+    const seg = duasQuedas(Vh, p, rec === null ? Vh.length - 1 : rec);
+    c.hist = { cagr: st.cagr * 100, real: st.real * 100, dd: st.mdd.dd * 100, de: lab(D, p), ate: lab(D, t), rec: rec === null ? null : rec - p, volta: rec === null ? '' : lab(D, rec), pI: p, recI: rec, seg: seg && { h: seg.h, alto: lab(D, seg.h), dist: seg.dist, queda: seg.queda }, ano: wy.y, anoR: wy.r * 100, n10: r10.n, loss10: r10.loss };
   });
 
   // What each row buys, by name: the ticker, or what is still to choose.
   const rot = { nuc: nuc.tk || 'um ETF global de ações, por escolher', div: div ? div.tk : '', deg: deg ? deg.tk : '', sat: 'Bitcoin, na app da Trade Republic (opcional)', def: dv.tk || 'um ETF defensivo, por escolher', conta: 'fica na conta' };
-  vm.linhas = Object.keys(NOMES).filter((k) => k === 'nuc' || k === 'def' || k === 'conta' || cols.some((c) => c.v[k] > 0)).map((k) => ({ k, nome: NOMES[k], onde: rot[k], v: cols.map((c) => c.v[k]) }));
+  vm.linhas = Object.keys(NOMES).filter((k) => k === 'nuc' || k === 'def' || k === 'conta' || cols.some((c) => c.v[k] > 0)).map((k) => ({ k, nome: nomeDe[k], onde: k === 'nuc' && nuc.tk && eGlobal === false ? nuc.tk + ' · só ' + focoDe(nuc.foco) : rot[k], v: cols.map((c) => c.v[k]) }));
   const b = pf.acoes, chipFora = (c) => (c.fora[0] ? { t: c.fora[0] + ' da banda', tone: 'warn' } : null);
   const tipW = (c) => ({ title: c.nome + ': a carteira depois', lines: CLASSES.map(([k, nome], i) => [nome, pct(w0[i]) + ' para ' + pct(c.w[i]), c.fora[i] ? 'warn' : 'ok']).concat(CLASSES.map(([k, nome], i) => ['Procura em ' + nome.toLowerCase(), pct(c.t[i]) + ' (banda de ' + pf[k].min + ' a ' + pf[k].max + '%)'])), note: 'Aos preços em uso, sem vender nada.' });
   const SN = { aw: 'o FTSE All-World', eu: 'o STOXX Europe 600', ca: 'o monetário', ob: 'as obrigações do Estado da zona euro' };
   const semSerie = ['nuc', 'div', 'deg', 'def'].filter((k) => E[k] && E[k].isin && sK[k] && !sK[k].own && cols.some((c) => c.v[k] > 0)).map((k) => E[k].tk + ' (usa ' + SN[sK[k].k] + ')');
   const tipH = (c) => ({ title: c.nome + ': de ' + per.de + ' a ' + per.ate, lines: [['Retorno por ano', sinal(c.hist.cagr)], ['Acima da inflação', sinal(c.hist.real)], ['Pior queda', pct(c.hist.dd) + ', de ' + c.hist.de + ' a ' + c.hist.ate, 'bad'],
-    ['Até voltar ao pico', c.hist.rec === null ? 'ainda não voltou' : dur(c.hist.rec)], ['Pior ano civil', c.hist.ano + ': ' + pct(c.hist.anoR)], ['Períodos de 10 anos com perda', c.hist.loss10 + ' de ' + c.hist.n10]],
+    ['Até voltar ao pico', c.hist.rec === null ? 'ainda não voltou' : dur(c.hist.rec) + ', em ' + c.hist.volta]].concat(c.hist.seg ? [['Outra queda antes disso', pct(c.hist.seg.queda) + ', desde ' + c.hist.seg.alto + ' (' + perto(c.hist.seg.dist) + ' do pico)', 'warn']] : []).concat([ ['Pior ano civil', c.hist.ano + ': ' + pct(c.hist.anoR)], ['Períodos de 10 anos com perda', c.hist.loss10 + ' de ' + c.hist.n10]]),
     note: 'A carteira depois das compras, com os pesos repostos uma vez por ano, sem impostos.' + (semSerie.length ? ' Sem série própria: ' + joinE(semSerie) + '.' : '') + (c.v.sat ? ' O satélite não entra aqui.' : '') });
   const anoChip = (c) => (R && R.ano ? (-c.hist.anoR > R.ano + 0.05 ? { t: 'acima do que aceitas', tone: 'bad' } : { t: 'dentro do que aceitas', tone: 'ok' }) : null);
   vm.indic = [
     { k: 'acoes', nome: 'Ações depois', sub: 'hoje ' + pct(w0[0]) + ' · banda de ' + b.min + ' a ' + b.max + '%', cel: cols.map((c) => ({ t: pct(c.w[0]), chip: chipFora(c), tip: tipW(c) })) },
-    us0 !== null || cols.some((c) => c.eua !== null) ? { k: 'eua', nome: 'EUA nas ações', sub: us0 === null ? 'hoje sem ações' : 'hoje ' + pct(us0), cel: cols.map((c) => ({ t: c.eua === null ? 'sem ações' : pct(c.eua) })) } : null,
+    us0 !== null || cols.some((c) => c.eua !== null) ? { k: 'eua', nome: 'EUA nas ações', sub: (us0 === null ? 'hoje sem ações' : 'hoje ' + pct(us0)) + ' · índice mundial ' + pct(EUA_MUNDO), cel: cols.map((c) => ({ t: c.eua === null ? 'sem ações' : pct(c.eua), chip: c.sobe ? { t: 'sobe', tone: 'warn' } : null })) } : null,
     D ? { k: 'retorno', nome: 'Retorno desde ' + per.de.slice(3), sub: 'por ano · acima da inflação', cel: cols.map((c) => ({ t: sinal(c.hist.cagr) + ' · ' + sinal(c.hist.real), tip: tipH(c) })) } : null,
     { k: 'queda', nome: 'Pior queda desde 1999', sub: R ? 'aceitas até ' + R.max + '%' : 'sem limite definido', cel: cols.map((c) => ({ t: '-' + pct(c.queda.pct) + ' · -' + eur(Math.round(c.queda.eur)), chip: R ? { t: QUEDA_TAG[c.queda.tone], tone: c.queda.tone } : null, tip: D ? tipH(c) : null })) },
-    D ? { k: 'recupera', nome: 'Tempo até recuperar', sub: 'da pior queda, desde o pico', cel: cols.map((c) => ({ t: c.hist.rec === null ? 'ainda não voltou' : dur(c.hist.rec) })) } : null,
+    D ? { k: 'recupera', nome: 'Tempo até recuperar', sub: 'da pior queda, desde o pico', cel: cols.map((c) => ({ t: c.hist.rec === null ? 'ainda não voltou' : dur(c.hist.rec), sub: c.hist.rec === null ? 'pico em ' + c.hist.de : 'de ' + c.hist.de + ' a ' + c.hist.volta, chip: c.hist.seg ? { t: 'duas quedas seguidas', tone: 'none' } : null, tip: tipH(c) })) } : null,
     D ? { k: 'ano', nome: 'Pior ano civil', sub: R && R.ano ? 'aceitas até ' + R.ano + '%' : 'desde ' + per.de.slice(3), cel: cols.map((c) => ({ t: c.hist.ano + ': ' + pct(c.hist.anoR), chip: anoChip(c) })) } : null,
     { k: 'entrada', nome: 'Como entrar', sub: 'as compras de ações', cel: cols.map((c) => ({ t: !c.Ge ? 'sem compras de ações' : c.n > 1 ? 'em ' + c.n + ' meses, ' + eur(Math.round(c.parte)) + ' por mês' : 'de uma vez' })) },
   ].filter(Boolean);
@@ -313,7 +384,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const estado = (q) => (q.plano ? (q.tem ? 'já tens, é o do teu plano' : 'é o do teu plano') : q.tem ? 'já tens' : 'novo na carteira');
   vm.produtos = ['nuc', 'div', 'deg', 'def'].filter((k) => E[k] && E[k].isin && cols.some((c) => c.v[k] > 0)).map((k) => {
     const q = E[k];
-    return { k, papel: NOMES[k], isin: q.isin, tk: q.tk, nome: q.nome, foco: q.foco, carac: carac(q), filtros: filtra(q, F, terDe(k)), hist: histTxt(q), longo: longoTxt(q), origem: { base: 'dados da base de ETF', lista: 'dados da lista pública', extrato: 'só o que o teu extrato diz' }[q.origem], estado: estado(q), v: cols.map((c) => c.v[k]) };
+    return { k, papel: nomeDe[k], isin: q.isin, tk: q.tk, nome: q.nome, foco: q.foco, carac: carac(q), filtros: filtra(q, F, terDe(k)), hist: histTxt(q), longo: longoTxt(q), origem: { base: 'dados da base de ETF', lista: 'dados da lista pública', extrato: 'só o que o teu extrato diz' }[q.origem], estado: estado(q), v: cols.map((c) => c.v[k]) };
   });
   if (cols.some((c) => c.v.sat > 0)) vm.produtos.push({ k: 'sat', papel: NOMES.sat, isin: '', tk: 'Bitcoin', nome: 'comprado na app da Trade Republic, opcional', foco: 'Criptoativo', carac: ['sem ISIN', 'não é um fundo', 'não dá juros nem dividendos'], filtros: { tone: 'warn', t: 'fora dos teus filtros: não é um ETF' }, hist: '', longo: '', origem: '', estado: 'fora do que o Folio acompanha', v: cols.map((c) => c.v.sat) });
 
@@ -337,12 +408,14 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     return inicio + resto + (c.v.sat ? ' Opcional: ' + eur(c.v.sat) + ' de Bitcoin.' : '') + (c.v.conta ? ' Ficam na conta ' + eur(c.v.conta) + (m.length > 1 ? ', mais o que espera pelas partes seguintes.' : '.') : '');
   };
 
-  // With money in both places, what the first month buys today with the account's, after the emergency fund: the shares
-  // first, whose entry is already in parts, then the defensive. An order is split in two only when both are worth it.
+  // With money in both places, what the first month buys today with the account's, after the emergency fund: first the
+  // class that is furthest under what the scenario looks for, so that the account's money never adds to a class that is
+  // already above it while the other waits. An order is split in two only when both parts are worth it.
   const hoje = (c) => {
     let r = conta && novo ? Math.floor(Math.max(0, conta - falta)) : 0;
-    const ja = [], depois = [];
-    for (const x of meses(c)[0] || []) {
+    const m0 = meses(c)[0] || [], defP = c.t[1] - w0[1] > c.t[0] - w0[0], ja = [], depois = [];
+    const fila = defP ? m0.filter((x) => x.q === dv).concat(m0.filter((x) => x.q !== dv)) : m0;
+    for (const x of fila) {
       let v = Math.min(r, x.v);
       if (v < x.v && (v < PEQUENA || x.v - v < PEQUENA)) v = 0;
       if (v) ja.push({ ...x, v });
@@ -355,6 +428,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
 
   // ---- The conclusion: the moderate scenario, which follows the profile, and how far the other two are from it.
   const buys = meses({ ...mod, n: 1 })[0] || [];
+  const nenhum = !!R && cols.every((c) => c.queda.tone === 'bad'), cabe = R ? acoesDaQueda(R.max) : 0, caiu = D ? 'caiu' : 'teria caído cerca de';
   const dP = pru.G - mod.G, dA = arr.G - mod.G, dif = (d) => (d < 0 ? 'menos ' : 'mais ') + eur(Math.abs(d)) + ' de ações';
   const lado = !mod.G && !pru.G && !arr.G ? ' Nenhum dos três compra ações: já pesam mais do que qualquer cenário procura.'
     : !dP && !dA ? ' Com este valor, o prudente e o arrojado compram o mesmo de ações.'
@@ -363,8 +437,22 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     tone: mod.fora.some(Boolean) || mod.queda.tone === 'bad' ? 'warn' : 'ok',
     t: 'Com ' + eur(X) + (novo && conta ? ' (' + eur(novo) + ' por depositar e ' + eur(conta) + ' na conta)' : '') + ', o cenário moderado, o que segue os alvos do teu perfil, ' + (buys.length ? 'compra ' + lista(buys) + (mod.v.conta ? ' e deixa ' + eur(mod.v.conta) + ' na conta' : '') : 'deixa ' + eur(mod.v.conta) + ' na conta') + '.' + lado
       + (mod.fora.some(Boolean) ? ' Sem vender, este valor não chega para pôr todas as classes dentro das bandas.' : '')
-      + (mod.queda.tone === 'bad' ? ' Uma carteira assim caiu ' + pct(mod.queda.pct) + ' na pior queda desde 1999, mais do que os ' + R.max + '% que aceitas.' : ''),
+      + (nenhum ? ' Nenhum dos três cabe nos ' + R.max + '% de queda que aceitas: até o prudente' + (pru.w[0] < mod.w[0] - 0.05 ? ', o de menos ações, ' : ' ') + caiu + ' ' + pct(pru.queda.pct) + ' na pior queda desde 1999.' + (cabe < b.min - 0.05 ? ' Pelas carteiras-modelo, só com cerca de ' + f(cabe) + '% de ações é que cabia, e a tua banda começa em ' + b.min + '%.' : '') + ' Decide primeiro, no Perfil, se aceitas mais queda ou se queres menos ações.'
+        : mod.queda.tone === 'bad' ? ' Uma carteira assim ' + caiu + ' ' + pct(mod.queda.pct) + ' na pior queda desde 1999, mais do que os ' + R.max + '% que aceitas.' : ''),
   };
+  // "Antes de investir", with the scenarios worked out. The drop of the scenario that follows the profile, as the table
+  // has it; when only the estimate for the profile's target is over the limit, both figures, each with its source, and
+  // still a point to see. And what the scenarios did about the US weight of a base that is not a world fund.
+  const ri = vm.antes.findIndex((x) => x.k === 'risco'), modTxt = 'epois das compras do moderado, o cenário que segue os alvos do teu perfil, a carteira fica com ' + pct(mod.w[0]) + ' de ações e ' + caiu + ' ' + pct(mod.queda.pct) + ' na pior queda desde 1999: ';
+  if (R && mod.queda.tone === 'bad') vm.antes[ri] = { k: 'risco', tone: 'warn', t: 'D' + modTxt + 'mais do que os ' + R.max + '% que aceitas.' + (nenhum ? ' Nenhum dos três cenários cabe nesse limite.' : '') + ' Os cenários seguem as bandas do perfil; decide primeiro se aceitas mais queda ou se queres menos ações.' };
+  else if (R && vm.antes[ri].tone === 'warn') vm.antes[ri] = { k: 'risco', tone: 'warn', t: 'Pelas carteiras-modelo do Perfil, uma carteira com ' + pf.acoes.alvo + '% de ações, o alvo do teu perfil, caiu ' + pct(piorQueda(pf.acoes.alvo)) + ' na pior queda desde 1999: mais do que os ' + R.max + '% que aceitas. D' + modTxt + 'dentro desse limite. Decide primeiro se aceitas mais queda ou se queres menos ações no alvo.' };
+  const bi = vm.antes.findIndex((x) => x.k === 'base');
+  if (bi >= 0 && base0.eua > EUA_MUNDO) {
+    const sobem = cols.filter((c) => c.sobe), comprou = cols.some((c) => c.Ge > 0);
+    vm.antes[bi] = { ...vm.antes[bi], t: avisoBase(!comprou ? '' : sobem.length ? ', e ' + (sobem.length === cols.length ? 'nos três cenários' : 'no ' + joinE(sobem.map((c) => c.nome.toLowerCase()))) + ' as compras sobem o peso dos EUA nas tuas ações (linha «EUA nas ações»)'
+      : us0 !== null && us0 >= EUA_MUNDO ? ', e juntam-lhe o que é preciso para o peso dos EUA nas tuas ações não subir' : ', e juntam-lhe o que é preciso para as tuas ações não ficarem com mais EUA do que um índice mundial (' + pct(EUA_MUNDO) + ')') };
+  }
+  agir();
 
   // ---- Why each scenario is as it is.
   const p0 = (v) => f(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1) + '%';
@@ -376,22 +464,37 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     else if (c.w[0] < c.t[0] - 0.15) L.push(c.v.sat && (c.dep[0] + c.v.sat) / (c.T1 + c.v.sat) * 100 >= c.t[0] - 0.15 ? 'As ações ficam em ' + pct(c.w[0]) + ': o satélite não conta na carteira que o Folio mede.' : 'Este valor não chega para as ações subirem até lá: ficam em ' + pct(c.w[0]) + '.');
     if (c.fundo) L.push('O fundo de emergência vem primeiro: ' + eur(c.v.conta) + ' ficam na conta.');
     if (c.G > 0) {
-      if (!def.div && !def.deg) L.push('As compras de ações vão todas para a base global' + (nuc.tk ? ' (' + nuc.tk + ')' : '') + ': um só fundo, o mais espalhado.');
-      if (c.v.div) L.push(eur(c.v.div) + ' vão para fora dos EUA (' + div.tk + (div.foco ? ': ' + div.foco.replace(/^Ações, /, '') : '') + '): as tuas ações têm ' + pct(us0 === null ? nuc.us * 100 : us0) + ' em empresas dos EUA, mais do que um índice mundial (' + pct(EUA_MUNDO) + '), e ficam com ' + pct(c.eua) + '.');
-      else if (c.nao.div === 'neutro') L.push('Sem parte para diversificar: as tuas ações não têm mais EUA do que um índice mundial (' + pct(EUA_MUNDO) + ').');
+      const baseTxt = nuc.tk ? ' (' + nuc.tk + ')' : '';
+      if (eGlobal === false) L.push((nuc.plano ? 'A base é o ETF de ações do teu plano' : 'A base') + baseTxt + (nuc.plano ? ', de foco «' : ' tem o foco «') + focoDe(nuc.foco) + '»: não é um fundo do mundo inteiro.');
+      else if (!def.div && !def.deg && !c.v.div) L.push('As compras de ações vão todas para a base' + (eGlobal ? ' global' : '') + baseTxt + (eGlobal ? ': um só fundo, o mais espalhado.' : '.'));
+      const subia = us0 !== null && us0 >= EUA_MUNDO, mundoTxt = 'um índice mundial (' + pct(EUA_MUNDO) + ')';
+      if (c.v.div) {
+        const para = eur(c.v.div) + (div.us > 0 ? ' vão para um fundo com menos EUA (' : ' vão para fora dos EUA (') + div.tk + (div.foco ? ': ' + div.foco.replace(/^Ações, /, '') : '') + '): ';
+        // Each sentence only as far as the figures go: what the shares would have without this part, and what they have with it.
+        const porque = c.divPor === 'receita' && subia ? 'as tuas ações têm ' + pct(us0) + ' em empresas dos EUA, mais do que ' + mundoTxt
+          : 'sem esta parte, as tuas ações ' + (subia ? 'passavam de ' + pct(us0) + ' para ' + pct(c.euaSem) + ' em empresas dos EUA' : 'ficavam com ' + pct(c.euaSem) + ' em empresas dos EUA, mais do que ' + mundoTxt);
+        const fica = c.divPor === 'receita' ? (subia ? ', e ficam com ' + pct(c.eua) + '.' : '. Assim ficam com ' + pct(c.eua) + '.')
+          : c.sobe ? '.' : subia ? '. Assim ficam com ' + pct(c.eua) + ': este cenário não aumenta o peso dos EUA.' : '. Assim ficam com ' + pct(c.eua) + ', sem passar de ' + mundoTxt + '.';
+        L.push(para + porque + fica);
+      }
+      if (c.sobe) L.push((subia ? (c.v.div ? 'Mesmo assim, as compras sobem' : 'As compras em ' + nuc.tk + ' sobem') + ' o peso dos EUA nas tuas ações de ' + pct(us0) + ' para ' + pct(c.eua) : (c.v.div ? 'Mesmo assim, as' : 'As') + ' compras deixam as tuas ações com ' + pct(c.eua) + ' em empresas dos EUA, mais do que ' + mundoTxt)
+        + { sem: ': não há um fundo sem EUA que passe os teus filtros para o evitar.', igual: div && (div.eua === null || div.eua === undefined) ? ': não se sabe o peso dos EUA do fundo para diversificar (' + div.tk + ').' : ': o fundo para diversificar (' + (div ? div.tk : '') + ') não tem menos EUA do que a base.',
+          pequena: ': a parte para o evitar ficava abaixo de ' + eur(PEQUENA) + '.', curto: ': a parte com menos EUA não chega para o evitar.' }[c.sobePor]);
+      else if (c.nao.div === 'neutro') L.push('Sem parte para diversificar: depois destas compras, as tuas ações ficam com ' + pct(c.eua) + ' em empresas dos EUA' + (usVisto(c.eua) <= usVisto(EUA_MUNDO) ? ', não mais do que ' + mundoTxt + '.' : ', a menos de ' + eur(PEQUENA) + ' de compras do peso de ' + mundoTxt + '.'));
       else if (c.nao.div === 'sem') L.push('Sem parte para diversificar: nenhum ETF dessa categoria passou os teus filtros.');
-      else if (c.nao.div === 'pequena') L.push('A parte para diversificar ficava abaixo de ' + eur(PEQUENA) + ' e juntou-se à base global.');
+      else if (c.nao.div === 'pequena') L.push('A parte para diversificar ficava abaixo de ' + eur(PEQUENA) + ' e juntou-se à ' + baseNome + '.');
       if (c.v.deg) L.push(eur(c.v.deg) + ' vão para «diversificar com mais risco» (' + deg.tk + (deg.foco ? ': ' + deg.foco.replace(/^Ações, /, '') : '') + '): oscila mais do que a base, dentro do limite de risco da categoria.');
       else if (c.nao.deg === 'sem') L.push(an ? 'Sem parte de mais risco: nenhum ETF dessa categoria passou os teus filtros e o limite de risco.' : 'Sem parte de mais risco: só com a base de ETF se mede o risco de cada fundo.');
-      else if (c.nao.deg === 'pequena') L.push('A parte de mais risco ficava abaixo de ' + eur(PEQUENA) + ' e juntou-se à base global.');
-      if (c.v.sat) L.push(eur(c.v.sat) + ' podem ir para um satélite de alto risco, como Bitcoin: no teste da queda conta como perdido por inteiro. É opcional: sem ele, este valor vai para a base global.');
+      else if (c.nao.deg === 'queda') L.push('Sem parte de mais risco: com ela, a pior queda passava do que aceitas (' + R.max + '%). O valor dela vai para ' + (div ? 'diversificar, até ao peso dos EUA de um índice mundial, e o resto para a ' : 'a ') + baseNome + '.');
+      else if (c.nao.deg === 'pequena') L.push('A parte de mais risco ficava abaixo de ' + eur(PEQUENA) + ' e juntou-se à ' + baseNome + '.');
+      if (c.v.sat) L.push(eur(c.v.sat) + ' podem ir para um satélite de alto risco, como Bitcoin: no teste da queda conta como perdido por inteiro. É opcional: sem ele, este valor vai para a ' + baseNome + '.');
       else if (def.sat) L.push({ desligado: 'Sem satélite de alto risco: desligaste-o.', risco: 'Sem satélite de alto risco: falta definir a queda que aceitas.', prazo: 'Sem satélite de alto risco: o teu prazo é curto.', semfundo: 'Sem satélite de alto risco: falta definir o fundo de emergência.', fundo: 'Sem satélite de alto risco: o fundo de emergência ainda não fica completo.', queda: 'Sem satélite de alto risco: com ele, a pior queda passava do que aceitas (' + (R ? R.max : '') + '%).', pequena: 'Sem satélite de alto risco: ficava abaixo de ' + eur(PEQUENA) + '.' }[c.nao.sat] || '');
       L.push(c.n > 1 ? 'As compras de ações entram em ' + c.n + ' partes, uma por mês (' + eur(Math.round(c.parte)) + ' de cada vez): se o mercado cair logo a seguir, só uma parte já lá está. O que espera fica na conta; o defensivo compra-se de uma vez.'
         : def.fases > 1 ? 'As compras de ações entram de uma vez: são menos de ' + FASEAR + '% do património' + (c.Ge > FASEAR / 100 * (c.T1 + c.v.sat) ? ', ou as partes ficavam pequenas de mais' : '') + '.' : 'As compras de ações entram de uma vez.');
       const novos = [c.v.nuc && !nuc.tem && nuc.tk, c.v.div && div && !div.tem && div.tk, c.v.deg && deg && !deg.tem && deg.tk].filter(Boolean);
       if (novos.length) L.push('Acrescenta ' + (novos.length === 1 ? 'um fundo novo' : novos.length + ' fundos novos') + ' à carteira (' + joinE(novos) + '): confirma na app da Trade Republic que ' + (novos.length === 1 ? 'existe e lê o KID' : 'existem e lê o KID de cada um') + ' antes de comprar.');
     }
-    if (c.hist) L.push('De ' + per.de + ' a ' + per.ate + ', uma carteira assim rendeu ' + sinal(c.hist.cagr) + ' por ano (' + sinal(c.hist.real) + ' acima da inflação); a pior queda foi de ' + pct(c.hist.dd) + ', de ' + c.hist.de + ' a ' + c.hist.ate + (c.hist.rec === null ? ', e ainda não voltou ao pico' : ', e voltou ao pico ' + dur(c.hist.rec) + ' depois dele') + '; o pior ano foi ' + c.hist.ano + ' (' + pct(c.hist.anoR) + ').');
+    if (c.hist) L.push((c.hist.seg ? 'Duas quedas seguidas: em ' + c.hist.seg.alto + ' a carteira estava ' + perto(c.hist.seg.dist) + ' do pico de ' + c.hist.de + ' quando caiu outra vez, ' + pct(c.hist.seg.queda) + '. ' : '') + 'De ' + per.de + ' a ' + per.ate + ', uma carteira assim rendeu ' + sinal(c.hist.cagr) + ' por ano (' + sinal(c.hist.real) + ' acima da inflação); a pior queda foi de ' + pct(c.hist.dd) + ', de ' + c.hist.de + ' a ' + c.hist.ate + (c.hist.rec === null ? ', e ainda não voltou ao pico' : ', e voltou ao pico ' + dur(c.hist.rec) + ' depois dele') + '; o pior ano foi ' + c.hist.ano + ' (' + pct(c.hist.anoR) + ').');
     if (c.fora.some(Boolean)) L.push('Depois, fora da banda: ' + joinE(CLASSES.map(([k, nome], i) => (c.fora[i] ? nome.toLowerCase() + ' ' + c.fora[i] + ' (' + pct(c.w[i]) + ', banda de ' + pf[k].min + ' a ' + pf[k].max + '%)' : '')).filter(Boolean)) + '.');
     return { k: c.k, nome: c.nome, lema: c.lema, ordens: ordens(c), linhas: L.filter(Boolean) };
   });
@@ -410,11 +513,32 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     return { k: c.k, lista, feito: lista.every(tem) };
   });
 
-  // The time to recover hardly tells the scenarios apart, and the page says why: fewer shares fall less, but the way back
-  // up comes from the same shares.
-  if (D && cols.every((c) => c.hist.rec !== null)) {
+  // The notes under the table. The time to recover: a second fall before the portfolio was back at its peak is said, with
+  // how near the peak it was; otherwise, when the times hardly differ, why. Then the funds measured on another index.
+  vm.notas = [];
+  if (D) {
+    const o = (c) => 'o ' + c.nome.toLowerCase(), no = (c) => 'no ' + c.nome.toLowerCase(), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const com = cols.filter((c) => c.hist.seg), picos = cols.map((c) => c.hist.pI), outros = Math.max(...picos) - Math.min(...picos) > OUTRO_PICO;
+    if (com.length === cols.length) {
+      const ds = com.map((c) => c.hist.seg.dist), alto = com.every((c) => c.hist.seg.alto === com[0].hist.seg.alto) ? ' em ' + com[0].hist.seg.alto : '';
+      vm.notas.push('Nos três cenários houve duas quedas seguidas: a carteira ainda estava abaixo do pico (' + (perto(Math.min(...ds)) === perto(Math.max(...ds)) ? perto(ds[0]).replace(/^a /, '') : 'entre ' + pct(Math.min(...ds)) + ' e ' + pct(Math.max(...ds))) + ')' + alto + ' quando caiu outra vez. O tempo até recuperar conta desde o primeiro pico e junta as duas.');
+    } else com.forEach((c, i) => {
+      const h = c.hist;
+      let t = cap(o(c)) + ' estava ' + perto(h.seg.dist) + ' do pico de ' + h.de + ' em ' + h.seg.alto + ', quando veio outra queda, de ' + pct(h.seg.queda) + ': ' + (h.rec === null ? 'ainda não voltou a esse pico.' : 'só voltou a esse pico em ' + h.volta + ', ' + dur(h.rec) + ' depois.');
+      if (i === com.length - 1) {
+        // The others, by their own months: back at the peak of their worst fall by then, or with a worst fall that
+        // starts at that high or after it. Nothing is said of a scenario that is neither.
+        const resto = cols.filter((x) => !x.hist.seg), antes = resto.filter((x) => x.hist.recI !== null && x.hist.recI <= h.seg.h), segunda = resto.filter((x) => x.hist.pI >= h.seg.h);
+        if (antes.length) t += ' ' + cap(joinE(antes.map(o))) + ' já ' + (antes.length > 1 ? 'tinham' : 'tinha') + ' voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda.';
+        if (segunda.length) t += ' ' + cap(joinE(segunda.map((x) => no(x) + ' (pico em ' + x.hist.de + ')'))) + ' a pior queda é a segunda: os tempos não contam desde o mesmo pico.';
+      }
+      vm.notas.push(t);
+    });
+    // Without two falls in a row: worst falls that start more than a year apart are not the same fall.
+    if (!com.length && outros) vm.notas.push('A pior queda não é a mesma em todos os cenários: ' + joinE(cols.map((c) => no(c) + ' começa em ' + c.hist.de)) + '. Os tempos até recuperar não contam desde o mesmo pico.');
     const rec = cols.map((c) => c.hist.rec), dw = arr.w[0] - pru.w[0];
-    if (dw > 0.5 && Math.max(...rec) - Math.min(...rec) <= REC_PERTO) vm.nota = 'O tempo até recuperar muda pouco entre os cenários porque todos caem e recuperam com as mesmas ações: com menos ações a carteira cai menos, mas também sobe mais devagar. O que muda é a perda pelo caminho: ' + eur(Math.round(pru.queda.eur)) + ' no prudente (' + pct(pru.w[0]) + ' de ações) e ' + eur(Math.round(arr.queda.eur)) + ' no arrojado (' + pct(arr.w[0]) + ').';
+    if (!com.length && !outros && rec.every((x) => x !== null) && dw > 0.5 && Math.max(...rec) - Math.min(...rec) <= REC_PERTO) vm.notas.push('O tempo até recuperar muda pouco entre os cenários porque todos caem e recuperam com as mesmas ações: com menos ações a carteira cai menos, mas também sobe mais devagar. O que muda é a perda pelo caminho: ' + eur(Math.round(pru.queda.eur)) + ' no prudente (' + pct(pru.w[0]) + ' de ações) e ' + eur(Math.round(arr.queda.eur)) + ' no arrojado (' + pct(arr.w[0]) + ').');
+    if (semSerie.length) vm.notas.push('No histórico, ' + joinE(semSerie.map((x) => x.replace(/ \(usa (.*)\)$/, ' conta como $1'))) + ', por não ' + (semSerie.length > 1 ? 'terem' : 'ter') + ' série própria.');
   }
 
   let pd = null;
@@ -439,11 +563,11 @@ export function renderCenarios(vm) {
     const chip = (c) => (c ? `<br><span class="state ${c.tone}">${esc(c.t)}</span>` : '');
     const head = `<thead><tr><th scope="col"><span class="vh">Para onde vai o dinheiro</span></th>${vm.cols.map((c) => `<th scope="col"><span class="t d">${esc(c.nome)}</span><span class="nm">${esc(c.lema)}</span></th>`).join('')}</tr></thead>`;
     const money = vm.linhas.map((l) => `<tr><th scope="row">${esc(l.nome)}<small>${esc(l.onde)}</small></th>${l.v.map((v) => `<td>${v ? `<b>${eur(v)}</b>` : '<span class="nil">nada</span>'}</td>`).join('')}</tr>`).join('');
-    const ind = vm.indic.map((r) => `<tr class="ci"><th scope="row">${esc(r.nome)}<small>${esc(r.sub)}</small></th>${r.cel.map((x) => `<td${tipAttr(x.tip)}>${esc(x.t)}${chip(x.chip)}</td>`).join('')}</tr>`).join('');
+    const ind = vm.indic.map((r) => `<tr class="ci"><th scope="row">${esc(r.nome)}<small>${esc(r.sub)}</small></th>${r.cel.map((x) => `<td${tipAttr(x.tip)}>${esc(x.t)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}${x.sub ? chip(x.chip).replace('<br>', '') : chip(x.chip)}</td>`).join('')}</tr>`).join('');
     const reg = vm.registos.some(Boolean) ? `<tr class="soecra"><th scope="row">Vais seguir um?<small>para o Plano o saber</small></th>${vm.registos.map((r, i) => `<td>${!r ? '' : r.feito ? `<span class="state ok" id="rcFeito-${r.k}" tabindex="-1">registado</span>` : `<button type="button" class="btn ghost" data-rcreg="${r.k}" aria-label="Registar o cenário ${esc(vm.cols[i].nome.toLowerCase())}">Registar</button>`}</td>`).join('')}</tr>` : '';
     tabela = `<p class="hint cnh"><span class="state none">${esc(vm.chip)}</span></p>
 <div class="rcmp curta cen"><table class="n">${head}<tbody>${money}${ind}${reg}</tbody></table></div>
-${vm.nota ? `<p class="hint">${esc(vm.nota)}</p>` : ''}
+${vm.notas.map((t) => `<p class="hint cnota">${esc(t)}</p>`).join('')}
 ${vm.produtos.length ? `<p class="cph">Os produtos</p><ul class="cprod">${vm.produtos.map((q) => `<li><p class="cp1"><b>${esc(q.tk)}</b> ${esc(q.nome)}</p><p class="cp2">${esc(q.papel)}${q.isin ? ` · ISIN <span class="n" data-nomask>${esc(q.isin)}</span>` : ''} · ${esc(q.estado)}</p><p class="cp2">${esc(q.carac.join(' · '))}</p><p class="cp3"><span class="state ${q.filtros.tone}">${esc(q.filtros.t)}</span></p></li>`).join('')}</ul>` : ''}
 ${vm.satLigavel ? `<p><button type="button" class="btn ghost" id="rcSat" aria-pressed="${vm.sat}">${vm.sat ? 'Satélite de alto risco incluído no arrojado' : 'Sem satélite de alto risco'}</button></p>` : ''}
 ${vm.registos.some((r) => r && r.feito) ? '<p class="fine">Os reforços registados veem-se e removem-se em <a href="#plano/pontual">Plano, «Reforço pontual»</a>.</p>' : vm.registos.some(Boolean) ? '<p class="fine soecra">Regista o cenário que fores seguir: sem isso, a «Execução do plano» conta estas compras como um desvio do plano mensal.</p>' : ''}`;
