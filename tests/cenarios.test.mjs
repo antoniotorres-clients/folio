@@ -326,16 +326,15 @@ test('the products are drawn under the scenarios, with ISIN and filters, and one
   assert.doesNotMatch(Object.values(K).join(''), /[\u2013\u2014]/);
 });
 
-test('the three amounts are read as typed: an empty field is zero, and the first that is not an amount is named', () => {
-  assert.deepEqual(lePergunta({ txt: '75.000', txtConta: '8000', txtPrazo: '' }), { valor: 75000, conta: 8000, prazo: 0, mau: '' });
-  assert.deepEqual(lePergunta({ txt: '', txtConta: ' ', txtPrazo: '' }), { valor: null, conta: 0, prazo: 0, mau: '' });
-  assert.deepEqual(lePergunta({ txt: '', txtConta: '', txtPrazo: '500,50' }), { valor: 0, conta: 0, prazo: 500.5, mau: '' });
-  for (const [k, q] of [['novo', { txt: 'x' }], ['conta', { txt: '1', txtConta: '-5' }], ['prazo', { txtPrazo: '1e99' }]]) {
+test('the two amounts are read as typed: an empty field is zero, and the first that is not an amount is named', () => {
+  assert.deepEqual(lePergunta({ txt: '75.000', txtConta: '8000' }), { valor: 75000, conta: 8000, mau: '' });
+  assert.deepEqual(lePergunta({ txt: '', txtConta: ' ' }), { valor: null, conta: 0, mau: '' });
+  assert.deepEqual(lePergunta({ txt: '', txtConta: '500,50' }), { valor: 0, conta: 500.5, mau: '' });
+  for (const [k, q] of [['novo', { txt: 'x' }], ['conta', { txt: '1', txtConta: '-5' }], ['conta', { txtConta: '1e99' }]]) {
     const r = lePergunta(q);
     assert.deepEqual([r.valor, r.mau], [null, k]);
   }
   assert.match(ver(0).erro, /^Escreve quanto tens para investir/);
-  assert.match(ver(0, S, { prazo: 8000 }).erro, /^Escreve quanto tens para investir/, 'a term deposit alone is nothing to invest');
 });
 
 test('money still to come in and money in the account are divided together, and the account\'s buys first', () => {
@@ -359,38 +358,12 @@ test('money still to come in and money in the account are divided together, and 
   assert.deepEqual(w.registos[2].lista[0].compras[S.plano.acoesIsin], w.cols[2].v.nuc);
 });
 
-test('a term deposit stays where it is, counts as defensive and never as the emergency fund', () => {
-  const sem = ver(50000), com = ver(50000, S, { prazo: 8000 }), incl = ver(50000, S, { prazo: 5000, incl: true });
-  assert.equal(com.valor, 50000, 'it is not part of what is invested');
-  com.cols.forEach((c, i) => {
-    assert.ok(Math.abs(soma(c) - 50000) < 0.01);
-    assert.ok(c.v.def < sem.cols[i].v.def, 'less of the defensive ETF');
-    assert.ok(Math.abs(c.T1 - sem.cols[i].T1 - 8000) < 5, 'the portfolio has the deposit on top');
-  });
-  assert.match(com.frase.t, /Os 8\.000 € a prazo ficam onde estão e contam como defensivo\./);
-  assert.equal(com.antes.find((x) => x.k === 'aprazo').tone, 'warn');
-  // Already in the balance: the total does not grow, and the account has that much less for the fund.
-  assert.ok(Math.abs(incl.cols[1].T1 - sem.cols[1].T1) < 5);
-  const f = (v) => v.antes.find((x) => x.k === 'fundo').t;
-  assert.equal(f(com), f(sem));
-  const naTR = { ...S, fora: [], fundo: { ...S.fundo } }, fe = naTR.fundo.despesas * naTR.fundo.meses;
-  assert.ok(fe > 1300 && fe <= 6300, 'the demo fund fits in the balance, not in what the deposit leaves');
-  assert.match(f(ver(50000, naTR, { prazo: 5000 })), /^Fundo de emergência completo/);
-  assert.match(f(ver(50000, naTR, { prazo: 5000, incl: true })), /^Faltam /);
-  assert.match(ver(50000, S, { prazo: 8000, incl: true }).erro, /não pode incluir um depósito a prazo de 8\.000,00 €/);
-  assert.match(ver(0, S, { conta: 3000, prazo: 5000, incl: true }).erro, /^A conta só tem 1\.300,00 € além do depósito a prazo/);
-  const K = renderCenarios(com);
-  assert.match(K.topo, /id="rcIncl"><span>O saldo da conta no Folio \(6\.300,00 €\) já inclui/);
-  assert.doesNotMatch(renderCenarios(sem).topo, /rcIncl/);
-});
-
-test('more in the bank than the deposit guarantee covers is said, with all the deposits added up', () => {
+test('more in the bank than the deposit guarantee covers is said, with the balance added', () => {
   const g = (v) => v.antes.find((x) => x.k === 'garantia');
   assert.equal(GARANTIA, 100000);
   assert.equal(g(ver(50000)), undefined);
-  assert.equal(g(ver(75000, S, { conta: 3000, prazo: 8000 })), undefined, '6.300 + 75.000 + 8.000 is under it');
-  assert.match(g(ver(90000, S, { prazo: 8000 })).t, /^Quando os 90\.000 € entrarem, ficas com 104\.300 € em depósitos/);
-  assert.equal(g(ver(90000, S, { prazo: 5000, incl: true })), undefined, 'a deposit in the balance counts once');
+  assert.equal(g(ver(90000, S, { conta: 3000 })), undefined, '6.300 + 90.000: the money in the account counts once');
+  assert.match(g(ver(98000)).t, /^Quando os 98\.000 € entrarem, ficas com 104\.300 € em depósitos/);
 });
 
 test('recovery times that hardly differ come with the reason and the euros that do', () => {

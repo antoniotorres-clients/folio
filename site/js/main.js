@@ -347,12 +347,11 @@ function start(gone, demo) {
     else return;
     paintReco();
   });
-  // The question of the scenarios: the three amounts are read when the form is sent, as in Plano's one-off reinforcement.
+  // The question of the scenarios: the two amounts are read when the form is sent, as in Plano's one-off reinforcement.
   $('#recomendacoes .pb').addEventListener('input', (e) => {
-    const k = { rcAmt: 'txt', rcConta: 'txtConta', rcPrazo: 'txtPrazo' }[e.target.id];
+    const k = { rcAmt: 'txt', rcConta: 'txtConta' }[e.target.id];
     if (k) RUI[k] = e.target.value;
   });
-  $('#recomendacoes .pb').addEventListener('change', (e) => { if (e.target.id === 'rcIncl') { RUI.incl = e.target.checked; paintReco(); } });
   $('#recomendacoes .pb').addEventListener('submit', (e) => {
     e.preventDefault();
     Object.assign(RUI, lePergunta(RUI));

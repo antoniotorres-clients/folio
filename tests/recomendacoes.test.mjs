@@ -29,7 +29,7 @@ const ROOT = { fonte: 'justETF', data: '2026-12-01', hora: '10:00', data_ref: '2
 ]};
 const R = norm(ROOT, null);
 const RB = { raw: ROOT, base: R.ds, fonte: 'Fonte fictícia.' };
-const UI0 = { ds: null, msgs: [], ter: false, rest: false, txt: '', txtConta: '', txtPrazo: '', valor: null, conta: 0, prazo: 0, mau: '', incl: false, sat: true };
+const UI0 = { ds: null, msgs: [], ter: false, rest: false, txt: '', txtConta: '', valor: null, conta: 0, mau: '', sat: true };
 
 test('a base is read with both decimal conventions, and bad lines are named', () => {
   assert.equal(recoNum('1.234,5'), 1234.5);

@@ -30,7 +30,7 @@ const domName = (c, i) => (DOM[c] ? DOM[c][i] : (i ? 'em ' : '') + c);
 
 // The state of the visit: the pasted base (or null), the open parts, and the question of the scenarios: the amount as
 // typed (txt) and as a number (valor, null until asked), whether it is already in the account, and the satellite.
-export const UI = { ds: null, msgs: [], ter: false, rest: false, txt: '', txtConta: '', txtPrazo: '', valor: null, conta: 0, prazo: 0, mau: '', incl: false, sat: true };
+export const UI = { ds: null, msgs: [], ter: false, rest: false, txt: '', txtConta: '', valor: null, conta: 0, mau: '', sat: true };
 
 // ---------- Reading a base (the embedded one or pasted JSON) ----------
 export function recoNum(v) {
