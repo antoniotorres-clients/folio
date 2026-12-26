@@ -97,15 +97,15 @@ export function cenario(def, P) {
     return def.fases > 1 && Ge > FASEAR / 100 * (V[0] + V[1] + V[2] + X - sat) ? Math.max(1, Math.min(def.fases, Math.floor(Math.min(...e) / PEQUENA))) : 1;
   };
 
-  const faz = (comSat) => {
-    const deg = us.deg === null ? 0 : parte(def.deg * G), sat = comSat ? parte(def.sat * G) : 0, B = G - deg - sat;
+  const faz = (comSat, comDeg = true) => {
+    const deg = us.deg === null || !comDeg ? 0 : parte(def.deg * G), sat = comSat ? parte(def.sat * G) : 0, B = G - deg - sat;
     // The diversifying part, after the riskier one: what brings the US weight of the shares down to the world's, and no
     // more than the recipe allows (receita); and never less than what keeps that weight from rising above today's, or
     // above the world's when today's is under it (manter), whatever the recipe, up to all of the base's buys. A rise
     // that does not change the weight shown is not one.
     const A1 = V[0] + G - sat, usMax = Math.max(m, V[0] > 0 ? usac / V[0] : m), semDiv = usac + B * us.nuc + deg * (us.deg || 0);
     const ate = (w) => (us.div !== null && us.nuc > us.div ? (semDiv - w * A1) / (us.nuc - us.div) : 0);
-    const neutro = ate(m), receita = parte(Math.min(def.div * G, Math.max(0, neutro)));
+    const neutro = ate(m), receita = parte(Math.min((def.div + (comDeg ? 0 : def.deg)) * G, Math.max(0, neutro)));
     let manter = A1 > 0 && usVisto(semDiv / A1 * 100) > usVisto(usMax * 100) ? parte(Math.min(B, Math.ceil(Math.max(0, ate(usMax)) - 1e-6))) : 0;
     if (manter > receita) {
       // A part bought only to hold the US weight does not cost the entry its months: it grows to what each month needs,
@@ -116,7 +116,7 @@ export function cenario(def, P) {
     }
     const div = Math.max(receita, manter), divPor = !div ? '' : manter > receita ? 'manter' : 'receita';
     nao.div = div ? '' : us.div === null ? (def.div ? 'sem' : '') : !def.div ? '' : neutro < PEQUENA ? 'neutro' : 'pequena';
-    nao.deg = !def.deg || deg ? '' : us.deg === null ? 'sem' : 'pequena';
+    nao.deg = !def.deg || deg ? '' : us.deg === null ? 'sem' : comDeg ? 'pequena' : 'queda';
     const nuc = G - div - deg - sat, etfs = [nuc, div, deg].filter((x) => x > 0), Ge = nuc + div + deg;
     const n = nDe([nuc, div, deg], sat);
     // After, at today's prices and less the cost of each order. The satellite leaves the portfolio these pages measure.
@@ -139,9 +139,13 @@ export function cenario(def, P) {
   };
 
   nao.sat = !def.sat ? '' : P.satNao || (falta - conta > 0.5 ? 'fundo' : '');
+  // Over the drop accepted, the parts that add risk go: the satellite first, then the riskier ETF, whose share of the
+  // recipe joins the diversifying part: left to the base, it would add to the US weight when the base is a US fund.
+  const passa = () => !!R && Math.round(r.queda.pct * 10) / 10 > R.max;
   let r = faz(!!def.sat && !nao.sat);
-  if (r.v.sat && R && Math.round(r.queda.pct * 10) / 10 > R.max) { nao.sat = 'queda'; r = faz(false); }
+  if (r.v.sat && passa()) { nao.sat = 'queda'; r = faz(false); }
   else if (def.sat && !nao.sat && !r.v.sat) nao.sat = 'pequena';
+  if (r.v.deg && passa()) r = faz(false, false);
   return r;
 }
 
@@ -481,6 +485,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
       else if (c.nao.div === 'pequena') L.push('A parte para diversificar ficava abaixo de ' + eur(PEQUENA) + ' e juntou-se à ' + baseNome + '.');
       if (c.v.deg) L.push(eur(c.v.deg) + ' vão para «diversificar com mais risco» (' + deg.tk + (deg.foco ? ': ' + deg.foco.replace(/^Ações, /, '') : '') + '): oscila mais do que a base, dentro do limite de risco da categoria.');
       else if (c.nao.deg === 'sem') L.push(an ? 'Sem parte de mais risco: nenhum ETF dessa categoria passou os teus filtros e o limite de risco.' : 'Sem parte de mais risco: só com a base de ETF se mede o risco de cada fundo.');
+      else if (c.nao.deg === 'queda') L.push('Sem parte de mais risco: com ela, a pior queda passava do que aceitas (' + R.max + '%). O valor dela vai para ' + (div ? 'diversificar, até ao peso dos EUA de um índice mundial, e o resto para a ' : 'a ') + baseNome + '.');
       else if (c.nao.deg === 'pequena') L.push('A parte de mais risco ficava abaixo de ' + eur(PEQUENA) + ' e juntou-se à ' + baseNome + '.');
       if (c.v.sat) L.push(eur(c.v.sat) + ' podem ir para um satélite de alto risco, como Bitcoin: no teste da queda conta como perdido por inteiro. É opcional: sem ele, este valor vai para a ' + baseNome + '.');
       else if (def.sat) L.push({ desligado: 'Sem satélite de alto risco: desligaste-o.', risco: 'Sem satélite de alto risco: falta definir a queda que aceitas.', prazo: 'Sem satélite de alto risco: o teu prazo é curto.', semfundo: 'Sem satélite de alto risco: falta definir o fundo de emergência.', fundo: 'Sem satélite de alto risco: o fundo de emergência ainda não fica completo.', queda: 'Sem satélite de alto risco: com ele, a pior queda passava do que aceitas (' + (R ? R.max : '') + '%).', pequena: 'Sem satélite de alto risco: ficava abaixo de ' + eur(PEQUENA) + '.' }[c.nao.sat] || '');

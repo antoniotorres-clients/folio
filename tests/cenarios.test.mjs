@@ -506,7 +506,7 @@ test('a scenario caught by a second fall just under its peak says so, with the d
   assert.match(v.porque[1].linhas.join(' '), /Duas quedas seguidas: em 04\/2007 a carteira estava a 0,4% do pico de 08\/2000 quando caiu outra vez, 25,5%\./);
   assert.doesNotMatch(v.porque[0].linhas.join(' '), /Duas quedas/);
   // A fund measured on another index is named under the table, not only in a tip.
-  assert.equal(v.notas[1], 'No histórico, DIV1 conta como o STOXX Europe 600 e DEG1 conta como o FTSE All-World, por não terem série própria.');
+  assert.equal(v.notas[1], 'No histórico, DIV1 conta como o STOXX Europe 600, por não ter série própria.');
   const K = renderCenarios(v);
   assert.match(K.topo, />12 anos e 1 mês<small>de 08\/2000 a 09\/2012<\/small><span class="state none">duas quedas seguidas<\/span><\/td>/);
   assert.equal((K.topo.match(/<p class="hint cnota">/g) || []).length, 2);
@@ -556,7 +556,7 @@ test('the drop accepted against the three scenarios: none fits, only some fit, a
 test('the words under each scenario follow the shares it looks for', () => {
   const lemas = (s, an = AN) => cenariosVM(C, M, s, inst, an, UI2, D).cols.map((c) => c.lema);
   assert.deepEqual(lemas(LARGO), ['menos ações do que o alvo', 'os alvos do teu perfil', 'mais ações, dentro da banda']);
-  assert.deepEqual(lemas(EUA), ['menos ações do que o alvo', 'os alvos do teu perfil', 'as ações do alvo, compras com mais risco']);
+  assert.deepEqual(lemas(EUA), ['menos ações do que o alvo', 'os alvos do teu perfil', 'as ações do alvo, entrada de uma vez']);
   assert.deepEqual(lemas(EUA, null), ['menos ações do que o alvo', 'os alvos do teu perfil', 'as ações do alvo, entrada de uma vez']);
   const semFolga = { ...LARGO, perfil: { ...S.perfil, acoes: { alvo: 55, min: 55, max: 55 } } };
   // With the satellite bought, the bold scenario still takes more risk than the target's; without it, it only enters at once.
@@ -587,6 +587,7 @@ test('every fund of the public list as the plan\'s ETF: the euros add up, nothin
       if (/^mais ações/.test(c.lema)) assert.ok(c.t[0] > s.perfil.acoes.alvo, tag);
       if (/^menos ações/.test(c.lema)) assert.ok(c.t[0] < s.perfil.acoes.alvo, tag);
       // The satellite never takes the drop above what is accepted.
+      if (c.v.deg && risco) assert.ok(Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
       if (c.v.sat) assert.ok(risco && Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
       if (O.D) assert.ok(c.hist.rec === null || c.hist.rec > 0, tag);
     }
@@ -676,7 +677,8 @@ test('the part that holds the US weight does not cost the prudent scenario its m
     const pru = cenariosVM(Cs, sem, s, inst, AN, { txt: String(x), txtConta: '', valor: x, conta: 0, sat: true }, D).cols[0];
     assert.deepEqual([pru.divPor, pru.n], ['manter', 6], `${x}`);
     // The months of the same buys with the base alone.
-    const so = cenario(CENARIOS[0], { V: [Cs.AC, Cs.DF, Cs.CASH], X: x, pf: s.perfil, falta: 0, usac: Cs.usac, R: s.risco, us: { nuc: 0.7081, div: null, deg: null } });
+    const so = cenario(CENARIOS[0], { V: [Cs.AC, Cs.DV, Cs.CASH], X: x, pf: s.perfil, falta: 0, usac: Cs.usac, R: s.risco, us: { nuc: 0.7081, div: null, deg: null } });
+    assert.equal(so.n, 6, 'the comparison is worked out');
     assert.ok(pru.n >= Math.min(so.n, Math.floor(pru.G / 2 / PEQUENA)), `${x}: ${pru.n} against ${so.n}`);
     assert.ok(pru.v.div >= pru.n * PEQUENA && (pru.v.nuc === 0 || pru.v.nuc >= pru.n * PEQUENA), JSON.stringify(pru.v));
     assert.ok(usVisto(pru.eua) <= usVisto(Cs.usac / Cs.AC * 100));
@@ -704,7 +706,8 @@ test('thousands of fictional portfolios: every euro placed, no order too small, 
     const pf = { acoes: { alvo, min: alvo - pick([0, 5, 10]), max: alvo + pick([0, 5, 10]) }, defensivo: { alvo: dA, min: Math.max(0, dA - 10), max: dA + 10 }, liquidez: { alvo: lq, min: 0, max: lq + 10 } };
     const V = [pick([0, 500, 8000, 25000, 120000]) * rnd(), pick([0, 3000, 20000]) * rnd(), pick([0, 2000, 9000]) * rnd()], X = Math.round(pick([150, 800, 3000, 12000, 60000, 300000]) * (0.3 + rnd()));
     const usac = V[0] * pick([0, 0.3, 0.6033, 0.7, 0.97]), us = { nuc: pick([0, 0.6033, 0.7081, 0.9743, 1]), div: pick([null, 0, 0, 0, 0.3, 0.6, 1]), deg: pick([null, 0, 0, 0.59, 1]) };
-    const def = pick(CENARIOS), c = cenario(def, { V, X, pf, falta: pick([0, 0, 1500]), usac, R: pick([null, { min: 5, max: 10 }, { min: 15, max: 25 }, { min: 30, max: 45 }]), us, curto: rnd() < 0.1, satNao: rnd() < 0.5 ? 'x' : '' });
+    const def = pick(CENARIOS), R = pick([null, { min: 5, max: 10 }, { min: 15, max: 25 }, { min: 30, max: 45 }]), c = cenario(def, { V, X, pf, falta: pick([0, 0, 1500]), usac, R, us, curto: rnd() < 0.1, satNao: rnd() < 0.5 ? 'x' : '' });
+    if (R && c.v.deg) assert.ok(Math.round(c.queda.pct * 10) / 10 <= R.max, 'a riskier part over the drop accepted ' + JSON.stringify(c.v));
     const v = c.v, tag = JSON.stringify({ k: def.k, V: V.map(Math.round), X, usac: Math.round(usac), us, v, n: c.n });
     assert.ok(Math.abs(soma(c) - X) < 0.01, 'sum ' + tag);
     assert.ok(Object.values(v).every((x) => x >= 0 && Number.isFinite(x)), tag);
@@ -722,4 +725,28 @@ test('thousands of fictional portfolios: every euro placed, no order too small, 
     n++; if (c.divPor === 'manter') manter++; if (c.sobe) sobe++;
   }
   assert.ok(n > 25000 && manter > 2000 && sobe > 1000, `${n} ${manter} ${sobe}`);
+});
+
+test('over the drop accepted the bold scenario has no riskier part, and its euros do not go to the US', () => {
+  const arr = (s, an = AN) => { const v = cenariosVM(C, M, s, inst, an, UI2, D); return { c: v.cols[2], t: v.porque[2].linhas.join(' '), v }; };
+  const fora = arr(EUA), dentro = arr({ ...EUA, risco: { min: 25, max: 45 } }), semLimite = arr({ ...EUA, risco: undefined });
+  // Within the limit, or with no limit set, the part stays.
+  for (const x of [dentro, semLimite]) assert.ok(x.c.v.deg > 0 && x.c.nao.deg === '');
+  assert.deepEqual([fora.c.v.deg, fora.c.v.sat, fora.c.nao.deg, fora.c.nao.sat], [0, 0, 'queda', 'queda']);
+  assert.ok(Math.abs(soma(fora.c) - 64000) < 0.01);
+  assert.match(fora.t, /Sem parte de mais risco: com ela, a pior queda passava do que aceitas \(12%\)\. O valor dela vai para diversificar, até ao peso dos EUA de um índice mundial, e o resto para a base\./);
+  assert.equal(fora.v.linhas.some((l) => l.k === 'deg'), false);
+  assert.equal(fora.v.produtos.some((q) => q.tk === 'DEG1'), false);
+  // The base buys what it would have bought with the part (no limit, no satellite), not more: the US weight stays.
+  const com = cenario(CENARIOS[2], { V: [C.AC, C.DV, C.CASH - 4000], X: 64000, pf: S.perfil, usac: C.usac, us: { nuc: 0.9743, div: 0, deg: 0 }, curto: true, satNao: 'x' });
+  assert.ok(com.v.deg > 0);
+  assert.deepEqual([fora.c.v.nuc, fora.c.v.div], [com.v.nuc, com.v.div + com.v.deg]);
+  assert.equal(usVisto(fora.c.eua), usVisto(com.eua));
+  // With a world fund as the base the part stops at the world's weight: diversifying never goes past it.
+  const mundo = arr({ ...EUA, plano: S.plano }).c;
+  assert.equal(mundo.nao.deg, 'queda');
+  assert.ok(mundo.eua >= EUA_MUNDO - 0.01, `${mundo.eua}`);
+  // No fund to diversify with: the words do not promise one.
+  const semDiv = arr(EUA, { items: ITEMS, picks: [{ best: ITEMS[0] }, { best: null }, { best: ITEMS[2] }] });
+  assert.match(semDiv.t, /passava do que aceitas \(12%\)\. O valor dela vai para a base\./);
 });
