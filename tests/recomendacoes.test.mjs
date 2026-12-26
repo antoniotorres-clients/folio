@@ -29,7 +29,7 @@ const ROOT = { fonte: 'justETF', data: '2026-12-01', hora: '10:00', data_ref: '2
 ]};
 const R = norm(ROOT, null);
 const RB = { raw: ROOT, base: R.ds, fonte: 'Fonte fictícia.' };
-const UI0 = { ds: null, msgs: [], amount: null, ter: false, rest: false };
+const UI0 = { ds: null, msgs: [], ter: false, rest: false, txt: '', valor: null, naConta: false, sat: true };
 
 test('a base is read with both decimal conventions, and bad lines are named', () => {
   assert.equal(recoNum('1.234,5'), 1234.5);
@@ -68,6 +68,9 @@ test('the view on the demo: three picks, the plan\'s amount, the plan named, not
   assert.equal(v.falta, undefined);
   assert.equal(v.picks.length, 3);
   assert.equal(v.amount, 800);
+  assert.equal(recoVM(C, M, S, inst, RB, { ...UI0, txt: '5000', valor: 5000 }, TODAY).amount, 5000, 'the amount asked about is the one each ETF is tried with');
+  assert.match(v.escolhas, /^Os melhores para os teus filtros: NUC1 \(base global\) e DIV1 \(diversificar\)\. Nenhum passou em «diversificar com mais risco»\.$/);
+  assert.match(v.cen.frase.t, /^Escreve quanto tens para investir/);
   assert.match(v.antes, /O plano reforça as ações em VWCE/);
   assert.ok(v.rest.some((r) => r.tk === 'IWDA' && /fora do plano/.test(r.why)));
   assert.match(v.filtros, /^Os teus filtros \(página Dados\): UCITS, domicílio na Irlanda ou no Luxemburgo, acumulação, TER até 0,25%/);
@@ -114,19 +117,44 @@ test('a base built by Folio keeps its name and, in each ETF\'s tip, where each f
   assert.match(old.dataLab, /^Dados do justETF: fecho de 30\/11\/2026 · recolhidos a 01\/12\/2026/);
 });
 
-test('the picks are drawn side by side, with the figures to decide by first and all of them in a topic, and a missing base draws its message', () => {
+test('the scenarios come first; the picks are a topic, side by side, with all their figures in another', () => {
   const el = { innerHTML: '' };
-  renderReco(el, recoVM(C, M, S, inst, RB, UI0, TODAY));
-  const [curta, resto] = el.innerHTML.split('<section class="mais"');
+  renderReco(el, recoVM(C, M, S, inst, RB, { ...UI0, txt: '50000', valor: 50000 }, TODAY));
+  const [topo, resto] = el.innerHTML.split('<section class="mais"');
   const linhas = (h) => [...h.split('</table>')[0].matchAll(/<th scope="row">([^<]+)</g)].map((x) => x[1]);
-  assert.equal((curta.match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
-  assert.deepEqual(linhas(curta), ['Nota', 'TER', 'EUA', 'Queda máx. 5a', 'Antes de comprar']);
-  assert.equal(linhas(resto.slice(resto.indexOf('id="recomendacoes-numeros"'))).length, 10);
+  const topico = (id) => resto.slice(resto.indexOf('id="recomendacoes-' + id + '"'));
+  assert.equal((topo.match(/<th scope="col">/g) || []).length, 4, 'what the money is for, then one column per scenario');
+  assert.deepEqual(linhas(topo), ['Ações: base global', 'Ações: diversificar', 'Defensivo', 'Conta', 'Ações depois', 'EUA nas ações', 'Pior queda desde 1999', 'Como entrar', 'Vais seguir um?']);
+  assert.match(topo, /Com 50\.000\s€, o cenário moderado/);
+  assert.match(topo, /<b>DIV1<\/b> Fundo DIV1<\/p>.*?<p class="cp3"><span class="state ok">cumpre os teus filtros<\/span>/, 'the fund to diversify with is the pick of the base, checked against the filters');
+  assert.match(topo, /domicílio: Irlanda · acumulação · TER 0,20% · 2\.000 M€ · desde 2015 · réplica física \(integral\) · EUA 0,0%/);
+  assert.deepEqual([...resto.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'produtos', 'antes', 'outros', 'etf', 'porque', 'numeros', 'tabela']);
+  assert.equal((topico('etf').split('</table>')[0].match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
+  assert.deepEqual(linhas(topico('etf')), ['Nota', 'TER', 'EUA', 'Queda máx. 5a', 'Antes de comprar']);
+  assert.equal(linhas(topico('numeros')).length, 10);
   assert.match(el.innerHTML, /<tr class="nota">/);
   assert.doesNotMatch(el.innerHTML, /rcard|rstats/);
+  assert.doesNotMatch(el.innerHTML, /[\u2013\u2014]/);
+  // Without an amount the page asks for one, and the picks are still there.
+  const semValor = { innerHTML: '' };
+  renderReco(semValor, recoVM(C, M, S, inst, RB, UI0, TODAY));
+  assert.match(semValor.innerHTML, /<form id="rcForm">/);
+  assert.doesNotMatch(semValor.innerHTML.split('<section class="mais"')[0], /<table/);
+  assert.match(semValor.innerHTML, /id="recomendacoes-etf"/);
+});
+
+test('a missing base draws its message and the scenarios all the same, with the plan\'s ETF', () => {
   const empty = { innerHTML: '' };
-  renderReco(empty, recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, UI0, TODAY));
+  renderReco(empty, recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, { ...UI0, txt: '50000', valor: 50000 }, TODAY));
   assert.match(empty.innerHTML, /A base de ETF ainda não chegou do servidor da página/);
+  assert.match(empty.innerHTML, /Até lá, os cenários usam os ETF do teu plano e a lista pública de ETF\./);
+  assert.match(empty.innerHTML, /<b>EXUS<\/b> Xtrackers MSCI World ex USA UCITS ETF 1C/);
+  assert.match(empty.innerHTML, /ISIN <span class="n" data-nomask>IE0006WW1TQ4<\/span> · novo na carteira/);
+  assert.deepEqual([...empty.innerHTML.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'produtos', 'antes', 'outros']);
+  const semPerfil = { innerHTML: '' }, { perfil, filtros, ...s0 } = S;
+  renderReco(semPerfil, recoVM(C, M, s0, inst, RB, UI0, TODAY));
+  assert.match(semPerfil.innerHTML, /Falta o teu perfil para dividir o dinheiro em cenários/);
+  assert.doesNotMatch(semPerfil.innerHTML, /id="rcForm"/);
 });
 
 test('the filters are checked', () => {
