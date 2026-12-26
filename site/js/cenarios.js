@@ -13,6 +13,7 @@ import { fundoNaTR, fundoFora } from './fora.js';
 import { ORDEM } from './semelhancas.js';
 import { EQUITY, DEFENSIVE } from './instruments.js';
 import { CLASSES } from './settings.js';
+import { typedNum } from './csv.js';
 import { stats, histMap, lab, dur } from './historico.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -159,6 +160,24 @@ export function daLista(papel, F, fora = []) {
   return ok.sort((a, b) => ordem(a) - ordem(b) || a.ter - b.ter || (a.tk < b.tk ? -1 : 1))[0] || null;
 }
 
+// ---------- The question ----------
+const CAMPOS = { novo: 'Por depositar', conta: 'Já na conta', prazo: 'A prazo na Trade Republic' };
+export const GARANTIA = 100000; // euros: the limit of the deposit guarantee, by client and by bank
+const REC_PERTO = 18; // months: recovery times closer than this get the note that says why
+
+// The three amounts as typed (txt, txtConta, txtPrazo) into numbers: valor (new money, null while nothing was asked),
+// conta and prazo, and mau, the first field that is not an amount. An empty field is zero.
+export function lePergunta(ui) {
+  const le = (t) => {
+    if (!String(t || '').trim()) return 0;
+    const v = typedNum(t);
+    return v !== null && v >= 0 && v <= 100000000 ? Math.round(v * 100) / 100 : null;
+  };
+  const q = { novo: le(ui.txt), conta: le(ui.txtConta), prazo: le(ui.txtPrazo) }, mau = Object.keys(q).find((k) => q[k] === null) || '';
+  const vazio = ![ui.txt, ui.txtConta, ui.txtPrazo].some((t) => String(t || '').trim());
+  return mau || vazio ? { valor: null, conta: 0, prazo: 0, mau } : { valor: q.novo, conta: q.conta, prazo: q.prazo, mau: '' };
+}
+
 // ---------- The view ----------
 const NOMES = { nuc: 'Ações: base global', div: 'Ações: diversificar', deg: 'Ações: mais risco', sat: 'Satélite de alto risco', def: 'Defensivo', conta: 'Conta' };
 const QUEDA_TAG = { ok: 'dentro do que aceitas', warn: 'no limite do que aceitas', bad: 'acima do que aceitas', none: 'sem limite definido' };
@@ -166,16 +185,29 @@ const QUEDA_TAG = { ok: 'dentro do que aceitas', warn: 'no limite do que aceitas
 // an: the analysis of the ETF base (recomendacoes.js analyse), or null without the base or the filters.
 // O: { ds: the ETF base itself (for what is known of each fund, also without the filters), D: the series of Histórico
 // (historico.js prepare) }, each null when the page does not have it.
-// ui: { txt, valor, naConta, sat }, the question as the page keeps it for the visit (recomendacoes.js UI). Gives the conclusion (frase), what to see before investing (antes) and, with
+// ui: { txt, txtConta, txtPrazo } as typed, { valor, conta, prazo, mau } as read (lePergunta), incl (the balance already
+// has the term deposit) and sat: the question as the page keeps it for the visit (recomendacoes.js UI). Gives the conclusion (frase), what to see before investing (antes) and, with
 // an amount, the three scenarios (cols), the rows of the table (linhas, indic) and why each one is as it is (porque).
 export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
-  const f = fmt, pf = S.perfil || null, pl = S.plano || null, R = S.risco || null, T = C.T, nomes = M.nomes || {};
-  const w0 = [C.AC, C.DV, C.CASH].map((v) => (T > 0 ? v / T * 100 : 0)), us0 = C.AC > 0 ? C.usac / C.AC * 100 : null;
-  const vm = { txt: ui.txt, naConta: ui.naConta, sat: ui.sat, valor: null, erro: '', cols: null, linhas: [], indic: [], porque: [], produtos: [], antes: [], satLigavel: false, chip: 'estimativa' };
+  const f = fmt, pf = S.perfil || null, pl = S.plano || null, R = S.risco || null, nomes = M.nomes || {};
+  const vm = { txt: ui.txt, txtConta: ui.txtConta || '', txtPrazo: ui.txtPrazo || '', incl: !!ui.incl, mau: '', sat: ui.sat, valor: null, novo: 0, naConta: 0, prazo: 0, saldo: C.CASH, erro: '', cols: null, linhas: [], indic: [], porque: [], produtos: [], antes: [], nota: '', satLigavel: false, chip: 'estimativa' };
+
+  // ---- The money, by where it is: new money still to come in, what the account already has, and a term deposit at
+  // Trade Republic. The deposit cannot be spent until it ends, so it is never invested: it counts as defensive, on top of
+  // what the page follows, or taken from the account when the balance already has it (incl).
+  const pediu = !!pf && ui.valor !== null, novo = pediu ? ui.valor : 0, conta = (pediu && ui.conta) || 0, pz = (pediu && ui.prazo) || 0, X = Math.round((novo + conta) * 100) / 100;
+  const livre = C.CASH - (ui.incl ? pz : 0);
+  if (ui.mau) { vm.mau = ui.mau; vm.erro = 'Escreve um valor em euros em «' + CAMPOS[ui.mau] + '», ou deixa o campo vazio.'; }
+  else if (pediu && livre < -0.005) { vm.mau = 'prazo'; vm.erro = 'O saldo da conta no Folio é de ' + f(C.CASH, 2) + ' €: não pode incluir um depósito a prazo de ' + f(pz, 2) + ' €. Tira essa marca.'; }
+  else if (pediu && !X) { vm.mau = 'novo'; vm.erro = 'Escreve quanto tens para investir, por depositar ou já na conta: um valor maior do que zero.'; }
+  else if (pediu && conta > livre + 0.005) { vm.mau = 'conta'; vm.erro = 'A conta só tem ' + f(livre, 2) + ' €' + (ui.incl && pz ? ' além do depósito a prazo' : '') + '. Se o dinheiro ainda não entrou, escreve-o em «' + CAMPOS.novo + '».'; }
+  const P = vm.erro ? 0 : pz, H = [C.AC, C.DV + P, C.CASH - (ui.incl ? P : 0)], T = H[0] + H[1] + H[2];
+  vm.prazo = pz;
+  const w0 = H.map((v) => (T > 0 ? v / T * 100 : 0)), us0 = C.AC > 0 ? C.usac / C.AC * 100 : null;
 
   // ---- Before investing: what a careful answer checks first, from the settings.
   const naTR = fundoNaTR(S), ff = S.fundo ? fundoFora(S) : null, fe = S.fundo ? S.fundo.despesas * S.fundo.meses : null;
-  const faltaHoje = naTR === null ? 0 : Math.max(0, naTR - C.CASH);
+  const faltaHoje = naTR === null ? 0 : Math.max(0, naTR - H[2]);
   if (fe === null) vm.antes.push({ k: 'fundo', tone: 'none', t: 'Fundo de emergência por definir: sem ele, a página não sabe quanto deve ficar na conta antes de investir.' });
   else if (faltaHoje > 0.5) vm.antes.push({ k: 'fundo', tone: 'warn', t: 'Faltam ' + eur(Math.round(faltaHoje * 100) / 100) + ' na conta para o fundo de emergência de ' + eur(fe) + (ff && ff.v > 0 ? ' (' + eur(ff.v) + ' estão fora da Trade Republic)' : '') + ': nos três cenários, vêm primeiro.' });
   else vm.antes.push({ k: 'fundo', tone: 'ok', t: 'Fundo de emergência completo: ' + eur(fe) + (ff && ff.v > 0 ? (naTR > 0 ? ', ' + eur(ff.v) + ' fora da Trade Republic e o resto na conta' : ', fora da Trade Republic (' + ff.nomes + ')') : ', na conta') + '.' });
@@ -192,6 +224,10 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     const out = CLASSES.map(([k, nome], i) => (w0[i] > pf[k].max + 0.05 ? nome.toLowerCase() + ' acima da banda (' + pct(w0[i]) + ', máx. ' + pf[k].max + '%)' : w0[i] < pf[k].min - 0.05 ? nome.toLowerCase() + ' abaixo da banda (' + pct(w0[i]) + ', mín. ' + pf[k].min + '%)' : '')).filter(Boolean);
     vm.antes.push(out.length ? { k: 'bandas', tone: 'warn', t: 'Hoje, fora do teu perfil: ' + joinE(out) + '. Os cenários não vendem: corrigem com o dinheiro novo, até onde ele chegar.' } : { k: 'bandas', tone: 'ok', t: 'Hoje todas as classes estão dentro das bandas do teu perfil.' });
   }
+  if (P) vm.antes.push({ k: 'aprazo', tone: 'warn', t: 'Os ' + eur(P) + ' a prazo contam como defensivo e não contam para o fundo de emergência, porque podem não estar disponíveis. Confirma na app quando acaba o prazo e o que perdes se levantares antes. Quando o dinheiro voltar à conta, refaz esta pergunta.' });
+  // Everything the bank holds for the client is added up against the limit of the deposit guarantee.
+  const noBanco = H[2] + novo + P;
+  if (pediu && !vm.erro && noBanco > GARANTIA) vm.antes.push({ k: 'garantia', tone: 'warn', t: (novo ? 'Quando os ' + eur(novo) + ' entrarem, ficas' : 'Tens') + (novo ? ' com ' : ' ') + eur(Math.round(noBanco)) + ' em depósitos na Trade Republic, até comprares. A garantia de depósitos cobre até ' + eur(GARANTIA) + ' por cliente em cada banco: ' + (novo ? 'deposita por partes, ou compra o defensivo logo que o dinheiro entre.' : 'o que compras em ETF sai desta conta.') });
   vm.agir = vm.antes.filter((x) => x.tone === 'warn').length;
 
   if (!pf) {
@@ -205,11 +241,8 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const primeiro = faltaHoje > 0.5 ? 'Dinheiro novo vai primeiro para a conta: faltam ' + eur(Math.round(faltaHoje * 100) / 100) + ' no fundo de emergência.'
     : gap[gi] > 0.05 ? 'Dinheiro novo vai primeiro para ' + ['as ações', 'o defensivo', 'a conta'][gi] + ', a classe mais abaixo do alvo (' + pct(w0[gi]) + ' para um alvo de ' + alvo[gi] + '%).' : 'A carteira está nos alvos do teu perfil.';
   vm.frase = { tone: '', t: 'Escreve quanto tens para investir: a página divide-o em três cenários, do prudente ao arrojado, todos dentro das bandas do teu perfil. ' + primeiro };
-  if (ui.txt && ui.valor === null) { vm.erro = 'Escreve um valor em euros maior do que zero.'; return vm; }
-  if (ui.valor === null) return vm;
-  const X = ui.valor;
-  if (ui.naConta && X > C.CASH + 0.005) { vm.erro = 'A conta só tem ' + f(C.CASH, 2) + ' €. Se o dinheiro ainda não entrou, escolhe «Dinheiro novo».'; return vm; }
-  vm.valor = X;
+  if (vm.erro || !pediu) return vm;
+  Object.assign(vm, { valor: X, novo, naConta: conta });
 
   // ---- The product of each part: the plan's, one already held, the pick of the ETF base, then the public list.
   const F = S.filtros || null, D = O.D || null, base = {}, refDate = (O.ds && O.ds.data) || today;
@@ -233,7 +266,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const sK = { nuc: serie(nuc, 'Ações'), div: div ? serie(div, 'Ações') : null, deg: deg ? serie(deg, 'Ações') : null, def: serie(dv, 'Defensivo') }, eur0 = {};
   C.pos.forEach((q) => { const k = histMap(q.isin, q.classe, q.nome).k; eur0[k] = (eur0[k] || 0) + q.valor; });
   const pesos = (r) => {
-    const e = { ...eur0, ca: (eur0.ca || 0) + r.dep[2] }, w = {};
+    const e = { ...eur0, ca: (eur0.ca || 0) + r.dep[2] + P }, w = {}; // the term deposit earns as the money market
     for (const k of ['nuc', 'div', 'deg', 'def']) if (r.v[k] && sK[k]) e[sK[k].k] = (e[sK[k].k] || 0) + r.v[k];
     const t = Object.values(e).reduce((x, y) => x + y, 0);
     if (!(t > 0)) return { ca: 1 };
@@ -243,7 +276,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const pior = D ? (r) => -stats(D, pesos(r)).mdd.dd : null;
 
   // ---- The three scenarios.
-  const V = [C.AC, C.DV, C.CASH - (ui.naConta ? X : 0)], falta = naTR === null ? 0 : Math.max(0, naTR - V[2]);
+  const V = [H[0], H[1], H[2] - conta], falta = naTR === null ? 0 : Math.max(0, naTR - V[2]);
   const semSat = !R ? 'risco' : curto ? 'prazo' : fe === null ? 'semfundo' : '';
   const faz = (def, satNao) => cenario(def, { V, X, pf, falta, usac: C.usac, R, curto, satNao, pior, us: { nuc: nuc.us, div: div ? div.us : null, deg: deg ? deg.us : null } });
   const cols = CENARIOS.map((def) => faz(def, ui.sat ? semSat : 'desligado'));
@@ -273,7 +306,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     us0 !== null || cols.some((c) => c.eua !== null) ? { k: 'eua', nome: 'EUA nas ações', sub: us0 === null ? 'hoje sem ações' : 'hoje ' + pct(us0), cel: cols.map((c) => ({ t: c.eua === null ? 'sem ações' : pct(c.eua) })) } : null,
     D ? { k: 'retorno', nome: 'Retorno desde ' + per.de.slice(3), sub: 'por ano · acima da inflação', cel: cols.map((c) => ({ t: sinal(c.hist.cagr) + ' · ' + sinal(c.hist.real), tip: tipH(c) })) } : null,
     { k: 'queda', nome: 'Pior queda desde 1999', sub: R ? 'aceitas até ' + R.max + '%' : 'sem limite definido', cel: cols.map((c) => ({ t: '-' + pct(c.queda.pct) + ' · -' + eur(Math.round(c.queda.eur)), chip: R ? { t: QUEDA_TAG[c.queda.tone], tone: c.queda.tone } : null, tip: D ? tipH(c) : null })) },
-    D ? { k: 'recupera', nome: 'Tempo até recuperar', sub: 'da pior queda', cel: cols.map((c) => ({ t: c.hist.rec === null ? 'ainda não voltou' : dur(c.hist.rec) })) } : null,
+    D ? { k: 'recupera', nome: 'Tempo até recuperar', sub: 'da pior queda, desde o pico', cel: cols.map((c) => ({ t: c.hist.rec === null ? 'ainda não voltou' : dur(c.hist.rec) })) } : null,
     D ? { k: 'ano', nome: 'Pior ano civil', sub: R && R.ano ? 'aceitas até ' + R.ano + '%' : 'desde ' + per.de.slice(3), cel: cols.map((c) => ({ t: c.hist.ano + ': ' + pct(c.hist.anoR), chip: anoChip(c) })) } : null,
     { k: 'entrada', nome: 'Como entrar', sub: 'as compras de ações', cel: cols.map((c) => ({ t: !c.Ge ? 'sem compras de ações' : c.n > 1 ? 'em ' + c.n + ' meses, ' + eur(Math.round(c.parte)) + ' por mês' : 'de uma vez' })) },
   ].filter(Boolean);
@@ -306,8 +339,26 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     const m = meses(c);
     if (!m.length) return 'Nenhuma compra: ' + eur(c.v.conta) + ' ficam na conta.';
     const resto = m.length > 1 ? ' Nos ' + (m.length - 1) + ' meses seguintes: ' + lista(m[1]) + ' por mês.' : '';
-    return (m.length > 1 ? 'No primeiro mês: ' : 'De uma vez: ') + lista(m[0]) + '.' + resto + (c.v.sat ? ' Opcional: ' + eur(c.v.sat) + ' de Bitcoin.' : '') + (c.v.conta ? ' Ficam na conta ' + eur(c.v.conta) + (m.length > 1 ? ', mais o que espera pelas partes seguintes.' : '.') : '');
+    const { ja, depois } = hoje(c);
+    const inicio = ja.length ? 'Hoje, com o que já está na conta: ' + lista(ja) + '.' + (depois.length ? ' Quando os ' + eur(novo) + ' entrarem: ' + lista(depois) + '.' : '') : (m.length > 1 ? 'No primeiro mês: ' : 'De uma vez: ') + lista(m[0]) + '.';
+    return inicio + resto + (c.v.sat ? ' Opcional: ' + eur(c.v.sat) + ' de Bitcoin.' : '') + (c.v.conta ? ' Ficam na conta ' + eur(c.v.conta) + (m.length > 1 ? ', mais o que espera pelas partes seguintes.' : '.') : '');
   };
+
+  // With money in both places, what the first month buys today with the account's, after the emergency fund: the shares
+  // first, whose entry is already in parts, then the defensive. An order is split in two only when both are worth it.
+  const hoje = (c) => {
+    let r = conta && novo ? Math.floor(Math.max(0, conta - falta)) : 0;
+    const ja = [], depois = [];
+    for (const x of meses(c)[0] || []) {
+      let v = Math.min(r, x.v);
+      if (v < x.v && (v < PEQUENA || x.v - v < PEQUENA)) v = 0;
+      if (v) ja.push({ ...x, v });
+      if (v < x.v) { depois.push({ ...x, v: x.v - v }); r = 0; } else r -= v;
+    }
+    return { ja, depois };
+  };
+  const jaTot = cols.map((c) => hoje(c).ja.reduce((x, y) => x + y.v, 0));
+  if (jaTot.some(Boolean)) vm.indic.splice(-1, 0, { k: 'hoje', nome: 'Comprar já', sub: 'com o que está na conta', cel: jaTot.map((v) => ({ t: v ? eur(v) : 'nada' })) });
 
   // ---- The conclusion: the moderate scenario, which follows the profile, and how far the other two are from it.
   const buys = meses({ ...mod, n: 1 })[0] || [];
@@ -317,7 +368,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
       : ' ' + [dP && 'O prudente compra ' + dif(dP), dA && (dP ? 'o arrojado, ' : 'O arrojado compra ') + dif(dA)].filter(Boolean).join('; ') + '.';
   vm.frase = {
     tone: mod.fora.some(Boolean) || mod.queda.tone === 'bad' ? 'warn' : 'ok',
-    t: 'Com ' + eur(X) + ', o cenário moderado, o que segue os alvos do teu perfil, ' + (buys.length ? 'compra ' + lista(buys) + (mod.v.conta ? ' e deixa ' + eur(mod.v.conta) + ' na conta' : '') : 'deixa ' + eur(mod.v.conta) + ' na conta') + '.' + lado
+    t: 'Com ' + eur(X) + (novo && conta ? ' (' + eur(novo) + ' por depositar e ' + eur(conta) + ' na conta)' : '') + ', o cenário moderado, o que segue os alvos do teu perfil, ' + (buys.length ? 'compra ' + lista(buys) + (mod.v.conta ? ' e deixa ' + eur(mod.v.conta) + ' na conta' : '') : 'deixa ' + eur(mod.v.conta) + ' na conta') + '.' + lado + (P ? ' Os ' + eur(P) + ' a prazo ficam onde estão e contam como defensivo.' : '')
       + (mod.fora.some(Boolean) ? ' Sem vender, este valor não chega para pôr todas as classes dentro das bandas.' : '')
       + (mod.queda.tone === 'bad' ? ' Uma carteira assim caiu ' + pct(mod.queda.pct) + ' na pior queda desde 1999, mais do que os ' + R.max + '% que aceitas.' : ''),
   };
@@ -330,6 +381,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
       : c.teto === 'prazo' ? 'com um prazo curto, as ações não passam do alvo.' : c.teto === 'queda' ? (c.t[0] > b.alvo + 0.05 ? 'as ações sobem só até onde a queda que aceitas (' + R.max + '%) deixa.' : 'as ações ficam no alvo, porque mais do que isso passava da queda que aceitas (' + R.max + '%).') : 'as ações a meio caminho entre o alvo e o máximo da banda.'));
     if (c.w[0] > c.t[0] + 0.15) L.push('Sem vender, as ações ficam em ' + pct(c.w[0]) + ', acima do que este cenário procura.');
     else if (c.w[0] < c.t[0] - 0.15) L.push(c.v.sat && (c.dep[0] + c.v.sat) / (c.T1 + c.v.sat) * 100 >= c.t[0] - 0.15 ? 'As ações ficam em ' + pct(c.w[0]) + ': o satélite não conta na carteira que o Folio mede.' : 'Este valor não chega para as ações subirem até lá: ficam em ' + pct(c.w[0]) + '.');
+    if (P) L.push('Os ' + eur(P) + ' a prazo contam como defensivo: este cenário já os desconta no que compra.');
     if (c.fundo) L.push('O fundo de emergência vem primeiro: ' + eur(c.v.conta) + ' ficam na conta.');
     if (c.G > 0) {
       if (!def.div && !def.deg) L.push('As compras de ações vão todas para a base global' + (nuc.tk ? ' (' + nuc.tk + ')' : '') + ': um só fundo, o mais espalhado.');
@@ -366,6 +418,13 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
     return { k: c.k, lista, feito: lista.every(tem) };
   });
 
+  // The time to recover hardly tells the scenarios apart, and the page says why: fewer shares fall less, but the way back
+  // up comes from the same shares.
+  if (D && cols.every((c) => c.hist.rec !== null)) {
+    const rec = cols.map((c) => c.hist.rec), dw = arr.w[0] - pru.w[0];
+    if (dw > 0.5 && Math.max(...rec) - Math.min(...rec) <= REC_PERTO) vm.nota = 'O tempo até recuperar muda pouco entre os cenários porque todos caem e recuperam com as mesmas ações: com menos ações a carteira cai menos, mas também sobe mais devagar. O que muda é a perda pelo caminho: ' + eur(Math.round(pru.queda.eur)) + ' no prudente (' + pct(pru.w[0]) + ' de ações) e ' + eur(Math.round(arr.queda.eur)) + ' no arrojado (' + pct(arr.w[0]) + ').';
+  }
+
   let pd = null;
   C.pos.forEach((q) => { if (pd === null || q.pd < pd) pd = q.pd; });
   vm.chip = (D ? 'histórico de ' + per.de + ' a ' + per.ate : 'pior queda estimada') + (pd ? ' · preços de ' + dt(pd) : '');
@@ -378,10 +437,11 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
 // they buy), and the topics of "Informação complementar": porque (the orders and the reasons), produtos (what is known
 // of each product), antes and outros.
 export function renderCenarios(vm) {
-  const op = (id, v, on, lab) => `<label class="chk"><input type="radio" name="rcOnde" id="${id}" value="${v}"${on ? ' checked' : ''}><span>${lab}</span></label>`;
-  const form = vm.semPerfil ? '' : `<form id="rcForm"><div class="row rpq" role="radiogroup" aria-label="Onde está o dinheiro">${op('rcNovo', 'novo', !vm.naConta, 'Dinheiro novo')}${op('rcConta', 'conta', vm.naConta, 'Já está na conta da Trade Republic')}</div>
-<div class="row"><label class="fld"><span>Quanto tens para investir (€)</span><input class="in n" id="rcAmt" type="text" inputmode="decimal" autocomplete="off" value="${esc(vm.txt)}"${vm.erro ? ' aria-invalid="true" aria-describedby="rcErr"' : ''}></label><button class="btn ghost" type="submit" id="rcBtn">Ver os cenários</button></div>
-<div class="segs soecra" role="group" aria-label="Valores de exemplo" data-nomask><span>ou</span>${VALORES.map((v) => `<button type="button" class="seg" data-rcv="${v}" aria-pressed="${vm.valor === v}">${eur(v)}</button>`).join('')}</div></form>
+  const campo = (k, id, txt) => `<label class="fld"><span>${CAMPOS[k]} (€)</span><input class="in n" id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(txt)}" aria-describedby="rcDica${vm.mau === k ? ' rcErr" aria-invalid="true' : ''}"></label>`;
+  const form = vm.semPerfil ? '' : `<form id="rcForm"><div class="row">${campo('novo', 'rcAmt', vm.txt)}${campo('conta', 'rcConta', vm.txtConta)}${campo('prazo', 'rcPrazo', vm.txtPrazo)}<button class="btn ghost" type="submit" id="rcBtn">Ver os cenários</button></div>
+<p class="hint" id="rcDica">Preenche só o que tens. O que está por depositar compra quando entrar; o que está na conta pode comprar já; um depósito a prazo fica onde está e conta como defensivo.</p>
+${vm.prazo ? `<p><label class="chk"><input type="checkbox" id="rcIncl"${vm.incl ? ' checked' : ''}><span>O saldo da conta no Folio (${fmt(vm.saldo, 2)} €) já inclui este depósito a prazo</span></label></p>` : ''}
+<div class="segs soecra" role="group" aria-label="Valores de exemplo" data-nomask><span>por depositar</span>${VALORES.map((v) => `<button type="button" class="seg" data-rcv="${v}" aria-pressed="${vm.novo === v}">${eur(v)}</button>`).join('')}</div></form>
 <div role="status">${vm.erro ? `<p class="hmsg warn" id="rcErr">${esc(vm.erro)}</p>` : ''}</div>`;
   let tabela = '';
   if (vm.cols) {
@@ -392,6 +452,7 @@ export function renderCenarios(vm) {
     const reg = vm.registos.some(Boolean) ? `<tr class="soecra"><th scope="row">Vais seguir um?<small>para o Plano o saber</small></th>${vm.registos.map((r, i) => `<td>${!r ? '' : r.feito ? `<span class="state ok" id="rcFeito-${r.k}" tabindex="-1">registado</span>` : `<button type="button" class="btn ghost" data-rcreg="${r.k}" aria-label="Registar o cenário ${esc(vm.cols[i].nome.toLowerCase())}">Registar</button>`}</td>`).join('')}</tr>` : '';
     tabela = `<p class="hint cnh"><span class="state none">${esc(vm.chip)}</span></p>
 <div class="rcmp curta cen"><table class="n">${head}<tbody>${money}${ind}${reg}</tbody></table></div>
+${vm.nota ? `<p class="hint">${esc(vm.nota)}</p>` : ''}
 ${vm.produtos.length ? `<p class="cph">Os produtos</p><ul class="cprod">${vm.produtos.map((q) => `<li><p class="cp1"><b>${esc(q.tk)}</b> ${esc(q.nome)}</p><p class="cp2">${esc(q.papel)}${q.isin ? ` · ISIN <span class="n" data-nomask>${esc(q.isin)}</span>` : ''} · ${esc(q.estado)}</p><p class="cp2">${esc(q.carac.join(' · '))}</p><p class="cp3"><span class="state ${q.filtros.tone}">${esc(q.filtros.t)}</span></p></li>`).join('')}</ul>` : ''}
 ${vm.satLigavel ? `<p><button type="button" class="btn ghost" id="rcSat" aria-pressed="${vm.sat}">${vm.sat ? 'Satélite de alto risco incluído no arrojado' : 'Sem satélite de alto risco'}</button></p>` : ''}
 ${vm.registos.some((r) => r && r.feito) ? '<p class="fine">Os reforços registados veem-se e removem-se em <a href="#plano/pontual">Plano, «Reforço pontual»</a>.</p>' : vm.registos.some(Boolean) ? '<p class="fine soecra">Regista o cenário que fores seguir: sem isso, a «Execução do plano» conta estas compras como um desvio do plano mensal.</p>' : ''}`;
@@ -411,5 +472,5 @@ const OUTROS = [
   ['Bitcoin, comprado na app da Trade Republic', 'Só no arrojado, como satélite: até ' + fmt(CENARIOS[2].sat * 100) + '% das compras de ações.', 'É o criptoativo mais antigo. Não dá juros nem dividendos: só vale o que o próximo comprador pagar, e pode cair muito e depressa. Conta aqui como se pudesse perder-se por inteiro. O Folio não acompanha cripto: fica fora das posições e das bandas, e o IRS dela segue regras próprias, que o Folio não calcula. Outras criptomoedas juntam a este risco o de serem mais pequenas.'],
   ['Ouro (ETC com ouro físico)', 'Só no arrojado, no lugar do satélite.', 'Não dá rendimento: o ganho depende só do preço. O Folio lê-o como ação, até corrigires a classe em Dados, e no IRS deixa-o sem a parte isenta pela antiguidade.'],
   ['Ações de uma empresa, ETF de um setor ou de um tema', 'Só no arrojado, no lugar do satélite.', 'Juntam o risco num só nome ou numa só ideia, que um ETF global já tem no seu peso. Contam na classe das ações.'],
-  ['Depósitos a prazo e certificados do Estado', 'Em qualquer cenário, fora da Trade Republic, no papel do defensivo.', 'O Folio só os conhece se os escreveres em Dados, no património fora da Trade Republic, e não entram nas bandas do perfil.'],
+  ['Depósitos a prazo e certificados do Estado', 'Em qualquer cenário, no papel do defensivo.', 'Um depósito a prazo na Trade Republic escreve-se no topo desta página e conta como defensivo nos cenários. Os de outros bancos e os certificados escrevem-se em Dados, no património fora da Trade Republic, e não entram nas bandas do perfil.'],
 ];

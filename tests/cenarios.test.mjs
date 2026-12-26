@@ -12,17 +12,17 @@ import { NIVEIS } from '../site/js/sugestao.js';
 import { pontualVM, PEQUENA } from '../site/js/pontual.js';
 import { prepare, stats } from '../site/js/historico.js';
 import { EQUITY } from '../site/js/instruments.js';
-import { CENARIOS, FASEAR, EUA_MUNDO, piorQueda, acoesDaQueda, alvosDe, cenario, cenariosVM, renderCenarios, factos, filtra, daLista } from '../site/js/cenarios.js';
+import { CENARIOS, FASEAR, EUA_MUNDO, piorQueda, acoesDaQueda, alvosDe, cenario, cenariosVM, renderCenarios, factos, filtra, daLista, lePergunta, GARANTIA } from '../site/js/cenarios.js';
 
 const D = '2026-12-21', inst = makeInst({}), { model: M, settings: S } = demoModel(new Date(D + 'T12:00:00Z')), C = calc(M, inst);
 const LARGO = { ...S, risco: { min: 25, max: 40 } }; // a drop accepted that leaves room above the profile's target
-const ver = (X, s = S, o = {}) => cenariosVM(C, M, s, inst, null, { txt: X === null ? '' : String(X), valor: X, naConta: false, sat: true, ...o }, D);
+const ver = (X, s = S, o = {}) => cenariosVM(C, M, s, inst, null, { txt: X === null ? '' : String(X), valor: X, sat: true, ...o }, D);
 const soma = (c) => Object.values(c.v).reduce((a, b) => a + b, 0);
 // A fictional analysis of an ETF base: one pick for each category, none of them held.
 const fundo = (isin, tk, cat, foco, o = {}) => ({ isin, tk, nome: 'Fundo ' + tk, cat, foco, ter: 0.2, aum: 2000, inicio: '2015-01-01', dom: 'IE', acc: true, repl: 'Física (integral)', eua: 0, r1: 10, r3: 40, r5: 60, v1: 13, v3: 14, v5: 15, m3: -18, m5: -20, mmax: -30, desde: null, ...o });
 const ITEMS = [fundo('IE0000000AB2', 'NUC1', 'nucleo', 'Ações, mundo', { eua: 60 }), fundo('IE0000000AE5', 'DIV1', 'diversificar', 'Ações, Europa desenvolvida'), fundo('IE0000000AG7', 'DEG1', 'degrau', 'Ações, mercados emergentes', { v5: 19 })];
 const AN = { items: ITEMS, picks: ITEMS.map((best) => ({ best })) };
-const comBase = (X, s = S, o = {}, O = {}) => cenariosVM(C, M, s, inst, AN, { txt: String(X), valor: X, naConta: false, sat: true, ...o }, D, O);
+const comBase = (X, s = S, o = {}, O = {}) => cenariosVM(C, M, s, inst, AN, { txt: String(X), valor: X, sat: true, ...o }, D, O);
 // A fictional history of the shape of Histórico's: 335 months from 01/1999, shares +1% a month with a 40% fall over
 // 2008 (Europe nine tenths of it), the overnight rate +0,1% a month, prices +0,2% a month.
 const NM = 335, eqR = Array.from({ length: NM }, (_, i) => (i >= 108 && i < 120 ? -0.0417 : 0.01)), int = (a) => a.map((x) => Math.round(x * 1e5));
@@ -58,7 +58,7 @@ test('each scenario looks for weights inside the bands, and the drop accepted ho
 
 test('the moderate scenario is Plano\'s one-off reinforcement, and every euro of every scenario has a place', () => {
   for (const [X, naConta] of [[500, false], [5000, false], [10000, false], [50000, false], [3000, true], [6000, true]]) {
-    const v = ver(X, S, { naConta }), p = pontualVM(C, M, S, inst, { txt: String(X), valor: X, naConta }), mod = v.cols[1];
+    const v = ver(X, S, naConta ? { valor: 0, conta: X } : {}), p = pontualVM(C, M, S, inst, { txt: String(X), valor: X, naConta }), mod = v.cols[1];
     assert.deepEqual([mod.G, mod.v.def, mod.v.conta], p.linhas.map((l) => l.v), `${X}`);
     for (const c of v.cols) { assert.ok(Math.abs(soma(c) - X) < 0.005, `${X} ${c.k}`); assert.ok(Object.values(c.v).every((x) => x >= 0)); }
     assert.ok(v.cols[0].G <= v.cols[1].G && v.cols[1].G <= v.cols[2].G, 'shares grow from the prudent to the bolder');
@@ -158,9 +158,9 @@ test('what is said without a profile, without an amount, and with an amount that
   const v1 = ver(null);
   assert.match(v1.frase.t, /^Escreve quanto tens para investir: .* Dinheiro novo vai primeiro para o defensivo, a classe mais abaixo do alvo \(22,0% para um alvo de 30%\)\.$/);
   assert.equal(v1.cols, null);
-  assert.equal(cenariosVM(C, M, S, inst, null, { txt: 'abc', valor: null, naConta: false, sat: true }, D).erro, 'Escreve um valor em euros maior do que zero.');
-  assert.match(ver(7000, S, { naConta: true }).erro, /^A conta só tem 6\.300,00 €/);
-  assert.equal(ver(3000, S, { naConta: true }).cols[1].v.conta, 1243);
+  assert.equal(cenariosVM(C, M, S, inst, null, { txt: 'abc', valor: null, mau: 'novo', sat: true }, D).erro, 'Escreve um valor em euros em «Por depositar», ou deixa o campo vazio.');
+  assert.match(ver(7000, S, { valor: 0, conta: 7000 }).erro, /^A conta só tem 6\.300,00 €/);
+  assert.equal(ver(3000, S, { valor: 0, conta: 3000 }).cols[1].v.conta, 1243);
 });
 
 test('a scenario is recorded as one-off reinforcements, one a month, only with an ETF for every buy', () => {
@@ -214,8 +214,8 @@ test('the page parts: the question, one column a scenario, why, what to see firs
   const vazio = renderCenarios(ver(null));
   assert.doesNotMatch(vazio.topo, /<table/);
   assert.match(vazio.porque, /Escreve um valor no topo da página/);
-  const erro = renderCenarios(cenariosVM(C, M, S, inst, null, { txt: 'x', valor: null, naConta: false, sat: true }, D));
-  assert.match(erro.topo, /aria-invalid="true" aria-describedby="rcErr"/);
+  const erro = renderCenarios(cenariosVM(C, M, S, inst, null, { txt: 'x', valor: null, mau: 'novo', sat: true }, D));
+  assert.match(erro.topo, /id="rcAmt"[^>]*aria-describedby="rcDica rcErr" aria-invalid="true">/);
   const { perfil, ...semPerfil } = S;
   assert.equal(renderCenarios(ver(null, semPerfil)).topo, '');
   for (const h of [K, vazio]) assert.doesNotMatch(Object.values(h).join(''), /[\u2013\u2014]/);
@@ -324,4 +324,79 @@ test('the products are drawn under the scenarios, with ISIN and filters, and one
   assert.match(K.produtos, /Sem números deste fundo: só a base de ETF os tem\./);
   assert.match(renderCenarios(ver(null)).produtos, /Escreve um valor no topo da página/);
   assert.doesNotMatch(Object.values(K).join(''), /[\u2013\u2014]/);
+});
+
+test('the three amounts are read as typed: an empty field is zero, and the first that is not an amount is named', () => {
+  assert.deepEqual(lePergunta({ txt: '75.000', txtConta: '8000', txtPrazo: '' }), { valor: 75000, conta: 8000, prazo: 0, mau: '' });
+  assert.deepEqual(lePergunta({ txt: '', txtConta: ' ', txtPrazo: '' }), { valor: null, conta: 0, prazo: 0, mau: '' });
+  assert.deepEqual(lePergunta({ txt: '', txtConta: '', txtPrazo: '500,50' }), { valor: 0, conta: 0, prazo: 500.5, mau: '' });
+  for (const [k, q] of [['novo', { txt: 'x' }], ['conta', { txt: '1', txtConta: '-5' }], ['prazo', { txtPrazo: '1e99' }]]) {
+    const r = lePergunta(q);
+    assert.deepEqual([r.valor, r.mau], [null, k]);
+  }
+  assert.match(ver(0).erro, /^Escreve quanto tens para investir/);
+  assert.match(ver(0, S, { prazo: 8000 }).erro, /^Escreve quanto tens para investir/, 'a term deposit alone is nothing to invest');
+});
+
+test('money still to come in and money in the account are divided together, and the account\'s buys first', () => {
+  const v = ver(47000, S, { conta: 3000 }), so = ver(50000);
+  assert.equal(v.valor, 50000);
+  assert.match(v.frase.t, /^Com 50\.000 € \(47\.000 € por depositar e 3\.000 € na conta\)/);
+  v.cols.forEach((c) => assert.ok(Math.abs(soma(c) - 50000) < 0.01));
+  // The 3.000 € were in the portfolio already: the total after is that much smaller than with 50.000 € of new money.
+  assert.ok(Math.abs(so.cols[1].T1 - v.cols[1].T1 - 3000) < 5);
+  // The account without them is 3.300 €, and what it lacks for the emergency fund comes out of them first.
+  const row = v.indic.find((r) => r.k === 'hoje');
+  assert.equal(row.nome, 'Comprar já');
+  assert.equal(so.indic.some((r) => r.k === 'hoje'), false, 'only with money in both places');
+  const sem = { ...S, fundo: { ...S.fundo, despesas: 1 } }, w = ver(47000, sem, { conta: 3000 });
+  assert.deepEqual(w.indic.find((r) => r.k === 'hoje').cel.map((x) => x.t), ['3.000 €', '3.000 €', '3.000 €']);
+  assert.match(w.porque[2].ordens, /^Hoje, com o que já está na conta: 3\.000 € de VWCE\. Quando os 47\.000 € entrarem: [\d.]+ € de VWCE/);
+  // The two parts of the first month add up to it.
+  const n = (t) => Number(t.replace(/\./g, '')), [, a, b] = w.porque[2].ordens.match(/: ([\d.]+) € de VWCE\. .*?: ([\d.]+) € de VWCE/);
+  assert.equal(n(a) + n(b), w.cols[2].v.nuc);
+  // The records of the plan do not change with where the money is.
+  assert.deepEqual(w.registos[2].lista[0].compras[S.plano.acoesIsin], w.cols[2].v.nuc);
+});
+
+test('a term deposit stays where it is, counts as defensive and never as the emergency fund', () => {
+  const sem = ver(50000), com = ver(50000, S, { prazo: 8000 }), incl = ver(50000, S, { prazo: 5000, incl: true });
+  assert.equal(com.valor, 50000, 'it is not part of what is invested');
+  com.cols.forEach((c, i) => {
+    assert.ok(Math.abs(soma(c) - 50000) < 0.01);
+    assert.ok(c.v.def < sem.cols[i].v.def, 'less of the defensive ETF');
+    assert.ok(Math.abs(c.T1 - sem.cols[i].T1 - 8000) < 5, 'the portfolio has the deposit on top');
+  });
+  assert.match(com.frase.t, /Os 8\.000 € a prazo ficam onde estão e contam como defensivo\./);
+  assert.equal(com.antes.find((x) => x.k === 'aprazo').tone, 'warn');
+  // Already in the balance: the total does not grow, and the account has that much less for the fund.
+  assert.ok(Math.abs(incl.cols[1].T1 - sem.cols[1].T1) < 5);
+  const f = (v) => v.antes.find((x) => x.k === 'fundo').t;
+  assert.equal(f(com), f(sem));
+  const naTR = { ...S, fora: [], fundo: { ...S.fundo } }, fe = naTR.fundo.despesas * naTR.fundo.meses;
+  assert.ok(fe > 1300 && fe <= 6300, 'the demo fund fits in the balance, not in what the deposit leaves');
+  assert.match(f(ver(50000, naTR, { prazo: 5000 })), /^Fundo de emergência completo/);
+  assert.match(f(ver(50000, naTR, { prazo: 5000, incl: true })), /^Faltam /);
+  assert.match(ver(50000, S, { prazo: 8000, incl: true }).erro, /não pode incluir um depósito a prazo de 8\.000,00 €/);
+  assert.match(ver(0, S, { conta: 3000, prazo: 5000, incl: true }).erro, /^A conta só tem 1\.300,00 € além do depósito a prazo/);
+  const K = renderCenarios(com);
+  assert.match(K.topo, /id="rcIncl"><span>O saldo da conta no Folio \(6\.300,00 €\) já inclui/);
+  assert.doesNotMatch(renderCenarios(sem).topo, /rcIncl/);
+});
+
+test('more in the bank than the deposit guarantee covers is said, with all the deposits added up', () => {
+  const g = (v) => v.antes.find((x) => x.k === 'garantia');
+  assert.equal(GARANTIA, 100000);
+  assert.equal(g(ver(50000)), undefined);
+  assert.equal(g(ver(75000, S, { conta: 3000, prazo: 8000 })), undefined, '6.300 + 75.000 + 8.000 is under it');
+  assert.match(g(ver(90000, S, { prazo: 8000 })).t, /^Quando os 90\.000 € entrarem, ficas com 104\.300 € em depósitos/);
+  assert.equal(g(ver(90000, S, { prazo: 5000, incl: true })), undefined, 'a deposit in the balance counts once');
+});
+
+test('recovery times that hardly differ come with the reason and the euros that do', () => {
+  const v = comBase(50000, LARGO, {}, { D: HD() }), rec = v.cols.map((c) => c.hist.rec);
+  assert.ok(Math.max(...rec) - Math.min(...rec) <= 18, `${rec}`);
+  assert.match(v.nota, /^O tempo até recuperar muda pouco entre os cenários porque/);
+  assert.match(renderCenarios(v).topo, /<p class="hint">O tempo até recuperar muda pouco/);
+  assert.equal(ver(50000).nota, '', 'nothing to explain without the series');
 });
