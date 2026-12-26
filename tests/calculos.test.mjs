@@ -79,6 +79,8 @@ test('the Recomendações example gives the scenarios the page gives for the dem
   const { model: M, settings: S } = demoModel(now), inst = makeInst({}), C = calc(M, inst);
   const [pru, mod] = cenariosVM(C, M, S, inst, null, { txt: '50000', valor: 50000, naConta: false, sat: true }, '2026-12-14').cols;
   assert.equal(E['Prudente compra'], 'base global ' + eur(pru.v.nuc, 0) + ', defensivo ' + eur(pru.v.def, 0) + ', conta ' + eur(pru.v.conta, 0));
+  assert.equal(E['Produtos'], 'VWCE (ações: base global, IE00BK5BQT80), EXUS (ações: diversificar, IE0006WW1TQ4), XEON (defensivo, LU0290358497)');
+  assert.match(E['Diversificar, da lista pública'], /^EXUS: Ações, mundo desenvolvido sem EUA, domicílio: Irlanda, acumulação, TER 0,15%; cumpre o que a lista pública mostra/);
   assert.equal(E['Moderado procura'], '55% de ações, 30% de defensivo, 15% na conta (os alvos do perfil)');
   assert.ok(E['Moderado compra'].startsWith('base global ' + eur(mod.v.nuc, 0) + ', diversificar ' + eur(mod.v.div, 0)));
   assert.ok(E['Pior queda, no moderado'].includes('−' + pct(mod.queda.pct) + ', ou ' + eur(mod.queda.eur, 0)));

@@ -262,7 +262,8 @@ function warnTxt(p, ref, cat) {
 
 // ---------- The view ----------
 // R: { base (embedded base, normalised, or null), fonte (its note) }; today: YYYY-MM-DD.
-export function recoVM(C, M, S, inst, R, ui, today) {
+// D: the series of Histórico (historico.js prepare), or null: with them each scenario is measured on its own history.
+export function recoVM(C, M, S, inst, R, ui, today, D = null) {
   const f = fmt, T = C.T, AC = C.AC, USAC = C.usac, REF = C.ref;
   const pl = S.plano || null, pf = S.perfil || null, F = S.filtros || null;
   const baseDs = R.base || null, ds = ui.ds || baseDs;
@@ -292,7 +293,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
 
   const vm = { antes, msgs: ui.msgs, hasBase: !!baseDs, pasted: !!ui.ds };
   // The scenarios need no base: without it, or without the filters, they use the plan's ETF and name the rest.
-  const sem = (o) => ({ ...vm, ...o, cen: cenariosVM(C, M, S, inst, null, ui, today) });
+  const sem = (o) => ({ ...vm, ...o, cen: cenariosVM(C, M, S, inst, null, ui, today, { ds, D }) });
   if (!ds) return sem({ falta: 'A base de ETF ainda não chegou do servidor da página. Chega quando entras e em cada atualização; na demonstração não há.', faltaDados: true });
   const age = (ds.dataRef || ds.data) ? days(ds.dataRef || ds.data, today) : null;
   const feitos = ds.folio ? 'calculados a ' : 'recolhidos a ';
@@ -307,7 +308,7 @@ export function recoVM(C, M, S, inst, R, ui, today) {
   if (pl) C.pos.forEach((p) => { if (p.classe === 'Ações' && p.isin !== pl.acoesIsin) { excl[p.isin] = 'Já em carteira e fora do plano, que reforça as ações em ' + tkA + '.'; exclTk.push(p.tk); } });
   const an = analyse(ds, F, ui.ter && F.terRisco > F.terMax, excl, baseDs, today);
   if (!an) return sem({ falta: 'A base não tem o ETF de referência (categoria "ref").' });
-  vm.cen = cenariosVM(C, M, S, inst, an, ui, today);
+  vm.cen = cenariosVM(C, M, S, inst, an, ui, today, { ds, D });
   const basePct = T ? AC / T * 100 : 0, baseUS = AC ? USAC / AC * 100 : 0;
   const fNm = { eficiencia: 'Retorno por risco', risco: 'Risco', custo: 'Custo', solidez: 'Dimensão', divers: 'Menos EUA' };
   const itTip = (it, cat) => {
@@ -440,6 +441,7 @@ export function renderReco(el, vm) {
   const cen = vm.cen, K = renderCenarios(cen);
   const M = mais('recomendacoes', [
     { id: 'cenarios', t: 'Como se chega a cada cenário', v: cen.valor ? 'com ' + fmt(cen.valor) + ' €' : 'falta o valor', html: K.porque },
+    { id: 'produtos', t: 'Os produtos de cada cenário, um a um', v: cen.produtos.length ? cen.produtos.map((q) => q.tk).join(', ') : 'falta o valor', html: K.produtos },
     { id: 'antes', t: 'Antes de investir', v: cen.antes.some((x) => x.tone === 'none') ? 'há pontos por definir' : 'tudo em ordem', ...(cen.agir ? { tone: 'warn', chip: cen.agir === 1 ? '1 ponto a ver' : cen.agir + ' pontos a ver' } : {}), html: K.antes + (vm.antes ? `<p class="hint">${esc(vm.antes)}</p>` : '') },
     { id: 'outros', t: 'Cripto e outros investimentos', v: 'só no arrojado', html: K.outros },
     !vm.falta && { id: 'etf', t: 'O melhor ETF de cada categoria', v: picks.filter((p) => p.tk).map((p) => p.tk).join(', ') || 'nenhum elegível', html: `<p class="hint">${esc(vm.escolhas)}</p>${compara(scoreRow + statRows(/^(TER|EUA|Queda máx\. \d)/) + antesDe, ' curta')}` },
@@ -457,7 +459,7 @@ ${essencial(cen.frase, cen.semPerfil ? '<p class="hint"><a href="#perfil" data-s
 ${K.topo}
 ${vm.terToggle ? `<p><button type="button" class="btn ghost" id="rcTer" aria-pressed="${vm.terToggle.on}">${esc(vm.terToggle.lab)}</button></p>` : ''}
 ${M.ver}
-${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)} ${cen.semPerfil ? '' : 'Até lá, os cenários usam os ETF do teu plano. '}${vm.faltaDados ? '<a href="#dados/etf">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>` : intro}
+${vm.falta ? `<p class="hmsg warn">${esc(vm.falta)} ${cen.semPerfil ? '' : 'Até lá, os cenários usam os ETF do teu plano e a lista pública de ETF. '}${vm.faltaDados ? '<a href="#dados/etf">Abrir Dados</a>' : '<a href="#perfil" data-setup="falta">Completar o perfil</a>'}</p>` : intro}
 ${upd}
 <p class="fine">${cen.semPerfil ? '' : 'Os cenários são um método, não uma previsão nem um conselho: a decisão é tua. '}${vm.falta ? '' : 'A nota de cada ETF é um critério de seleção. '}Confirmar o KID e a disponibilidade na Trade Republic antes de comprar.</p>
 ${M.area}`;

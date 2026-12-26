@@ -1199,12 +1199,23 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .cant li { padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: var(--fs-text); line-height: 1.5; color: var(--ink2); }
 .cant li .state { margin-right: 6px; }
 .cout td { vertical-align: top; }
+.cph { margin: 28px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+.cprod { max-width: 92ch; margin: 0; padding: 0; list-style: none; }
+.cprod li { padding: 12px 0; border-bottom: 1px solid var(--line2); }
+.cprod p { margin: 0; }
+.cp1 { font-size: var(--fs-text); line-height: 1.5; color: var(--ink2); }
+.cp1 b { margin-right: 4px; font-size: var(--fs-body); color: var(--ink); }
+.cp3 { margin-top: 6px; }
+.cprod .state, .cout .state { white-space: normal; }
+.cp2 { margin-top: 2px; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink3); }
+.rwhy p.n { margin: 0 0 10px; color: var(--ink); }
 @media screen and (max-width: 760px) {
   .rcmp.cen td b { font-size: var(--fs-text); }
   .rcmp.cen th:first-child { width: 28%; }
   .rcmp.cen thead th { min-width: 0; }
   .rcmp.cen thead .t { font-size: var(--fs-text); font-weight: 650; }
   .rcmp.cen .btn { min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .cout, .cout tbody { display: block; }
   .cout thead { display: none; }
   .cout tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line2); }
   .cout td, .cout td.wrap { display: block; min-width: 0; padding: 2px 0; border: 0; }

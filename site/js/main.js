@@ -329,7 +329,7 @@ function start(gone, demo) {
   const paintReco = () => draw('recomendacoes', () => {
     if (!app.M || !C) return;
     const el = $('#recomendacoes .pb'), a = document.activeElement, keep = a && el.contains(a) && a.id ? '#' + a.id : '';
-    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday());
+    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday(), D);
     if (vm.faltaDados && semAcesso) vm.falta = 'Esta entrada não recebe a base de ETF: o servidor da página só a dá às entradas autorizadas nele.';
     renderReco(el, vm);
     if (keep && el.querySelector(keep)) el.querySelector(keep).focus();
@@ -359,7 +359,7 @@ function start(gone, demo) {
   // the plan's execution leaves them out. They are seen and removed in Plano.
   const registaCenario = (k) => {
     if (!app.S || !app.M || !C) return;
-    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday()), r = ((vm.cen || {}).registos || []).find((x) => x && x.k === k);
+    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday(), D), r = ((vm.cen || {}).registos || []).find((x) => x && x.k === k);
     if (!r || r.feito) return;
     const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
     if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }

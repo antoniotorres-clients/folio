@@ -126,8 +126,9 @@ test('the scenarios come first; the picks are a topic, side by side, with all th
   assert.equal((topo.match(/<th scope="col">/g) || []).length, 4, 'what the money is for, then one column per scenario');
   assert.deepEqual(linhas(topo), ['Ações: base global', 'Ações: diversificar', 'Defensivo', 'Conta', 'Ações depois', 'EUA nas ações', 'Pior queda desde 1999', 'Como entrar', 'Vais seguir um?']);
   assert.match(topo, /Com 50\.000\s€, o cenário moderado/);
-  assert.match(topo, /DIV1/, 'the fund to diversify with is the pick of the base');
-  assert.deepEqual([...resto.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'antes', 'outros', 'etf', 'porque', 'numeros', 'tabela']);
+  assert.match(topo, /<b>DIV1<\/b> Fundo DIV1<\/p>.*?<p class="cp3"><span class="state ok">cumpre os teus filtros<\/span>/, 'the fund to diversify with is the pick of the base, checked against the filters');
+  assert.match(topo, /domicílio: Irlanda · acumulação · TER 0,20% · 2\.000 M€ · desde 2015 · réplica física \(integral\) · EUA 0,0%/);
+  assert.deepEqual([...resto.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'produtos', 'antes', 'outros', 'etf', 'porque', 'numeros', 'tabela']);
   assert.equal((topico('etf').split('</table>')[0].match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
   assert.deepEqual(linhas(topico('etf')), ['Nota', 'TER', 'EUA', 'Queda máx. 5a', 'Antes de comprar']);
   assert.equal(linhas(topico('numeros')).length, 10);
@@ -146,9 +147,10 @@ test('a missing base draws its message and the scenarios all the same, with the 
   const empty = { innerHTML: '' };
   renderReco(empty, recoVM(C, M, S, inst, { raw: null, base: null, fonte: '' }, { ...UI0, txt: '50000', valor: 50000 }, TODAY));
   assert.match(empty.innerHTML, /A base de ETF ainda não chegou do servidor da página/);
-  assert.match(empty.innerHTML, /Até lá, os cenários usam os ETF do teu plano\./);
-  assert.match(empty.innerHTML, /um ETF de ações sem EUA, por escolher/);
-  assert.deepEqual([...empty.innerHTML.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'antes', 'outros']);
+  assert.match(empty.innerHTML, /Até lá, os cenários usam os ETF do teu plano e a lista pública de ETF\./);
+  assert.match(empty.innerHTML, /<b>EXUS<\/b> Xtrackers MSCI World ex USA UCITS ETF 1C/);
+  assert.match(empty.innerHTML, /ISIN <span class="n" data-nomask>IE0006WW1TQ4<\/span> · novo na carteira/);
+  assert.deepEqual([...empty.innerHTML.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'produtos', 'antes', 'outros']);
   const semPerfil = { innerHTML: '' }, { perfil, filtros, ...s0 } = S;
   renderReco(semPerfil, recoVM(C, M, s0, inst, RB, UI0, TODAY));
   assert.match(semPerfil.innerHTML, /Falta o teu perfil para dividir o dinheiro em cenários/);
