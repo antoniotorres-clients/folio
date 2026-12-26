@@ -71,3 +71,26 @@ test('the setup says in the line, without a box, that a profile fell more than t
   assert.equal(await p.ev(`document.querySelector('#setup .facto').offsetWidth === document.querySelector('#setup .alv').offsetWidth`), true, 'as wide as the table above it');
   assert.deepEqual(p.problems(), []);
 });
+
+test('Recomendações takes the money by where it is: to come in and in the account', async (t) => {
+  const p = await open();
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.demo();
+  await p.go('recomendacoes');
+  const v = (id) => p.ev(`document.querySelector('#${id}').value`);
+  await p.type('#rcAmt', '75.000');
+  await p.type('#rcConta', '6000');
+  await p.click('#rcBtn');
+  await p.until(`!!document.querySelector('#recomendacoes .cprod')`);
+  const R = '#recomendacoes';
+  assert.match(await p.text(R), /Com 81\.000\s€ \(75\.000\s€ por depositar e 6\.000\s€ na conta\)/);
+  // An example changes the new money only.
+  await p.click('[data-rcv="5000"]');
+  assert.deepEqual([await v('rcAmt'), await v('rcConta')], ['5000', '6000']);
+  await p.type('#rcConta', 'abc');
+  await p.click('#rcBtn');
+  assert.match(await p.text('#rcErr'), /em euros em «Já na conta \(Cash\)»/);
+  assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
+  assert.deepEqual(p.problems(), []);
+});

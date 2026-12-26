@@ -24,6 +24,7 @@ import { fiscVM, renderFisc, renderFiscEmpty, UI as FUI } from './fiscalidade.js
 import { calVM, renderCal, renderCalEmpty } from './calendario.js';
 import { eventos, paraIcs } from './ics.js';
 import { loadRef, saveRef } from './refdata.js';
+import { lePergunta } from './cenarios.js';
 import { recoVM, renderReco, renderRecoEmpty, norm as recoNorm, UI as RUI, loadPasted, resetPasted } from './recomendacoes.js';
 import { prepare, histVM, renderHist, renderHistMissing, UI as HUI } from './historico.js';
 import { inWords } from './words.js';
@@ -341,18 +342,19 @@ function start(gone, demo) {
     else if (b.id === 'rcRest') RUI.rest = !RUI.rest;
     else if (b.id === 'rcReset') resetPasted(RB.base);
     else if (b.id === 'rcSat') RUI.sat = !RUI.sat;
-    else if (b.dataset.rcv) { RUI.valor = Number(b.dataset.rcv); RUI.txt = String(RUI.valor); }
+    else if (b.dataset.rcv) { RUI.txt = b.dataset.rcv; Object.assign(RUI, lePergunta(RUI)); }
     else if (b.dataset.rcreg) return registaCenario(b.dataset.rcreg);
     else return;
     paintReco();
   });
-  // The question of the scenarios: the amount is read when the form is sent, as in Plano's one-off reinforcement.
-  $('#recomendacoes .pb').addEventListener('input', (e) => { if (e.target.id === 'rcAmt') RUI.txt = e.target.value; });
-  $('#recomendacoes .pb').addEventListener('change', (e) => { if (e.target.name === 'rcOnde') { RUI.naConta = e.target.value === 'conta'; paintReco(); } });
+  // The question of the scenarios: the two amounts are read when the form is sent, as in Plano's one-off reinforcement.
+  $('#recomendacoes .pb').addEventListener('input', (e) => {
+    const k = { rcAmt: 'txt', rcConta: 'txtConta' }[e.target.id];
+    if (k) RUI[k] = e.target.value;
+  });
   $('#recomendacoes .pb').addEventListener('submit', (e) => {
     e.preventDefault();
-    const v = typedNum(RUI.txt);
-    RUI.valor = v !== null && v > 0 && v <= 100000000 ? Math.round(v * 100) / 100 : null;
+    Object.assign(RUI, lePergunta(RUI));
     paintReco();
   });
   // Following a scenario records its buys with the one-off reinforcements (settings `pontuais`), one a month, so that
