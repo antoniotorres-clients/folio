@@ -634,12 +634,20 @@ test('what is said of the other scenarios in a note on two falls is what their o
     if (dito.segunda) assert.ok(c.hist.pI >= v.cols.find((x) => x.hist.seg).hist.seg.h, c.k);
   });
   assert.doesNotMatch(nota, /a pior queda é a segunda/, 'every worst fall here starts in 2000');
-  // Worst falls that start more than a year apart, with no scenario caught just under its peak: said as it is.
-  const longe = duas(0.004).map((x, i) => (i >= 100 && i < 121 ? -0.045 : x));
-  const w = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(duas(0.0125).map((x, i) => (i >= 100 && i < 121 ? -0.045 : x)), { sp: longe, wd: longe }) });
-  const picos = w.cols.map((c) => c.hist.pI);
-  if (!w.cols.some((c) => c.hist.seg) && Math.max(...picos) - Math.min(...picos) > 12) assert.match(w.notas[0], /^A pior queda não é a mesma em todos os cenários: no prudente começa em \d\d\/\d{4}, no moderado começa em \d\d\/\d{4} e no arrojado começa em \d\d\/\d{4}\. Os tempos até recuperar não contam desde o mesmo pico\.$/);
-  else assert.doesNotMatch(JSON.stringify(w.notas), /não é a mesma em todos/);
+  // Two falls of near size, and the peak reached again between them: the US fell more in the first, the others in the
+  // second, so the scenarios' worst falls are not the same one, and it is said as it is.
+  const s2 = (f1, f2) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? f1 : i < 105 ? 0.016 : i < 136 ? f2 : 0.0105));
+  const w = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(s2(-0.019, -0.025), { sp: s2(-0.022, -0.018), wd: s2(-0.022, -0.018) }) });
+  assert.deepEqual(w.cols.map((c) => [c.hist.de, !!c.hist.seg]), [['08/2000', false], ['08/2000', false], ['09/2007', false]]);
+  assert.equal(w.notas[0], 'A pior queda não é a mesma em todos os cenários: no prudente começa em 08/2000, no moderado começa em 08/2000 e no arrojado começa em 09/2007. Os tempos até recuperar não contam desde o mesmo pico.');
+  assert.doesNotMatch(JSON.stringify(w.notas), /muda pouco/);
+  // Less than a twentieth of a point under the peak is not written as 0,0%, which would read as being at it.
+  const x = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(duas(0.0125), { sp: duas(0.009), wd: duas(0.009) }) });
+  assert.ok(x.cols[1].hist.seg.dist < 0.05);
+  assert.match(x.notas[0], /^O moderado estava a menos de 0,1% do pico de 08\/2000 em 04\/2007/);
+  assert.match(x.porque[1].linhas.join(' '), /a carteira estava a menos de 0,1% do pico/);
+  assert.match(JSON.stringify(x.indic.find((r) => r.k === 'recupera').cel[1].tip), /\(a menos de 0,1% do pico\)/);
+  assert.doesNotMatch(JSON.stringify([x.notas, x.porque, x.indic]), /a 0,0% do pico/);
 });
 
 test('each scenario speaks for itself about the US weight, and a rise too small to count buys nothing', () => {
@@ -647,11 +655,14 @@ test('each scenario speaks for itself about the US weight, and a rise too small 
   const v = cenariosVM(C, M, EUA, inst, AN, { txt: '15500', txtConta: '', valor: 15500, conta: 0, sat: true }, D);
   assert.doesNotMatch(JSON.stringify(v.porque), /nenhum cenário/);
   v.cols.forEach((c, i) => { const t = v.porque[i].linhas.join(' '); if (c.sobe) assert.doesNotMatch(t, /não aumenta o peso/, c.k); if (/este cenário não aumenta o peso dos EUA/.test(t)) assert.ok(usVisto(c.eua) <= usVisto(C.usac / C.AC * 100), c.k); });
-  if (v.cols.some((c) => c.sobe)) assert.match(v.antes.find((x) => x.k === 'base').t, /as compras sobem o peso dos EUA nas tuas ações \(linha «EUA nas ações»\)/);
+  assert.deepEqual(v.cols.map((c) => c.sobe), [true, false, false]);
+  assert.match(v.porque[1].linhas.join(' '), /este cenário não aumenta o peso dos EUA/);
+  assert.match(v.antes.find((x) => x.k === 'base').t, /e no prudente as compras sobem o peso dos EUA nas tuas ações \(linha «EUA nas ações»\)/);
   // A rise that does not change the weight shown is not one: no second order in a new fund for it.
-  const P = { V: [496000, 175000, 126000], X: 450, pf: S.perfil, usac: 496000 * 0.7562, us: { nuc: 0.9743, div: 0, deg: null } };
-  const c = cenario(CENARIOS[1], P);
-  if (c.G > 0) assert.deepEqual([c.v.div, c.sobe], [0, false], JSON.stringify(c.v));
+  // (Here the part that would hold it exactly is over 100 €, so only the rule stops it.)
+  const c = cenario(CENARIOS[0], { V: [400000, 360000, 140000], X: 750, pf: S.perfil, usac: 400000 * 0.752, us: { nuc: 0.9743, div: 0, deg: null } });
+  assert.ok(c.G * (0.9743 - 0.752) / 0.9743 > PEQUENA && c.euaSem > 75.2);
+  assert.deepEqual([c.v.nuc, c.v.div, c.sobe], [750, 0, false]);
   // The riskier part is not blamed on the base: the sentence speaks of the part, not of the fund.
   const soMundo = { ...M, tx: M.tx.filter((t) => t.isin === 'IE00BK5BQT80' || t.isin === 'LU0290358497') }, Cw = calc(soMundo, inst);
   const arr = cenariosVM(Cw, soMundo, { ...LARGO, plano: { ...S.plano, acoesIsin: 'IE00BK5BQT80' } }, inst, { items: ITEMS.slice(0, 2).concat(fundo('IE0000000AH8', 'DEG9', 'degrau', 'Ações, EUA', { eua: 100 })), picks: [{ best: ITEMS[0] }, { best: ITEMS[1] }, { best: fundo('IE0000000AH8', 'DEG9', 'degrau', 'Ações, EUA', { eua: 100 }) }] }, { txt: '30000', txtConta: '', valor: 30000, conta: 0, sat: true }, D);
@@ -663,7 +674,7 @@ test('the part that holds the US weight does not cost the prudent scenario its m
   const sem = { ...M, tx: M.tx.filter((t) => t.isin !== 'IE00B5BMR087') }, Cs = calc(sem, inst), s = { ...LARGO, plano: { ...S.plano, acoesIsin: 'IE00B4L5Y983' } };
   for (const x of [6000, 10000, 20000]) {
     const pru = cenariosVM(Cs, sem, s, inst, AN, { txt: String(x), txtConta: '', valor: x, conta: 0, sat: true }, D).cols[0];
-    if (pru.divPor !== 'manter') continue;
+    assert.deepEqual([pru.divPor, pru.n], ['manter', 6], `${x}`);
     // The months of the same buys with the base alone.
     const so = cenario(CENARIOS[0], { V: [Cs.AC, Cs.DF, Cs.CASH], X: x, pf: s.perfil, falta: 0, usac: Cs.usac, R: s.risco, us: { nuc: 0.7081, div: null, deg: null } });
     assert.ok(pru.n >= Math.min(so.n, Math.floor(pru.G / 2 / PEQUENA)), `${x}: ${pru.n} against ${so.n}`);
