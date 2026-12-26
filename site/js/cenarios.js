@@ -206,14 +206,15 @@ export const QUASE = 5; // %: how near its peak a portfolio has to have been for
 // Two falls in a row: after a fall of SEGUNDA % or more from the peak p, the portfolio came back to less than QUASE %
 // under that peak without reaching it (the high h), and then fell SEGUNDA % or more again, before the month it was back
 // at the peak (fim; the last month when it never was). Gives the highest such high: h, how far under the peak it was
-// (dist, %) and the fall after it (queda, %); null when there is none. The rallies inside one fall do not count: they
-// do not come that near the peak. It is what makes a portfolio take years longer to recover than another that was back
-// at its peak just before the second fall.
-export function duasQuedas(V, p, fim) {
+// (dist, %) and the fall after it (queda, %); null when there is none. conta(h) says which highs count (the page asks
+// only for those that set a scenario apart, see separa): a rally inside one long fall can come this near the peak too.
+// It is what makes a portfolio take years longer to recover than another that was back at its peak just before the
+// second fall.
+export function duasQuedas(V, p, fim, conta = () => true) {
   let best = null, lo = p;
   for (let h = p + 1; h < fim; h++) {
     if (V[h] < V[lo]) { lo = h; continue; }
-    if (V[lo] > V[p] * (1 - SEGUNDA / 100) || V[h] >= V[p] || V[h] <= V[p] * (1 - QUASE / 100) || (best && V[h] <= V[best.h])) continue;
+    if (V[lo] > V[p] * (1 - SEGUNDA / 100) || V[h] >= V[p] || V[h] <= V[p] * (1 - QUASE / 100) || (best && V[h] <= V[best.h]) || !conta(h)) continue;
     let min = V[h];
     for (let k = h + 1; k <= fim; k++) if (V[k] < min) min = V[k];
     const queda = (1 - min / V[h]) * 100;
@@ -350,8 +351,16 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   const sinal = (v) => (v >= 0 ? '+' : '') + pct(v), per = D ? { de: lab(D, 1), ate: lab(D, D.r.sp.length) } : null;
   if (D) cols.forEach((c) => {
     const st = stats(D, pesos(c)), ys = st.years.filter((y) => !y.parcial), wy = ys.reduce((x, y) => (y.r < x.r ? y : x), ys[0]), r10 = st.roll[10], Vh = st.V, { p, t, rec } = st.mdd;
-    const seg = duasQuedas(Vh, p, rec === null ? Vh.length - 1 : rec);
-    c.hist = { cagr: st.cagr * 100, real: st.real * 100, dd: st.mdd.dd * 100, de: lab(D, p), ate: lab(D, t), rec: rec === null ? null : rec - p, volta: rec === null ? '' : lab(D, rec), pI: p, recI: rec, seg: seg && { h: seg.h, alto: lab(D, seg.h), dist: seg.dist, queda: seg.queda }, ano: wy.y, anoR: wy.r * 100, n10: r10.n, loss10: r10.loss };
+    c.hist = { cagr: st.cagr * 100, real: st.real * 100, dd: st.mdd.dd * 100, de: lab(D, p), ate: lab(D, t), rec: rec === null ? null : rec - p, volta: rec === null ? '' : lab(D, rec), pI: p, recI: rec, V: Vh, seg: null, ano: wy.y, anoR: wy.r * 100, n10: r10.n, loss10: r10.loss };
+  });
+
+  // Two falls in a row matter here only where they set a scenario apart, at the high h: another one was already back from
+  // the same fall, or has its own worst fall from there on. When every scenario went through the same months without a
+  // return to the peak, it was one fall for all of them, whatever the rallies in it.
+  const voltou = (x, p, h) => x.recI !== null && x.recI > p && x.recI <= h, separa = (c, h) => cols.some((x) => x !== c && (voltou(x.hist, c.hist.pI, h) || x.hist.pI >= h));
+  if (D) cols.forEach((c) => {
+    const { V: Vh, pI, recI } = c.hist, seg = duasQuedas(Vh, pI, recI === null ? Vh.length - 1 : recI, (h) => separa(c, h));
+    if (seg) c.hist.seg = { h: seg.h, alto: lab(D, seg.h), dist: seg.dist, queda: seg.queda };
   });
 
   // What each row buys, by name: the ticker, or what is still to choose.
@@ -519,16 +528,13 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   if (D) {
     const o = (c) => 'o ' + c.nome.toLowerCase(), no = (c) => 'no ' + c.nome.toLowerCase(), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const com = cols.filter((c) => c.hist.seg), picos = cols.map((c) => c.hist.pI), outros = Math.max(...picos) - Math.min(...picos) > OUTRO_PICO;
-    if (com.length === cols.length) {
-      const ds = com.map((c) => c.hist.seg.dist), alto = com.every((c) => c.hist.seg.alto === com[0].hist.seg.alto) ? ' em ' + com[0].hist.seg.alto : '';
-      vm.notas.push('Nos três cenários houve duas quedas seguidas: a carteira ainda estava abaixo do pico (' + (perto(Math.min(...ds)) === perto(Math.max(...ds)) ? perto(ds[0]).replace(/^a /, '') : 'entre ' + pct(Math.min(...ds)) + ' e ' + pct(Math.max(...ds))) + ')' + alto + ' quando caiu outra vez. O tempo até recuperar conta desde o primeiro pico e junta as duas.');
-    } else com.forEach((c, i) => {
+    com.forEach((c, i) => {
       const h = c.hist;
       let t = cap(o(c)) + ' estava ' + perto(h.seg.dist) + ' do pico de ' + h.de + ' em ' + h.seg.alto + ', quando veio outra queda, de ' + pct(h.seg.queda) + ': ' + (h.rec === null ? 'ainda não voltou a esse pico.' : 'só voltou a esse pico em ' + h.volta + ', ' + dur(h.rec) + ' depois.');
       if (i === com.length - 1) {
         // The others, by their own months: back at the peak of their worst fall by then, or with a worst fall that
         // starts at that high or after it. Nothing is said of a scenario that is neither.
-        const resto = cols.filter((x) => !x.hist.seg), antes = resto.filter((x) => x.hist.recI !== null && x.hist.recI <= h.seg.h), segunda = resto.filter((x) => x.hist.pI >= h.seg.h);
+        const resto = cols.filter((x) => !x.hist.seg), antes = resto.filter((x) => voltou(x.hist, h.pI, h.seg.h)), segunda = resto.filter((x) => x.hist.pI >= h.seg.h);
         if (antes.length) t += ' ' + cap(joinE(antes.map(o))) + ' já ' + (antes.length > 1 ? 'tinham' : 'tinha') + ' voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda.';
         if (segunda.length) t += ' ' + cap(joinE(segunda.map((x) => no(x) + ' (pico em ' + x.hist.de + ')'))) + ' a pior queda é a segunda: os tempos não contam desde o mesmo pico.';
       }

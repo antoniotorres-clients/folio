@@ -521,12 +521,12 @@ test('a scenario caught by a second fall just under its peak says so, with the d
   // The cells carry the dates that tell the two falls apart: the moderate and the bold scenarios are back in the same
   // month, with twice the time for the one whose count starts at the earlier peak.
   assert.deepEqual(u.indic.find((r) => r.k === 'recupera').cel.map((x) => [x.t, x.sub]), [['5 anos e 10 meses', 'de 04/2007 a 02/2013'], ['13 anos e 1 mês', 'de 08/2000 a 09/2013'], ['6 anos e 5 meses', 'de 04/2007 a 09/2013']]);
-  // When every scenario had the two falls, one note says it for the three.
+  // When the three missed the peak together nothing sets them apart: no mark, and the note on times that hardly differ.
   const cedo = prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(duas(0.0083)), aw: int(duas(0.0083)), wd: int(duas(0.0083)), eu: int(duas(0.0083)), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) }, h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
   const t = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: cedo });
-  assert.ok(t.cols.every((c) => c.hist.seg));
-  assert.match(t.notas[0], /^Nos três cenários houve duas quedas seguidas: a carteira ainda estava abaixo do pico \(entre [\d,]+% e [\d,]+%\) em 04\/2007 quando caiu outra vez\./);
-  assert.equal(t.notas.filter((x) => /^O (prudente|moderado|arrojado) estava/.test(x)).length, 0);
+  assert.ok(t.cols.every((c) => c.hist.recI > 121 && duasQuedas(c.hist.V, c.hist.pI, c.hist.recI)), 'each one alone has two falls');
+  assert.ok(t.cols.every((c) => !c.hist.seg));
+  assert.match(t.notas[0], /^O tempo até recuperar muda pouco entre os cenários porque/);
 });
 
 test('the drop accepted against the three scenarios: none fits, only some fit, all fit', () => {
@@ -749,4 +749,35 @@ test('over the drop accepted the bold scenario has no riskier part, and its euro
   // No fund to diversify with: the words do not promise one.
   const semDiv = arr(EUA, { items: ITEMS, picks: [{ best: ITEMS[0] }, { best: null }, { best: ITEMS[2] }] });
   assert.match(semDiv.t, /passava do que aceitas \(12%\)\. O valor dela vai para a base\./);
+});
+
+test('a rally inside one long fall marks no scenario, however near the peak it comes', () => {
+  // A fall, a rally of four months, the same fall going on, one steady rise. By the size of the rally, only some of the
+  // scenarios come within 5% of the peak: that line alone must not tell them apart.
+  let so = 0;
+  for (let k = 0.02; k <= 0.0501; k += 0.0005) {
+    const urso = Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 26 ? -0.04 : i < 30 ? k : i < 51 ? -0.022 : 0.0125));
+    const v = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(urso) }), tag = k.toFixed(4);
+    const sozinhos = v.cols.filter((c) => duasQuedas(c.hist.V, c.hist.pI, c.hist.recI)).length;
+    if (sozinhos > 0 && sozinhos < 3) so++;
+    if (new Set(v.cols.map((c) => c.hist.pI)).size > 1) continue; // the rally reached the peak in some of them
+    assert.ok(v.cols.every((c) => !c.hist.seg), tag);
+    assert.ok(v.indic.find((r) => r.k === 'recupera').cel.every((x) => !x.chip), tag);
+    assert.match(v.notas[0], /^O tempo até recuperar muda pouco entre os cenários porque/, tag);
+    assert.doesNotMatch(JSON.stringify(v.porque), /Duas quedas/, tag);
+  }
+  assert.ok(so > 0, 'the case was reached: only some of the scenarios within 5%');
+  // The bold scenario's worst fall starts in 2007 and has a rally inside. The other two were back in 2005 from another
+  // fall, the one of 2000: that says nothing about this one, so there is no mark, and the falls are said to be others.
+  const s3 = (f1, f2) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? f1 : i < 105 ? 0.016 : i < 111 ? -0.04 : i < 117 ? 0.036 : i < 140 ? f2 : 0.0105));
+  const w = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(s3(-0.019, -0.045), { sp: s3(-0.022, -0.018), wd: s3(-0.022, -0.018) }) }), h2 = w.cols[2].hist;
+  assert.deepEqual(w.cols.map((c) => c.hist.de), ['08/2000', '08/2000', '09/2007']);
+  assert.ok(duasQuedas(h2.V, h2.pI, h2.recI) && w.cols[0].hist.recI < h2.pI);
+  assert.ok(w.cols.every((c) => !c.hist.seg));
+  assert.match(w.notas[0], /^A pior queda não é a mesma em todos os cenários/);
+  // conta: only the highs asked for.
+  const V = [100, 120, 80, 115, 90, 117, 95, 121];
+  assert.equal(duasQuedas(V, 1, 7).h, 5);
+  assert.equal(duasQuedas(V, 1, 7, (h) => h < 5).h, 3);
+  assert.equal(duasQuedas(V, 1, 7, () => false), null);
 });
