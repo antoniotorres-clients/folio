@@ -9,6 +9,7 @@ import { reload } from './unload.js';
 import { guarda, guardado, dito } from './guardar.js';
 import { aparelho, passos } from './instalar.js';
 import { isKept, askToKeep } from './keep.js';
+import { processa } from './processar.js';
 
 const TEMA = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Do sistema']];
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="7.5" rx="1.5"/></svg>';
@@ -198,12 +199,12 @@ export function mountDefinicoes(el, ctx) {
     else if (act === 'save') { save(); return; }
     else if (act === 'entregar') { entrega(ui.pronto); return; }
     else if (act === 'keep') {
-      askToKeep().then((v) => {
+      processa(b, 'A pedir…', (v) => {
         ui.keeps = v;
         ui.msg.copia = v ? { t: 'O navegador aceitou: não apaga os dados do Folio sozinho. Se limpares tu os dados do navegador, só a cópia os recupera.', tone: 'ok' } : { t: 'O navegador não aceitou por agora. Guarda uma cópia: é a proteção que funciona sempre.', tone: 'warn' };
         paint();
         el.querySelector(v ? '[data-act="save"]' : '[data-act="keep"]').focus();
-      });
+      }, askToKeep());
       return;
     }
     else if (act === 'pick') { el.querySelector('#sFile').click(); return; }

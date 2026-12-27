@@ -218,7 +218,7 @@ test('the page parts: the question, one column a scenario, why, what to see firs
   assert.doesNotMatch(vazio.topo, /<table/);
   assert.match(vazio.porque, /Escreve um valor no topo da página/);
   const erro = renderCenarios(cenariosVM(C, M, S, inst, null, { txt: 'x', valor: null, mau: 'novo', sat: true }, D));
-  assert.match(erro.topo, /id="rcAmt"[^>]*aria-describedby="rcDica rcErr" aria-invalid="true">/);
+  assert.match(erro.topo, /id="rcAmt"[^>]*aria-describedby="rcErr" aria-invalid="true">/);
   const { perfil, ...semPerfil } = S;
   assert.equal(renderCenarios(ver(null, semPerfil)).topo, '');
   for (const h of [K, vazio]) assert.doesNotMatch(Object.values(h).join(''), /[\u2013\u2014]/);

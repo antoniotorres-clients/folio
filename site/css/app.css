@@ -815,7 +815,7 @@ body.menu .vring, body.menu .visit { display: none; }
   .gate.ask .gatelogin { transition: opacity .25s ease !important; }
   .rail { transform: none !important; transition: opacity .2s ease, visibility 0s .2s !important; }
   body.menu .rail { transition: opacity .2s ease !important; }
-  [aria-busy="true"] > svg { animation: busy 1s ease-in-out infinite alternate !important; }
+  [aria-busy="true"] > svg, [aria-busy="true"]::before { animation: busy 1s ease-in-out infinite alternate !important; }
 }
 @keyframes busy { to { opacity: .35; } }
 
@@ -882,6 +882,9 @@ body.menu .vring, body.menu .visit { display: none; }
 .rupd svg { width: 18px; height: 18px; }
 [aria-busy="true"] > svg { animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
+/* A button at work (processar.js): its own icon turns, or a ring where it has none. */
+:is(.btn, .textbtn)[aria-busy="true"] { opacity: 1; cursor: progress; }
+:is(.btn, .textbtn)[aria-busy="true"]:not(:has(> svg))::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -2px; animation: turn 1s linear infinite; }
 .btn svg { margin-right: 7px; vertical-align: -3px; }
 .mupd { display: none; }
 @media screen and (max-width: 1199px) {
@@ -1187,7 +1190,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 #rcForm { margin-top: 6px; }
 #rcForm .fld { width: 190px; }
 #rcForm .fld .in { width: 100%; }
-#rcDica { margin-top: 12px; }
 #rcForm .segs { margin: 14px 0 0; }
 .cnh { margin: 26px 0 0; }
 .cnh + .rcmp { margin-top: 10px; }

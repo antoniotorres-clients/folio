@@ -11,6 +11,7 @@ import { TIPOS, MAX_FORA } from './fora.js';
 import { RESIDENCIAS } from './residencia.js';
 import { readForm, changedFields, carryOver } from './form-edits.js';
 import { askBeforeLeaving } from './unload.js';
+import { processa, ocupado } from './processar.js';
 import { essencial, mais, abre } from './mais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -493,13 +494,13 @@ export function mountDados(el, app) {
   // ---------- Events ----------
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
-    if (!b) return;
+    if (!b || ocupado(b)) return;
     const act = b.dataset.act;
     if (act === 'pick') el.querySelector('#dFile').click();
     else if (act === 'paste') { ui.paste = !ui.paste; paintImp(); if (ui.paste) el.querySelector('#dTxt').focus(); }
-    else if (act === 'readTxt') run(ui.txt, 'texto colado');
+    else if (act === 'readTxt') processa(b, 'A ler…', () => run(ui.txt, 'texto colado'));
     else if (act === 'cancel') { ui.imp = null; ui.impMsgs = []; paintImp(); paintPrev(); el.querySelector('[data-act="pick"]').focus(); }
-    else if (act === 'apply') {
+    else if (act === 'apply') processa(b, 'A aplicar…', () => {
       const I = ui.imp;
       if (!I || I.block || (I.rever && !ui.novosOk)) return;
       const saved = app.setData(I.M);
@@ -507,7 +508,8 @@ export function mountDados(el, app) {
       ui.impMsgs = [{ t: 'Carteira atualizada com o CSV (dados até ' + dt(I.M.ref) + ').' + (app.demo ? ' Na demonstração não fica guardada.' : saved ? ' Guardada neste navegador.' : ' Não foi possível guardar neste navegador: ao reabrir, volta aos dados anteriores.'), tone: saved || app.demo ? 'ok' : 'warn' }];
       paintAll(false);
       el.querySelector('[data-act="pick"]').focus();
-    } else if (act === 'foraAdd') {
+    });
+    else if (act === 'foraAdd') {
       const tb = el.querySelector('#dFora');
       if (tb.children.length >= MAX_FORA) return;
       tb.insertAdjacentHTML('beforeend', foraRow());
@@ -539,8 +541,8 @@ export function mountDados(el, app) {
       ui.prefMsgs = [];
       paintPref(true);
       form().querySelector('[type="submit"]').focus({ preventScroll: true });
-    } else if (act === 'prices') savePrices();
-    else if (act === 'refresh') app.refresh();
+    } else if (act === 'prices') processa(b, 'A guardar…', savePrices);
+    else if (act === 'refresh') processa(b, 'A atualizar os preços…', () => {}, app.refresh());
     else if (act === 'copy') {
       const txt = summary(C(), app.M, app.sample);
       const done = (r) => { ui.copy = r; paintInfo(); };
@@ -571,10 +573,11 @@ export function mountDados(el, app) {
     if (!fl) return;
     e.target.value = '';
     if (fl.size > MAX_CSV) { ui.imp = null; ui.impMsgs = [{ t: TOO_BIG, tone: 'bad' }]; paintImp(); paintPrev(); return; }
-    const rd = new FileReader();
-    rd.onload = () => { const r = decodeCsv(rd.result); run(r.text, fl.name, r.enc); };
-    rd.onerror = () => { ui.impMsgs = [{ t: 'Não consegui ler o ficheiro. Usa a opção de colar o conteúdo.', tone: 'bad' }]; paintImp(); };
-    rd.readAsArrayBuffer(fl);
+    processa(el.querySelector('[data-act="pick"]'), 'A ler o ficheiro…', (buf) => {
+      if (buf) { const r = decodeCsv(buf); run(r.text, fl.name, r.enc); return; }
+      ui.impMsgs = [{ t: 'Não consegui ler o ficheiro. Usa a opção de colar o conteúdo.', tone: 'bad' }];
+      paintImp();
+    }, fl.arrayBuffer().catch(() => null));
   });
   el.addEventListener('input', (e) => {
     const t = e.target;
@@ -587,7 +590,7 @@ export function mountDados(el, app) {
       mark();
     }
   });
-  el.addEventListener('submit', (e) => { e.preventDefault(); savePref(e.target); });
+  el.addEventListener('submit', (e) => { e.preventDefault(); processa(e.target.querySelector('[type="submit"]'), 'A guardar…', () => savePref(form())); });
 
   paintAll(true);
   app.unsaved = () => edits().length > 0;

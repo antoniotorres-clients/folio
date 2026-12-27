@@ -6,6 +6,7 @@ import { LOGIN } from './config.js';
 import { digest, stillIn, accessKey, keyOk } from './login.js';
 import { loadApp } from './app-settings.js';
 import { reload } from './unload.js';
+import { processa } from './processar.js';
 
 const KEY = 'money.login';
 const ACESSO = 'money.acesso'; // the key to the page's server (login.js accessKey), kept where the login is
@@ -78,28 +79,29 @@ export function enter(start) {
   forget(); // a login kept elsewhere by another mode, or one whose time ran out
 
   const error = $('#gateError');
-  $('#gateForm').addEventListener('submit', async (e) => {
+  $('#gateForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const button = $('#gateBtn');
     if (button.disabled) return;
     button.disabled = true;
     error.hidden = true;
-    try {
-      const hash = await digest($('#gateUser').value, $('#gatePass').value, LOGIN.salt);
-      if (LOGIN.hashes.includes(hash)) {
-        const key = await accessKey($('#gateUser').value, $('#gatePass').value);
+    const user = $('#gateUser').value, pass = $('#gatePass').value;
+    const verifica = async () => {
+      const hash = await digest(user, pass, LOGIN.salt);
+      return LOGIN.hashes.includes(hash) ? { hash, key: await accessKey(user, pass) } : { erro: 'Utilizador ou palavra-passe errados.' };
+    };
+    processa(button, 'A verificar…', (r) => {
+      if (!r.erro) {
         $('#gatePass').value = '';
-        keep(A.login, hash, key);
+        keep(A.login, r.hash, r.key);
         open(0);
         return;
       }
-      error.textContent = 'Utilizador ou palavra-passe errados.';
-    } catch {
-      error.textContent = 'Este navegador não conseguiu verificar o login. Experimenta atualizá-lo ou usar outro.';
-    }
-    error.hidden = false;
-    button.disabled = false;
-    $('#gatePass').select();
+      error.textContent = r.erro;
+      error.hidden = false;
+      button.disabled = false;
+      $('#gatePass').select();
+    }, verifica().catch(() => ({ erro: 'Este navegador não conseguiu verificar o login. Experimenta atualizá-lo ou usar outro.' })));
   });
   $('#gateDemo').addEventListener('click', (e) => {
     e.stopPropagation(); // a click on the splash closes it

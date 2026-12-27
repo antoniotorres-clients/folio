@@ -31,6 +31,7 @@ import { inWords } from './words.js';
 import { loadApp, saveApp, shownTheme } from './app-settings.js';
 import { mountDefinicoes } from './definicoes.js';
 import { guarda, dito } from './guardar.js';
+import { processa } from './processar.js';
 import { mountImprimir } from './imprimir.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
@@ -217,9 +218,11 @@ function start(gone, demo) {
   $('#plano .pb').addEventListener('change', (e) => { if (e.target.name === 'rpOnde') { XUI.naConta = e.target.value === 'conta'; paintPlano(); } });
   $('#plano .pb').addEventListener('submit', (e) => {
     e.preventDefault();
-    const v = typedNum(XUI.txt);
-    XUI.valor = v !== null && v > 0 ? Math.round(v * 100) / 100 : null;
-    paintPlano();
+    processa($('#rpBtn'), 'A calcular…', () => {
+      const v = typedNum(XUI.txt);
+      XUI.valor = v !== null && v > 0 ? Math.round(v * 100) / 100 : null;
+      paintPlano();
+    });
   });
   // Recording a one-off reinforcement, or removing one, is a setting, kept with the others.
   $('#plano .pb').addEventListener('click', (e) => {
@@ -259,9 +262,11 @@ function start(gone, demo) {
   };
   $('#projecao .pb').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!C || !app.S) return;
-    const r = lerMeta(GUI.v, GUI.a, C.ref);
-    if (r.meta) setMeta(r.meta); else { GUI.erro = r.erro; paintProj(); }
+    processa($('#pjMok'), 'A calcular…', () => {
+      if (!C || !app.S) return;
+      const r = lerMeta(GUI.v, GUI.a, C.ref);
+      if (r.meta) setMeta(r.meta); else { GUI.erro = r.erro; paintProj(); }
+    });
   });
   $('#projecao .pb').addEventListener('change', (e) => {
     const key = { pjRP: 'rP', pjRB: 'rB', pjRF: 'rF' }[e.target.id];
@@ -272,7 +277,7 @@ function start(gone, demo) {
     paintHist();
   });
   $('#projecao .pb').addEventListener('click', (e) => {
-    if (e.target.id === 'pjReset' || e.target.id === 'pjRepor') { resetProj(); paintProj(); paintHist(); if (e.target.id === 'pjRepor') $('#pjRef').focus(); }
+    if (e.target.id === 'pjReset' || e.target.id === 'pjRepor') processa(e.target, 'A calcular…', () => { resetProj(); paintProj(); paintHist(); if (e.target.id === 'pjRepor') $('#pjRef').focus(); });
     if (e.target.id === 'pjMd') setMeta(null);
     if (e.target.id === 'pjMe') { const m = app.S.meta; Object.assign(GUI, { edit: true, v: String(m.v), a: String(m.ano), erro: '' }); paintProj(); $('#pjMv').focus(); }
     if (e.target.id === 'pjMc') { resetMeta(); paintProj(); $('#pjMe').focus(); }
@@ -309,9 +314,11 @@ function start(gone, demo) {
   $('#fiscalidade .pb').addEventListener('input', (e) => { if (e.target.id === 'fvAmt') VUI.txt = e.target.value; });
   $('#fiscalidade .pb').addEventListener('submit', (e) => {
     e.preventDefault();
-    const v = typedNum(VUI.txt);
-    VUI.valor = v !== null && v > 0 ? v : null;
-    paintFisc();
+    processa($('#fvBtn'), 'A calcular…', () => {
+      const v = typedNum(VUI.txt);
+      VUI.valor = v !== null && v > 0 ? v : null;
+      paintFisc();
+    });
   });
   // Semelhanças: the ETF to join into and the horizon are kept for the visit; the pressed button keeps the focus.
   const paintSem = () => draw('semelhancas', () => {
@@ -340,7 +347,7 @@ function start(gone, demo) {
     if (!b) return;
     if (b.id === 'rcTer') RUI.ter = !RUI.ter;
     else if (b.id === 'rcRest') RUI.rest = !RUI.rest;
-    else if (b.id === 'rcReset') resetPasted(RB.base);
+    else if (b.id === 'rcReset') { processa(b, 'A calcular…', () => { resetPasted(RB.base); paintReco(); }); return; }
     else if (b.id === 'rcSat') RUI.sat = !RUI.sat;
     else if (b.dataset.rcv) { RUI.txt = b.dataset.rcv; Object.assign(RUI, lePergunta(RUI)); }
     else if (b.dataset.rcreg) return registaCenario(b.dataset.rcreg);
@@ -354,8 +361,7 @@ function start(gone, demo) {
   });
   $('#recomendacoes .pb').addEventListener('submit', (e) => {
     e.preventDefault();
-    Object.assign(RUI, lePergunta(RUI));
-    paintReco();
+    processa($('#rcBtn'), 'A calcular…', () => { Object.assign(RUI, lePergunta(RUI)); paintReco(); });
   });
   // Following a scenario records its buys with the one-off reinforcements (settings `pontuais`), one a month, so that
   // the plan's execution leaves them out. They are seen and removed in Plano.

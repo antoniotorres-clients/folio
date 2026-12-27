@@ -10,6 +10,7 @@ import { preview, decodeCsv, MAX_CSV, TOO_BIG, typedNum } from './csv.js';
 import { readBackup, applyBackup } from './backup.js';
 import { NAO_ABRE, readLocked, decrypt } from './cifra.js';
 import { reload } from './unload.js';
+import { processa, ocupado } from './processar.js';
 import { NIVEIS, OBJETIVOS, PRAZOS, QUEDAS, RETORNOS, FILTROS, PARTES, perfilDe, nivelDe, quedaDe, cenarioDe, sugere, comReserva, doCsv, estado, contagem, porExtenso } from './sugestao.js';
 import { contaLiq, bcePossivel } from './settings.js';
 import { taxaConta } from './residencia.js';
@@ -297,7 +298,7 @@ export function mountSetup(el, pane, app) {
 
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
-    if (!b || fechando) return;
+    if (!b || fechando || ocupado(b)) return;
     const D = b.dataset;
     if (D.ir) { go(Number(D.ir)); return; }
     if (D.k) { delete ui['o:' + D.k]; set(D.k, D.v); draw(`[data-k="${D.k}"][data-v="${CSS.escape(D.v)}"]`); return; }
@@ -306,7 +307,7 @@ export function mountSetup(el, pane, app) {
     if (D.do === 'csv' || D.do === 'copia') el.querySelector(`[data-file="${D.do}"]`).click();
     else if (D.do === 'abrir') abre(b);
     else if (D.do === 'naoAbrir') { ui.locked = null; ui.msg = null; draw('[data-do="copia"]'); }
-    else if (D.do === 'aplicar') { usa(ui.imp.M); go(1); }
+    else if (D.do === 'aplicar') { const u = ui; processa(b, 'A aplicar…', () => { if (ui !== u || !ui.imp || fechando) return; usa(ui.imp.M); go(1); }); }
     else if (D.do === 'seguinte') {
       const p = at > 1 ? app.setSettings(d) : [];
       if (p.length) { ui.erro = { t: p[0], tone: 'bad' }; draw('[data-do="seguinte"]'); return; }
@@ -362,8 +363,13 @@ export function mountSetup(el, pane, app) {
     t.value = '';
     if (t.dataset.file === 'csv') {
       if (f.size > MAX_CSV) { ui.imp = null; ui.msg = { t: TOO_BIG, tone: 'bad' }; draw(); return; }
-      const { text, enc } = decodeCsv(await f.arrayBuffer());
-      le({ text, enc, nome: f.name });
+      const u = ui;
+      processa(el.querySelector('[data-do="csv"]'), 'A ler o ficheiro…', (buf) => {
+        if (ui !== u || fechando) return; // left meanwhile, as in abre
+        if (!buf) { ui.imp = null; ui.msg = { t: 'Não consegui ler o ficheiro. Escolhe-o outra vez.', tone: 'bad' }; draw(); return; }
+        const { text, enc } = decodeCsv(buf);
+        le({ text, enc, nome: f.name });
+      }, f.arrayBuffer().catch(() => null));
     } else {
       const txt = await f.text(), box = readLocked(txt);
       if (!box) { restaura(txt); return; }
