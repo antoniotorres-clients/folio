@@ -559,10 +559,9 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
 // they buy), and the topics of "Informação complementar": porque (the orders and the reasons), produtos (what is known
 // of each product), antes and outros.
 export function renderCenarios(vm) {
-  const campo = (k, id, txt) => `<label class="fld"><span>${CAMPOS[k]} (€)</span><input class="in n" id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(txt)}" aria-describedby="rcDica${vm.mau === k ? ' rcErr" aria-invalid="true' : ''}"></label>`;
+  const campo = (k, id, txt) => `<label class="fld"><span>${CAMPOS[k]} (€)</span><input class="in n" id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(txt)}"${vm.mau === k ? ' aria-describedby="rcErr" aria-invalid="true"' : ''}></label>`;
   const form = vm.semPerfil ? '' : `<form id="rcForm"><div class="row">${campo('novo', 'rcAmt', vm.txt)}${campo('conta', 'rcConta', vm.txtConta)}<button class="btn ghost" type="submit" id="rcBtn">Ver os cenários</button></div>
-<p class="hint" id="rcDica">Preenche só o que queres investir. O que está por depositar compra quando entrar; o que já está no Cash da app compra já, sem contar o que falta para o fundo de emergência.</p>
-<div class="segs soecra" role="group" aria-label="Valores de exemplo" data-nomask><span>por depositar</span>${VALORES.map((v) => `<button type="button" class="seg" data-rcv="${v}" aria-pressed="${vm.novo === v}">${eur(v)}</button>`).join('')}</div></form>
+<div class="segs soecra" role="group" aria-label="Exemplos de valor por depositar" data-nomask><span>Exemplos</span>${VALORES.map((v) => `<button type="button" class="seg" data-rcv="${v}" aria-pressed="${vm.novo === v}">${eur(v)}</button>`).join('')}</div></form>
 <div role="status">${vm.erro ? `<p class="hmsg warn" id="rcErr">${esc(vm.erro)}</p>` : ''}</div>`;
   let tabela = '';
   if (vm.cols) {

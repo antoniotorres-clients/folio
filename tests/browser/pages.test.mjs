@@ -81,8 +81,10 @@ test('Recomendações takes the money by where it is: to come in and in the acco
   const v = (id) => p.ev(`document.querySelector('#${id}').value`);
   await p.type('#rcAmt', '75.000');
   await p.type('#rcConta', '6000');
-  await p.click('#rcBtn');
+  // The press shows at once that it is calculating, and a second one meanwhile does nothing.
+  assert.deepEqual(await p.ev(`(() => { const b = document.querySelector('#rcBtn'); b.click(); b.click(); return [b.textContent, b.getAttribute('aria-busy'), getComputedStyle(b, '::before').animationName, !!document.querySelector('#recomendacoes .cprod')]; })()`), ['A calcular…', 'true', 'turn', false]);
   await p.until(`!!document.querySelector('#recomendacoes .cprod')`);
+  assert.equal(await p.ev(`document.querySelector('#rcBtn').textContent + document.querySelector('#rcBtn').getAttribute('aria-busy')`), 'Ver os cenáriosnull');
   const R = '#recomendacoes';
   assert.match(await p.text(R), /Com 81\.000\s€ \(75\.000\s€ por depositar e 6\.000\s€ na conta\)/);
   // An example changes the new money only.
@@ -90,8 +92,40 @@ test('Recomendações takes the money by where it is: to come in and in the acco
   assert.deepEqual([await v('rcAmt'), await v('rcConta')], ['5000', '6000']);
   await p.type('#rcConta', 'abc');
   await p.click('#rcBtn');
+  await p.until(`!!document.querySelector('#rcErr')`);
   assert.match(await p.text('#rcErr'), /em euros em «Já na conta \(Cash\)»/);
   assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
+  assert.deepEqual(p.problems(), []);
+});
+
+test('a button that calculates or asks says so while it does, and is itself again after', async (t) => {
+  const { demoModel } = await import('../../site/js/demo.js'), { model, settings } = demoModel();
+  const p = await open();
+  t.after(p.stop);
+  await p.size(390, 844);
+  await p.start({ 'money.data.v1': JSON.stringify({ ...model, v: 1 }), 'money.settings.v1': JSON.stringify({ ...settings, v: 1 }) });
+  const casos = [
+    ['plano', '#rpBtn', 'A calcular…', 'Dividir', ['#rpAmt', '1000']],
+    ['fiscalidade', '#fvBtn', 'A calcular…', 'Comparar', ['#fvAmt', '1000']],
+    ['projecao', '#pjReset', 'A calcular…', 'Repor valores'],
+    ['projecao', '#pjMok', 'A calcular…', 'Guardar objetivo', ['#pjMv', '1']],
+    ['dados', '[data-act="prices"]', 'A guardar…', 'Guardar os preços escritos'],
+    ['dados', '[data-act="refresh"]', 'A atualizar os preços…', 'Atualizar agora'],
+    ['dados', '.psave [type="submit"]', 'A guardar…', 'Guardar preferências'],
+  ];
+  for (const [id, b, durante, depois, campo] of casos) {
+    await p.go(id);
+    const q = `document.querySelector('#${id} ${b}')`;
+    await p.ev(`document.querySelectorAll('#${id} details').forEach((d) => { d.open = true; })`);
+    if (campo) await p.type(...campo);
+    assert.deepEqual(await p.ev(`(() => { const b = ${q}; b.click(); return [b.textContent, b.getAttribute('aria-busy')]; })()`), [durante, 'true'], b);
+    await p.until(`${q}.textContent === '${depois}' && !${q}.hasAttribute('aria-busy')`);
+  }
+  // With less motion the ring does not turn: it fades, and the words stay.
+  await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await p.go('plano');
+  assert.equal(await p.ev(`(() => { const b = document.querySelector('#rpBtn'); b.click(); return getComputedStyle(b, '::before').animationName; })()`), 'busy');
+  await p.until(`!document.querySelector('#rpBtn').hasAttribute('aria-busy')`);
   assert.deepEqual(p.problems(), []);
 });
 
