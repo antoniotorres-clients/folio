@@ -367,7 +367,7 @@ function start(gone, demo) {
   // the plan's execution leaves them out. They are seen and removed in Plano.
   const registaCenario = (k) => {
     if (!app.S || !app.M || !C) return;
-    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday(), D), r = ((vm.cen || {}).registos || []).find((x) => x && x.k === k);
+    const vm = recoVM(C, app.M, app.S, makeInst(app.S.instrumentos), RB, RUI, isoToday(), D), cen = vm.cen || {}, r = (cen.registos || []).concat((cen.mais || {}).registos || []).find((x) => x && x.k === k);
     if (!r || r.feito) return;
     const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
     if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }

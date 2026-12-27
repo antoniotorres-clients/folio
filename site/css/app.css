@@ -1202,6 +1202,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rcmp.cen .state { margin-top: 4px; }
 .rcmp.cen td small { display: block; margin-top: 2px; font-size: var(--fs-cap); color: var(--ink3); white-space: normal; }
 .cnota + .cnota { margin-top: 6px; }
+/* The line that leads to the two bolder scenarios, a topic of "Informação complementar". */
+.cmais { margin-top: 12px; }
+.cnota + .cmais { margin-top: 6px; }
+.mb .rcmp.cen + .cnota { margin-top: 12px; }
 .cant { max-width: 76ch; margin: 0; padding: 0; list-style: none; }
 .cant li { padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: var(--fs-text); line-height: 1.5; color: var(--ink2); }
 .cant li .state { margin-right: 6px; }

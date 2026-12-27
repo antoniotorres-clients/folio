@@ -156,6 +156,30 @@ test('Recomendações with a plan in a US fund: not called a global base, and no
   eua.slice(1).forEach((x) => { assert.ok(n(x) <= n(eua[0]), x + ' against ' + eua[0]); assert.doesNotMatch(x, /sobe/); });
   // The account's money buys the class that is furthest under what each scenario looks for: here, the defensive ETF.
   assert.match(tudo, /Hoje, com o que já está na conta: 4\.000 € de XEON\./);
+  // The third scenario is called by what it is, and the two bolder ones are a closed topic that the line under the
+  // table opens: two columns, what each gains and risks, and a record that the page keeps open.
+  const cab = (sel) => p.ev(`[...document.querySelectorAll('${sel} thead .t')].map((x) => x.textContent)`);
+  assert.deepEqual(await cab('#recomendacoes .ess ~ .rcmp.cen'), ['Prudente', 'Moderado', 'Dinâmico']);
+  const topico = '#recomendacoes-arrojados';
+  assert.equal(await p.ev(`document.querySelector('${topico}').open`), false);
+  await p.click('#recomendacoes .cmais a');
+  await p.until(`document.querySelector('${topico}').open`);
+  assert.deepEqual(await cab(topico), ['Arrojado', 'Agressivo']);
+  assert.match(await p.text(topico), /Dois cenários no limite do teu perfil: procuram o máximo da tua banda de ações \(60%\) e não param na queda que aceitas \(12%\)\./);
+  assert.match(await p.text(topico), /Vantagem\. Mais ações do que o moderado: 60,0% da carteira, em vez de 55,0%\./);
+  assert.match(await p.text(topico), /Desvantagem\. A pior queda desde 1999, estimada, é de [\d,]+% \([\d.]+\s€\), em vez de [\d,]+% no moderado: acima dos 12% que aceitas\./);
+  assert.match(await p.text(topico), /Agressivo, face ao arrojado\s*Vantagem\. Junta ao arrojado [\d.]+\s€ de Bitcoin, opcional/);
+  // The satellite's switch is where the satellite is; without it, and without the ETF base, the second has nothing to add.
+  assert.equal(await p.ev(`document.querySelectorAll('#rcSat').length + ':' + !!document.querySelector('${topico} #rcSat')`), '1:true');
+  await p.click('#rcSat');
+  await p.until(`document.querySelector('#rcSat').getAttribute('aria-pressed') === 'false'`);
+  assert.equal(await p.ev(`document.querySelector('${topico}').open`), true, 'the topic stays open when the page is drawn again');
+  assert.deepEqual(await cab(topico), ['Arrojado']);
+  assert.match(await p.text(topico), /O agressivo, que junta ao arrojado uma parte de mais risco e um satélite de alto risco, não aparece: só com a base de ETF se mede o risco de cada fundo e desligaste o satélite\./);
+  await p.click(topico + ' [data-rcreg="arrojado"]');
+  await p.until(`!!document.querySelector('#rcFeito-arrojado')`);
+  assert.equal(await p.ev(`document.querySelector('${topico}').open && document.activeElement.id`), 'rcFeito-arrojado');
+  assert.equal(await p.ev(`JSON.parse(localStorage.getItem('money.settings.v1')).pontuais.length`), 1);
   assert.ok(await p.ev('document.documentElement.scrollWidth') <= 390, 'no wider than the phone');
   assert.deepEqual(p.problems(), []);
 });

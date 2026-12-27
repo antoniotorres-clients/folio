@@ -440,10 +440,11 @@ export function renderReco(el, vm) {
   // The scenarios first: what to do with an amount. The ETF behind each part, and how they were picked, are topics.
   const cen = vm.cen, K = renderCenarios(cen);
   const M = mais('recomendacoes', [
+    { id: 'arrojados', t: 'Cenários mais arrojados, no limite do perfil', v: K.maisV, html: K.mais },
     { id: 'cenarios', t: 'Como se chega a cada cenário', v: cen.valor ? 'com ' + fmt(cen.valor) + ' €' : 'falta o valor', html: K.porque },
-    { id: 'produtos', t: 'Os produtos de cada cenário, um a um', v: cen.produtos.length ? cen.produtos.map((q) => q.tk).join(', ') : 'falta o valor', html: K.produtos },
+    { id: 'produtos', t: 'Os produtos de cada cenário, um a um', v: K.produtosV, html: K.produtos },
     { id: 'antes', t: 'Antes de investir', v: cen.antes.some((x) => x.tone === 'none') ? 'há pontos por definir' : 'tudo em ordem', ...(cen.agir ? { tone: 'warn', chip: cen.agir === 1 ? '1 ponto a ver' : cen.agir + ' pontos a ver' } : {}), html: K.antes + (vm.antes ? `<p class="hint">${esc(vm.antes)}</p>` : '') },
-    { id: 'outros', t: 'Cripto e outros investimentos', v: 'só no arrojado', html: K.outros },
+    { id: 'outros', t: 'Cripto e outros investimentos', v: 'só como satélite', html: K.outros },
     !vm.falta && { id: 'etf', t: 'O melhor ETF de cada categoria', v: picks.filter((p) => p.tk).map((p) => p.tk).join(', ') || 'nenhum elegível', html: `<p class="hint">${esc(vm.escolhas)}</p>${compara(scoreRow + statRows(/^(TER|EUA|Queda máx\. \d)/) + antesDe, ' curta')}` },
     !vm.falta && { id: 'porque', t: 'Porquê estes ETF, e o que mudava na tua carteira', v: 'com ' + fmt(vm.amount) + ' € novos', html: `<div class="rwhy">${picks.map(why).join('')}</div>` },
     !vm.falta && named && { id: 'numeros', t: 'Todos os números das escolhas', v: named.stats.length + ' indicadores', html: compara(scoreRow + statRows()) },

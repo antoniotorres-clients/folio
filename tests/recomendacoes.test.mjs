@@ -128,7 +128,7 @@ test('the scenarios come first; the picks are a topic, side by side, with all th
   assert.match(topo, /Com 50\.000\s€, o cenário moderado/);
   assert.match(topo, /<b>DIV1<\/b> Fundo DIV1<\/p>.*?<p class="cp3"><span class="state ok">cumpre os teus filtros<\/span>/, 'the fund to diversify with is the pick of the base, checked against the filters');
   assert.match(topo, /domicílio: Irlanda · acumulação · TER 0,20% · 2\.000 M€ · desde 2015 · réplica física \(integral\) · EUA 0,0%/);
-  assert.deepEqual([...resto.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'produtos', 'antes', 'outros', 'etf', 'porque', 'numeros', 'tabela']);
+  assert.deepEqual([...resto.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['arrojados', 'cenarios', 'produtos', 'antes', 'outros', 'etf', 'porque', 'numeros', 'tabela']);
   assert.equal((topico('etf').split('</table>')[0].match(/<th scope="col">/g) || []).length, 4, 'the figures, then one column per pick');
   assert.deepEqual(linhas(topico('etf')), ['Nota', 'TER', 'EUA', 'Queda máx. 5a', 'Antes de comprar']);
   assert.equal(linhas(topico('numeros')).length, 10);
@@ -150,7 +150,7 @@ test('a missing base draws its message and the scenarios all the same, with the 
   assert.match(empty.innerHTML, /Até lá, os cenários usam os ETF do teu plano e a lista pública de ETF\./);
   assert.match(empty.innerHTML, /<b>EXUS<\/b> Xtrackers MSCI World ex USA UCITS ETF 1C/);
   assert.match(empty.innerHTML, /ISIN <span class="n" data-nomask>IE0006WW1TQ4<\/span> · novo na carteira/);
-  assert.deepEqual([...empty.innerHTML.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['cenarios', 'produtos', 'antes', 'outros']);
+  assert.deepEqual([...empty.innerHTML.matchAll(/<details class="mt" id="recomendacoes-(\w+)"/g)].map((x) => x[1]), ['arrojados', 'cenarios', 'produtos', 'antes', 'outros']);
   const semPerfil = { innerHTML: '' }, { perfil, filtros, ...s0 } = S;
   renderReco(semPerfil, recoVM(C, M, s0, inst, RB, UI0, TODAY));
   assert.match(semPerfil.innerHTML, /Falta o teu perfil para dividir o dinheiro em cenários/);

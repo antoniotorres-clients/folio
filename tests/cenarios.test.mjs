@@ -1,4 +1,4 @@
-// The three scenarios of Recomendações (site/js/cenarios.js) on the fictional demo portfolio: the weights each one
+// The three scenarios of Recomendações and the two bolder ones (site/js/cenarios.js) on the fictional demo portfolio: the weights each one
 // looks for, the split against Plano's one-off reinforcement and the engine, the limits that are the user's (the drop
 // accepted, the horizon, the emergency fund, the ETF filters), the product of each buy, each scenario on a fictional
 // history, the entry in parts and what is recorded.
@@ -12,7 +12,7 @@ import { NIVEIS } from '../site/js/sugestao.js';
 import { pontualVM, PEQUENA } from '../site/js/pontual.js';
 import { prepare, stats } from '../site/js/historico.js';
 import { EQUITY } from '../site/js/instruments.js';
-import { CENARIOS, FASEAR, EUA_MUNDO, piorQueda, acoesDaQueda, alvosDe, cenario, cenariosVM, renderCenarios, factos, filtra, daLista, lePergunta, GARANTIA, duasQuedas, usVisto } from '../site/js/cenarios.js';
+import { CENARIOS, MAIS, FASEAR, EUA_MUNDO, piorQueda, acoesDaQueda, alvosDe, cenario, cenariosVM, renderCenarios, factos, filtra, daLista, lePergunta, GARANTIA, duasQuedas, usVisto } from '../site/js/cenarios.js';
 
 const D = '2026-12-21', inst = makeInst({}), { model: M, settings: S } = demoModel(new Date(D + 'T12:00:00Z')), C = calc(M, inst);
 const LARGO = { ...S, risco: { min: 25, max: 40 } }; // a drop accepted that leaves room above the profile's target
@@ -42,13 +42,13 @@ test('each scenario looks for weights inside the bands, and the drop accepted ho
   const pf = S.perfil;
   assert.deepEqual(alvosDe(pf, 'prudente'), [50, 35, 15]);
   assert.deepEqual(alvosDe(pf, 'moderado'), [55, 30, 15]);
-  assert.deepEqual(alvosDe(pf, 'arrojado'), [57.5, 27.5, 15]);
+  assert.deepEqual(alvosDe(pf, 'dinamico'), [57.5, 27.5, 15]);
   assert.deepEqual(alvosDe(pf, 'prudente', 40), [45, 40, 15], 'down to the minimum of the band, no further');
-  assert.deepEqual(alvosDe(pf, 'arrojado', 40), [55, 30, 15], 'never under the target');
-  assert.deepEqual(alvosDe(pf, 'arrojado', 56), [56, 29, 15]);
+  assert.deepEqual(alvosDe(pf, 'dinamico', 40), [55, 30, 15], 'never under the target');
+  assert.deepEqual(alvosDe(pf, 'dinamico', 56), [56, 29, 15]);
   for (const n of NIVEIS) {
     const p = { acoes: { alvo: n.a[0], min: n.a[1], max: n.a[2] }, defensivo: { alvo: n.d[0], min: n.d[1], max: n.d[2] }, liquidez: { alvo: n.l[0], min: n.l[1], max: n.l[2] } };
-    for (const c of CENARIOS) for (const teto of [Infinity, 30]) {
+    for (const c of CENARIOS.concat(MAIS)) for (const teto of [Infinity, 30]) {
       const t = alvosDe(p, c.k, teto);
       assert.ok(Math.abs(t[0] + t[1] + t[2] - 100) < 1e-9);
       [p.acoes, p.defensivo, p.liquidez].forEach((b, i) => assert.ok(t[i] >= b.min - 1e-9 && t[i] <= b.max + 1e-9, `${n.nome} ${c.k} ${i}: ${t[i]}`));
@@ -211,7 +211,7 @@ test('the page parts: the question, one column a scenario, why, what to see firs
   assert.match(K.topo, /id="rcSat" aria-pressed="true"/);
   assert.match(K.topo, /<form id="rcForm">/);
   assert.match(K.topo, /data-rcv="50000" aria-pressed="true"/);
-  assert.equal((K.porque.match(/<section>/g) || []).length, 3);
+  assert.equal((K.porque.match(/<section>/g) || []).length, 5);
   assert.match(K.antes, /<ul class="cant">/);
   assert.match(K.outros, /Bitcoin, comprado na app da Trade Republic/);
   const vazio = renderCenarios(ver(null));
@@ -502,7 +502,7 @@ test('a scenario caught by a second fall just under its peak says so, with the d
   assert.ok(mod.hist.rec > pru.hist.rec + 60 && mod.hist.rec > arr.hist.rec + 60);
   const row = v.indic.find((r) => r.k === 'recupera');
   assert.deepEqual(row.cel.map((x) => [x.t, x.sub, x.chip && x.chip.t]), [['6 anos e 3 meses', 'de 08/2000 a 11/2006', null], ['12 anos e 1 mês', 'de 08/2000 a 09/2012', 'duas quedas seguidas'], ['6 anos e 7 meses', 'de 08/2000 a 03/2007', null]]);
-  assert.equal(v.notas[0], 'O moderado estava a 0,4% do pico de 08/2000 em 04/2007, quando veio outra queda, de 25,5%: só voltou a esse pico em 09/2012, 12 anos e 1 mês depois. O prudente e o arrojado já tinham voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda.');
+  assert.equal(v.notas[0], 'O moderado estava a 0,4% do pico de 08/2000 em 04/2007, quando veio outra queda, de 25,5%: só voltou a esse pico em 09/2012, 12 anos e 1 mês depois. O prudente e o dinâmico já tinham voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda.');
   assert.match(v.porque[1].linhas.join(' '), /Duas quedas seguidas: em 04\/2007 a carteira estava a 0,4% do pico de 08\/2000 quando caiu outra vez, 25,5%\./);
   assert.doesNotMatch(v.porque[0].linhas.join(' '), /Duas quedas/);
   // A fund measured on another index is named under the table, not only in a tip.
@@ -516,7 +516,7 @@ test('a scenario caught by a second fall just under its peak says so, with the d
   const HD3 = prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(fundo2(0.0088)), aw: int(fundo2(0.0125)), wd: int(fundo2(0.0088)), eu: int(fundo2(0.0125)), ca: int(Array(NM).fill(0.0022)), ob: int(Array(NM).fill(0)) }, h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
   const u = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: HD3 });
   assert.deepEqual(u.cols.map((c) => [c.hist.de, !!c.hist.seg]), [['04/2007', false], ['08/2000', true], ['04/2007', false]]);
-  assert.match(u.notas[0], /^O moderado estava a 0,4% do pico de 08\/2000 em 04\/2007, quando veio outra queda, de 31,3%: só voltou a esse pico em 09\/2013, 13 anos e 1 mês depois\. No prudente \(pico em 04\/2007\) e no arrojado \(pico em 04\/2007\) a pior queda é a segunda: os tempos não contam desde o mesmo pico\.$/);
+  assert.match(u.notas[0], /^O moderado estava a 0,4% do pico de 08\/2000 em 04\/2007, quando veio outra queda, de 31,3%: só voltou a esse pico em 09\/2013, 13 anos e 1 mês depois\. No prudente \(pico em 04\/2007\) e no dinâmico \(pico em 04\/2007\) a pior queda é a segunda: os tempos não contam desde o mesmo pico\.$/);
   assert.doesNotMatch(u.notas[0], /já tinham voltado/);
   // The cells carry the dates that tell the two falls apart: the moderate and the bold scenarios are back in the same
   // month, with twice the time for the one whose count starts at the earlier peak.
@@ -575,7 +575,9 @@ test('every fund of the public list as the plan\'s ETF: the euros add up, nothin
     assert.equal(v.linhas[0].nome === 'Ações: base global', world(e), tag);
     assert.equal(v.antes.some((x) => x.k === 'base'), !world(e), tag);
     const us0 = C.usac / C.AC * 100, lim = Math.max(us0, EUA_MUNDO);
-    for (const c of v.cols) {
+    const B = v.mais, todos = v.cols.concat(B.cols);
+    for (const c of todos) {
+      const livre = B.cols.includes(c);
       assert.ok(Math.abs(soma(c) - X) < 0.01, tag + ' sum ' + soma(c));
       assert.ok(Object.values(c.v).every((x) => x >= 0), tag + ' ' + JSON.stringify(c.v));
       assert.ok(Math.abs(c.w[0] + c.w[1] + c.w[2] - 100) < 1e-6, tag);
@@ -587,18 +589,52 @@ test('every fund of the public list as the plan\'s ETF: the euros add up, nothin
       if (/^mais ações/.test(c.lema)) assert.ok(c.t[0] > s.perfil.acoes.alvo, tag);
       if (/^menos ações/.test(c.lema)) assert.ok(c.t[0] < s.perfil.acoes.alvo, tag);
       // The satellite never takes the drop above what is accepted.
-      if (c.v.deg && risco) assert.ok(Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
-      if (c.v.sat) assert.ok(risco && Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
+      if (!livre && c.v.deg && risco) assert.ok(Math.round(c.queda.pct * 10) / 10 <= risco.max, tag);
+      if (c.v.sat) assert.ok(risco && (livre || Math.round(c.queda.pct * 10) / 10 <= risco.max), tag);
       if (O.D) assert.ok(c.hist.rec === null || c.hist.rec > 0, tag);
     }
+    // The two bolder ones: the band's maximum whatever the drop accepted, the first with broad funds only, the second
+    // only when it adds something; neither buys fewer shares than the dynamic one.
+    assert.equal(B.por, '', tag);
+    assert.ok(B.cols.length === 1 || B.cols.length === 2, tag);
+    assert.deepEqual(B.cols.map((c) => c.k), ['arrojado', 'agressivo'].slice(0, B.cols.length), tag);
+    for (const c of B.cols) {
+      assert.ok(c.t[0] <= s.perfil.acoes.max && c.t[0] > v.cols[2].t[0] - 1e-9, tag);
+      assert.equal(c.teto, c.t[0] < s.perfil.acoes.max ? 'bandas' : '', tag);
+      assert.ok(c.nao.deg !== 'queda' && c.nao.sat !== 'queda', tag);
+      // Neither the defensive class nor the account under its band because of them; the words say what was reached.
+      assert.ok(c.fora[1] !== 'abaixo' && c.fora[2] !== 'abaixo', tag + ' ' + c.fora);
+      assert.equal(/^procura /.test(c.lema), Math.abs(c.w[0] - c.t[0]) >= 0.05, tag + c.lema);
+    }
+    assert.ok(B.cols[0].t[0] > v.cols[2].t[0] + 0.05, tag);
+    assert.equal(/não para/.test(B.intro), !!risco && B.cols.some((c) => c.queda.tone === 'bad'), tag + B.intro);
+    assert.deepEqual([B.cols[0].v.deg, B.cols[0].v.sat], [0, 0], tag);
+    if (B.cols[1]) assert.ok(B.cols[1].v.deg > 0 || B.cols[1].v.sat > 0, tag);
+    assert.equal(!B.falta, B.cols.length === 2, tag);
+    assert.equal(B.pesar.length, B.cols.length, tag);
+    assert.equal(/^Mais ações do que o moderado/.test(B.pesar[0].pro[0] || ''), Math.round(B.cols[0].w[0] * 10) > Math.round(v.cols[1].w[0] * 10), tag);
+    const r1x = (x) => Math.round(x * 10) / 10, maisA = r1x(B.cols[0].w[0]) > r1x(v.cols[1].w[0]);
+    assert.equal(B.pesar[0].con.some((t) => /^A pior queda/.test(t)), maisA && r1x(B.cols[0].queda.pct) > r1x(v.cols[1].queda.pct), tag);
+    if (B.cols[1]) assert.equal(B.pesar[1].con.some((t) => /mais peso dos EUA/.test(t)), usVisto(B.cols[1].eua) > usVisto(B.cols[0].eua), tag);
+    assert.ok(B.pesar.every((x) => x.pro.length + x.con.length > 0), tag);
+    if (O.D) for (const c of B.cols) {
+      const marca = B.indic.find((r) => r.k === 'recupera').cel[B.cols.indexOf(c)].chip;
+      assert.equal(!!c.hist.seg, !!marca, tag);
+      assert.equal(!!c.hist.seg, B.notas.some((t) => t.startsWith('O ' + c.nome.toLowerCase() + ' estava ')), tag);
+    }
+    assert.equal(v.porque.length, todos.length, tag);
+    const K = renderCenarios(v);
+    assert.ok(((K.topo + K.mais).match(/id="rcSat"/g) || []).length <= 1, tag);
+    assert.equal((K.mais.match(/<th scope="col">/g) || []).length, 1 + B.cols.length, tag);
     // What is bought today is never more than the account has, and the orders name every euro of the first month.
     const hj = v.indic.find((r) => r.k === 'hoje');
     if (hj) hj.cel.forEach((x) => assert.ok(x.t === 'nada' || Number(x.t.replace(/[^\d]/g, '')) <= conta, tag));
-    v.cols.forEach((c, i) => { if (c.sobe) assert.doesNotMatch(v.porque[i].linhas.join(' '), /não aumenta o peso|sem passar de/, tag); else assert.doesNotMatch(v.porque[i].linhas.join(' '), /sobem o peso|deixam as tuas ações com/, tag); });
+    for (const r of [hj, B.indic.find((x) => x.k === 'hoje')]) if (r) r.cel.forEach((x) => assert.ok(x.t === 'nada' || Number(x.t.replace(/[^\d]/g, '')) <= conta, tag));
+    todos.forEach((c, i) => { if (c.sobe) assert.doesNotMatch(v.porque[i].linhas.join(' '), /não aumenta o peso|sem passar de/, tag); else assert.doesNotMatch(v.porque[i].linhas.join(' '), /sobem o peso|deixam as tuas ações com/, tag); });
     const ab = v.antes.find((x) => x.k === 'base');
     if (ab && v.cols.some((c) => c.sobe)) assert.doesNotMatch(ab.t, /não subir|não ficarem com mais/, tag);
     assert.doesNotMatch(JSON.stringify(v.porque), /nenhum cenário|passavam de ([\d,]+%) para \1/, tag);
-    const html = Object.values(renderCenarios(v)).join('') + JSON.stringify(v.porque) + v.frase.t + JSON.stringify(v.antes) + JSON.stringify(v.notas);
+    const html = Object.values(K).join('') + JSON.stringify(v.porque) + v.frase.t + JSON.stringify(v.antes) + JSON.stringify(v.notas) + JSON.stringify([B.intro, B.pesar, B.notas, B.falta]);
     assert.doesNotMatch(html, /\bNaN\b|undefined|\bnull\b|Infinity|\[object|[\u2013\u2014]/, tag);
     if (!world(e)) assert.doesNotMatch(html, /base global \(|o mais espalhado/, tag);
     n++;
@@ -640,7 +676,7 @@ test('what is said of the other scenarios in a note on two falls is what their o
   const s2 = (f1, f2) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 51 ? f1 : i < 105 ? 0.016 : i < 136 ? f2 : 0.0105));
   const w = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(s2(-0.019, -0.025), { sp: s2(-0.022, -0.018), wd: s2(-0.022, -0.018) }) });
   assert.deepEqual(w.cols.map((c) => [c.hist.de, !!c.hist.seg]), [['08/2000', false], ['08/2000', false], ['09/2007', false]]);
-  assert.equal(w.notas[0], 'A pior queda não é a mesma em todos os cenários: no prudente começa em 08/2000, no moderado começa em 08/2000 e no arrojado começa em 09/2007. Os tempos até recuperar não contam desde o mesmo pico.');
+  assert.equal(w.notas[0], 'A pior queda não é a mesma em todos os cenários: no prudente começa em 08/2000, no moderado começa em 08/2000 e no dinâmico começa em 09/2007. Os tempos até recuperar não contam desde o mesmo pico.');
   assert.doesNotMatch(JSON.stringify(w.notas), /muda pouco/);
   // Less than a twentieth of a point under the peak is not written as 0,0%, which would read as being at it.
   const x = cenariosVM(C, M, EUA, inst, AN, UI2, D, { D: serieDe(duas(0.0125), { sp: duas(0.009), wd: duas(0.009) }) });
@@ -699,15 +735,29 @@ test('the profile\'s target over the limit stays a point to see when the amount 
 test('thousands of fictional portfolios: every euro placed, no order too small, a rise always marked', () => {
   let seed = 12345;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (a) => a[Math.floor(rnd() * a.length)];
-  let n = 0, manter = 0, sobe = 0;
-  for (let i = 0; i < 30000; i++) {
+  let n = 0, manter = 0, sobe = 0, livres = 0, baixou = 0;
+  const tagL = (c) => JSON.stringify({ t: c.t, w: c.w, fora: c.fora });
+  for (let i = 0; i < 50000; i++) {
     const alvo = pick([40, 55, 60, 70, 80]), dA = pick([12, 20, 30]), lq = 100 - alvo - dA;
     if (lq < 0) continue;
     const pf = { acoes: { alvo, min: alvo - pick([0, 5, 10]), max: alvo + pick([0, 5, 10]) }, defensivo: { alvo: dA, min: Math.max(0, dA - 10), max: dA + 10 }, liquidez: { alvo: lq, min: 0, max: lq + 10 } };
     const V = [pick([0, 500, 8000, 25000, 120000]) * rnd(), pick([0, 3000, 20000]) * rnd(), pick([0, 2000, 9000]) * rnd()], X = Math.round(pick([150, 800, 3000, 12000, 60000, 300000]) * (0.3 + rnd()));
     const usac = V[0] * pick([0, 0.3, 0.6033, 0.7, 0.97]), us = { nuc: pick([0, 0.6033, 0.7081, 0.9743, 1]), div: pick([null, 0, 0, 0, 0.3, 0.6, 1]), deg: pick([null, 0, 0, 0.59, 1]) };
-    const def = pick(CENARIOS), R = pick([null, { min: 5, max: 10 }, { min: 15, max: 25 }, { min: 30, max: 45 }]), c = cenario(def, { V, X, pf, falta: pick([0, 0, 1500]), usac, R, us, curto: rnd() < 0.1, satNao: rnd() < 0.5 ? 'x' : '' });
-    if (R && c.v.deg) assert.ok(Math.round(c.queda.pct * 10) / 10 <= R.max, 'a riskier part over the drop accepted ' + JSON.stringify(c.v));
+    const def = pick(CENARIOS.concat(MAIS)), R = pick([null, { min: 5, max: 10 }, { min: 15, max: 25 }, { min: 30, max: 45 }]), P0 = { V, X, pf, falta: pick([0, 0, 1500]), usac, R, us, curto: rnd() < 0.1, satNao: rnd() < 0.5 ? 'x' : '' }, c = cenario(def, P0);
+    if (R && c.v.deg && !def.livre) assert.ok(Math.round(c.queda.pct * 10) / 10 <= R.max, 'a riskier part over the drop accepted ' + JSON.stringify(c.v));
+    if (def.livre) {
+      // The band's maximum, or the most shares under it, in half points, that leave no other class under its band.
+      const sob = (x) => x.fora[1] === 'abaixo' || x.fora[2] === 'abaixo', topo = alvosDe(pf, def.k)[0];
+      assert.ok(c.t[0] <= topo + 1e-9 && c.t[0] >= pf.acoes.alvo - 1e-9, tagL(c));
+      assert.equal(c.teto, c.t[0] < topo - 1e-9 ? 'bandas' : '', tagL(c));
+      assert.ok(!sob(c) || c.t[0] <= pf.acoes.alvo + 1e-9, 'another class under its band ' + tagL(c));
+      if (c.teto) assert.ok(sob(cenario(def, { ...P0, topo: c.t[0] + 0.5 })), 'half a point more fits ' + tagL(c));
+      assert.equal(/^procura /.test(c.lema), Math.abs(c.w[0] - c.t[0]) >= 0.05, c.lema + tagL(c));
+      assert.equal(/máximo da banda/.test(c.lema), !c.teto, c.lema);
+      assert.ok(c.nao.deg !== 'queda' && c.nao.sat !== 'queda');
+      if (def.k === 'arrojado') assert.deepEqual([c.v.deg, c.v.sat], [0, 0]);
+      livres++; if (c.teto) baixou++;
+    }
     const v = c.v, tag = JSON.stringify({ k: def.k, V: V.map(Math.round), X, usac: Math.round(usac), us, v, n: c.n });
     assert.ok(Math.abs(soma(c) - X) < 0.01, 'sum ' + tag);
     assert.ok(Object.values(v).every((x) => x >= 0 && Number.isFinite(x)), tag);
@@ -724,11 +774,11 @@ test('thousands of fictional portfolios: every euro placed, no order too small, 
     }
     n++; if (c.divPor === 'manter') manter++; if (c.sobe) sobe++;
   }
-  assert.ok(n > 25000 && manter > 2000 && sobe > 1000, `${n} ${manter} ${sobe}`);
+  assert.ok(n > 40000 && manter > 3000 && sobe > 1500 && livres > 15000 && baixou > 300, `${n} ${manter} ${sobe} ${livres} ${baixou}`);
 });
 
 test('over the drop accepted the bold scenario has no riskier part, and its euros do not go to the US', () => {
-  const arr = (s, an = AN) => { const v = cenariosVM(C, M, s, inst, an, UI2, D); return { c: v.cols[2], t: v.porque[2].linhas.join(' '), v }; };
+  const arr = (s, an = AN) => { const v = cenariosVM(C, M, s, inst, an, UI2, D); return { c: v.cols[2], t: v.porque[2].linhas.join(' '), v }; }; // the dynamic scenario, the bold one of the three
   const fora = arr(EUA), dentro = arr({ ...EUA, risco: { min: 25, max: 45 } }), semLimite = arr({ ...EUA, risco: undefined });
   // Within the limit, or with no limit set, the part stays.
   for (const x of [dentro, semLimite]) assert.ok(x.c.v.deg > 0 && x.c.nao.deg === '');
@@ -780,4 +830,311 @@ test('a rally inside one long fall marks no scenario, however near the peak it c
   assert.equal(duasQuedas(V, 1, 7).h, 5);
   assert.equal(duasQuedas(V, 1, 7, (h) => h < 5).h, 3);
   assert.equal(duasQuedas(V, 1, 7, () => false), null);
+});
+
+// ---------- The two bolder scenarios, apart from the three ----------
+const r1 = (x) => Math.round(x * 10) / 10, pc = (x) => x.toFixed(1).replace('.', ',') + '%';
+const eurT = (x) => Math.round(x).toLocaleString('de-DE') + ' €';
+
+test('the two bolder scenarios look for the band\'s maximum, whatever the drop accepted', () => {
+  const pf = S.perfil;
+  assert.deepEqual(MAIS.map((d) => alvosDe(pf, d.k)), [[60, 25, 15], [60, 25, 15]]);
+  // A top under the maximum lowers them, never under the target.
+  assert.deepEqual([alvosDe(pf, 'arrojado', 57.5), alvosDe(pf, 'agressivo', 10)], [[57.5, 27.5, 15], [55, 30, 15]]);
+  // What the shares take comes from the defensive class down to its minimum, then from the account.
+  assert.deepEqual(alvosDe({ ...pf, defensivo: { alvo: 30, min: 28, max: 40 } }, 'arrojado'), [60, 28, 12]);
+  // The same portfolio and a small drop accepted: the dynamic one drops its riskier parts, the aggressive one keeps them.
+  const P = { V: [10000, 10000, 5000], X: 40000, pf, usac: 6000, R: { min: 5, max: 10 }, us: { nuc: 0.6033, div: 0, deg: 0 } };
+  const din = cenario(CENARIOS[2], P), [arr, agr] = MAIS.map((d) => cenario(d, P));
+  assert.deepEqual([din.t[0], din.teto, din.v.deg, din.v.sat, din.nao.deg, din.nao.sat], [55, 'queda', 0, 0, 'queda', 'queda']);
+  for (const c of [arr, agr]) { assert.deepEqual(c.t, [60, 25, 15]); assert.equal(c.teto, ''); assert.equal(c.queda.tone, 'bad'); assert.equal(soma(c), 40000); assert.equal(c.n, 1); }
+  assert.ok(arr.G > din.G && agr.G === arr.G);
+  assert.deepEqual([arr.v.deg, arr.v.sat, arr.nao.deg, arr.nao.sat], [0, 0, '', '']);
+  assert.deepEqual([agr.v.deg, agr.v.sat, agr.nao.deg, agr.nao.sat], [Math.round(0.2 * agr.G), Math.round(0.05 * agr.G), '', '']);
+  // The first diversifies up to 45% of its share buys, the second up to 25%, both only as far as the world's US weight.
+  const soEUA = { ...P, usac: 10000, us: { nuc: 0.9743, div: 0, deg: 0 } }, us = cenario(MAIS[0], soEUA), us2 = cenario(MAIS[1], soEUA);
+  assert.equal(us.v.div, Math.round(0.45 * us.G));
+  assert.equal(us2.v.div, Math.round(0.25 * us2.G));
+  const pouco = cenario(MAIS[0], { ...P, usac: 8000 });
+  assert.ok(Math.abs(pouco.eua - EUA_MUNDO) < 0.05 && pouco.v.div > 0 && pouco.v.div < 0.45 * pouco.G, `${pouco.eua}`);
+  // The words under the name say what each one has.
+  assert.equal(arr.lema, 'ações no máximo da banda');
+  // The satellite leaves the portfolio the page measures, so with it the shares end just under what is looked for.
+  assert.ok(agr.w[0] < 59.9 && Math.abs(arr.w[0] - 60) < 0.05);
+  assert.equal(agr.lema, 'procura o máximo da banda de ações, com parte de mais risco e satélite');
+  assert.equal(cenario(MAIS[1], { ...P, satNao: 'desligado' }).lema, 'ações no máximo da banda, com parte de mais risco');
+  assert.equal(cenario(MAIS[1], { ...P, us: { ...P.us, deg: null } }).lema, 'procura o máximo da banda de ações, com satélite de alto risco');
+  // Bands that cannot hold the maximum of the shares: the words do not promise it.
+  const aperto = { acoes: { alvo: 55, min: 45, max: 70 }, defensivo: { alvo: 30, min: 25, max: 40 }, liquidez: { alvo: 15, min: 10, max: 20 } };
+  assert.deepEqual(alvosDe(aperto, 'arrojado'), [65, 25, 10]);
+  assert.equal(cenario(MAIS[0], { ...P, pf: aperto }).lema, 'mais ações, até onde as outras bandas deixam');
+});
+
+test('the bolder scenarios are a part of their own: the three stay as they were', () => {
+  const v = comBase(50000), B = v.mais, [pru, mod, din] = v.cols, [arr, agr] = B.cols;
+  assert.deepEqual(v.cols.map((c) => c.nome), ['Prudente', 'Moderado', 'Dinâmico']);
+  assert.deepEqual(B.cols.map((c) => c.nome), ['Arrojado', 'Agressivo']);
+  assert.equal(B.por, '');
+  assert.equal(B.intro, 'Dois cenários no limite do teu perfil: procuram o máximo da tua banda de ações (60%) e não param na queda que aceitas (22%). São ideias para analisar, comparadas com o moderado, o cenário que segue os alvos do teu perfil.');
+  // The dynamic one is held by the drop accepted; the bolder ones are not.
+  assert.deepEqual([din.t[0], din.v.deg, din.v.sat], [55, 0, 0]);
+  assert.deepEqual([arr.t[0], agr.t[0]], [60, 60]);
+  assert.ok(arr.G > din.G && arr.w[0] > din.w[0] + 4 && Math.abs(arr.w[0] - 60) < 0.05);
+  assert.ok(agr.v.deg > 0 && agr.v.sat > 0);
+  for (const c of B.cols) { assert.ok(Math.abs(soma(c) - 50000) < 0.01); assert.equal(c.queda.tone, 'bad'); assert.ok(c.queda.pct > din.queda.pct); }
+  // The rows of each table are those of its own scenarios: the riskier part and the satellite are not rows of the three.
+  assert.deepEqual(v.linhas.map((l) => l.k), ['nuc', 'div', 'def', 'conta']);
+  assert.deepEqual(B.linhas.map((l) => l.k), ['nuc', 'div', 'deg', 'sat', 'def', 'conta']);
+  assert.deepEqual(B.linhas.map((l) => l.v.length), [2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(B.indic.map((r) => r.k), v.indic.map((r) => r.k));
+  assert.ok(B.indic.every((r) => r.cel.length === 2) && v.indic.every((r) => r.cel.length === 3));
+  assert.deepEqual(v.produtos.map((q) => q.tk), ['VWCE', 'DIV1', 'XEON']);
+  assert.deepEqual(B.produtos.map((q) => [q.tk, q.so]), [['DEG1', true], ['Bitcoin', true]]);
+  // Why, and the orders, for the five; a record for each, the satellite left out.
+  assert.deepEqual(v.porque.map((p) => p.k), ['prudente', 'moderado', 'dinamico', 'arrojado', 'agressivo']);
+  assert.match(v.porque[3].linhas[0], /^Procura 60% de ações, 25% de defensivo e 15% na conta: as ações no máximo da banda, sem parar na queda que aceitas \(22%\)\.$/);
+  assert.match(v.porque[4].ordens, / de DEG1 e [\d.]+ € de XEON\. Opcional: [\d.]+ € de Bitcoin\./);
+  assert.deepEqual([v.registos.length, B.registos.length], [3, 2]);
+  assert.deepEqual(B.registos.map((r) => r.k), ['arrojado', 'agressivo']);
+  assert.equal(B.registos[1].lista[0].v, agr.Ge + agr.v.def);
+  // One switch for the satellite, where the satellite is.
+  const K = renderCenarios(v);
+  assert.equal(v.satLigavel, false);
+  assert.equal(B.sat, true);
+  assert.doesNotMatch(K.topo, /id="rcSat"/);
+  assert.match(K.mais, /id="rcSat" aria-pressed="true">Satélite de alto risco incluído</);
+  const largo = comBase(50000, LARGO), KL = renderCenarios(largo);
+  assert.ok(largo.cols[2].v.sat > 0 && largo.mais.cols[1].v.sat > 0);
+  assert.match(KL.topo, /id="rcSat"/);
+  assert.doesNotMatch(KL.mais, /id="rcSat"/);
+  assert.deepEqual(largo.mais.produtos, [], 'the three already show the riskier fund and the satellite');
+  // The page: a line under the table leads to the topic, which has the table of the two and what each gains and risks.
+  assert.equal((K.topo.match(/<th scope="col">/g) || []).length, 4);
+  assert.match(K.topo, /<p class="hint cmais">Com mais risco, no limite do teu perfil: <a href="#recomendacoes\/arrojados">dois cenários mais arrojados<\/a>\.<\/p>/);
+  assert.equal((K.mais.match(/<th scope="col">/g) || []).length, 3);
+  assert.equal((K.mais.match(/data-rcreg="/g) || []).length, 2);
+  assert.match(K.mais, /<section><h3>Arrojado<\/h3><p><b>Vantagem\.<\/b> [^<]+<\/p><p><b>Desvantagem\.<\/b> [^<]+<\/p><\/section><section><h3>Agressivo, face ao arrojado<\/h3>/);
+  assert.match(K.mais, /<p class="cph">Os produtos a mais<\/p>/);
+  assert.match(K.produtos, /Ações: mais risco, só nos cenários mais arrojados/);
+  assert.equal(K.maisV, 'ações até 60%');
+  // With the satellite switched off the aggressive one keeps its riskier part; without the ETF base it has nothing left.
+  const semSat = comBase(50000, S, { sat: false }).mais;
+  assert.deepEqual(semSat.cols.map((c) => c.lema), ['ações no máximo da banda', 'ações no máximo da banda, com parte de mais risco']);
+  assert.equal(semSat.sat, true, 'the switch stays, to turn it back on');
+  const so = ver(50000, S, { sat: false }), Ks = renderCenarios(so);
+  assert.deepEqual(so.mais.cols.map((c) => c.k), ['arrojado']);
+  assert.equal(so.mais.falta, 'O agressivo, que junta ao arrojado uma parte de mais risco e um satélite de alto risco, não aparece: só com a base de ETF se mede o risco de cada fundo e desligaste o satélite.');
+  assert.match(so.mais.intro, /^Um cenário no limite do teu perfil: procura o máximo da tua banda de ações \(60%\) e não para na queda que aceitas \(22%\)\./);
+  assert.match(Ks.topo, /<a href="#recomendacoes\/arrojados">um cenário mais arrojado<\/a>/);
+  assert.match(Ks.mais, /Vais segui-lo\?/);
+  assert.match(Ks.mais, /id="rcSat" aria-pressed="false">Sem satélite de alto risco</);
+  assert.equal(so.porque.length, 4);
+  // Without the drop accepted set, nothing is said of it, and there is no satellite.
+  const semR = comBase(50000, { ...S, risco: undefined }).mais;
+  assert.match(semR.intro, /^Dois cenários no limite do teu perfil: procuram o máximo da tua banda de ações \(60%\)\. São ideias/);
+  assert.deepEqual([semR.cols[1].v.sat, semR.cols[1].nao.sat, semR.sat], [0, 'risco', false]);
+  assert.ok(semR.pesar.every((x) => !/que aceitas/.test(JSON.stringify(x))));
+});
+
+test('no bolder scenarios with a short horizon, nor when the bands leave no room, nor without an amount', () => {
+  for (const prazo of ['p3', 'p5']) {
+    const v = comBase(50000, { ...LARGO, sobre: { ...S.sobre, prazo } }), K = renderCenarios(v);
+    assert.deepEqual([v.mais.por, v.mais.cols.length, v.mais.pesar.length, v.mais.sat], ['prazo', 0, 0, false]);
+    assert.match(v.mais.intro, /^Precisas do dinheiro a (menos de 3|3 a 5) anos: a página não propõe cenários mais arrojados, porque uma queda das ações pode não recuperar a tempo\.$/);
+    assert.equal(v.porque.length, 3);
+    assert.doesNotMatch(K.topo, /recomendacoes\/arrojados/);
+    assert.doesNotMatch(K.mais, /<table/);
+    assert.equal(K.maisV, 'prazo curto');
+    assert.match(v.antes.find((x) => x.k === 'prazo').t, /O cenário dinâmico fica sem mais ações do que o alvo e sem satélite, e não há cenários mais arrojados\.$/);
+  }
+  assert.equal(comBase(50000, { ...LARGO, sobre: { ...S.sobre, prazo: 'p10' } }).mais.cols.length, 2);
+  // A band whose maximum is the target, and one where the dynamic scenario already looks for the maximum.
+  const semEspaco = comBase(50000, { ...LARGO, perfil: { ...S.perfil, acoes: { ...S.perfil.acoes, max: 55 } } });
+  assert.deepEqual([semEspaco.mais.por, semEspaco.mais.cols.length], ['banda', 0]);
+  assert.equal(semEspaco.mais.intro, 'As bandas do teu perfil não deixam procurar mais ações do que o dinâmico procura (55%): não há cenários mais arrojados dentro do teu perfil.');
+  assert.equal(renderCenarios(semEspaco).maisV, 'sem espaço na banda');
+  const vazio = renderCenarios(ver(null));
+  assert.equal(ver(null).mais, null);
+  assert.match(vazio.mais, /^<p class="hint">Escreve um valor no topo da página para veres os cenários mais arrojados\.<\/p>$/);
+  assert.equal(vazio.maisV, 'falta o valor');
+  const { perfil, ...semPerfil } = S;
+  assert.equal(ver(null, semPerfil).mais, null);
+});
+
+test('what each bolder scenario gains and risks is read from the figures of the table', () => {
+  // The plan's ETF in the ETF base, so that the riskier fund has something to be held against over the same years.
+  const nucB = fundo(S.plano.acoesIsin, 'VWCE', 'nucleo', 'Ações, mundo', { eua: 60.33, r5: 70, v5: 15 }), an = (deg) => ({ items: [nucB, ITEMS[1], deg], picks: [nucB, ITEMS[1], deg].map((best) => ({ best })) });
+  const menos = fundo('IE0000000AG7', 'DEG1', 'degrau', 'Ações, mercados emergentes', { r5: 40, v5: 19 }), mais = { ...menos, r5: 120, v5: 14 }, igual = { ...menos, r5: 70, v5: 15 };
+  const com = (deg, O = {}, X = 50000, o = {}) => cenariosVM(C, M, S, inst, an(deg), { txt: String(X), valor: X, sat: true, ...o }, D, O);
+  const v = com(menos, { D: HD() }), B = v.mais, mod = v.cols[1], [arr, agr] = B.cols, [pa, pg] = B.pesar;
+  assert.deepEqual([pa.nome, pa.face, pg.nome, pg.face], ['Arrojado', '', 'Agressivo', 'face ao arrojado']);
+  // The bold one against the moderate one: more shares, the return and the worst drop of each, the entry.
+  assert.ok(r1(arr.hist.cagr) > r1(mod.hist.cagr));
+  assert.deepEqual(pa.pro, ['Mais ações do que o moderado: ' + pc(arr.w[0]) + ' da carteira, em vez de ' + pc(mod.w[0]) + '.',
+    'Desde 1999, uma carteira assim rendeu +' + pc(arr.hist.cagr) + ' por ano, mais ' + (r1(arr.hist.cagr) - r1(mod.hist.cagr)).toFixed(1).replace('.', ',') + ' pontos percentuais do que o moderado (+' + pc(mod.hist.cagr) + ').']);
+  assert.deepEqual(pa.con, ['A pior queda desde 1999 foi de ' + pc(arr.queda.pct) + ' (' + eurT(arr.queda.eur) + '), em vez de ' + pc(mod.queda.pct) + ' no moderado: acima dos 22% que aceitas.',
+    'As compras de ações entram de uma vez, e não em 3 meses como no moderado.']);
+  assert.ok(arr.queda.pct > mod.queda.pct && mod.n === 3);
+  // The aggressive one against the bold one: what it adds, the satellite counted as lost, what the history does not
+  // measure, and the riskier fund against the base over the same five years.
+  assert.deepEqual(pg.pro, ['Junta ao arrojado ' + eurT(agr.v.deg) + ' de DEG1 (mercados emergentes) e ' + eurT(agr.v.sat) + ' de Bitcoin, opcional: são as partes em que pode haver mais retorno do que no resto das ações.']);
+  assert.deepEqual(pg.con, ['São também as partes em que pode haver mais perda.',
+    'O satélite pode perder-se por inteiro: na pior queda conta como ' + eurT(agr.v.sat) + ' perdidos, e ela passa de ' + pc(arr.queda.pct) + ' para ' + pc(agr.queda.pct) + ' (' + eurT(agr.queda.eur) + ').',
+    'O histórico não mede DEG1: conta como o FTSE All-World.',
+    'A 5 anos, DEG1 rendeu menos do que VWCE (+7,0% por ano, contra +11,2%) e oscilou mais (volatilidade de 19,0%, contra 15,0%).']);
+  assert.ok(r1(agr.queda.pct) > r1(arr.queda.pct));
+  assert.deepEqual(B.notas, ['No histórico, DIV1 conta como o STOXX Europe 600 e DEG1 conta como o FTSE All-World, por não terem série própria.',
+    'O satélite não entra no retorno, no tempo até recuperar nem no pior ano: o Folio não o mede. Na pior queda, o satélite conta como perdido por inteiro.']);
+  // A riskier fund that earned more and moved less: said as it is, on the side it belongs.
+  const g2 = com(mais, { D: HD() }).mais.pesar[1];
+  assert.equal(g2.pro[1], 'A 5 anos, DEG1 rendeu mais do que VWCE (+17,1% por ano, contra +11,2%).');
+  assert.ok(!g2.con.some((t) => /^A 5 anos/.test(t)));
+  const g3 = com({ ...mais, v5: 19 }, { D: HD() }).mais.pesar[1];
+  assert.equal(g3.con[g3.con.length - 1], 'A 5 anos, DEG1 oscilou mais do que VWCE (volatilidade de 19,0%, contra 15,0%).');
+  assert.ok(!com(igual, { D: HD() }).mais.pesar[1].pro.concat(com(igual, { D: HD() }).mais.pesar[1].con).some((t) => /^A 5 anos/.test(t)), 'the same figures: nothing to say');
+  // Figures of other spans are not held against each other.
+  assert.ok(!JSON.stringify(com({ ...menos, r5: null, v5: null, m5: null }, { D: HD() }).mais.pesar).includes('anos, DEG1'));
+  // Without the series: the drop is an estimate and said as one; no return, and nothing on what the history measures.
+  const s = com(menos).mais;
+  assert.deepEqual(s.pesar[0].pro, ['Mais ações do que o moderado: ' + pc(s.cols[0].w[0]) + ' da carteira, em vez de ' + pc(com(menos).cols[1].w[0]) + '.']);
+  assert.match(s.pesar[0].con[0], /^A pior queda desde 1999, estimada, é de 32,0% \([\d.]+ €\), em vez de 29,0% no moderado: acima dos 22% que aceitas\.$/);
+  assert.ok(!s.pesar[1].con.some((t) => /histórico/.test(t)));
+  assert.deepEqual(s.notas, ['Na pior queda, o satélite conta como perdido por inteiro.']);
+  // Without the satellite, the worst drop of the aggressive one is said only when it is deeper.
+  const semSat = com(menos, { D: HD() }, 50000, { sat: false }).mais;
+  assert.equal(semSat.pesar[1].pro[0], 'Junta ao arrojado ' + eurT(semSat.cols[1].v.deg) + ' de DEG1 (mercados emergentes): é a parte em que pode haver mais retorno do que no resto das ações.');
+  assert.equal(semSat.pesar[1].con[0], 'É também a parte em que pode haver mais perda.');
+  assert.equal(semSat.pesar[1].con.some((t) => /^A pior queda/.test(t)), r1(semSat.cols[1].queda.pct) > r1(semSat.cols[0].queda.pct));
+  assert.ok(!semSat.notas.some((t) => /satélite/.test(t)), 'no satellite, no note on it');
+  // A riskier fund with a series of its own is measured: nothing says it is not.
+  const proprio = com(fundo('LU0908500753', 'EUR6', 'degrau', 'Ações, Europa', { r5: 40, v5: 19 }), { D: HD() }).mais;
+  assert.ok(proprio.cols[1].v.deg > 0 && !JSON.stringify(proprio.pesar).includes('O histórico não mede'));
+  assert.deepEqual(proprio.notas.filter((t) => /série própria/.test(t)), ['No histórico, DIV1 conta como o STOXX Europe 600, por não ter série própria.']);
+  // A drop inside what is accepted is not said to be above it.
+  const dentro = cenariosVM(C, M, LARGO, inst, an(menos), { txt: '50000', valor: 50000, sat: true }, D).mais;
+  assert.deepEqual(dentro.cols.map((c) => c.queda.tone), ['warn', 'warn']);
+  assert.match(dentro.pesar[0].con[0], /^A pior queda desde 1999, estimada, é de 32,0% \([\d.]+ €\), em vez de 29,0% no moderado\.$/);
+  // Shares that earned less than the rest and never fell (a fictional history): no return is claimed, no deeper drop.
+  const lento = com(menos, { D: serieDe(Array(NM).fill(0.001)) }), pl = lento.mais.pesar[0];
+  assert.ok(r1(lento.mais.cols[0].hist.cagr) < r1(lento.cols[1].hist.cagr));
+  assert.deepEqual(pl.pro, ['Mais ações do que o moderado: ' + pc(lento.mais.cols[0].w[0]) + ' da carteira, em vez de ' + pc(lento.cols[1].w[0]) + '.']);
+  assert.deepEqual(pl.con.slice(0, 2), ['Desde 1999, uma carteira assim não rendeu mais do que o moderado: +' + pc(lento.mais.cols[0].hist.cagr) + ' por ano, contra +' + pc(lento.cols[1].hist.cagr) + '.', 'As compras de ações entram de uma vez, e não em 3 meses como no moderado.']);
+  assert.ok(!pl.con.some((t) => /pior queda/.test(t)), 'a drop that is not deeper is no disadvantage');
+  // An amount the moderate one also buys at once: the entry is no difference. A satellite too small to move the
+  // rounded drop: the drop is not said to rise.
+  const tres = com(menos, { D: HD() }, 3000), p3 = tres.mais.pesar[0];
+  assert.ok(tres.cols[1].n === 1 && /^Mais ações/.test(p3.pro[0]) && !p3.con.some((t) => /entram de uma vez/.test(t)), JSON.stringify(p3));
+  const fundoQ = serieDe(Array.from({ length: NM }, (_, i) => (i >= 108 && i < 120 ? -0.25 : 0.01))), raso = com(menos, { D: fundoQ }, 5000), [ra, rg] = raso.mais.cols;
+  assert.ok(rg.v.sat > 0 && r1(rg.queda.pct) === r1(ra.queda.pct), `${rg.v.sat} ${rg.queda.pct} ${ra.queda.pct}`);
+  assert.equal(raso.mais.pesar[1].con[1], 'O satélite pode perder-se por inteiro: na pior queda conta como ' + eurT(rg.v.sat) + ' perdidos.');
+  // An amount that leaves the bold one with no more shares than the moderate one: only that is said.
+  const pouco = com(menos, { D: HD() }, 500), mp = pouco.mais;
+  assert.deepEqual(mp.cols.map((c) => c.k), ['arrojado']);
+  assert.ok(r1(mp.cols[0].w[0]) <= r1(pouco.cols[1].w[0]));
+  assert.deepEqual(mp.pesar, [{ k: 'arrojado', nome: 'Arrojado', face: '', pro: [], con: ['Com este valor, não fica com mais ações do que o moderado (' + pc(mp.cols[0].w[0]) + '): a diferença só aparece com um valor maior.'] }]);
+  assert.equal(mp.falta, 'O agressivo, que junta ao arrojado uma parte de mais risco e um satélite de alto risco, não aparece: com este valor não há compras de ações.');
+  assert.doesNotMatch(renderCenarios(pouco).mais, /Vantagem/);
+});
+
+test('two falls in a row: each table marks against its own scenarios, and the bolder part explains the moderate one', () => {
+  const hist = (acoes, conta) => prepare({ m0: 1998 * 12 + 11, recolha: '2026-12-03', hicpAte: '10/2026', r: { sp: int(acoes[0]), aw: int(acoes[1]), wd: int(acoes[0]), eu: int(acoes[1]), ca: int(conta), ob: int(Array(NM).fill(0)) }, h: Array.from({ length: NM }, (_, i) => Math.round(7000 * Math.pow(1.0017, i))), longo: [] });
+  const segs = (v) => v.cols.concat(v.mais.cols).map((c) => (c.hist.seg ? 1 : 0)).join(''), linha = (v, T) => T.indic.find((r) => r.k === 'recupera').cel.map((x) => (x.chip ? x.chip.t : ''));
+  // The three were back at the peak when shares fell again; the two bolder ones were just under it: they are marked,
+  // against all the others, and the three are not.
+  const a = cenariosVM(C, M, S, inst, AN, UI2, D, { D: hist([duas(0.0095), duas(0.0105)], Array(NM).fill(0.0022)) }), [arr, agr] = a.mais.cols;
+  assert.equal(segs(a), '00011');
+  assert.deepEqual([linha(a, a), linha(a, a.mais)], [['', '', ''], ['duas quedas seguidas', 'duas quedas seguidas']]);
+  assert.ok(!a.notas.some((t) => / estava /.test(t)));
+  assert.equal(a.mais.notas.length, 4, "the two marks, the funds without a series of their own, the satellite");
+  assert.match(a.mais.notas[0], /^O arrojado estava a [\d,]+% do pico de 08\/2000 em 04\/2007, quando veio outra queda, de [\d,]+%: só voltou a esse pico em \d\d\/20\d\d, \d+ anos( e \d+ mes(es)?)? depois\.$/);
+  assert.match(a.mais.notas[1], /^O agressivo estava a [\d,]+% do pico de 08\/2000 em 04\/2007, quando veio outra queda, de [\d,]+%: só voltou a esse pico em \d\d\/20\d\d, [^.]+ depois\. O prudente, o moderado e o dinâmico já tinham voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda\.$/);
+  assert.ok(arr.hist.rec > a.cols[1].hist.rec + 60);
+  assert.match(a.porque[3].linhas.join(' '), /Duas quedas seguidas/);
+  assert.doesNotMatch(a.porque.slice(0, 3).map((p) => p.linhas.join(' ')).join(' '), /Duas quedas seguidas/);
+  // The other way round, with an account that loses value while shares rally (fictional): the three were all just
+  // under the peak, so none is set apart from the other two and none is marked; the bolder ones were back. Their part
+  // says what happened to the moderate one, which they are held against.
+  const b = cenariosVM(C, M, S, inst, AN, { txt: '50000', valor: 50000, sat: true }, D, { D: hist([duas(0.0145), duas(0.0145)], Array.from({ length: NM }, (_, i) => (i >= 51 && i < 100 ? -0.004 : 0.0022))) }), mod = b.cols[1];
+  assert.equal(segs(b), '00000');
+  assert.deepEqual([linha(b, b), linha(b, b.mais)], [['', '', ''], ['', '']]);
+  assert.ok(!b.notas.some((t) => / estava /.test(t)));
+  assert.ok(mod.hist.rec > b.mais.cols[0].hist.rec + 60);
+  assert.equal(mod.hist.seg, null, 'the scenario of the main table is left as it was');
+  assert.match(b.mais.notas[0], new RegExp('^O moderado estava a [\\d,]+% do pico de 08/2000 em 04/2007, quando veio outra queda, de [\\d,]+%: só voltou a esse pico em ' + mod.hist.volta + ', [^.]+ depois\\. O arrojado e o agressivo já tinham voltado ao pico nessa altura: a diferença no tempo até recuperar vem dessa segunda queda\\.$'));
+  assert.doesNotMatch(renderCenarios(b).topo, /duas quedas seguidas/);
+  assert.match(renderCenarios(b).mais, /O moderado estava a /);
+  // The bolder ones under their first peak and the lower ones with the second fall as their worst: said in the mark's note.
+  const fundo2 = (f1, up, f2) => Array.from({ length: NM }, (_, i) => (i < 20 ? 0.015 : i < 40 ? -f1 : i < 90 ? up : i < 125 ? -f2 : 0.0105)), plano = Array(NM).fill(0.0022);
+  const c = cenariosVM(C, M, LARGO, inst, AN, { txt: '50000', valor: 50000, sat: true }, D, { D: hist([fundo2(0.034, 0.0105, 0.021), fundo2(0.034, 0.0105, 0.021)], plano) });
+  assert.deepEqual(c.cols.concat(c.mais.cols).map((x) => x.hist.de), ['06/2006', '06/2006', '08/2000', '08/2000', '08/2000']);
+  assert.equal(segs(c), '00111');
+  assert.match(c.mais.notas[1], /^O agressivo estava .* No prudente \(pico em 06\/2006\) e no moderado \(pico em 06\/2006\) a pior queda é a segunda: os tempos não contam desde o mesmo pico\.$/);
+  // Worst falls that are not the same one, with no two falls in a row (a wide fictional band, so that the bolder ones
+  // stay far under their peak in the rally): said, with the month each begins. The same fall for all: nothing is said.
+  const largo = { ...LARGO, perfil: { acoes: { alvo: 40, min: 30, max: 75 }, defensivo: { alvo: 35, min: 10, max: 45 }, liquidez: { alvo: 25, min: 5, max: 40 } } }, UI3 = { txt: '250000', valor: 250000, sat: true };
+  const d = cenariosVM(C, M, largo, inst, AN, UI3, D, { D: hist([fundo2(0.026, 0.006, 0.021), fundo2(0.026, 0.006, 0.021)], plano) });
+  assert.deepEqual(d.mais.cols.map((x) => !!x.hist.seg), [false, false]);
+  assert.equal(d.mais.notas[0], 'A pior queda não é a mesma em todos os cenários: no moderado começa em 06/2006, no arrojado começa em 08/2000 e no agressivo começa em 08/2000. Os tempos até recuperar não contam desde o mesmo pico.');
+  const e = cenariosVM(C, M, largo, inst, AN, UI3, D, { D: hist([fundo2(0.034, 0.006, 0.016), fundo2(0.034, 0.006, 0.016)], plano) });
+  assert.deepEqual(e.cols.concat(e.mais.cols).map((x) => x.hist.de), Array(5).fill('08/2000'));
+  assert.ok(!e.mais.notas.some((t) => /não é a mesma| estava /.test(t)), JSON.stringify(e.mais.notas));
+});
+
+test('what an independent review of the bolder scenarios found', () => {
+  const UI = { txt: '50000', valor: 50000, sat: true };
+  // Without a riskier fund its share joins the diversifying part: the aggressive one diversifies as much as the bold
+  // one, so that "adds to the bold one" is all that sets them apart.
+  const a = ver(20000, LARGO).mais, [a1, a2] = a.cols;
+  assert.deepEqual([a2.nao.deg, a2.v.deg, a2.v.div, a1.v.div], ['sem', 0, Math.round(0.45 * a2.G), Math.round(0.45 * a1.G)]);
+  assert.ok(a2.v.sat > 0 && a1.G === a2.G);
+  const eua = cenariosVM(C, M, { ...EUA, risco: { min: 25, max: 40 } }, inst, null, UI, D).mais;
+  assert.ok(eua.cols[1].v.div === eua.cols[0].v.div && usVisto(eua.cols[1].eua) <= usVisto(eua.cols[0].eua));
+  assert.ok(!JSON.stringify(eua.pesar).includes('mais peso dos EUA'));
+  // A riskier fund of US companies: the shares end with more US than in the bold one, and that is said, with both figures.
+  const tec = fundo('IE0000000AG7', 'TEC1', 'degrau', 'Ações, EUA tecnologia', { eua: 97, v5: 22 }), items = [ITEMS[0], ITEMS[1], tec];
+  const t = cenariosVM(C, M, LARGO, inst, { items, picks: items.map((best) => ({ best })) }, UI, D).mais;
+  assert.ok(usVisto(t.cols[1].eua) > usVisto(t.cols[0].eua));
+  assert.equal(t.pesar[1].con[2], 'As ações ficam com mais peso dos EUA: ' + pc(t.cols[1].eua) + ', em vez de ' + pc(t.cols[0].eua) + ' no arrojado.');
+  // An amount with which the band's maximum would leave the defensive class under its band: they look for less, in half
+  // points, and the words, the first line and the topic's figure follow.
+  const aperto = { acoes: { alvo: 55, min: 45, max: 70 }, defensivo: { alvo: 30, min: 20, max: 40 }, liquidez: { alvo: 15, min: 5, max: 30 } };
+  const b = comBase(8000, { ...LARGO, perfil: aperto }), [b1, b2] = b.mais.cols, Kb = renderCenarios(b);
+  assert.deepEqual([b1.t[0], b2.t[0], b1.teto, b1.fora, b2.fora], [66.5, 67, 'bandas', ['', '', ''], ['', '', '']]);
+  assert.ok(Math.abs(b1.w[1] - 20) < 0.05, 'the defensive class at its minimum, not under it: ' + b1.w[1]);
+  assert.deepEqual([b1.lema, b2.lema], ['mais ações, até onde as outras bandas deixam', 'procura mais ações, até onde as outras bandas deixam, com parte de mais risco e satélite']);
+  assert.match(b.mais.intro, /^Dois cenários no limite do teu perfil: procuram 66,5% e 67% de ações, o mais que as outras bandas do teu perfil deixam com este valor\. São ideias/);
+  assert.equal(b.porque[3].linhas[0], 'Procura 66,5% de ações, 20% de defensivo e 13,5% na conta: as ações até onde o defensivo e a conta ficam dentro das bandas deles.');
+  assert.equal(Kb.maisV, 'ações até 66,5%');
+  // With more money the same profile reaches the maximum; with less, the maximum is looked for and not reached.
+  assert.deepEqual(comBase(25000, { ...LARGO, perfil: aperto }).mais.cols.map((c) => [c.t[0], c.lema.split(',')[0]]), [[70, 'ações no máximo da banda'], [70, 'procura o máximo da banda de ações']]);
+  const mil = comBase(1000).mais.cols[0];
+  assert.deepEqual([mil.fora[0], mil.lema], ['acima', 'procura o máximo da banda de ações']);
+  // An account already under its band: any more shares would keep it there, so there are no bolder scenarios, and the
+  // page says it is the amount, not the bands.
+  const p4 = { acoes: { alvo: 50, min: 40, max: 75 }, defensivo: { alvo: 10, min: 5, max: 20 }, liquidez: { alvo: 40, min: 20, max: 60 } };
+  const c = comBase(500, { ...S, perfil: p4, risco: { min: 5, max: 10 } }), Kc = renderCenarios(c);
+  assert.deepEqual([c.mais.por, c.mais.cols.length, c.porque.length], ['valor', 0, 3]);
+  assert.equal(c.mais.intro, 'Com este valor, procurar mais ações do que o dinâmico procura (50%) deixava o defensivo ou a conta abaixo da banda do teu perfil: não há cenários mais arrojados.');
+  assert.equal(Kc.maisV, 'sem espaço com este valor');
+  assert.doesNotMatch(Kc.topo, /recomendacoes\/arrojados/);
+  // The three leave the amount in the account and the bolder ones buy: the products topic shows what they buy.
+  const p5 = { acoes: { alvo: 60, min: 50, max: 75 }, defensivo: { alvo: 20, min: 10, max: 21 }, liquidez: { alvo: 20, min: 10, max: 35 } };
+  const d = comBase(500, { ...S, perfil: p5, risco: { min: 5, max: 10 } }), Kd = renderCenarios(d);
+  assert.deepEqual([d.cols.map((x) => x.G), d.produtos, d.mais.produtos.map((q) => q.tk)], [[0, 0, 0], [], ['VWCE', 'DIV1', 'DEG1']]);
+  assert.equal(Kd.produtosV, 'VWCE, DIV1, DEG1');
+  assert.match(Kd.produtos, /<table class="n cout">/);
+  assert.equal((Kd.produtos.match(/só nos cenários mais arrojados/g) || []).length, 3);
+  // An amount typed that buys no product at all is not asked for again.
+  const e = renderCenarios(comBase(500, { ...S, perfil: { ...p5, acoes: { alvo: 60, min: 50, max: 60 } }, risco: { min: 5, max: 10 } }));
+  assert.deepEqual([e.produtosV, e.produtos], ['nenhum com este valor', '<p class="hint">Com este valor, nenhum cenário compra um produto.</p>']);
+  assert.deepEqual([renderCenarios(ver(null)).produtosV, renderCenarios(comBase(50000)).produtosV], ['falta o valor', 'VWCE, DIV1, XEON, DEG1, Bitcoin']);
+  // The drop accepted is named only where a bolder scenario passes it.
+  const dentro = comBase(50000, LARGO);
+  assert.deepEqual(dentro.mais.cols.map((x) => x.queda.tone), ['warn', 'warn']);
+  assert.doesNotMatch(dentro.mais.intro + dentro.porque[3].linhas[0] + dentro.porque[4].linhas[0], /que aceitas/);
+  assert.match(comBase(50000).mais.intro, /e não param na queda que aceitas \(22%\)\./);
+  // What is missing for a satellite comes before the switch, which is not even drawn then.
+  const { fundo: _f, ...semFundo } = LARGO, f = cenariosVM(C, M, semFundo, inst, null, { ...UI, sat: false }, D);
+  assert.equal(f.mais.falta, 'O agressivo, que junta ao arrojado uma parte de mais risco e um satélite de alto risco, não aparece: só com a base de ETF se mede o risco de cada fundo e falta definir o fundo de emergência para haver satélite.');
+  assert.doesNotMatch(Object.values(renderCenarios(f)).join(''), /id="rcSat"/);
 });
