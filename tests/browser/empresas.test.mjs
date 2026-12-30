@@ -134,6 +134,27 @@ test('with the login the price is kept, comes back after a reload and goes in th
   await p.until(`!!document.querySelector('#epPreco') && document.querySelector('#epPreco').value === '40,00' && !!document.querySelector('[data-tira="EXV"]')`);
   const copia = `(async () => { const m = await import('./js/backup.js'), b = m.makeBackup((k) => localStorage.getItem(k), '2026-12-30T10:00:00.000Z'), r = m.readBackup(JSON.stringify(b)); return [b.partes.empresas.precos.EXA.p, b.partes.empresas.lado, r.ok]; })()`;
   assert.deepEqual(await p.ev(copia), [40, ['EXV'], true]);
+  // A note is kept as it is typed, without drawing the page again, and nothing else on the page loses it.
+  await p.type('#epNota', 'Gosto do negócio');
+  await p.until(`/^Guardada só neste navegador/.test(document.querySelector('#epNotaE').textContent)`);
+  assert.equal(await p.ev('document.activeElement.id'), 'epNota');
+  await p.click('[data-ret="12"]');
+  await p.until(`document.querySelector('[data-ret="12"]').getAttribute('aria-pressed') === 'true'`);
+  assert.equal(await p.ev(`document.querySelector('#epNota').value`), 'Gosto do negócio');
+  await p.type('#epQ', 'verde');
+  await p.ev(`document.querySelector('#epQF').requestSubmit()`);
+  await p.until(`/Exemplo Verde/.test(${nome})`);
+  assert.equal(await p.ev(`document.querySelector('#epNota').value`), '', 'each company has its own');
+  await p.type('#epNota', 'Esperar');
+  await p.load(s.folio + 'favicon.svg');
+  await p.load(s.dev + '#empresas/datas');
+  await p.until(`!!document.querySelector('#epNota') && document.querySelector('#epNota').value === 'Esperar' && document.querySelector('#empresas-datas').open`);
+  assert.deepEqual(await p.ev(`[...document.querySelectorAll('#epCorpo > .segs [data-emp]')].map((b) => b.textContent)`), ['Exemplo Azul', 'Exemplo Verde']);
+  await p.click('#epCorpo > .segs [data-emp="EXA"]');
+  await p.until(`document.querySelector('#epNota').value === 'Gosto do negócio'`);
+  assert.deepEqual(await p.ev(`(async () => { const m = await import('./js/backup.js'); return Object.keys(m.makeBackup((k) => localStorage.getItem(k), '2026-12-30T10:00:00.000Z').partes.empresas.notas); })()`), ['EXA', 'EXV']);
+  await p.type('#epNota', ' ');
+  assert.deepEqual(await p.ev(`[Object.keys(JSON.parse(localStorage.getItem('money.empresas.v1')).notas), document.querySelector('#epNotaE').textContent]`), [['EXV'], '']);
   // An empty field takes the price away.
   await p.type('#epPreco', ' ');
   await p.click('#epOk');

@@ -831,6 +831,7 @@ const EMPRESAS = {
     'O que o preço já pede: crescimento por ano = (1 + retorno que queres) × (preço por lucro de hoje ÷ preço por lucro daqui a 5 anos)^(1/5) − 1. Não é uma previsão: diz o que teria de acontecer.',
     'Lucro em 5 anos: crescimento por ano = (lucro do último ano fechado ÷ lucro de 5 anos antes)^(1/5) − 1. Não se mostra quando um dos dois anos deu prejuízo, nem quando a empresa separou um negócio pelo meio.',
     'Lado a lado: cada número é o da página dessa empresa. Com moedas diferentes, as vendas passam a euros ao mesmo câmbio do BCE. A barra é o lugar entre as maiores e, na dívida, conta ao contrário: mais cheia é dever menos. Um número em falta não tem barra nem lugar.',
+    'Próximos resultados: o dia em que a empresa anunciou os do mesmo trimestre no ano anterior + 52 semanas. É uma estimativa. Nas 500 maiores, mais de 9 em cada 10 anúncios do último ano saíram a uma semana ou menos desse dia. Nas europeias conta o dia do relatório anual.',
     'A cor clara no gráfico marca os anos antes de uma correção de vendas acima de 5%, quase sempre porque a empresa separou ou vendeu um negócio.',
   ],
   limites: [
@@ -839,6 +840,7 @@ const EMPRESAS = {
     'A margem, a caixa livre e a dívida dependem do ramo: entre um supermercado e uma empresa de programas, a diferença diz mais do ramo do que das empresas.',
     'Empresas com vários tipos de ação, como a Visa ou a Berkshire Hathaway, podem não dar o lucro por ação num só número.',
     'Depois de um desdobramento de ações, o lucro por ação só fica certo com as contas seguintes.',
+    'O dia dos próximos resultados é estimado: a data certa está no site da empresa. Nas europeias faltam os resultados do trimestre e do semestre, que a SEC não separa das outras notícias.',
     'O preço é escrito por ti: a página confirma se faz sentido face ao lucro, não se está certo.',
   ],
 };

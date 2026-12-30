@@ -14,7 +14,7 @@ const { model, settings } = demoModel();
 const REF = { v: 1, tipo: REF_TIPO, reco: { base: { fonte: 'justETF', data: '2026-12-01', etfs: [{ isin: 'IE0000000AA1', ticker: 'REF1', categoria: 'ref', ter: 0.07 }] }, fonte: 'Fonte fictícia.' } };
 const APP = { v: 1, tema: 'escuro', esconder: true, login: 'tempo', minutos: 30, copia: '2026-12-01' };
 const MKT = { v: 1, tickers: { IE00B4L5Y983: 'EUNL.XETRA' }, bce: { taxa: 2.5, data: '2026-12-15' }, ultima: '2026-12-15T10:08:26.000Z' };
-const EMP = { v: 1, t: 'EXA', ret: 10, precos: { EXA: { p: 185.4, d: '2026-12-15' } } };
+const EMP = { v: 1, t: 'EXA', ret: 10, precos: { EXA: { p: 185.4, d: '2026-12-15' } }, lado: ['OUR'], notas: { EXA: { x: 'Uma nota\ncom duas linhas.', d: '2026-12-15' }, OUR: { x: 'Outra', d: '2026-12-16' } } };
 const CODE = 'codigo-ficticio-0123456789';
 const full = () => memory({
   'money.data.v1': JSON.stringify({ ...model, v: 1 }),
@@ -48,7 +48,7 @@ test('read back: what it has, in words, and the date it was made', () => {
   assert.deepEqual(r.resumo.map((x) => x[0]), ['Carteira', 'Preferências', 'Dados de referência', 'Recomendações', 'Definições', 'Última atualização', 'Empresas']);
   assert.match(r.resumo[0][1], /compras e vendas/);
   assert.equal(r.resumo[2][1], 'Recomendações');
-  assert.equal(r.resumo[6][1], '1 preço escrito');
+  assert.equal(r.resumo[6][1], '1 preço escrito e 2 notas');
 });
 
 test('anything the page could not use refuses the whole file', () => {
@@ -66,6 +66,8 @@ test('anything the page could not use refuses the whole file', () => {
   assert.match(readBackup(with_('mercado', { ...MKT, tickers: { IE00B4L5Y983: 'not a ticker' } })).msgs[0].t, /tickers não são válidos/);
   assert.match(readBackup(with_('mercado', { ...MKT, bce: { taxa: '2,5' } })).msgs[0].t, /taxa do BCE/);
   assert.match(readBackup(with_('empresas', { ...EMP, precos: { EXA: { p: -1, d: '2026-12-15' } } })).msgs[0].t, /^Cópia: o preço de EXA não é válido\.$/);
+  assert.match(readBackup(with_('empresas', { ...EMP, notas: { EXA: { x: 5, d: '2026-12-15' } } })).msgs[0].t, /^Cópia: a nota de EXA não é válida\.$/);
+  assert.equal(readBackup(with_('empresas', { v: 1, t: '', ret: 10, precos: {} })).ok, true, 'one made before there were notes');
   assert.match(readBackup('x'.repeat(10000001)).msgs[0].t, /grande demais/);
 });
 

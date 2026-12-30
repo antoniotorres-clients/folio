@@ -1,8 +1,8 @@
 // The page Empresas (site/js/empresas.js) and what it keeps (empresas-precos.js), with fictional companies.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MEDIDAS, aoLado, empVM, ladoVM, lucroAnos, lugar, pede, prepara, procura, renderEmp } from '../site/js/empresas.js';
-import { EMP_KEY, checkEmp, loadEmp, saveEmp } from '../site/js/empresas-precos.js';
+import { MEDIDAS, aoLado, empVM, ladoVM, lucroAnos, lugar, notaEstado, pede, prepara, procura, proxima, renderEmp } from '../site/js/empresas.js';
+import { EMP_KEY, MAX_NOTA, checkEmp, loadEmp, saveEmp } from '../site/js/empresas-precos.js';
 import { EMPRESAS, HOJE } from './fixtures/empresas.mjs';
 
 const B = prepara(EMPRESAS), ver = (t, mais = {}) => empVM(B, { t, ret: 10, precos: {}, ...mais }, HOJE), linha = (vm, n) => vm.linhas.find((l) => l[0] === n), com = (p, d = HOJE) => ({ precos: { EXA: { p, d } } });
@@ -148,6 +148,56 @@ test('the growth of the profit: only between two years with a profit, five apart
   assert.equal(lucroAnos({ ...c, anos: [] }), null);
 });
 
+// The next results, the words and the notes.
+test('the next results: the day of a year ago, 52 weeks later, for the first that has not come', () => {
+  const c = B.E.get('EXA'), de = (...anuncios) => ({ ...c, anuncios });
+  assert.deepEqual(proxima(c, HOJE), { d: '2027-01-28', passou: false }); // a Thursday, like 29/01/2026
+  assert.deepEqual(proxima(de('2025-10-23', '2026-01-29', '2026-10-28'), HOJE).d, '2027-01-28', 'the one of October came, five days later than expected');
+  assert.deepEqual(proxima(de('2025-10-23', '2026-01-29'), HOJE), { d: '2026-10-22', passou: true }, 'expected in October and not in the file');
+  assert.deepEqual(proxima(c, '2027-01-28').passou, false, 'on the day itself it can still come');
+  assert.deepEqual([proxima(de(), HOJE), proxima({ ...c, anuncios: undefined }, HOJE)], [null, null], 'a file made before the dates');
+  assert.equal(ver('EXA').prox, 'Próximos resultados: por volta de 28/01/2027.');
+  assert.equal(ver('EUX').prox, 'Próximas contas anuais: por volta de 24/02/2027.');
+  assert.match(html(ver('EXA')), /28\/01\/2027\. <span class="state none">estimativa/);
+  const outro = (mais) => { const b = prepara({ ...EMPRESAS, empresas: [{ ...EMPRESAS.empresas[0], ...mais }] }); return empVM(b, { t: 'EXA', ret: 10, precos: {} }, HOJE); };
+  assert.match(outro({ anuncios: ['2025-10-23', '2026-01-29'] }).prox, /deviam sair por volta de 22\/10\/2026 e ainda não estão aqui/);
+  const sem = outro({ anuncios: undefined });
+  assert.equal(sem.prox, '');
+  assert.doesNotMatch(html(sem), /epprox|undefined/);
+  // Announced after the accounts in the file: said, whether these are old or not.
+  assert.deepEqual(outro({ entregue: '2026-10-19' }).avisos.map((a) => a[0]), ['Há resultados mais recentes']);
+  const velha = outro({ ate: '2026-03-31', entregue: '2026-04-23' }).avisos;
+  assert.deepEqual(velha.map((a) => a[0]), ['Contas atrasadas']);
+  assert.match(velha[0][1], /já anunciou outros resultados a 20\/10\/2026: procura-os no site dela/);
+});
+
+test('the next results of the companies followed: the ones with a price or a note, by date', () => {
+  const vm = ver('EXA', { precos: { EUX: { p: 40, d: HOJE } }, notas: { EXA: { x: 'a', d: HOJE } } });
+  assert.deepEqual(vm.datas.map((x) => [x.t, x.d]), [['EXA', '28/01/2027'], ['EUX', '24/02/2027']]);
+  assert.deepEqual(vm.vistas.map((x) => x.t), ['EUX', 'EXA'], 'the shortcuts, by name');
+  assert.match(html(vm), /Próximos resultados das que segues/);
+  assert.doesNotMatch(html(ver('EXA', com(40))), /das que segues/, 'not for one alone');
+});
+
+test('the words of the page: with the figure of the company, only where there is one', () => {
+  const de = (t, mais) => Object.fromEntries(ver(t, mais).palavras.map(([p, en, q, ex]) => { assert.ok(en && q.length > 20, p); return [p, ex]; }));
+  const a = de('EXA', com(40));
+  assert.deepEqual([a.Vendas, a['Margem líquida'], a['Caixa livre'], a['Vezes o lucro'], a.Resultados], ['Na Exemplo Azul: 1,2 mil M$.', 'Na Exemplo Azul: 10,0%.', 'Na Exemplo Azul: 150 M$.', 'Na Exemplo Azul: 25,0 vezes, ao preço que escreveste.', 'Na Exemplo Azul: os próximos devem sair por volta de 28/01/2027.']);
+  const b = de('BEX');
+  assert.deepEqual([b['Caixa livre'], b['Dívida'], b['Lucro por ação'], b['Vezes o lucro'], b.Dividendo], ['', '', '', '', '']);
+  assert.deepEqual([de('EUX').Vendas, de('EXV').Dividendo], ['', '']);
+});
+
+test('a note: shown as it was written, never as HTML, and on paper only when there is one', () => {
+  const x = 'Linha 1\nLinha 2 </textarea><script>', vm = ver('EXA', { notas: { EXA: { x, d: '2026-12-15' } } });
+  assert.match(html(vm), /<textarea[^>]*>Linha 1\nLinha 2 &lt;\/textarea&gt;&lt;script&gt;<\/textarea>/);
+  assert.match(html(vm), /class="hcard epn" id="empresas-nota"/);
+  assert.match(html(ver('EXA')), /class="hcard epn soecra" id="empresas-nota"/);
+  assert.equal(notaEstado(vm), 'Guardada só neste navegador, a 15/12/2026. Vai na cópia de segurança.');
+  assert.match(notaEstado(ver('EXA', { demo: true, notas: { EXA: { x, d: HOJE } } })), /^Na demonstração/);
+  assert.equal(notaEstado(ver('EXA')), '');
+});
+
 test('the search: the symbol, how the name starts, a word of it, without accents or signs', () => {
   const p = (q) => procura(B.lista, q).map((c) => c.t);
   assert.deepEqual([p('exa')[0], p('exv')[0], p('verde'), p('oouro'), p('O’Ouro'), p('  '), p('zzz')], ['EXA', 'EXV', ['EXV'], ['OUR'], ['OUR'], [], []]);
@@ -168,21 +218,22 @@ test('text from the file is never read as HTML', () => {
 });
 
 test('what is kept: read back as it was, and nothing when it is not good', () => {
-  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, o = { t: 'EXA', ret: 12, precos: com(40).precos, lado: ['OUR', 'BEX'] }, nada = { t: '', ret: 10, precos: {}, lado: [] };
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, o = { t: 'EXA', ret: 12, precos: com(40).precos, lado: ['OUR', 'BEX'], notas: { EXA: { x: 'Uma\nnota', d: HOJE } } }, nada = { t: '', ret: 10, precos: {}, lado: [], notas: {} };
   assert.deepEqual(loadEmp(store), nada);
   assert.ok(saveEmp({ ...o, txt: '40', erro: 'x' }, store));
   assert.deepEqual(JSON.parse(m.get(EMP_KEY)), { v: 1, ...o });
   assert.deepEqual(loadEmp(store), o);
-  const { lado: _, ...antes } = o; // as it was kept before there was a side by side
+  const { lado: _, notas: __, ...antes } = o; // as it was kept before there was a side by side, or notes
   m.set(EMP_KEY, JSON.stringify({ v: 1, ...antes }));
-  assert.deepEqual(loadEmp(store), { ...antes, lado: [] });
-  for (const mau of [{ ...o }, { v: 1, ...o, ret: 9 }, { v: 1, ...o, t: '<b>' }, { v: 1, ...o, precos: { 'a b': { p: 1, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 0, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 1, d: 'ontem' } } }, { v: 1, ...o, precos: [] }, { v: 1, ...o, lado: 'OUR' }, { v: 1, ...o, lado: ['OUR', 'OUR'] }, { v: 1, ...o, lado: ['<b>'] }, { v: 1, ...o, lado: [1] }, { v: 1, ...o, lado: null }, { v: 1, ...o, lado: ['A', 'B', 'C', 'D'] }]) {
+  assert.deepEqual(loadEmp(store), { ...antes, lado: [], notas: {} });
+  for (const mau of [{ ...o }, { v: 1, ...o, ret: 9 }, { v: 1, ...o, t: '<b>' }, { v: 1, ...o, precos: { 'a b': { p: 1, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 0, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 1, d: 'ontem' } } }, { v: 1, ...o, precos: [] }, { v: 1, ...o, lado: 'OUR' }, { v: 1, ...o, lado: ['OUR', 'OUR'] }, { v: 1, ...o, lado: ['<b>'] }, { v: 1, ...o, lado: [1] }, { v: 1, ...o, lado: null }, { v: 1, ...o, lado: ['A', 'B', 'C', 'D'] }, { v: 1, ...o, notas: [] }, { v: 1, ...o, notas: null }, { v: 1, ...o, notas: { EXA: 'texto' } }, { v: 1, ...o, notas: { EXA: { x: '', d: HOJE } } }, { v: 1, ...o, notas: { EXA: { x: 'a'.repeat(MAX_NOTA + 1), d: HOJE } } }, { v: 1, ...o, notas: { EXA: { x: 'a', d: 'ontem' } } }, { v: 1, ...o, notas: { '<b>': { x: 'a', d: HOJE } } }]) {
     assert.ok(checkEmp(mau).length, JSON.stringify(mau));
     m.set(EMP_KEY, JSON.stringify(mau));
     assert.deepEqual(loadEmp(store), nada);
   }
   loadEmp(store).precos.X = 1;
   loadEmp(store).lado.push('X');
+  loadEmp(store).notas.X = 1;
   assert.deepEqual(loadEmp(store), nada, 'the empty one is never shared');
   assert.equal(saveEmp(o, { setItem: () => { throw new Error('full'); } }), false);
 });

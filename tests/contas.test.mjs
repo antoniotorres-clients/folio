@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contas } from '../tools/contas.mjs';
-import { EUROPA, base, cabe, cambios, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
+import { EUROPA, anuncios, base, cabe, cambios, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
 
 const Q = (y) => [`${y}-01-01`, `${y}-09-30`], ANO = (y) => [`${y}-01-01`, `${y}-12-31`];
 const f = ([start, end], val, form = '10-K', filed = end.slice(0, 4) + '-12-31') => ({ start, end, val, form, filed, fp: /^10-Q/.test(form) ? 'Q3' : 'FY', accn: '0000000001-26-000001' });
@@ -109,6 +109,20 @@ test('the largest: by the value declared last, without trusts, and without a val
 });
 
 const XML = "<Cube time='2026-12-30'><Cube currency='USD' rate='1.05'/><Cube currency='DKK' rate='7.5'/></Cube>";
+test('the days of the announcements: the notice of the results, not an earlier warning, for each report', () => {
+  const lista = (...L) => ({ form: L.map((x) => x[0]), filingDate: L.map((x) => x[1]), reportDate: L.map((x) => x[2]), items: L.map((x) => x[3] || '') });
+  const ano = [['10-Q', '2025-10-31', '2025-09-30'], ['8-K', '2025-10-29', '2025-10-29', '2.02,9.01'], ['10-K', '2026-02-20', '2025-12-31'], ['8-K', '2026-02-04', '2026-02-04', '2.02,9.01'], ['8-K', '2026-01-08', '2026-01-08', '2.02'], ['8-K', '2026-02-10', '2026-02-10', '5.02,12.02']];
+  assert.deepEqual(anuncios(lista(...ano)), ['2025-10-29', '2026-02-04'], 'in January it was only a warning; the other notices are about something else');
+  assert.deepEqual(anuncios(lista(...ano.reverse())), ['2025-10-29', '2026-02-04'], 'in whatever order they come');
+  assert.deepEqual(anuncios(lista(['10-Q', '2026-05-04', '2026-03-31'], ['8-K/A', '2026-05-01', '2026-05-01', '2.02'])), ['2026-05-04'], 'without a notice, the day of the report');
+  // The results are out and the report is still to come: near the day of a year before it counts, far from it it is a warning.
+  assert.deepEqual(anuncios(lista(...ano, ['8-K', '2026-10-28', '2026-10-28', '2.02'])), ['2025-10-29', '2026-02-04', '2026-10-28']);
+  assert.deepEqual(anuncios(lista(...ano, ['8-K', '2026-09-28', '2026-09-28', '2.02'])), ['2025-10-29', '2026-02-04']);
+  assert.deepEqual(anuncios(lista(['20-F', '2026-02-26', '2025-12-31'], ['6-K', '2026-04-22', '2026-04-22'], ['20-F', '2025-02-27', '2024-12-31']), true), ['2025-02-27', '2026-02-26']);
+  assert.deepEqual(anuncios(lista(...ano), false, 1), ['2026-02-04'], 'the newest ones');
+  assert.deepEqual([anuncios(undefined), anuncios(lista())], [[], []]);
+});
+
 test('the file: in order of size, with the rates of its currencies, and none at all when too many are missing', async () => {
   assert.deepEqual(cambios(XML, ['EUR', 'USD']), { d: '2026-12-30', EUR: 1, USD: 1.05 });
   assert.throws(() => cambios(XML, ['CHF']), /CHF/);
@@ -120,12 +134,13 @@ test('the file: in order of size, with the rates of its currencies, and none at 
     const cik = Number(url.match(/CIK0*(\d+)/)[1]);
     if (more[cik] !== undefined) return more[cik];
     if (EUROPA.includes(cik) && cik !== EUROPA[0]) return null;
-    return /submissions/.test(url) ? JSON.stringify({ name: 'Exemplo ' + cik + ' Inc.', tickers: ['X' + cik], sic: cik === 12 ? '6021' : '3571' }) : JSON.stringify(exemplo());
+    return /submissions/.test(url) ? JSON.stringify({ name: 'Exemplo ' + cik + ' Inc.', tickers: ['X' + cik], sic: cik === 12 ? '6021' : '3571', filings: { recent: { form: ['10-Q', '20-F'], filingDate: ['2026-10-20', '2026-02-26'], reportDate: ['2026-09-30', '2025-12-31'], items: ['', ''] } } }) : JSON.stringify(exemplo());
   };
   const b = await base({ get: web(), hoje: '2026-12-30', n: 3 });
   assert.deepEqual(b.empresas.map((c) => c.t), ['X11', 'X12', 'X13', 'X' + EUROPA[0]]);
   assert.deepEqual([b.v, b.feito, b.cambio], [1, '2026-12-30', { d: '2026-12-30', USD: 1.05 }]);
   assert.deepEqual(b.empresas.map((c) => [!!c.financeira, !!c.europa]), [[false, false], [true, false], [false, false], [false, true]]);
+  assert.deepEqual([b.empresas[0].anuncios, b.empresas[3].anuncios], [['2026-10-20'], ['2026-02-26']]);
   assert.deepEqual([b.empresas[0].nome, b.empresas[0].oficial], ['Exemplo 11', 'Exemplo 11 Inc.']);
   assert.ok(asked.every((u) => ['data.sec.gov', 'www.ecb.europa.eu'].includes(new URL(u).hostname)));
   // The next one takes the place of one that fails; with two missing of three, the old file stays.

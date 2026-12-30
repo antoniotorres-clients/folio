@@ -1372,6 +1372,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .lbar i { display: block; height: 100%; background: var(--ch-cost); }
 .lsab { display: block; }
 .rcmp.lado { position: relative; }
+#epNota { max-width: 720px; min-height: 138px; field-sizing: content; font-family: inherit; font-size: var(--fs-text); line-height: 1.5; }
+.epn .fld { max-width: none; }
+.epw dt small { display: block; margin-top: 2px; font-family: var(--f-text); font-size: var(--fs-cap); font-weight: 400; color: var(--ink3); }
+.epprox .state { margin-left: 4px; }
+.papel .epn b { display: block; font-weight: 400; white-space: pre-wrap; }
 .rcmp.lado .simb { display: none; }
 .papel .rcmp.lado tbody th { vertical-align: baseline; }
 @container page (max-width: 760px) { .minis { grid-template-columns: 1fr; } .ptbl.etbl tbody td:empty { display: none; } }

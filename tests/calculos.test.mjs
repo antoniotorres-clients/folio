@@ -180,6 +180,7 @@ test('the section of Empresas, with its documents, is only where the page is', (
     assert.equal(com.split('href="' + x.url + '"').length, 3, x.id + ': in the section and in the bibliography');
     assert.ok(x.nome && x.quem && x.da.length > 10 && /^\d{4}-\d{2}-\d{2}$/.test(x.aberto) && !all.some((y) => y.id === x.id || y.url === x.url), x.id);
   }
+  for (const re of [/Lado a lado: cada número/, /Próximos resultados: o dia/, /O dia dos próximos resultados é estimado/]) { assert.match(com, re); assert.doesNotMatch(sem, re); }
   for (const b of com.matchAll(/data-cs="([\w-]+)"/g)) assert.ok(com.includes(`id="${b[1]}"`), b[1]);
   assert.ok(!/NaN|undefined/.test(com));
 });
