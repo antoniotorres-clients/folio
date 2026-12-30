@@ -1,0 +1,15 @@
+// How Cloudflare publishes the dev version from the branch dev. No keys here: the API is asked of the Worker of /folio.
+{
+  "name": "folio-dev",
+  "main": "worker/dev.js",
+  "compatibility_date": "2026-12-01",
+  // Only at this address, with no other one for tests, and nothing about who opens it is kept.
+  "routes": [{ "pattern": "antoniotorres.eu/folio-dev*", "zone_name": "antoniotorres.eu" }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": true },
+  "services": [{ "binding": "FOLIO", "service": "folio-site" }],
+  // Sundays, UTC: a new publication, for the accounts of the companies (secret DEPLOY_HOOK, worker/dev.js).
+  "triggers": { "crons": ["41 5 * * SUN"] }
+}

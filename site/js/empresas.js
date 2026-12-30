@@ -13,7 +13,7 @@ const tipAttr = (t) => ` tabindex="0" data-tip="${esc(JSON.stringify(t))}"`;
 const has = (x) => typeof x === 'number' && Number.isFinite(x);
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 export const ANOS = 5, PERS = [15, 20, 25, 30];
-const VELHAS = 200, PRECO_VELHO = 7; // days: a quarter and the time to file it take under 140
+const VELHAS = 200, PRECO_VELHO = 7, FEITO_VELHO = 14; // days: a quarter and the time to file it take under 140
 const ESTRANHO = [3, 300]; // times the profit: beyond these, a price of another share or a comma out of place is likelier
 
 // The figures that are compared with the other companies, each from the same twelve months. In a bank or an insurer the
@@ -144,6 +144,7 @@ export function empVM(B, ui, hoje) {
     vistas: segue.map((x) => ({ t: x.t, nome: x.nome, sel: x.t === c.t })),
     prox: !prox ? '' : prox.passou ? 'As contas seguintes deviam sair por volta de ' + dt(prox.d) + ' e ainda não estão aqui.' : (c.europa ? 'Próximas contas anuais' : 'Próximos resultados') + ': por volta de ' + dt(prox.d) + '.',
     datas: segue.map((x) => ({ t: x.t, nome: x.nome, p: proxima(x, hoje) })).filter((x) => x.p).sort((a, b) => (a.p.d < b.p.d ? -1 : 1)).map((x) => ({ t: x.t, nome: x.nome, d: dt(x.p.d), passou: x.p.passou })),
+    parado: days(B.feito, hoje) > FEITO_VELHO ? 'As contas desta página foram lidas há ' + days(B.feito, hoje) + ' dias e deviam renovar-se todas as semanas. Pode já haver outras no site de cada empresa.' : '',
     nota: nota ? nota.x : '', notaD: nota ? dt(nota.d) : '', palavras: palavras(c, { mm, num, margem: M.margem, livre, per, prox }),
     ate: dt(c.ate), periodo: 'Contas até ' + dt(c.ate) + ', entregues a ' + dt(c.entregue) + '. Lidas nos dados da SEC a ' + dt(B.feito) + '.' + (ui.demo ? ' São as verdadeiras, também na demonstração.' : ''),
     fontes: Object.keys(NOME).filter((k) => F[k]).map((k) => ({ n: NOME[k], form: F[k].form, ate: dt(F[k].ate), entregue: dt(F[k].entregue), tag: F[k].tag, url: 'https://www.sec.gov/Archives/edgar/data/' + c.cik + '/' + F[k].accn.replace(/-/g, '') + '/' })),
@@ -233,6 +234,7 @@ ${L ? `<p class="soecra"><button type="button" class="textbtn" id="epVai">${L.co
 ${essencial(vm.frase)}
 <div class="ptbl etbl"><table class="n"><thead><tr><th><span class="vh">Número</span></th><th class="r">12 meses até ${vm.ate}</th><th class="r">12 anteriores</th><th>Face a ${vm.n} das maiores dos EUA</th></tr></thead><tbody>${vm.linhas.map(([a, b, v, w, l]) => `<tr><td><b>${esc(a)}</b><small>${esc(b)}</small></td><td class="r" data-l="12 meses"><b>${esc(v)}</b></td><td class="r" data-l="12 anteriores">${esc(w)}</td><td data-l="Face às maiores">${esc(l)}</td></tr>`).join('')}</tbody></table></div>
 <p class="fine">${esc(vm.periodo)}</p>
+${vm.parado ? `<p class="hmsg warn">${esc(vm.parado)}</p>` : ''}
 ${vm.prox ? `<p class="hint epprox">${esc(vm.prox)} <span class="state none">estimativa</span></p>` : ''}
 ${vm.avisos.length ? `<div class="notes">${vm.avisos.map(([t, x, agir]) => `<div class="note${agir ? ' warn' : ''}"><b>${esc(t)}</b>${esc(x)}</div>`).join('')}</div>` : ''}
 ${precoSec(vm)}

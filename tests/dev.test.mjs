@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { dev, DEV } from '../worker/dev.js';
-import { SEGURANCA, sha256hex } from '../worker/site.js';
+import { dev, DEV, HOOKS, renova } from '../worker/dev.js';
+import { SEGURANCA, handle, sha256hex } from '../worker/site.js';
 
 const HOST = 'https://antoniotorres.eu', MARK = 'folio-dev:';
 const file = (path) => 'site' + (path === '/' ? '/index.html' : path);
@@ -29,6 +29,7 @@ test('dev answers at /folio-dev alone, with the headers of /folio', async () => 
     const r = await get(path);
     assert.equal(r.status, 200, path);
     for (const [k, v] of Object.entries(SEGURANCA)) assert.equal(r.headers.get(k), v, path);
+    assert.equal(r.headers.get('X-Robots-Tag'), 'noindex');
   }
 });
 
@@ -66,24 +67,40 @@ test('a page that changed and no longer takes the mark is not served', async () 
   }
 });
 
-test('the API is that of /folio: dev reads its quotes and writes only its own', async () => {
-  const KEY = 'a'.repeat(64), ISIN = 'IE00BK5BQT80', kept = new Map(), asked = [];
-  const cache = { match: async (k) => (kept.has(k.url) ? new Response(kept.get(k.url)) : undefined), put: async (k, r) => { kept.set(k.url, await r.text()); } };
-  const env = { ...assets(), EODHD_KEY: 'k', FOLIO_ACESSOS: await sha256hex(KEY) };
-  const fetch = async (u) => { asked.push(String(u)); return new Response('[]', { headers: { 'Content-Type': 'application/json' } }); };
-  const ask = async () => (await dev(new Request(HOST + '/folio-dev/api/atualizar', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: JSON.stringify({ isins: [ISIN] }) }), env, { cache, fetch })).json();
-  const folio = HOST + '/folio/api/_cache/';
-  kept.set(folio + 'ticker/' + ISIN, JSON.stringify({ t: 'VWCE.XETRA' }));
-  kept.set(folio + 'quote/VWCE.XETRA', JSON.stringify({ p: 150, ts: 1, bolsa: 'XETRA' }));
-  const before = [...kept.keys()];
-  assert.equal((await ask()).precos[ISIN].p, 150);
-  assert.equal(asked.filter((u) => /eodhd/.test(u)).length, 0, 'no paid call for a quote /folio already has');
-  kept.set(folio + 'ecb/dfr', JSON.stringify({ taxa: 2, data: '2026-12-29' }));
-  kept.delete(folio + 'quote/VWCE.XETRA');
-  await ask();
-  assert.ok(asked.some((u) => /eodhd/.test(u)));
-  for (const k of kept.keys()) assert.ok(k.startsWith(HOST + DEV + '/api/_cache/') || [...before, folio + 'ecb/dfr'].includes(k), 'written where /folio reads: ' + k);
-  for (const path of ['/folio-dev/api', '/folio-dev/api/other', '/folio-dev/api/_cache/ecb/dfr']) assert.equal((await dev(new Request(HOST + path), env, { cache, fetch })).status, 404, path);
+test('the API is that of /folio: asked of its Worker as it came, and only what the page asks', async () => {
+  const KEY = 'a'.repeat(64), ISIN = 'IE00BK5BQT80', asked = [], pedido = { method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: JSON.stringify({ isins: [ISIN] }) };
+  const cache = { match: async (k) => (/ticker/.test(k.url) ? new Response('{"t":"VWCE.XETRA"}') : /quote/.test(k.url) ? new Response('{"p":150,"ts":1,"bolsa":"XETRA"}') : undefined), put: async () => {} };
+  const folio = { EODHD_KEY: 'k', FOLIO_ACESSOS: await sha256hex(KEY) };
+  const env = { ...assets(), FOLIO: { fetch: async (q) => { asked.push(q.method + ' ' + q.url); return handle(q, folio, { cache, fetch: async () => new Response('[]') }); } } };
+  const r = await get('/folio-dev/api/atualizar?x=1', pedido, env);
+  assert.equal((await r.json()).precos[ISIN].p, 150, 'the quote that /folio has, with the key only it knows');
+  assert.deepEqual(asked, ['POST ' + HOST + '/folio/api/atualizar?x=1']);
+  assert.equal((await get('/folio-dev/api/atualizar', { ...pedido, headers: {} }, env)).status, 401, 'without the login, no');
+  asked.length = 0;
+  for (const method of ['GET', 'PUT', 'DELETE']) assert.equal((await get('/folio-dev/api/referencia', { method }, env)).status, 405, method);
+  assert.deepEqual(asked, [], 'the reference data is published at /folio alone');
+  const sem = await get('/folio-dev/api/atualizar', pedido);
+  assert.deepEqual([sem.status, await sem.json()], [503, { ok: false, erro: 'config' }], 'what the page already knows how to say');
+});
+
+test('the configuration: this address alone, no other one, and no keys', async () => {
+  const text = readFileSync('wrangler.jsonc', 'utf8'), c = JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), code = readFileSync(c.main, 'utf8');
+  assert.deepEqual(c.routes, [{ pattern: 'antoniotorres.eu' + DEV + '*', zone_name: 'antoniotorres.eu' }]);
+  assert.deepEqual([c.workers_dev, c.preview_urls, c.observability.enabled, c.assets.run_worker_first], [false, false, false, true]);
+  assert.ok(existsSync(c.assets.directory + '/index.html'));
+  for (const b of [c.assets.binding, ...c.services.map((x) => x.binding)]) assert.ok(code.includes('env.' + b + '.fetch('), b);
+  assert.deepEqual(Object.keys(c).sort(), ['assets', 'compatibility_date', 'main', 'name', 'observability', 'preview_urls', 'routes', 'services', 'triggers', 'workers_dev'], 'a new key is looked at here first');
+  assert.doesNotMatch(text, /[0-9a-f]{32}|@|deploy_hooks\//);
+  assert.equal(c.triggers.crons.length, 1);
+});
+
+test('once a week dev asks to be published again, at the address of the secret and nowhere else', async () => {
+  const asked = [], go = (ok) => async (u, o) => { asked.push([u, o.method]); return { ok, status: ok ? 200 : 404 }; };
+  await renova({ DEPLOY_HOOK: HOOKS + 'x' }, go(true));
+  assert.deepEqual(asked, [[HOOKS + 'x', 'POST']]);
+  for (const env of [{}, { DEPLOY_HOOK: 'https://example.com/x' }, { DEPLOY_HOOK: HOOKS.replace('.com', '.com.example.org') }]) await assert.rejects(renova(env, go(true)), /not set/);
+  assert.equal(asked.length, 1);
+  await assert.rejects(renova({ DEPLOY_HOOK: HOOKS + 'x' }, go(false)), /refused: 404/);
 });
 
 // A browser's storage, and a window with the two of them.
