@@ -239,9 +239,9 @@ export function refRows(e, today) {
   return rows;
 }
 
-function whyTxt(r) {
+function whyTxt(r, acao = false) {
   const w = r.why || '';
-  if (w === 'salto') return 'a cotação está ' + r.pct + '% longe do preço anterior e não foi aplicada: confirma o preço em Dados';
+  if (w === 'salto') return 'a cotação está ' + r.pct + '% longe do preço anterior e não foi aplicada: ' + (acao ? 'numa ação, pode ser um dia de resultados ou um desdobramento. Confirma na app as unidades e o preço, e escreve-o em Dados' : 'confirma o preço em Dados');
   if (w === 'mais antiga') return 'a cotação é mais antiga do que o preço em uso';
   if (w === 'sem cotação em euros') return 'sem cotação em euros numa bolsa conhecida';
   if (w === 'sem cotação') return 'sem cotação hoje';
@@ -252,11 +252,11 @@ function whyTxt(r) {
   return w || 'sem cotação';
 }
 
-// The report after a refresh. ctx: { isins, res, ans, tk(isin), old(isin) -> { p, d } | undefined, conta (gross %, or
-// undefined), ref (last movement), refe (the reference data, see refRows), today, h (time of the refresh), hist (the
+// The report after a refresh. ctx: { isins, res, ans, tk(isin), acao(isin) -> whether it is a share of a company,
+// old(isin) -> { p, d } | undefined, conta (gross %, or undefined), ref (last movement), refe (the reference data, see refRows), today, h (time of the refresh), hist (the
 // monthly closes asked) }.
 export function reportVM(ctx) {
-  const { isins, res, ans, tk, old, conta, segue = false, ref, refe = null, today, h, hist = {} } = ctx;
+  const { isins, res, ans, tk, acao = () => false, old, conta, segue = false, ref, refe = null, today, h, hist = {} } = ctx;
   const rows = [];
   const ok = isins.filter((i) => res[i] && res[i].ok), bad = isins.filter((i) => !(res[i] && res[i].ok));
   let pt = '';
@@ -267,7 +267,7 @@ export function reportVM(ctx) {
   }
   bad.forEach((i) => {
     const o = old(i);
-    pt += ` <b>${esc(tk(i))}</b>: ${esc(whyTxt(res[i] || {}))}${o && iso(o.d) ? '; fica o preço de ' + esc(dt(o.d)) : ''}.`;
+    pt += ` <b>${esc(tk(i))}</b>: ${esc(whyTxt(res[i] || {}, acao(i)))}${o && iso(o.d) ? '; fica o preço de ' + esc(dt(o.d)) : ''}.`;
   });
   if (ok.length) pt += ' A app da Trade Republic pode mostrar o preço de outra bolsa: pode haver diferenças de cêntimos.';
   rows.push({ k: 'Preços', st: ok.length + ' de ' + isins.length, tone: !bad.length ? 'ok' : ok.length ? 'warn' : 'bad', html: pt.trim() });

@@ -110,14 +110,15 @@ export function fiscVM(C, M, S, ui) {
   C.openLots.forEach((l) => { const e = addY(l.d, 0, 365); if (e > AV) (g365[e] = g365[e] || []).push(l.n); });
   const l365 = Object.keys(g365).sort().map((e) => { const a = g365[e]; return (a.length > 1 ? 'os lotes ' + a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : 'o lote ' + a[0]) + ' até ' + dt(e); });
   const paisTk = {};
-  C.pos.forEach((p) => { const pc = { IE: '372', LU: '442' }[p.isin.slice(0, 2)]; if (pc) (paisTk[pc] = paisTk[pc] || []).push(p.tk); });
+  C.pos.forEach((p) => { const pc = { IE: '372', LU: '442' }[p.isin.slice(0, 2)]; if (pc && !p.acao) (paisTk[pc] = paisTk[pc] || []).push(p.tk); });
   const paisTxt = Object.keys(paisTk).sort().map((pc) => pc + ' para ' + paisTk[pc].join(', ')).join('; ');
   const plano = S.plano ? ', e cada compra do plano durante um ano' : '';
   const P = ptDesde(M, S), aHoje = anexoDe(P, AV), jTxt = 'Anexo J, quadro 9.2A (código G20' + (paisTxt ? '; país da fonte ' + paisTxt : '') + ')';
   const antes = P && !P.alema && C.realized.some((r) => r.d < P.d);
-  const anexoTxt = aHoje === 'G' ? 'Desde ' + dt(P.d) + ' as vendas são feitas pela sucursal portuguesa: as mais-valias declaram-se no ' + ANEXOS.G + ', e a sucursal comunica-as à AT' + (antes ? '; as feitas antes, pela entidade alemã, no ' + jTxt : '') + '. '
+  const anexoTxt = (aHoje === 'G' ? 'Desde ' + dt(P.d) + ' as vendas são feitas pela sucursal portuguesa: as mais-valias declaram-se no ' + ANEXOS.G + ', e a sucursal comunica-as à AT' + (antes ? '; as feitas antes, pela entidade alemã, no ' + jTxt : '') + '. '
     : aHoje === 'J' ? (P.alema ? 'A conta ainda está na entidade alemã: as' : 'Até ' + dt(addY(P.d, 0, -1)) + ', pela entidade alemã, as') + ' mais-valias declaram-se no ' + jTxt + '. '
-    : 'As mais-valias declaram-se no ' + jTxt + ' se a venda for feita pela entidade alemã, ou no ' + ANEXOS.G + ' se for feita pela sucursal portuguesa: indica em Dados, em Conta, desde quando a conta está na sucursal. ';
+    : 'As mais-valias declaram-se no ' + jTxt + ' se a venda for feita pela entidade alemã, ou no ' + ANEXOS.G + ' se for feita pela sucursal portuguesa: indica em Dados, em Conta, desde quando a conta está na sucursal. ')
+    + (C.temAcoes ? 'Estes códigos são os dos fundos: a venda de ações de uma empresa leva o código G01, nos mesmos quadros. ' : '');
   const fisc365 = anexoTxt + 'O englobamento só é obrigatório se se juntarem duas condições: venda no ano de lotes com menos de 365 dias e rendimento coletável do ano, com o saldo dessas vendas, igual ou acima do último escalão (' + ESCALAO + '). ' +
     (l365.length ? 'Têm menos de 365 dias: ' + l365.join('; ') + plano + '.' : 'Nenhum lote tem menos de 365 dias' + (S.plano ? '; cada compra do plano fica assim durante um ano.' : '.'));
 

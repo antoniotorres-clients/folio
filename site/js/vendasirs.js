@@ -33,11 +33,11 @@ export function linhasIrs(C, M, S, inst) {
     // The form has the costs of buying and selling in a column of their own: they leave the purchase, not the gain.
     const rea = cents(g.map((r) => r.rea)), aq = cents(g.map((r) => r.aq - r.cAq)), desp = cents(g.map((r) => r.cAq + r.fee));
     return g.map((r, i) => {
-      const anexo = anexoDe(P, r.d), fundo = FUNDOS.has(r.isin) || FUNDO.test(nomes[r.isin] || '');
+      const anexo = anexoDe(P, r.d), I = inst(r.isin, nomes[r.isin]), acao = !!I.acao, fundo = !acao && (FUNDOS.has(r.isin) || FUNDO.test(nomes[r.isin] || ''));
       return {
-        ano: r.ano, anexo, isin: r.isin, tk: inst(r.isin, nomes[r.isin]).tk, fundo, codigo: !fundo ? CONFIRMAR : anexo === 'G' ? 'G22' : 'G20',
+        ano: r.ano, anexo, isin: r.isin, tk: I.tk, fundo, acao, codigo: acao ? 'G01' : !fundo ? CONFIRMAR : anexo === 'G' ? 'G22' : 'G20',
         fonte: PAIS[r.isin.slice(0, 2)] || CONFIRMAR, d: r.d, rea: rea[i], dAq: r.dAq, aq: aq[i], desp: desp[i],
-        contra: anexo === 'G' ? '620' : '276', aberto: fundo ? 'Sim' : CONFIRMAR, curto: addY(r.dAq, 0, 365) > r.d,
+        contra: anexo === 'G' ? '620' : '276', aberto: fundo || acao ? 'Sim' : CONFIRMAR, curto: addY(r.dAq, 0, 365) > r.d,
       };
     });
   });
@@ -68,7 +68,7 @@ export function vendasIrsVM(C, M, S, inst, ui) {
     if (x.length) vm.anexos.push({ a, titulo: TITULO[a], linhas: x, rea: soma('rea'), aq: soma('aq'), desp: soma('desp') });
   }
   if (!vm.anexos.length) return vm;
-  const tem = (a) => vm.anexos.some((x) => x.a === a), semFundo = [...new Set(Y.filter((l) => !l.fundo).map((l) => l.tk))], falta = C.short.filter((s) => s.d.slice(0, 4) === ano);
+  const tem = (a) => vm.anexos.some((x) => x.a === a), semFundo = [...new Set(Y.filter((l) => !l.fundo && !l.acao).map((l) => l.tk))], falta = C.short.filter((s) => s.d.slice(0, 4) === ano);
   if (falta.length) vm.notas.push(['warn', 'O CSV não tem a compra de todas as unidades vendidas em ' + ano + ': faltam linhas. Importa o extrato desde o início da conta.']);
   if (semFundo.length) vm.notas.push(['warn', 'A página não reconhece ' + joinE(semFundo) + ' como fundo: confirma o código da operação (as ações têm outro, G01) e a última coluna.']);
   if (tem('G')) vm.notas.push(['', 'Anexo G: o NIF da entidade emitente não está no CSV. Usa o que vier no Relatório Fiscal da Trade Republic ou na declaração já preenchida pela AT. Se a sucursal não tiver comunicado a venda à AT, declara-a no Anexo J.']);

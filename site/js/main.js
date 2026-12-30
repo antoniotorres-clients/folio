@@ -502,7 +502,7 @@ function start(gone, demo) {
     // An account that follows the ECB takes the rate it brought (settings.js segueBce).
     const co = app.S.conta || {}, nS = segueBce(app.S, r.ans.bce);
     if (nS) app.setSettings(nS);
-    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, segue: co.bce === true, ref: before.ref, refe, today: isoToday(), h, hist }));
+    showRep(reportVM({ isins, res: out.res, ans: r.ans, tk: (i) => inst(i, (before.nomes || {})[i]).tk, acao: (i) => !!inst(i, (before.nomes || {})[i]).acao, old: (i) => (before.precos || {})[i], conta: typeof co.bruta === 'number' ? co.bruta : undefined, segue: co.bce === true, ref: before.ref, refe, today: isoToday(), h, hist }));
     if (dados) draw('dados', () => dados.refresh());
     defs.paint();
     return r;

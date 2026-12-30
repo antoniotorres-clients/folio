@@ -143,6 +143,7 @@ export function calc(M, inst, taxas = CONTINENTE) {
   const jurMes = Object.keys(jm).sort().map((k) => ({ k, lab: mLab(k + '-01', 0), v: r2(jm[k]) }));
   return {
     ref, av, pos: ps, posBy, lots, openLots, tx, realized, short,
+    temAcoes: tx.some((t) => !!inst(t.isin, (M.nomes || {})[t.isin]).acao), // shares of companies, held or sold since
     AC, DV, CASH: cash, T, dep: r2(dep), lev: r2(lev), depLiq: r2(dep - lev + out), jur: r2(jur), div: r2(div), out: r2(out),
     eqCost: r2(eqCost), dvCost: r2(dvCost), eqGain: r2(AC - eqCost), dvGain: r2(DV - dvCost), gain: r2(AC + DV - eqCost - dvCost),
     taxable, taxas, irs: Math.max(0, taxas.mais * taxable), usac, usEst, jurMes, tir: tir(M.mov, T, av),

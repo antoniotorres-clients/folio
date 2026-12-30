@@ -32,7 +32,7 @@ export function makeInst(mine = {}, classes = {}) {
     else if (String((classes || {})[isin]).toUpperCase() === 'STOCK') {
       // The first two letters of the ISIN are the country of the company's seat.
       const nm = nome || isin;
-      r = { tk: empresa(nm), nome: nm, classe: 'Ações', acao: true, eua: isin.startsWith('US') ? 100 : 0, ter: 'não tem', terN: null, foco: '', pol: 'distribuicao', auto: 'ação de uma empresa, com o país pelo ISIN' };
+      r = { tk: empresa(nm), nome: nm, classe: 'Ações', acao: true, eua: isin.startsWith('US') ? 100 : 0, ter: 'sem', terN: null, foco: '', pol: 'distribuicao', auto: 'ação de uma empresa, com o país pelo ISIN' };
     } else {
       const nm = nome || isin, def = DEF_NAME.test(nm);
       r = { tk: isin, nome: nm, classe: def ? 'Defensivo' : 'Ações', eua: def ? 0 : null, ter: 'n/d', terN: null, foco: '', pol: polOf(nm), auto: 'classificação automática pelo nome' };

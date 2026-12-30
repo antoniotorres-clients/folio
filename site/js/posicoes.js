@@ -27,7 +27,7 @@ export function custosDe(C, M, inst) {
   const sem = [], por = {};
   C.pos.forEach((p) => {
     const t = inst(p.isin, (M.nomes || {})[p.isin]).terN;
-    if (typeof t !== 'number') { sem.push(p.tk); return; }
+    if (typeof t !== 'number') { if (!p.acao) sem.push(p.tk); return; } // a share has no TER to miss
     por[p.isin] = p.valor * t / 100; valor += p.valor; ano += por[p.isin];
   });
   // Units that came without a buy (ent) are an order only when they were charged.
@@ -79,7 +79,7 @@ export function posVM(C, M, S, inst) {
     if (K.por[p.isin] !== undefined) lines.push(['Custo por ano (TER de ' + p.ter + ')', f(K.por[p.isin], 2) + ' €']);
     lines.push(['IRS se vendesse hoje', f(Math.max(0, C.taxas.mais * txb), 2) + ' €']);
     return {
-      isin: p.isin, tk: p.tk, nome: p.nome, curto: short(p.nome), classe: p.classe, color: color(p),
+      isin: p.isin, tk: p.tk, nome: p.nome, curto: p.acao ? p.tk : short(p.nome), acao: p.acao, classe: p.acao ? 'Ação de uma empresa' : p.classe, color: color(p),
       unidades: units(p.un), preco: f(p.preco, 2), valor: f(p.valor, 2), custo: f(p.custo, 2),
       ganho: sg(g), ganhoPct: (g >= 0 ? '+' : '') + f(Math.abs(gp) < 0.05 ? 0 : gp, 1) + '%', up: g >= 0,
       peso: pct(T ? p.valor / T * 100 : 0), pesoN: T ? p.valor / T * 100 : 0, ter: p.ter,
@@ -136,28 +136,35 @@ export function posVM(C, M, S, inst) {
   const eqs = C.pos.filter((p) => p.classe === 'Ações');
   const big = eqs.slice().sort((a, b) => b.valor - a.valor)[0] || null;
   const stats = [
-    [pct(big && AC ? big.valor / AC * 100 : 0), big ? 'das ações estão no ' + big.tk + ', a maior posição' : 'sem posições em ações'],
-    [pct(big && T ? big.valor / T * 100 : 0), 'do património no ' + (big ? big.tk : 'n/d')],
+    [pct(big && AC ? big.valor / AC * 100 : 0), big ? 'das ações estão ' + (big.acao ? 'em ' : 'no ') + big.tk + ', a maior posição' : 'sem posições em ações'],
+    [pct(big && T ? big.valor / T * 100 : 0), 'do património ' + (big && big.acao ? 'em ' : 'no ') + (big ? big.tk : 'n/d')],
     [pct(usT), 'do património exposto aos EUA (' + pct(usA) + ' das ações)', 'estimativa'],
   ];
   const acoesIsin = S.plano && S.plano.acoesIsin;
   const plano = acoesIsin ? 'Pelo teu plano, os reforços de ações vão para ' + inst(acoesIsin).tk + '.' : '';
-  // The conclusion: the gain of the funds, and the ones losing.
+  // The conclusion: the gain of the funds, and the ones losing. With a share among them (misto), of the positions.
+  const misto = C.pos.some((p) => p.acao);
   const perde = rows.filter((r) => !r.up).map((r) => r.tk), um = rows.length === 1, ig = Math.abs(C.gain) < 0.005;
   const frase = { tone: '', t: !rows.length ? 'Não tens fundos em carteira: só o dinheiro da conta.'
-    : (um ? 'O teu fundo vale ' : 'Os teus fundos valem ') + (ig ? 'o mesmo que pagaste.' : f(Math.abs(C.gain), 2) + ' € ' + (C.gain > 0 ? 'mais' : 'menos') + ' do que pagaste (' + total.ganhoPct + ').')
-      + (um ? '' : !perde.length ? ' Nenhum está a perder.' : perde.length === rows.length ? ' Todos estão a perder.' : ' A perder: ' + perde.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.') };
-  return { frase, semTer: K.sem, semEua, ano: K.ter === null ? '' : f(K.ano, 2) + ' € por ano', usT: pct(usT), rows, conta, total, custos: custosTxt(K, C.pos.length > 0), nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
+    : (misto ? (um ? 'A tua posição vale ' : 'As tuas posições valem ') : um ? 'O teu fundo vale ' : 'Os teus fundos valem ') + (ig ? 'o mesmo que pagaste.' : f(Math.abs(C.gain), 2) + ' € ' + (C.gain > 0 ? 'mais' : 'menos') + ' do que pagaste (' + total.ganhoPct + ').')
+      + (um ? '' : !perde.length ? (misto ? ' Nenhuma' : ' Nenhum') + ' está a perder.' : perde.length === rows.length ? (misto ? ' Todas' : ' Todos') + ' estão a perder.' : ' A perder: ' + perde.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.') };
+  return { misto, frase, semTer: K.sem, semEua, ano: K.ter === null ? '' : f(K.ano, 2) + ' € por ano', usT: pct(usT), rows, conta, total, custos: custosTxt(K, C.pos.length > 0), nota, dist, stats, plano, distAria: dist.map((s) => s.lab + ' ' + pct(s.w)).join(', ') };
 }
 
 // ---------- drawing ----------
 
+// A share has no ticker in the export: its square stands alone, and the name of the company goes in the wider column.
 function cellName(tk, color, nome, full, sub, t) {
-  return `<td${full ? ` title="${esc(full)}"` : ''}><div class="pz"${tipAttr(t)}${t ? ` aria-label="${esc(tk)}: detalhe"` : ''}><span class="tk" style="--k:${color}">${esc(tk)}</span><span class="tx"><span class="nm">${esc(nome)}</span><small>${esc(sub)}</small></span></div></td>`;
+  return `<td${full ? ` title="${esc(full)}"` : ''}><div class="pz"${tipAttr(t)}${t ? ` aria-label="${esc(tk || nome)}: detalhe"` : ''}><span class="tk" style="--k:${color}">${esc(tk)}</span><span class="tx"><span class="nm">${esc(nome)}</span><small>${esc(sub)}</small></span></div></td>`;
 }
 
+// The line under the title is written in the page, for funds: kept here to come back when there is no share.
+let intro0 = null;
+
 export function renderPos(el, vm) {
-  const r = vm.rows.map((p) => `<tr>${cellName(p.tk, p.color, p.curto, p.nome, p.isin + ' · ' + p.classe, p.tip)}
+  const intro = el.parentElement && el.parentElement.querySelector('.intro');
+  if (intro) { if (intro0 === null) intro0 = intro.textContent; intro.textContent = vm.misto ? 'Cada posição que tens, quanto vale hoje e quanto ganhou desde que a compraste.' : intro0; }
+  const r = vm.rows.map((p) => `<tr>${cellName(p.acao ? '' : p.tk, p.color, p.curto, p.nome, p.isin + ' · ' + (p.acao ? 'Ação' : p.classe), p.tip)}
     <td class="r" data-l="Unidades" data-mask="•••">${p.unidades}</td><td class="r" data-l="Preço">${p.preco} €</td><td class="r" data-l="Valor"><b>${p.valor} €</b></td>
     <td class="r" data-l="Custo">${p.custo} €</td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td>
     <td class="r" data-l="Peso">${p.peso}</td><td class="r" data-l="TER">${esc(p.ter)}</td><td class="r" data-l="EUA">${esc(p.eua)}</td></tr>`).join('');
@@ -166,17 +173,17 @@ export function renderPos(el, vm) {
   const tot = `<tr class="total"><td colspan="3"><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r" data-l="Custo">${t.custo} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td>${t.ter ? `<td class="r" data-l="TER média">${t.ter}</td>` : '<td></td>'}<td class="r" data-l="EUA">${t.eua}</td></tr>`;
   const bar = vm.dist.map((s) => `<div style="flex:${s.w.toFixed(3)};background:${s.color}"${tipAttr(s.tip)}><span>${esc(s.lab)}<i> ${esc(pct(s.w))}</i></span></div>`).join('');
   const stats = vm.stats.map(([fig, txt, tag]) => `<div class="stat"><div class="fig d n">${fig}</div><div class="t">${esc(txt)}${tag ? ` <span class="tag">${tag}</span>` : ''}</div></div>`).join('');
-  const curta = vm.rows.map((p) => `<tr>${cellName(p.tk, p.color, p.curto, p.nome, p.classe, p.tip)}<td class="r" data-l="Valor"><b>${p.valor} €</b></td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td><td class="r" data-l="Peso">${p.peso}</td></tr>`).join('')
+  const curta = vm.rows.map((p) => `<tr>${cellName(p.acao ? '' : p.tk, p.color, p.curto, p.nome, p.classe, p.tip)}<td class="r" data-l="Valor"><b>${p.valor} €</b></td><td class="r g2 ${p.up ? 'up' : 'down'}" data-l="Ganho">${p.ganho} €<small>${p.ganhoPct}</small></td><td class="r" data-l="Peso">${p.peso}</td></tr>`).join('')
     + `<tr>${cellName('Conta', CASH_COLOR, 'Dinheiro na conta', '', 'Liquidez', c.tip)}<td class="r" data-l="Valor"><b>${c.valor} €</b></td><td></td><td class="r" data-l="Peso">${c.peso}</td></tr>`
     + `<tr class="total"><td><span class="tt"${tipAttr(t.tip)}>Total</span></td><td class="r" data-l="Valor">${t.valor} €</td><td class="r g2 ${t.up ? 'up' : 'down'}" data-l="Ganho">${t.ganho} €<small>${t.ganhoPct}</small></td><td class="r" data-l="Peso">100%</td></tr>`;
   const falta = (l, o) => (l.length ? { tone: 'warn', chip: 'falta ' + o + ' de ' + l.join(', ') } : {});
   const X = mais('posicoes', [
-    { id: 'tabela', t: 'Tabela completa: unidades, preço, custo, TER e EUA', v: vm.rows.length + (vm.rows.length === 1 ? ' fundo' : ' fundos'), ...falta(vm.semEua, 'o peso dos EUA'), html: `<div class="ptbl"><table class="n">
+    { id: 'tabela', t: 'Tabela completa: unidades, preço, custo, TER e EUA', v: vm.rows.length + (vm.misto ? (vm.rows.length === 1 ? ' posição' : ' posições') : vm.rows.length === 1 ? ' fundo' : ' fundos'), ...falta(vm.semEua, 'o peso dos EUA'), html: `<div class="ptbl"><table class="n">
   <thead><tr><th>Posição</th><th class="r">Unidades</th><th class="r">Preço</th><th class="r">Valor</th><th class="r">Custo</th><th class="r">Ganho</th><th class="r">Peso</th><th class="r">TER</th><th class="r">EUA</th></tr></thead>
   <tbody>${r}${conta}${tot}</tbody>
 </table></div>
 <p class="fine">${esc(vm.nota)}</p>` },
-    vm.custos && { id: 'custos', t: 'Quanto custam os fundos', v: vm.ano, ...falta(vm.semTer, 'a TER'), html: `<p class="hint" id="pCustos">${esc(vm.custos)}</p>` },
+    vm.custos && { id: 'custos', t: vm.misto ? 'Quanto custa a carteira' : 'Quanto custam os fundos', v: vm.ano, ...falta(vm.semTer, 'a TER'), html: `<p class="hint" id="pCustos">${esc(vm.custos)}</p>` },
     { id: 'distribuicao', t: 'Distribuição, concentração e exposição aos EUA', v: vm.usT + ' nos EUA', html: `<div class="dist"><div class="distbar" role="img" aria-label="${esc(vm.distAria)}">${bar}</div>
   <div class="stats">${stats}</div></div>` },
   ]);
