@@ -1,7 +1,9 @@
 // The accounts for the page Empresas: the largest companies listed in the US, and some European ones that file there too.
 // Official figures only (SEC, no key), read by tools/contas.mjs. The file holds nothing about the user and is not kept in
 // the repository: whoever serves the page makes it again.
-//   node tools/empresas.mjs [--n 500] [--saida site/empresas.json]
+//   node tools/empresas.mjs [--n 500] [--saida site/empresas.json] [--senao URL]
+// --senao: the address of the file already published, for when the SEC does not answer: a publication goes on with those
+// accounts, and stops only if they are there and cannot be read. SEC_AGENT: how the SEC asks a program to say who it is, a name and an address.
 // One request a company for the accounts and one for its name and symbol, 8 a second at most (the SEC allows 10).
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -102,6 +104,21 @@ export async function base({ get, hoje, n = 500, log = () => {} }) {
   return { v: 1, feito: hoje, cambio: cambios(await get(BCE), moedas), empresas };
 }
 
+// The new file; if it cannot be made, the one at the address senao. Null when nothing was ever published there; one that
+// does not come, or is not whole, is an error: what is published stays, instead of losing its accounts.
+export async function comRecurso({ senao, get, n = 500, log = () => {}, ...o }) {
+  try { return await base({ get, n, log, ...o }); } catch (e) {
+    if (!senao) throw e;
+    log('As contas novas falharam: ' + e.message);
+    const t = await get(senao);
+    if (t === null) { log('Não há outras publicadas: a página Empresas sai sem contas.'); return null; }
+    let b; try { b = JSON.parse(t); } catch { /* said below */ }
+    if (!b || b.v !== 1 || !b.cambio || !(b.empresas?.length >= n * MIN) || !/^\d{4}-\d{2}-\d{2}$/.test(b.feito)) throw new Error('the published accounts are not whole either: ' + senao);
+    log('Ficam as que estavam publicadas, de ' + b.feito + '.');
+    return b;
+  }
+}
+
 // At most 8 requests a second, and a second try for what fails.
 function pedir() {
   let next = 0;
@@ -118,7 +135,7 @@ function pedir() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; }, t0 = Date.now(), saida = arg('saida', 'site/empresas.json');
-  const b = await base({ get: pedir(), hoje: new Date().toISOString().slice(0, 10), n: Number(arg('n', 500)), log: console.log }), txt = JSON.stringify(b);
-  writeFileSync(saida, txt);
-  console.log(`${saida}: ${b.empresas.length} empresas, ${Math.round(txt.length / 1024)} KB, ${Math.round((Date.now() - t0) / 1000)} segundos`);
+  const b = await comRecurso({ get: pedir(), hoje: new Date().toISOString().slice(0, 10), n: Number(arg('n', 500)), senao: arg('senao', ''), log: console.log }), txt = JSON.stringify(b);
+  if (b) writeFileSync(saida, txt);
+  if (b) console.log(`${saida}: ${b.empresas.length} empresas, ${Math.round(txt.length / 1024)} KB, ${Math.round((Date.now() - t0) / 1000)} segundos`);
 }

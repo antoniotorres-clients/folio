@@ -171,6 +171,14 @@ test('the next results: the day of a year ago, 52 weeks later, for the first tha
   assert.match(velha[0][1], /já anunciou outros resultados a 20\/10\/2026: procura-os no site dela/);
 });
 
+test('accounts that stopped being renewed: said after two weeks', () => {
+  const em = (hoje) => empVM(B, { t: 'EXA', ret: 10, precos: {} }, hoje); // read on 28/12/2026
+  assert.equal(em('2027-01-11').parado, '');
+  assert.match(em('2027-01-12').parado, /lidas há 15 dias e deviam renovar-se todas as semanas/);
+  assert.match(html(em('2027-01-12')), /hmsg warn">As contas desta página/);
+  assert.doesNotMatch(html(em(HOJE)), /deviam renovar-se/);
+});
+
 test('the next results of the companies followed: the ones with a price or a note, by date', () => {
   const vm = ver('EXA', { precos: { EUX: { p: 40, d: HOJE } }, notas: { EXA: { x: 'a', d: HOJE } } });
   assert.deepEqual(vm.datas.map((x) => [x.t, x.d]), [['EXA', '28/01/2027'], ['EUX', '24/02/2027']]);

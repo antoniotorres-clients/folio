@@ -821,6 +821,7 @@ const acoesSec = () => `<section class="cs" data-acoes aria-labelledby="cs-acoes
 const EMPRESAS = {
   como: [
     'As contas são as que cada empresa entregou à SEC, o regulador americano. São lidas uma a uma, sem estimativas nem correções à mão. Um número que não está lá aparece como «n/d» e nunca conta como zero.',
+    'São lidas de novo todas as semanas, ao domingo. Se passarem mais de 14 dias sem isso, a página avisa.',
     'As empresas são as 500 maiores cotadas nos EUA, pelo valor das ações nas mãos do público que cada uma declara uma vez por ano, e algumas europeias que também entregam lá as contas.',
     '12 meses = último ano fechado + os meses já entregues deste ano − os mesmos meses do ano anterior. Quando a empresa corrige um número, conta o último entregue.',
     'Margem líquida = lucro ÷ vendas. Caixa livre = dinheiro gerado pelo negócio − investimento em instalações e equipamento.',

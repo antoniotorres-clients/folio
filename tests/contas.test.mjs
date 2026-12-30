@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contas } from '../tools/contas.mjs';
-import { EUROPA, anuncios, base, cabe, cambios, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
+import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
 
 const Q = (y) => [`${y}-01-01`, `${y}-09-30`], ANO = (y) => [`${y}-01-01`, `${y}-12-31`];
 const f = ([start, end], val, form = '10-K', filed = end.slice(0, 4) + '-12-31') => ({ start, end, val, form, filed, fp: /^10-Q/.test(form) ? 'Q3' : 'FY', accn: '0000000001-26-000001' });
@@ -147,4 +147,17 @@ test('the file: in order of size, with the rates of its currencies, and none at 
   assert.deepEqual((await base({ get: web({ 12: '{' }), hoje: '2026-12-30', n: 3 })).empresas.map((c) => c.t).slice(0, 3), ['X11', 'X13', 'X14']);
   await assert.rejects(base({ get: web({ 12: null, 13: null }), hoje: '2026-12-30', n: 3 }), /only 2 of 3/);
   await assert.rejects(base({ get: async () => null, hoje: '2026-12-30', n: 3 }), /the list/);
+});
+
+test('when the new accounts cannot be made: the ones already published, none if there never were any, and otherwise it stops', async () => {
+  const velhas = { v: 1, feito: '2026-12-20', cambio: { d: '2026-12-18', USD: 1.05 }, empresas: Array.from({ length: 3 }, (_, i) => ({ t: 'X' + i })) }, said = [];
+  const corre = (publicadas, mais = {}) => comRecurso({ get: async (url) => { if (/^https:\/\/exemplo\.pt/.test(url) && publicadas !== undefined) return publicadas; throw new Error('403 from data.sec.gov'); }, hoje: '2026-12-30', n: 3, senao: 'https://exemplo.pt/empresas.json', log: (x) => said.push(x), ...mais });
+  assert.deepEqual(await corre(JSON.stringify(velhas)), velhas);
+  assert.match(said.join(' '), /403 from data\.sec\.gov.*Ficam as que estavam publicadas, de 2026-12-20/);
+  assert.equal(await corre(null), null);
+  for (const mau of ['', '<html>', 'null', '{}', JSON.stringify({ ...velhas, v: 2 }), JSON.stringify({ ...velhas, empresas: velhas.empresas.slice(1) }), JSON.stringify({ ...velhas, feito: undefined })]) await assert.rejects(corre(mau), /not whole either/, String(mau).slice(0, 40));
+  await assert.rejects(corre(undefined), /403/, 'they are there and do not come: what is published stays');
+  said.length = 0;
+  await assert.rejects(corre('', { senao: '' }), /403/, 'by hand it fails, and the file stays as it was');
+  assert.deepEqual(said, [], 'and looks for no other');
 });
