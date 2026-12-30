@@ -1365,4 +1365,23 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .mhot span { flex: 1; border-radius: var(--r-s); }
 .mhot span:hover { background: var(--focus-soft); }
 #empresas .tag1 { font-size: var(--fs-cap); color: var(--ink3); white-space: normal; overflow-wrap: anywhere; }
+#empresas-lado .epq { margin-top: 18px; }
+.rcmp.lado thead .t { font-size: var(--fs-lede); line-height: 1.2; }
+.rcmp.lado thead .nm { display: flex; justify-content: flex-end; gap: 12px; }
+.lbar { display: block; height: 4px; margin: 8px 0 4px auto; max-width: 120px; border-radius: 999px; background: var(--line2); overflow: hidden; }
+.lbar i { display: block; height: 100%; background: var(--ch-cost); }
+.lsab { display: block; }
+.rcmp.lado { position: relative; }
+.rcmp.lado .simb { display: none; }
+.papel .rcmp.lado tbody th { vertical-align: baseline; }
 @container page (max-width: 760px) { .minis { grid-template-columns: 1fr; } .ptbl.etbl tbody td:empty { display: none; } }
+/* On a phone, the words that repeat in each column are only read aloud, and four names do not fit: the symbols do. */
+@media screen and (max-width: 760px) {
+  .rcmp.lado thead .t { font-size: var(--fs-text); hyphens: auto; }
+  .rcmp.lado thead .nm { flex-direction: column; align-items: flex-end; gap: 0; }
+  .rcmp.lado thead .textbtn { min-height: 28px; }
+  .rcmp.lado td .lx, .rcmp.lado.cheio .lx { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rcmp.lado .simb { display: inline; }
+  .rcmp.lado.cheio th:first-child { width: 26%; }
+  .rcmp.lado.cheio td b { font-size: var(--fs-ui); }
+}
