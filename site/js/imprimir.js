@@ -29,7 +29,7 @@ function partes(pane, nome) {
       if (c.matches('div:not([class])')) ver(c); // only a place where the page draws
       else if (c.matches('.mais')) for (const d of c.querySelectorAll('.mt')) { if (d.id !== TOPICO_ECRA) L.push({ id: d.id, t: d.querySelector('h3').textContent, els: [d], topico: true }); }
       else if (h && c.matches('.cs, .hcard, .alloc')) L.push({ id: c.id || pane.id + '-' + h.textContent, t: h.textContent, els: [c] });
-      else if (!c.matches('.nivel')) ess.els.push(c);
+      else if (!c.matches('.nivel, .soecra')) ess.els.push(c);
     }
   };
   ver(pane.querySelector('.pb'));
@@ -75,7 +75,8 @@ export function mountImprimir(ctx) {
     ids: [...g.querySelectorAll('.nl')].map((a) => a.hash.slice(1)).filter((id) => !SO_ECRA.includes(id)),
   }));
   const nome = (id) => document.getElementById('h-' + id).textContent;
-  const paginas = () => grupos.flatMap((g) => g.ids).map((id) => ({ id, nome: nome(id), partes: partes(document.getElementById(id), nome(id)) }));
+  const paginas = () => grupos.flatMap((g) => g.ids).map((id) => ({ id, nome: nome(id), partes: partes(document.getElementById(id), nome(id)) }))
+    .filter((p) => p.partes.length); // Empresas is empty until it is opened
   const aberta = () => document.querySelector('.pane:not([hidden])').id;
 
   // The sheet. It stays after the print is asked for, out of sight: a phone goes on reading the page after print() came

@@ -159,5 +159,18 @@ export const BIBLIOGRAFIA = [
   },
 ];
 
+// The documents of the page Empresas, which only dev has: apart, so that the ones above and their count stay those of main.
+const E = { aberto: '2026-12-30' };
+export const BIB_EMPRESAS = {
+  id: 'empresas', titulo: 'Contas das empresas',
+  intro: 'De onde vêm os números da página Empresas e em que condições se podem usar.',
+  itens: [
+    doc('sec-api', 'EDGAR: acesso aos dados das contas', 'SEC, o regulador dos mercados dos EUA', 'https://www.sec.gov/search-filings/edgar-application-programming-interfaces', 'O serviço público, sem chave, com os números de cada relatório entregue (10-K, 10-Q, 20-F).', ['empresas'], E),
+    doc('sec-lim', 'EDGAR: regras de acesso', 'SEC', 'https://www.sec.gov/os/accessing-edgar-data', 'O limite de 10 pedidos por segundo.', ['empresas'], E),
+    doc('sec-uso', 'Informação pública e reutilização', 'SEC', 'https://www.sec.gov/privacy', 'A informação publicada no site pode ser copiada e distribuída sem autorização.', ['empresas'], E),
+    doc('bce-cambio', 'Taxas de câmbio de referência do euro', 'Banco Central Europeu', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html', 'O câmbio com que o preço em euros se compara com contas noutra moeda. Sai nos dias úteis, por volta das 16:00, e serve só de informação.', ['empresas'], E),
+  ],
+};
+
 // The entries of one section, in the order above.
 export const citadas = (id) => BIBLIOGRAFIA.flatMap((g) => g.itens).filter((x) => x.onde.includes(id));

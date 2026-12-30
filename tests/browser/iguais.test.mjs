@@ -1,5 +1,6 @@
 // Who holds no shares sees no difference: every page of the demo in dev is the same, in text and in structure, as in the
-// last version of main that dev has in it. The one exception is what the Ficha Técnica says of shares, marked data-acoes.
+// last version of main that dev has in it. The exceptions, marked data-acoes, are what the Ficha Técnica says of shares
+// and the way into the page Empresas, in the menu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -36,7 +37,7 @@ async function read(p, home) {
     assert.ok(!extra || id === 'calculos', id + ' has something marked as being about shares');
     out[id] = JSON.parse(await look(`[document.getElementById('${id}').innerText, document.getElementById('${id}').outerHTML]`)).map(plain);
   }
-  out['around the pages'] = JSON.parse(await look(`(() => { const b = document.body.cloneNode(true); b.querySelectorAll('.pane, script').forEach((x) => x.remove()); return [b.textContent, b.innerHTML]; })()`)).map((x) => plain(x).replace(/\s+/g, ' '));
+  out['around the pages'] = JSON.parse(await look(`(() => { const b = document.body.cloneNode(true); b.querySelectorAll('.pane, script, .nav [data-acoes]').forEach((x) => x.remove()); return [b.textContent, b.innerHTML]; })()`)).map((x) => plain(x).replace(/\s+/g, ' '));
   assert.deepEqual(p.problems(), []);
   return out;
 }

@@ -1,0 +1,122 @@
+// The page Empresas (site/js/empresas.js) and what it keeps (empresas-precos.js), with fictional companies.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MEDIDAS, empVM, lugar, pede, prepara, procura, renderEmp } from '../site/js/empresas.js';
+import { EMP_KEY, checkEmp, loadEmp, saveEmp } from '../site/js/empresas-precos.js';
+import { EMPRESAS, HOJE } from './fixtures/empresas.mjs';
+
+const B = prepara(EMPRESAS), ver = (t, mais = {}) => empVM(B, { t, ret: 10, precos: {}, ...mais }, HOJE), linha = (vm, n) => vm.linhas.find((l) => l[0] === n), com = (p, d = HOJE) => ({ precos: { EXA: { p, d } } });
+const html = (vm) => { const el = { innerHTML: '' }; renderEmp(el, vm); return el.innerHTML; };
+
+test('the figures of twelve months, in words and in millions of the currency of the accounts', () => {
+  const vm = ver('EXA');
+  assert.equal(vm.frase.t, 'Em 12 meses, a Exemplo Azul vendeu 1,2 mil M$, 20,0% mais do que nos 12 anteriores, e teve um lucro de 120 M$.');
+  assert.deepEqual(vm.linhas.map((l) => [l[0], l[2], l[3]]), [['Vendas', '1,2 mil M$', '1,0 mil M$'], ['Margem líquida', '10,0%', '9,0%'], ['Lucro por ação', '2,00 $', '1,50 $'], ['Caixa livre', '150 M$', '120 M$'], ['Dívida', '300 M$', ''], ['Dividendo por ação', '0,50 $', '']]);
+  assert.match(linha(vm, 'Dívida')[1], /para a pagar: 2,0\./);
+  assert.match(linha(vm, 'Dividendo por ação')[1], /É 25% do lucro/);
+  assert.deepEqual(vm.avisos, []);
+});
+
+test('a figure that is missing says so, and never counts as zero', () => {
+  assert.equal(linha(ver('OUR'), 'Dívida')[2], 'n/d');
+  assert.match(linha(ver('OUR'), 'Dívida')[1], /Não está nas contas/);
+  assert.deepEqual([linha(ver('EUX'), 'Vendas')[2], linha(ver('EUX'), 'Margem líquida')[2], linha(ver('EUX'), 'Vendas')[4]], ['n/d', 'n/d', '']);
+  assert.equal(linha(ver('EXV'), 'Dividendo por ação')[2], 'nenhum');
+  assert.equal(linha(ver('BEX'), 'Dividendo por ação')[2], 'n/d');
+  for (const c of EMPRESAS.empresas) for (const precos of [{}, { [c.t]: { p: 20, d: '2026-12-01' } }]) assert.doesNotMatch(html(ver(c.t, { precos })), /NaN|undefined|null|Infinity|\[object/, c.t);
+});
+
+test('the place among the others: only among the American ones, and never 0 or 100%', () => {
+  assert.equal(B.n, 4);
+  assert.equal(B.U.margem.length, 4, 'the European one is not in it');
+  assert.equal(B.U.livre.length, 3, 'nor is the bank, in what does not apply to it');
+  assert.deepEqual([lugar([1, 2, 3, 4], 3), lugar([1, 1, 1, 1], 1), lugar([1], 5), lugar([5], 1), lugar([], 1), lugar([1], null)], [63, 50, 99, 1, null, null]);
+  assert.equal(linha(ver('OUR'), 'Vendas')[4], 'cresce mais do que 88% delas');
+  assert.equal(linha(ver('EXV'), 'Margem líquida')[4], 'menor do que 87% delas');
+  // With no free cash to pay it, the debt is the heaviest, and not left out.
+  assert.ok(MEDIDAS.divida(B.E.get('EXV')) > MEDIDAS.divida(B.E.get('EXA')));
+  assert.match(linha(ver('EXV'), 'Dívida')[4], /mais pesada do que/);
+});
+
+test('in a bank, free cash and debt do not apply', () => {
+  const vm = ver('BEX');
+  assert.deepEqual([linha(vm, 'Caixa livre')[2], linha(vm, 'Dívida')[2], linha(vm, 'Caixa livre')[4]], ['não se aplica', 'não se aplica', '']);
+  assert.doesNotMatch(html(vm), /<figcaption>Caixa livre|<th class="r">Caixa livre/);
+});
+
+test('what to know before trusting the figures', () => {
+  const t = (x) => ver(x).avisos.map((a) => a[0]);
+  assert.deepEqual(t('EXV'), ['Contas atrasadas', 'Gastou mais do que gerou', 'Capital próprio negativo', 'Dívida por confirmar']);
+  assert.match(ver('EXV').avisos[0][1], /31\/03\/2026, há 9 meses/);
+  assert.deepEqual(t('OUR'), ['O lucro tem ganhos de fora do negócio']);
+  assert.deepEqual(ver('EUX').avisos.map((a) => [a[0], a[2]]), [['Só contas anuais', false]], 'known and nothing to act on, however old');
+  assert.match(html(ver('BEX')), /Antes de 2021, a cor clara/);
+});
+
+test('the price: euros into the currency of the accounts, over the profit of one share', () => {
+  const vm = ver('EXA', com(40)), q = vm.cota; // 40 € are 50 $, 25 times the profit of 2 $
+  assert.deepEqual([q.per, q.por100, q.div100], ['25,0', '4,00 €', '1,00 €']);
+  assert.match(vm.frase.t, /uma ação custa 25 vezes o lucro do ano\.$/);
+  assert.match(q.cambio, /24\/12\/2026: 1 € = 1,2500 \$/);
+  assert.equal(ver('EUX', { precos: { EUX: { p: 40, d: HOJE } } }).cota.per, '10,0', 'accounts in euros need no rate');
+  assert.equal(ver('EUX', { precos: { EUX: { p: 40, d: HOJE } } }).cota.cambio, '');
+  assert.deepEqual(vm.vistas, [{ t: 'EXA', nome: 'Exemplo Azul', sel: true }]);
+  assert.equal(ver('EXA').cota.pede, null, 'nothing without a price');
+});
+
+test('what the price asks for: with that growth the return is exactly the one wanted', () => {
+  for (const [per, ret, fim] of [[25, 10, 20], [60, 8, 15], [12, 12, 30]]) {
+    const g = pede(per, ret, fim) / 100, preco = per * 1, depois = fim * (1 + g) ** 5;
+    assert.ok(Math.abs((depois / preco) ** (1 / 5) - 1 - ret / 100) < 1e-12);
+  }
+  assert.equal(pede(20, 10, 20).toFixed(6), '10.000000', 'with the same price over profit, the profit grows as much as the share');
+  assert.deepEqual(ver('EXA', com(40)).cota.pede.map((x) => x.fim), [15, 20, 25, 30]);
+  assert.equal(ver('EXA', com(40)).cota.pede[2].g, '10,0%');
+  assert.equal(ver('EXA', com(40)).cota.c5, 'cresceu 10,0%');
+  assert.equal(ver('BEX').cota.c5, '', 'not across a business that was split off');
+});
+
+test('no calculation where it would mean nothing, and a warning for a price that cannot be', () => {
+  assert.match(ver('BEX').cota.sem, /não trazem o lucro por ação/);
+  assert.match(ver('EXV').cota.sem, /não teve lucro/);
+  for (const t of ['BEX', 'EXV']) assert.doesNotMatch(html(ver(t)), /epPreco/);
+  assert.match(ver('EXA', com(4)).cota.estranho, /2,5 vezes o lucro/);
+  assert.match(ver('EXA', com(4000)).cota.estranho, /Confirma o preço/);
+  assert.equal(ver('EXA', com(40)).cota.estranho, '');
+  assert.match(ver('EXA', com(40, '2026-12-20')).cota.velho, /10 dias/);
+  assert.equal(ver('EXA', com(40, '2026-12-24')).cota.velho, '');
+});
+
+test('the search: the symbol, how the name starts, a word of it, without accents or signs', () => {
+  const p = (q) => procura(B.lista, q).map((c) => c.t);
+  assert.deepEqual([p('exa')[0], p('exv')[0], p('verde'), p('oouro'), p('O’Ouro'), p('  '), p('zzz')], ['EXA', 'EXV', ['EXV'], ['OUR'], ['OUR'], [], []]);
+  assert.deepEqual(p('Exemplo'), ['EXA', 'EXV', 'BEX', 'EUX']);
+  assert.deepEqual([p('zul'), p('ex')], [['EXA'], ['EXA', 'EXV', 'BEX', 'EUX']], 'the middle of a word only when there is nothing better');
+  assert.equal(procura(B.lista, 'e', 2).length, 2);
+});
+
+test('a file that is not one, or a company that left it', () => {
+  for (const j of [null, {}, { v: 2, empresas: [1] }, { v: 1, empresas: [], cambio: {} }, { v: 1, empresas: [{}] }]) assert.equal(prepara(j), null);
+  assert.equal(ver('GONE').t, 'EXA', 'the first of the list');
+});
+
+test('text from the file is never read as HTML', () => {
+  const mau = prepara({ ...EMPRESAS, empresas: [{ ...EMPRESAS.empresas[0], nome: '<img src=x onerror=1>', oficial: '"><script>', t: 'EXA' }] });
+  assert.doesNotMatch(html(empVM(mau, { t: 'EXA', ret: 10, precos: com(40).precos }, HOJE)), /<img|<script/);
+});
+
+test('what is kept: read back as it was, and nothing when it is not good', () => {
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, o = { t: 'EXA', ret: 12, precos: com(40).precos };
+  assert.deepEqual(loadEmp(store), { t: '', ret: 10, precos: {} });
+  assert.ok(saveEmp({ ...o, txt: '40', erro: 'x' }, store));
+  assert.deepEqual(JSON.parse(m.get(EMP_KEY)), { v: 1, ...o });
+  assert.deepEqual(loadEmp(store), o);
+  for (const mau of [{ ...o }, { v: 1, ...o, ret: 9 }, { v: 1, ...o, t: '<b>' }, { v: 1, ...o, precos: { 'a b': { p: 1, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 0, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 1, d: 'ontem' } } }, { v: 1, ...o, precos: [] }]) {
+    assert.ok(checkEmp(mau).length, JSON.stringify(mau));
+    m.set(EMP_KEY, JSON.stringify(mau));
+    assert.deepEqual(loadEmp(store), { t: '', ret: 10, precos: {} });
+  }
+  loadEmp(store).precos.X = 1;
+  assert.deepEqual(loadEmp(store).precos, {}, 'the empty one is never shared');
+  assert.equal(saveEmp(o, { setItem: () => { throw new Error('full'); } }), false);
+});

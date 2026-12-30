@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { calcVM, renderCalculos, FONTES, VERIFICADO } from '../site/js/calculos.js';
-import { BIBLIOGRAFIA, citadas } from '../site/js/bibliografia.js';
+import { BIBLIOGRAFIA, BIB_EMPRESAS, citadas } from '../site/js/bibliografia.js';
 import { SOURCES as PEDIDAS } from '../worker/site.js';
 import { calc, fmt, pct, sg, excl, IRS, dt, addY, planExec } from '../site/js/engine.js';
 import { makeInst } from '../site/js/inst.js';
@@ -170,6 +170,18 @@ test('the bibliography: every document has its link, who wrote it, what it suppo
   const artigos = [...JSON.stringify([vm.secoes, vm.fontes]).matchAll(/artigo (\d+)\.º/g)].map((m) => m[1]);
   assert.ok(artigos.length);
   for (const n of artigos) assert.ok(all.some((x) => x.id === 'cirs-' + n), 'artigo ' + n + '.º');
+});
+
+test('the section of Empresas, with its documents, is only where the page is', () => {
+  const draw = (...a) => { const el = { innerHTML: '' }; renderCalculos(el, calcVM(new Date('2026-12-14T12:00:00Z')), ...a); return el.innerHTML; }, sem = draw(), com = draw(true);
+  assert.doesNotMatch(sem, /cs-empresas|sec\.gov/);
+  const all = BIBLIOGRAFIA.flatMap((g) => g.itens);
+  for (const x of BIB_EMPRESAS.itens) {
+    assert.equal(com.split('href="' + x.url + '"').length, 3, x.id + ': in the section and in the bibliography');
+    assert.ok(x.nome && x.quem && x.da.length > 10 && /^\d{4}-\d{2}-\d{2}$/.test(x.aberto) && !all.some((y) => y.id === x.id || y.url === x.url), x.id);
+  }
+  for (const b of com.matchAll(/data-cs="([\w-]+)"/g)) assert.ok(com.includes(`id="${b[1]}"`), b[1]);
+  assert.ok(!/NaN|undefined/.test(com));
 });
 
 test('the page is drawn whole, never masked, and an address of a source is only a link to click', () => {

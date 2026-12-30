@@ -50,9 +50,17 @@ test('the page says it is dev, and starts only from the script that keeps the da
   assert.match(await (await get('/folio-dev/js/main.js')).text(), /' · Folio dev'/);
 });
 
+test('the page Empresas is in dev alone: in the menu before Dados, and in its place', async () => {
+  const html = await (await get('/folio-dev/')).text(), menu = [...html.matchAll(/<a class="nl" href="#(\w+)"/g)].map((m) => m[1]), panes = [...html.matchAll(/<section class="pane" id="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(panes, menu);
+  assert.equal(menu[menu.indexOf('dados') - 1], 'empresas');
+  assert.equal(new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])).size, [...html.matchAll(/\bid="([^"]+)"/g)].length, 'a repeated id');
+  assert.doesNotMatch(readFileSync('site/index.html', 'utf8'), /empresas/i, '/folio does not have it');
+});
+
 test('a page that changed and no longer takes the mark is not served', async () => {
   const html = readFileSync('site/index.html', 'utf8');
-  for (const from of ['<title>Folio<', '<script id="address">', '<script type="module" src="js/main.js"></script>']) {
+  for (const from of ['<title>Folio<', '<script id="address">', '<script type="module" src="js/main.js"></script>', '<div class="grp tools">', '<section class="pane" id="dados"']) {
     assert.ok(html.includes(from), from);
     assert.equal((await get('/folio-dev/', {}, assets({ '/': html.replace(from, '') }))).status, 500, from);
   }

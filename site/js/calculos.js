@@ -28,7 +28,7 @@ import { projVM, deHoje, postoHoje, INFL, CRASH_Y8 } from './projecao.js';
 import { metaVM, UI as GUI } from './meta.js';
 import { MARGEM, MARGEM_SEM } from './indice.js';
 import { ANOS_ICS } from './calendario.js';
-import { BIBLIOGRAFIA, citadas } from './bibliografia.js';
+import { BIBLIOGRAFIA, citadas, BIB_EMPRESAS } from './bibliografia.js';
 import { semVM, fichas, comum, UNIVERSOS, SMALL_IMI, ORDEM, MAX_ANOS, PARECIDO, IGUAL } from './semelhancas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -817,6 +817,36 @@ const acoesSec = () => `<section class="cs" data-acoes aria-labelledby="cs-acoes
 <h3>Fontes</h3><p class="cs-src"><button type="button" class="textbtn" data-cs="cf-tr">Trade Republic</button></p>
 </section>`;
 
+// The page Empresas, which only dev has (worker/dev.js): its section and its documents, marked like the one above.
+const EMPRESAS = {
+  como: [
+    'As contas são as que cada empresa entregou à SEC, o regulador americano. São lidas uma a uma, sem estimativas nem correções à mão. Um número que não está lá aparece como «n/d» e nunca conta como zero.',
+    'As empresas são as 500 maiores cotadas nos EUA, pelo valor das ações nas mãos do público que cada uma declara uma vez por ano, e algumas europeias que também entregam lá as contas.',
+    '12 meses = último ano fechado + os meses já entregues deste ano − os mesmos meses do ano anterior. Quando a empresa corrige um número, conta o último entregue.',
+    'Margem líquida = lucro ÷ vendas. Caixa livre = dinheiro gerado pelo negócio − investimento em instalações e equipamento.',
+    'Dívida = empréstimos e obrigações a pagar mais tarde + os que vencem num ano. Os anos para a pagar são a dívida ÷ a caixa livre dos 12 meses. Não entram as rendas nem o que se deve a fornecedores.',
+    'Num banco, numa seguradora ou numa corretora, a caixa livre e a dívida não se aplicam: o dinheiro dos clientes passa pelas mesmas contas.',
+    'Lugar entre as maiores: a parte das empresas americanas da lista com um valor abaixo do desta. São quatro comparações à parte, sem uma nota final.',
+    'Preço por lucro = preço em euros × câmbio do BCE ÷ lucro por ação de 12 meses. O preço é o que escreveste; o câmbio é o do dia em que as contas foram lidas.',
+    'O que o preço já pede: crescimento por ano = (1 + retorno que queres) × (preço por lucro de hoje ÷ preço por lucro daqui a 5 anos)^(1/5) − 1. Não é uma previsão: diz o que teria de acontecer.',
+    'A cor clara no gráfico marca os anos antes de uma correção de vendas acima de 5%, quase sempre porque a empresa separou ou vendeu um negócio.',
+  ],
+  limites: [
+    'As empresas europeias só entregam contas anuais. Algumas americanas aparecem com meses de atraso nos dados da SEC, e a página avisa quando passam 200 dias.',
+    'Cada empresa escolhe os nomes com que declara. Quando usa um que a página não conhece, o número falta: acontece mais na dívida e no investimento.',
+    'Empresas com vários tipos de ação, como a Visa ou a Berkshire Hathaway, podem não dar o lucro por ação num só número.',
+    'Depois de um desdobramento de ações, o lucro por ação só fica certo com as contas seguintes.',
+    'O preço é escrito por ti: a página confirma se faz sentido face ao lucro, não se está certo.',
+  ],
+};
+const empresasSec = (B) => `<section class="cs" data-acoes aria-labelledby="cs-empresas">
+<div class="hh"><h2 id="cs-empresas" tabindex="-1">Empresas</h2><a class="cs-go" href="#empresas">Abrir Empresas</a></div>
+<p class="cs-what">As contas de uma empresa, ano a ano, e o que o preço de hoje já pede ao lucro dela.</p>
+<h3>Como se calcula</h3>${list(EMPRESAS.como)}
+<h3>Limites</h3>${list(EMPRESAS.limites)}
+<h3>Documentos consultados</h3><ul class="cs-docs">${B.itens.map((x) => `<li>${fora(x)}</li>`).join('')}</ul>
+</section>`;
+
 function fonte(x) {
   return `<article class="fonte" aria-labelledby="cf-${x.id}">
 <h3 id="cf-${x.id}" tabindex="-1">${esc(x.nome)}</h3>
@@ -837,8 +867,9 @@ function grupo(g, secoes) {
 <dl class="cs-dl bib">${g.itens.map((x) => `<div><dt>${fora(x)}<span>${esc(x.quem)}</span></dt><dd>${esc(x.da)}<span>Usado em: ${x.onde.map(nome).join(', ')}. ${x.aberto ? 'Aberto a ' + dt(x.aberto) + '.' : '<b>Por conferir.</b>'}${x.nota ? ' ' + esc(x.nota) : ''}</span></dd></div>`).join('')}</dl></section>`;
 }
 
-export function renderCalculos(el, vm) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas'], ['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+// empresas: whether this page has the page Empresas.
+export function renderCalculos(el, vm, empresas = false) {
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-empresas', 'Empresas']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
   const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
@@ -853,13 +884,13 @@ ${list([
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
-<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${id === 'cs-acoes' ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
+<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${id === 'cs-acoes' || id === 'cs-empresas' ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">
 <h2 id="cs-palavras" tabindex="-1">Palavras usadas</h2>
 <dl class="cs-words">${vm.palavras.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 </section>
-${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}
+${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? empresasSec(BIB_EMPRESAS) : ''}
 <section class="cs" aria-labelledby="cs-fontes">
 <h2 id="cs-fontes" tabindex="-1">As fontes e os seus limites</h2>
 <p class="cs-what">De onde vem cada dado, porque se pode confiar nele e o que o limita. Limites verificados nas páginas de cada fonte a ${esc(vm.verificado)}; podem mudar.</p>
@@ -869,7 +900,7 @@ ${table(['Fonte', 'Limite', 'Quantas vezes o Folio pede'], vm.fontes.map((x) => 
 <section class="cs" aria-labelledby="cs-bibliografia">
 <h2 id="cs-bibliografia" tabindex="-1">Bibliografia</h2>
 <p class="cs-what">Os ${nDocs} documentos consultados para construir o Folio: o que cada um sustenta, em que secção e quando foi aberto pela última vez. As ligações abrem o site da fonte num separador novo; o Folio nunca lhes pede nada sozinho.</p>
-${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}
+${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}${empresas ? `<div data-acoes>${grupo(BIB_EMPRESAS, [{ id: 'empresas', titulo: 'Empresas' }])}</div>` : ''}
 </section>
 </div>`;
 }
@@ -877,7 +908,7 @@ ${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}
 // Draws the page once (it does not depend on the user's data) and moves to a part of it from the list at the top, with
 // buttons that scroll smoothly. The sections also have an address, #calculos/<id>, that the other pages link to (main.js).
 export function mountCalculos(el, now = new Date()) {
-  renderCalculos(el, calcVM(now));
+  renderCalculos(el, calcVM(now), !!document.getElementById('empresas'));
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cs]');
     if (!b) return;
