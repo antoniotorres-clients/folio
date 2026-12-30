@@ -1,0 +1,54 @@
+// Who holds no shares sees no difference: every page of the demo in dev is the same, in text and in structure, as in the
+// last version of main that dev has in it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { open, PAGES } from './chrome.mjs';
+import { serve } from '../../tools/local.mjs';
+
+// site/ as it is in that version of main, in a temporary folder.
+function siteOfMain(t) {
+  let base;
+  try { base = execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], { encoding: 'utf8', stdio: 'pipe' }).trim(); } catch { throw new Error('This needs the history of main: git fetch origin main (in the CI, fetch-depth: 0)'); }
+  const dir = mkdtempSync(join(tmpdir(), 'folio-main-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  execFileSync('git', ['archive', '--format=tar', '-o', join(dir, 'main.tar'), base, 'site']);
+  execFileSync('tar', ['-xf', 'main.tar'], { cwd: dir });
+  return join(dir, 'site');
+}
+
+// [text, structure] of each page with its topics open, and of what is around the pages.
+async function read(p, home) {
+  await p.load(home);
+  await p.click('#gateDemo');
+  await p.until(`document.body.classList.contains('visiting')`);
+  await p.click('#visitSkip');
+  await p.until(`!document.body.classList.contains('visiting')`);
+  const out = {}, plain = (s) => s.replaceAll('Folio dev', 'Folio').replaceAll('folio-dev', 'folio').replace(/às \d\d:\d\d/g, '');
+  const look = (what) => p.ev(`(async () => { let a = '', n = 0; while (n < 3) { const b = JSON.stringify(${what}); n = b === a ? n + 1 : 0; a = b; await new Promise((r) => setTimeout(r, 40)); } return a; })()`); // once it stops moving
+  for (const id of PAGES) {
+    await p.go(id);
+    await p.ev(`document.querySelectorAll('#${id} details').forEach((d) => { d.open = true; })`);
+    out[id] = JSON.parse(await look(`[document.getElementById('${id}').innerText, document.getElementById('${id}').outerHTML]`)).map(plain);
+  }
+  out['around the pages'] = JSON.parse(await look(`(() => { const b = document.body.cloneNode(true); b.querySelectorAll('.pane, script').forEach((x) => x.remove()); return [b.textContent, b.innerHTML]; })()`)).map((x) => plain(x).replace(/\s+/g, ' '));
+  assert.deepEqual(p.problems(), []);
+  return out;
+}
+const apart = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return `\nmain: …${a.slice(Math.max(0, i - 80), i + 120)}…\ndev:  …${b.slice(Math.max(0, i - 80), i + 120)}…`; };
+
+test('the pages of the demo are the same in dev and in main', async (t) => {
+  const s = await serve({ folio: siteOfMain(t) });
+  t.after(s.close);
+  const p = await open();
+  t.after(p.stop);
+  await p.size(1366, 900);
+  const main = await read(p, s.folio), dev = await read(p, s.dev);
+  for (const id of Object.keys(main)) {
+    assert.ok(main[id][0].length > 120, id + ' is almost empty');
+    ['text', 'structure'].forEach((what, i) => assert.ok(main[id][i] === dev[id][i], `${id}, ${what}: ${apart(main[id][i], dev[id][i])}`));
+  }
+});
