@@ -1,0 +1,109 @@
+// The accounts for the page Empresas: the largest companies listed in the US, and some European ones that file there too.
+// Official figures only (SEC, no key), read by tools/contas.mjs. The file holds nothing about the user and is not kept in
+// the repository: whoever serves the page makes it again.
+//   node tools/empresas.mjs [--n 500] [--saida site/empresas.json]
+// One request a company for the accounts and one for its name and symbol, 8 a second at most (the SEC allows 10).
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { contas } from './contas.mjs';
+
+const SEC = 'https://data.sec.gov/', BCE = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
+// SAP, ASML, Novo Nordisk, Shell, TotalEnergies, AstraZeneca, Novartis, Unilever, Santander, BBVA, ING, Sanofi, BP, HSBC,
+// Ferrari, Stellantis, GSK, AB InBev: annual accounts only.
+export const EUROPA = [1000184, 937966, 353278, 1306965, 879764, 901832, 1114448, 217410, 891478, 842180, 1039765, 1121404, 313807, 1089113, 1648416, 1605484, 1131399, 1668717];
+// The names people use, where the official one is another or does not come out right by rule.
+const NOMES = {
+  AIG: 'AIG', AMZN: 'Amazon', ASML: 'ASML', BBVA: 'BBVA', BP: 'BP', BUD: 'AB InBev', CASY: 'Casey’s', DHI: 'D.R. Horton', DPZ: 'Domino’s Pizza', EL: 'Estée Lauder', F: 'Ford', GE: 'GE Aerospace',
+  GOOG: 'Alphabet (Google)', GOOGL: 'Alphabet (Google)', GSK: 'GSK', HSBC: 'HSBC', IBM: 'IBM', ING: 'ING', JPM: 'JPMorgan Chase', KO: 'Coca-Cola', LOW: 'Lowe’s', MCD: 'McDonald’s', MCO: 'Moody’s',
+  META: 'Meta (Facebook)', MRSH: 'Marsh McLennan', NVO: 'Novo Nordisk', ORLY: 'O’Reilly Automotive', SAN: 'Santander', SAP: 'SAP', SCHW: 'Charles Schwab', T: 'AT&T', TROW: 'T. Rowe Price', TTE: 'TotalEnergies', USB: 'US Bancorp', WRB: 'W.R. Berkley',
+};
+// Initials with a vowel in them; those without any (CVS, KKR, 3M) are told by that.
+const SIGLAS = new Set(['CBRE', 'CME', 'DTE', 'EOG', 'EQT', 'KLA', 'MSCI', 'QXO', 'SBA', 'TKO', 'US', 'USA', 'WEC', 'XPO']);
+const MIN = 0.9; // of the companies asked for: with fewer, the file that exists is better than a new one
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pad = (cik) => String(cik).padStart(10, '0');
+
+// "MCDONALDS CORP" is "Mcdonalds", "Apple Inc." is "Apple", "DEERE & CO" is "Deere": without the legal form, the state
+// after a bar and the capitals.
+export function nomeCurto(nome, t = '') {
+  if (NOMES[t]) return NOMES[t];
+  let s = String(nome).replace(/\s*[\\/].*$/, '').replace(/\s+/g, ' ').trim(), antes;
+  do { antes = s; s = s.replace(/^the /i, '').replace(/[\s,]+(?:&\s*)?(?:inc|incorporated|corp|corporation|co|company|companies|plc|ltd|limited|llc|l\.?p|n\.?v|s\.?a|a\/?s|ag|se|holdings?|group|the|\(the\)|new)\.?$/i, '').trim(); } while (s !== antes);
+  if (!s) return String(nome).trim();
+  if (/[a-z]/.test(s)) return s;
+  return s.replace(/[A-Z0-9]+/g, (w) => (SIGLAS.has(w) || (!/[AEIOUY]/.test(w) && !/^(DR|JR|ST|MT)$/.test(w)) ? w : w[0] + w.slice(1).toLowerCase()));
+}
+
+// The quarters whose first page may have the value of the shares in public hands, from the newest.
+export function trimestres(hoje, n = 7) {
+  const d = new Date(hoje), L = []; let y = d.getUTCFullYear(), q = Math.floor(d.getUTCMonth() / 3);
+  for (; L.length < n; q--) { if (q < 1) { q = 4; y--; } L.push(`CY${y}Q${q}I`); }
+  return L;
+}
+
+// The largest by the value of their shares in public hands, which each one declares once a year.
+export function maiores(frames) {
+  const m = new Map();
+  for (const f of frames) for (const x of (f && f.data) || []) if (x.val > 0 && !m.has(x.cik)) m.set(x.cik, x.val);
+  return [...m].sort((a, b) => b[1] - a[1]).map(([cik, val]) => ({ cik, val }));
+}
+// A trust that holds gold or bitcoin has no sales. A small company whose value was written a thousand times too large has
+// one far beyond its sales (over 100 times; the highest true one is near 40).
+export const cabe = (c, valor) => c !== null && c.vendas > 0 && !(valor / 1e6 > 100 * c.vendas);
+// Banks, insurers and brokers: the money of their customers goes through the accounts, so free cash and debt do not read as
+// in the others. By the SEC's activity codes, without health plans and insurance agents, which only sell a service.
+export const financeira = (sic) => sic >= 6000 && sic < 6500 && ![6324, 6411].includes(sic);
+
+export function cambios(xml, moedas) {
+  const d = (xml.match(/time='(\d{4}-\d{2}-\d{2})'/) || [])[1];
+  if (!d) throw new Error('the ECB rates changed shape');
+  return { d, ...Object.fromEntries(moedas.map((k) => { const r = k === 'EUR' ? 1 : Number((xml.match(new RegExp(`currency='${k}' rate='([\\d.]+)'`)) || [])[1]); if (!(r > 0)) throw new Error('no ECB rate for ' + k); return [k, r]; })) };
+}
+
+// get(url): the text of an answer, or null when there is nothing at that address.
+export async function base({ get, hoje, n = 500, log = () => {} }) {
+  const lista = maiores(await Promise.all(trimestres(hoje).map(async (q) => JSON.parse(await get(`${SEC}api/xbrl/frames/dei/EntityPublicFloat/USD/${q}.json`) || 'null'))));
+  if (lista.length < n) throw new Error('the list of the largest companies came with ' + lista.length);
+  // A tenth more than asked, for those that do not belong.
+  const quer = lista.slice(0, Math.ceil(n * 1.1)).concat(EUROPA.map((cik) => ({ cik, val: 0, europa: true }))), feitas = new Array(quer.length).fill(null), falhas = [];
+  let at = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (at < quer.length) {
+      const i = at++, { cik, val, europa } = quer[i];
+      try {
+        const facts = await get(`${SEC}api/xbrl/companyfacts/CIK${pad(cik)}.json`), c = facts && contas(JSON.parse(facts));
+        if (!c || !(europa || cabe(c, val))) continue; // a European bank may give no total of sales
+        const s = JSON.parse(await get(`${SEC}submissions/CIK${pad(cik)}.json`) || '{}'), t = (s.tickers || [])[0];
+        if (!t) continue; // no longer listed
+        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : {}), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), ...c };
+      } catch (e) { falhas.push(cik + ': ' + e.message); }
+    }
+  }));
+  const eua = feitas.filter((c) => c && !c.europa).slice(0, n), eu = feitas.filter((c) => c && c.europa);
+  log(`${eua.length} dos EUA e ${eu.length} europeias; falhas: ${falhas.join('; ') || 'nenhuma'}`);
+  if (eua.length < n * MIN) throw new Error(`only ${eua.length} of ${n} companies: the file stays as it was`);
+  const empresas = eua.concat(eu), moedas = [...new Set(empresas.map((c) => c.moeda))].sort();
+  return { v: 1, feito: hoje, cambio: cambios(await get(BCE), moedas), empresas };
+}
+
+// At most 8 requests a second, and a second try for what fails.
+function pedir() {
+  let next = 0;
+  const once = async (url) => {
+    const wait = Math.max(0, next - Date.now()); next = Math.max(next, Date.now()) + 125;
+    await sleep(wait);
+    const r = await fetch(url, { headers: { 'User-Agent': process.env.SEC_AGENT || 'company-accounts-reader/1.0' }, signal: AbortSignal.timeout(30000) });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(r.status + ' from ' + new URL(url).hostname);
+    return r.text();
+  };
+  return async (url) => { try { return await once(url); } catch { await sleep(2000); return once(url); } };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; }, t0 = Date.now(), saida = arg('saida', 'site/empresas.json');
+  const b = await base({ get: pedir(), hoje: new Date().toISOString().slice(0, 10), n: Number(arg('n', 500)), log: console.log }), txt = JSON.stringify(b);
+  writeFileSync(saida, txt);
+  console.log(`${saida}: ${b.empresas.length} empresas, ${Math.round(txt.length / 1024)} KB, ${Math.round((Date.now() - t0) / 1000)} segundos`);
+}
