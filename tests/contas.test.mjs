@@ -1,0 +1,135 @@
+// The accounts of the page Empresas: the reader (tools/contas.mjs) and the file it goes in (tools/empresas.mjs). Every
+// company here is fictional, with round figures, so that each result can be checked by hand.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { contas } from '../tools/contas.mjs';
+import { EUROPA, base, cabe, cambios, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
+
+const Q = (y) => [`${y}-01-01`, `${y}-09-30`], ANO = (y) => [`${y}-01-01`, `${y}-12-31`];
+const f = ([start, end], val, form = '10-K', filed = end.slice(0, 4) + '-12-31') => ({ start, end, val, form, filed, fp: /^10-Q/.test(form) ? 'Q3' : 'FY', accn: '0000000001-26-000001' });
+const at = (end, val) => ({ end, val, form: '10-Q', filed: '2026-10-20', accn: '0000000001-26-000002' });
+const tag = (facts, unit = 'USD') => ({ units: { [unit]: facts } });
+const E = 1e6;
+// Sales of 1000 in 2025; 900 up to September of this year and 700 of the last: 1200 in twelve months, against 950.
+function exemplo(mais = {}) {
+  const nove = (tag9, a, b, c, y25, y24, m = E) => tag([f(ANO(2024), y24 * m), f(ANO(2025), y25 * m), f(Q(2024), c * m, '10-Q', '2025-10-20'), f(Q(2025), b * m, '10-Q', '2026-10-20'), f(Q(2026), a * m, '10-Q', '2026-10-20')], tag9);
+  return { cik: 1, entityName: 'EXEMPLO CORP', facts: { 'us-gaap': {
+    Revenues: nove('USD', 900, 700, 650, 1000, 900), NetIncomeLoss: nove('USD', 90, 70, 60, 100, 80), EarningsPerShareDiluted: nove('USD-per-shares', 0.9, 0.7, 0.6, 1, 0.8, 1),
+    NetCashProvidedByUsedInOperatingActivities: nove('USD', 150, 120, 100, 160, 140), PaymentsToAcquirePropertyPlantAndEquipment: nove('USD', 50, 40, 30, 60, 40),
+    StockholdersEquity: tag([at('2026-09-30', 500 * E)]), LongTermDebtNoncurrent: tag([at('2026-09-30', 200 * E)]), LongTermDebtCurrent: tag([at('2026-09-30', 30 * E)]), ShortTermBorrowings: tag([at('2026-09-30', 10 * E)]),
+    ...mais } } };
+}
+
+test('twelve months: the last year, plus this year so far, less the same months of the year before', () => {
+  const c = contas(exemplo());
+  assert.deepEqual([c.ate, c.base, c.moeda, c.entregue], ['2026-09-30', '12 meses', 'USD', '2026-10-20']);
+  assert.deepEqual([c.vendas, c.vendas0], [1200, 950]); // 1000 + 900 - 700; 900 + 700 - 650
+  assert.deepEqual([c.lucro, c.lucro0, c.lpa, c.lpa0], [120, 90, 1.2, 0.9]);
+  assert.deepEqual([c.cfo, c.cfo0, c.invest, c.invest0], [190, 160, 70, 50]);
+  assert.deepEqual(c.anos, [{ fim: '2024-12-31', vendas: 900, lucro: 80, livre: 100 }, { fim: '2025-12-31', vendas: 1000, lucro: 100, livre: 100 }]);
+  assert.deepEqual(c.fontes.vendas, { form: '10-Q', ate: '2026-09-30', entregue: '2026-10-20', accn: '0000000001-26-000001', tag: 'Revenues' });
+});
+
+test('a year that has just closed is the twelve months, and a company that also files them every quarter is read the same', () => {
+  const j = exemplo(), g = j.facts['us-gaap'];
+  for (const k of ['Revenues', 'NetIncomeLoss', 'EarningsPerShareDiluted', 'NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquirePropertyPlantAndEquipment']) for (const u of Object.values(g[k].units)) u.splice(2);
+  const c = contas(j);
+  assert.deepEqual([c.base, c.ate, c.vendas, c.vendas0], ['ano', '2025-12-31', 1000, 900]);
+  // Twelve months up to September in the cash flows: they are no financial year, and neither years nor the year before change.
+  const r = exemplo(), cfo = r.facts['us-gaap'].NetCashProvidedByUsedInOperatingActivities.units.USD;
+  cfo.push(f(['2025-07-01', '2026-06-30'], 999 * E, '10-Q', '2026-07-20'), f(['2025-10-01', '2026-09-30'], 190 * E, '10-Q', '2026-10-20'));
+  assert.deepEqual(contas(r).anos, contas(exemplo()).anos);
+  assert.deepEqual([contas(r).cfo, contas(r).cfo0], [190, 160]);
+});
+
+test('the figure filed last counts, and a restated year tells where the series stops being comparable', () => {
+  const j = exemplo(), usd = j.facts['us-gaap'].Revenues.units.USD;
+  usd.push(f(ANO(2022), 2000 * E, '10-K', '2023-02-01'), f(ANO(2023), 2100 * E, '10-K', '2024-02-01'), f(ANO(2023), 850 * E, '10-K', '2025-02-01'));
+  const c = contas(j);
+  assert.deepEqual(c.anos.map((a) => a.vendas), [2000, 850, 900, 1000]);
+  assert.equal(c.quebra, '2023-12-31', '2022 still counts what was sold off');
+  assert.equal(contas(exemplo()).quebra, null);
+  usd[usd.length - 1].val = 2080 * E; // 1% is a correction, not another company
+  assert.equal(contas(j).quebra, null);
+});
+
+test('the debt: due later plus due this year, without counting any of it twice', () => {
+  const divida = (mais) => { const c = contas(exemplo({ LongTermDebtNoncurrent: undefined, LongTermDebtCurrent: undefined, ShortTermBorrowings: undefined, ...mais })); return [c.divida, c.dividaIncerta]; }, v = (x) => tag([at('2026-09-30', x * E)]);
+  assert.deepEqual([contas(exemplo()).divida, contas(exemplo()).fontes.divida.tag], [240, 'LongTermDebtNoncurrent + LongTermDebtCurrent + ShortTermBorrowings']);
+  assert.deepEqual(divida({ LongTermDebtNoncurrent: v(200), LongTermDebtCurrent: v(30), ShortTermBorrowings: v(31) }), [231, false], 'the short-term figure already has the part due this year');
+  assert.deepEqual(divida({ LongTermDebtNoncurrent: v(200), DebtCurrent: v(35), LongTermDebtCurrent: v(30) }), [235, false]);
+  assert.deepEqual(divida({ LongTermDebt: v(200) }), [200, false]);
+  assert.deepEqual(divida({ LongTermDebt: v(200), DebtCurrent: v(35) }), [235, true], 'the larger sum, to be confirmed');
+  assert.deepEqual(divida({}), [null, false], 'not found is not zero');
+  assert.deepEqual(divida({ LongTermDebt: tag([at('2025-12-31', 200 * E)]) }), [null, false], 'a debt of another date is not this one');
+});
+
+test('what is missing is null, and no dividend is not the same as a dividend that was not found', () => {
+  assert.equal(contas(exemplo()).dps, 0, 'no payment and none declared in two years');
+  const paga = tag([f(ANO(2024), 30 * E), f(ANO(2025), 40 * E), f(Q(2025), 30 * E, '10-Q', '2026-10-20'), f(Q(2026), 38 * E, '10-Q', '2026-10-20')]);
+  assert.equal(contas(exemplo({ PaymentsOfDividends: paga })).dps, 0.48, '48 paid over 100 shares');
+  assert.equal(contas(exemplo({ PaymentsOfDividends: tag([f(ANO(2025), 40 * E)]) })).dps, null, 'it pays, and the last twelve months are not there');
+  const c = contas(exemplo({ PaymentsToAcquirePropertyPlantAndEquipment: undefined, EarningsPerShareDiluted: undefined }));
+  assert.deepEqual([c.invest, c.lpa, c.op, c.anos[0].livre], [null, null, null, null]);
+  assert.equal(contas({ facts: {} }), null);
+});
+
+test('in a bank the sales are the largest of the figures with that name', () => {
+  const c = contas(exemplo({ RevenueFromContractWithCustomerExcludingAssessedTax: tag([f(ANO(2024), 90 * E), f(ANO(2025), 100 * E), f(Q(2024), 60 * E, '10-Q'), f(Q(2025), 70 * E, '10-Q'), f(Q(2026), 80 * E, '10-Q')]) }));
+  assert.deepEqual([c.vendas, c.fontes.vendas.tag], [1200, 'Revenues']);
+});
+
+test('a company that changes the name of a figure along the way is read across the two', () => {
+  const j = exemplo(), g = j.facts['us-gaap'], L = g.EarningsPerShareDiluted.units['USD-per-shares'];
+  g.IncomeLossFromContinuingOperationsPerDilutedShare = tag(L.splice(3), 'USD-per-shares');
+  assert.deepEqual([contas(j).lpa, contas(j).lpa0], [1.2, 0.9]);
+});
+
+test('a European company: annual accounts, with the international names and its own currency', () => {
+  const ano = (a, b, u = 'EUR') => tag([f(ANO(2024), a, '20-F', '2025-03-01'), f(ANO(2025), b, '20-F', '2026-03-01')], u);
+  const c = contas({ facts: { 'us-gaap': { NetIncomeLoss: tag([f(ANO(2012), 5 * E, '20-F')]) }, 'ifrs-full': { Revenue: ano(300 * E, 330 * E), ProfitLossAttributableToOwnersOfParent: ano(30 * E, 33 * E), DilutedEarningsLossPerShare: ano(3, 3.3, 'EUR-per-shares'), Borrowings: tag([{ end: '2025-12-31', val: 80 * E, form: '20-F', filed: '2026-03-01', accn: 'x' }], 'EUR') } } });
+  assert.deepEqual([c.moeda, c.base, c.ate, c.vendas, c.vendas0, c.lucro, c.lpa, c.divida], ['EUR', 'ano', '2025-12-31', 330, 300, 33, 3.3, 80]);
+});
+
+test('the names people use', () => {
+  const L = { 'Apple Inc.': 'Apple', 'DEERE & CO': 'Deere', 'BANK OF AMERICA CORP /DE/': 'Bank Of America', 'US BANCORP \\DE\\': 'US Bancorp', 'HOME DEPOT, INC.': 'Home Depot', 'Visa Inc.': 'Visa', 'NVIDIA CORP': 'Nvidia', 'The Goldman Sachs Group, Inc.': 'Goldman Sachs', 'CVS HEALTH CORP': 'CVS Health', '3M CO': '3M', 'KLA CORP': 'KLA', 'PG&E Corp': 'PG&E', 'KEURIG DR PEPPER INC': 'Keurig Dr Pepper' };
+  for (const [de, a] of Object.entries(L)) assert.equal(nomeCurto(de), a, de);
+  assert.equal(nomeCurto('MCDONALDS CORP', 'MCD'), 'McDonald’s');
+});
+
+test('the largest: by the value declared last, without trusts, and without a value written a thousand times too large', () => {
+  assert.deepEqual(trimestres('2026-12-30', 4), ['CY2026Q3I', 'CY2026Q2I', 'CY2026Q1I', 'CY2025Q4I']);
+  assert.deepEqual(trimestres('2027-02-01', 2), ['CY2026Q4I', 'CY2026Q3I']);
+  assert.deepEqual(maiores([{ data: [{ cik: 1, val: 10 }, { cik: 2, val: 0 }] }, null, { data: [{ cik: 1, val: 99 }, { cik: 3, val: 20 }] }]), [{ cik: 3, val: 20 }, { cik: 1, val: 10 }]);
+  assert.equal(cabe({ vendas: 100 }, 4100 * E), true);
+  assert.equal(cabe({ vendas: 100 }, 18400 * E), false);
+  assert.equal(cabe({ vendas: null }, 1), false);
+  assert.equal(cabe(null, 1), false);
+  assert.deepEqual([6021, 6311, 6211, 6324, 6411, 6798, 3571, 0].map(financeira), [true, true, true, false, false, false, false, false]);
+});
+
+const XML = "<Cube time='2026-12-30'><Cube currency='USD' rate='1.05'/><Cube currency='DKK' rate='7.5'/></Cube>";
+test('the file: in order of size, with the rates of its currencies, and none at all when too many are missing', async () => {
+  assert.deepEqual(cambios(XML, ['EUR', 'USD']), { d: '2026-12-30', EUR: 1, USD: 1.05 });
+  assert.throws(() => cambios(XML, ['CHF']), /CHF/);
+  assert.throws(() => cambios('<html>', []), /shape/);
+  const asked = [], web = (more = {}) => async (url) => {
+    asked.push(url);
+    if (/eurofxref/.test(url)) return XML;
+    if (/frames/.test(url)) return /CY2026Q2I/.test(url) ? JSON.stringify({ data: [11, 12, 13, 14].map((cik, i) => ({ cik, val: (50 - i) * 100 * E })) }) : null;
+    const cik = Number(url.match(/CIK0*(\d+)/)[1]);
+    if (more[cik] !== undefined) return more[cik];
+    if (EUROPA.includes(cik) && cik !== EUROPA[0]) return null;
+    return /submissions/.test(url) ? JSON.stringify({ name: 'Exemplo ' + cik + ' Inc.', tickers: ['X' + cik], sic: cik === 12 ? '6021' : '3571' }) : JSON.stringify(exemplo());
+  };
+  const b = await base({ get: web(), hoje: '2026-12-30', n: 3 });
+  assert.deepEqual(b.empresas.map((c) => c.t), ['X11', 'X12', 'X13', 'X' + EUROPA[0]]);
+  assert.deepEqual([b.v, b.feito, b.cambio], [1, '2026-12-30', { d: '2026-12-30', USD: 1.05 }]);
+  assert.deepEqual(b.empresas.map((c) => [!!c.financeira, !!c.europa]), [[false, false], [true, false], [false, false], [false, true]]);
+  assert.deepEqual([b.empresas[0].nome, b.empresas[0].oficial], ['Exemplo 11', 'Exemplo 11 Inc.']);
+  assert.ok(asked.every((u) => ['data.sec.gov', 'www.ecb.europa.eu'].includes(new URL(u).hostname)));
+  // The next one takes the place of one that fails; with two missing of three, the old file stays.
+  assert.deepEqual((await base({ get: web({ 12: '{' }), hoje: '2026-12-30', n: 3 })).empresas.map((c) => c.t).slice(0, 3), ['X11', 'X13', 'X14']);
+  await assert.rejects(base({ get: web({ 12: null, 13: null }), hoje: '2026-12-30', n: 3 }), /only 2 of 3/);
+  await assert.rejects(base({ get: async () => null, hoje: '2026-12-30', n: 3 }), /the list/);
+});

@@ -19,6 +19,9 @@ folio-copia-*.json
 exports/
 private/
 
+# The accounts of the companies (tools/empresas.mjs): made again by whoever serves the page, never kept here
+site/empresas.json
+
 # Index return series (Histórico): third-party data, kept local until the owner decides how to publish them
 site/data/
 
