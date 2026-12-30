@@ -374,6 +374,18 @@ function start(gone, demo) {
     const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
     if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }
   };
+  // Empresas, a page that only dev has (worker/dev.js puts it in): its code and its accounts come when it is first opened,
+  // and nothing of the portfolio goes into it.
+  const emp = $('#empresas');
+  if (emp) {
+    const abrir = () => {
+      if (emp.hidden) return;
+      removeEventListener('hashchange', abrir);
+      import('./empresas.js').then((m) => m.mountEmpresas($('#empresas .pb'), { demo })).catch((e) => draw('empresas', () => { throw e; }));
+    };
+    addEventListener('hashchange', abrir);
+    abrir();
+  }
   let setup = null, dados = null;
   // Dados keeps what the user is typing, so it is repainted only while out of sight: behind another page or under the
   // setup. Its own changes repaint it themselves. Otherwise its form would keep what the page had when it opened, and

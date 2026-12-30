@@ -1338,3 +1338,31 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   tr, li, .tiles, .ftiles, .ink3, .hks, .stats, .band, .fase, .note, .evo, .xbars, .jbars, .ybars, .distbar, .ltl, .legend, .cv, .cs-dl > div, .cs-words > div, .kv div { break-inside: avoid; }
   p { orphans: 3; widows: 3; }
 }
+
+/* ---------- Empresas ---------- */
+.epq { max-width: 520px; }
+.epq .fld { max-width: none; }
+.epr { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--line2); background: none; color: var(--ink); font-size: var(--fs-text); text-align: left; cursor: pointer; }
+.epr span { color: var(--ink3); }
+.epr:hover b { color: var(--accent); }
+#epNome { margin: 28px 0 20px; }
+#epNome small { margin-left: 4px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink3); }
+#epForm { align-items: flex-end; }
+.etbl td:first-child { min-width: 210px; white-space: normal; }
+.etbl td:last-child { white-space: normal; }
+.etbl td small { display: block; margin-top: 3px; font-size: var(--fs-cap); color: var(--ink3); }
+.minis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 32px; margin-top: 18px; }
+.mini { margin: 0; }
+.mini figcaption { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink2); }
+.mini figcaption b { color: var(--ink); }
+.mplot { position: relative; }
+.mplot svg { display: block; width: 100%; }
+.mplot .pos { fill: var(--ch-cost); }
+.mplot .velho { fill: var(--c-acoes-3); }
+.mplot .neg { fill: var(--ch-neg); }
+.mplot line { stroke: var(--ink); stroke-width: 1; }
+.mhot { position: absolute; inset: 0; display: flex; }
+.mhot span { flex: 1; border-radius: var(--r-s); }
+.mhot span:hover { background: var(--focus-soft); }
+#empresas .tag1 { font-size: var(--fs-cap); color: var(--ink3); white-space: normal; overflow-wrap: anywhere; }
+@container page (max-width: 760px) { .minis { grid-template-columns: 1fr; } .ptbl.etbl tbody td:empty { display: none; } }

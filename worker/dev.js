@@ -6,6 +6,13 @@ import { handle, BASE, SEGURANCA } from './site.js';
 
 export const DEV = '/folio-dev';
 
+// The page that only dev has: its group in the menu, before Dados, and its place. site/index.html stays as it is in main.
+const MENU = `<div class="grp" data-acoes><p class="gl" id="g5">Estudar</p><ul aria-labelledby="g5">
+        <li><a class="nl" href="#empresas">Empresas</a></li></ul></div>
+      `;
+const PAGINA = `<section class="pane" id="empresas" aria-labelledby="h-empresas" tabindex="-1" hidden><header class="phead"><h1 id="h-empresas">Empresas</h1><p class="intro">Uma empresa pelas contas que entregou ao regulador: o que vende, o que ganha e o que o preço já pede.</p><a class="ftl" href="#calculos/empresas">Como se calcula</a><a class="ftl fmais" href="#empresas/mais">Ir para a informação complementar</a></header><div class="pb"></div></section>
+    `;
+
 // What changes in each file, on its way out. A change that no longer fits stops the file (500): the page never goes out
 // half marked, and tests/dev.test.mjs says it before that.
 const CHANGES = {
@@ -14,6 +21,8 @@ const CHANGES = {
     [/(<a class="brand"[^>]*>)Folio</g, '$1Folio dev<'],
     [/(id="gateName">)Folio</, '$1Folio dev<'],
     [/antoniotorres\.eu\/folio(?=[/<])/g, 'antoniotorres.eu' + DEV],
+    ['<div class="grp tools">', MENU + '<div class="grp tools">'],
+    ['<section class="pane" id="dados"', PAGINA + '<section class="pane" id="dados"'],
     ['<script id="address">', '<script src="js/separar.js"></script>\n<script id="address">'],
     ['<script type="module" src="js/main.js"></script>', ''], // separar.js starts it
   ],
