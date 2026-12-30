@@ -305,7 +305,7 @@ export function recoVM(C, M, S, inst, R, ui, today, D = null) {
 
   // Left out by the plan: equity ETF already held, other than the plan's equity ETF.
   const excl = {}, exclTk = [];
-  if (pl) C.pos.forEach((p) => { if (p.classe === 'Ações' && p.isin !== pl.acoesIsin) { excl[p.isin] = 'Já em carteira e fora do plano, que reforça as ações em ' + tkA + '.'; exclTk.push(p.tk); } });
+  if (pl) C.pos.forEach((p) => { if (p.classe === 'Ações' && !p.acao && p.isin !== pl.acoesIsin) { excl[p.isin] = 'Já em carteira e fora do plano, que reforça as ações em ' + tkA + '.'; exclTk.push(p.tk); } });
   const an = analyse(ds, F, ui.ter && F.terRisco > F.terMax, excl, baseDs, today);
   if (!an) return sem({ falta: 'A base não tem o ETF de referência (categoria "ref").' });
   vm.cen = cenariosVM(C, M, S, inst, an, ui, today, { ds, D });

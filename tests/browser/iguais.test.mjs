@@ -1,5 +1,5 @@
 // Who holds no shares sees no difference: every page of the demo in dev is the same, in text and in structure, as in the
-// last version of main that dev has in it.
+// last version of main that dev has in it. The one exception is what the Ficha Técnica says of shares, marked data-acoes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -32,6 +32,8 @@ async function read(p, home) {
   for (const id of PAGES) {
     await p.go(id);
     await p.ev(`document.querySelectorAll('#${id} details').forEach((d) => { d.open = true; })`);
+    const extra = await p.ev(`(() => { const x = [...document.querySelectorAll('#${id} [data-acoes]')]; x.forEach((e) => e.remove()); return x.length; })()`);
+    assert.ok(!extra || id === 'calculos', id + ' has something marked as being about shares');
     out[id] = JSON.parse(await look(`[document.getElementById('${id}').innerText, document.getElementById('${id}').outerHTML]`)).map(plain);
   }
   out['around the pages'] = JSON.parse(await look(`(() => { const b = document.body.cloneNode(true); b.querySelectorAll('.pane, script').forEach((x) => x.remove()); return [b.textContent, b.innerHTML]; })()`)).map((x) => plain(x).replace(/\s+/g, ' '));

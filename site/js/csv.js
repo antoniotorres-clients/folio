@@ -359,7 +359,7 @@ export function csvParse(text, opts = {}) {
       const other = (why) => { mov.push({ d, t: 'OUT', v, orig: type }); cnt.OUT++; if (why) warn.push(L + ': ' + why); };
       // Interest that a security pays (a bond's coupon) is income of the security, as a dividend, not interest of the account.
       const coupon = /INTEREST/.test(type) && validIsin && !PAYOUT.test(type);
-      if (PAYOUT.test(type) || coupon) { novo(type, amount); mov.push({ d, t: 'DIV', v, tax }); cnt.DIV++; if (coupon) soma('cupao', v, isin); }
+      if (PAYOUT.test(type) || coupon) { novo(type, amount); mov.push({ d, t: 'DIV', v, tax, ...(validIsin ? { isin } : {}) }); cnt.DIV++; if (coupon) soma('cupao', v, isin); }
       else if (/INTEREST/.test(type)) { novo(type, amount); mov.push({ d, t: 'JUR', v, tax }); cnt.JUR++; }
       else if (amount !== null && /INBOUND|DEPOSIT|INPAYMENT/.test(type)) {
         novo(type, amount);
@@ -400,7 +400,7 @@ export function csvParse(text, opts = {}) {
       // ent: units that came without a buy of the user's, which the plan and the monthly contribution leave out.
       tx.push({ d: t.d, t: 'B', isin: t.isin, un: Math.abs(t.sh), amt: r2(custo + custos), fee: Math.abs(t.feeS), tax: Math.abs(t.taxS), ent: t.type });
       cnt.B++;
-      if (!pago && custo) { if (t.inKind) { mov.push({ d: t.d, t: 'DIV', v: custo, tax: 0 }); cnt.DIV++; } else { mov.push({ d: t.d, t: 'OUT', v: custo, orig: t.type }); cnt.OUT++; } }
+      if (!pago && custo) { if (t.inKind) { mov.push({ d: t.d, t: 'DIV', v: custo, tax: 0, isin: t.isin }); cnt.DIV++; } else { mov.push({ d: t.d, t: 'OUT', v: custo, orig: t.type }); cnt.OUT++; } }
       if (t.nome) names[t.isin] = t.nome;
       const p = t.px || (custo ? custo / Math.abs(t.sh) : 0);
       if (p > 0 && (!lastPx[t.isin] || t.d >= lastPx[t.isin].d)) lastPx[t.isin] = { p: r2(p * 1e4) / 1e4, d: t.d, src: 'entrada' };
@@ -505,7 +505,9 @@ const RANK = { Depósito: 0, Juros: 1, Dividendos: 1, Outro: 1, Compra: 2, Venda
 export function preview(text, nome, base, inst, today = isoToday(), opts = {}) {
   const P = csvParse(text, { conta: opts.conta !== undefined ? opts.conta : (base && base.csv && base.csv.conta) || '' });
   if (!P.ok) return { ok: false, msgs: P.msgs };
-  const M = merge(base, P, nome, today), C = calc(M, inst), ref0 = base ? base.ref : null;
+  const M = merge(base, P, nome, today);
+  inst = inst.com(M.classes); // the file brings the classes of its own products
+  const C = calc(M, inst), ref0 = base ? base.ref : null;
   const log = [];
   if (P.bad.length) log.push({ t: P.bad.length + ' linha(s) com erro: a importação fica bloqueada até o ficheiro estar certo.', tone: 'bad' });
   P.bad.slice(0, 8).forEach((b) => log.push({ t: b, tone: 'bad' }));

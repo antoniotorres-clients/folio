@@ -44,9 +44,9 @@ export function mountSetup(el, pane, app) {
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const usa = (M) => { app.setData(M); const p = app.refresh({ calado: true }); if (p) precos = p; };
-  const inst =() => makeInst((d || app.S || {}).instrumentos);
+  const inst =() => makeInst((d || app.S || {}).instrumentos, (app.M || {}).classes);
   const feito = () => estado({ S: app.S || {}, M: app.M });
-  const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos) });
+  const texto = (S) => porExtenso({ S, C: app.C(), inst: makeInst(S.instrumentos, (app.M || {}).classes) });
 
   // ---------- the pieces ----------
   // One answer out of a list: opts [[value, label, note?, off?]] (off: shown but not to be chosen now); outro: the unit
@@ -63,7 +63,7 @@ export function mountSetup(el, pane, app) {
   const sel = (key, label, opts, value, vazio) => `<label class="q"><span class="ql">${esc(label)}</span><select class="in" data-sel="${key}">${vazio && !value ? `<option value="">${esc(vazio)}</option>` : ''}${opts.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
   const msg = (m) => (m ? `<p class="msg ${m.tone}" role="status">${esc(m.t)}</p>` : '');
   const etfs = (list, classe) => {
-    const C = app.C(), held = C ? C.pos.filter((p) => p.classe === classe) : [], ids = new Set(held.map((p) => p.isin));
+    const C = app.C(), held = C ? C.pos.filter((p) => p.classe === classe && !p.acao) : [], ids = new Set(held.map((p) => p.isin));
     return held.map((p) => [p.isin, `${p.tk} · já tens · ${p.nome}`]).concat(list.filter((e) => !ids.has(e.isin)).map((e) => [e.isin, `${e.tk} · ${e.nome}`]));
   };
   // What the CSV answered, for step 1.
@@ -113,7 +113,7 @@ export function mountSetup(el, pane, app) {
       const C = app.C(), M = app.M, I = ui.imp, R = respostas();
       const antes = `<p class="lead">Basta um ficheiro da Trade Republic. É lido aqui e não sai deste navegador.</p>
         <ol class="how"><li>Na app Trade Republic, toca no teu <b>perfil</b>.</li><li>Abre <b>Extratos</b> e depois <b>Extratos de transações</b>.</li><li>Escolhe <b>Todas as transações</b>, toca em <b>Criar</b> e guarda o ficheiro CSV.</li></ol>`;
-      const lido = !M ? '' : `<p class="lead">${app.sample ? 'A carteira fictícia da demonstração' : 'Lido até ' + esc(dt(M.ref))}: ${M.tx.length} compras e vendas, ${C.pos.length} fundos.</p>
+      const lido = !M ? '' : `<p class="lead">${app.sample ? 'A carteira fictícia da demonstração' : 'Lido até ' + esc(dt(M.ref))}: ${M.tx.length} compras e vendas, ${C.pos.length} ${C.pos.some((p) => p.acao) ? 'posições' : 'fundos'}.</p>
         ${R.length ? `<p class="ql">${app.sample ? 'Daqui já se sabe isto' : 'O ficheiro já respondeu a isto'}</p><dl class="got">${R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="qn">Confirmas ou mudas nos passos seguintes.</p>` : ''}`;
       const contas = !I || I.contas.length < 2 ? '' : `<label class="fld csvconta"><span>Conta a importar</span><select class="in" data-conta><option value=""${I.conta ? '' : ' selected'}>Todas, juntas</option>${I.contas.map((c) => `<option value="${esc(c.id)}"${I.conta === c.id ? ' selected' : ''}>${esc(c.id)} (${c.n} ${c.n === 1 ? 'linha' : 'linhas'})</option>`).join('')}</select></label>`;
       const pend = !I ? '' : `${contas}${I.log.map((m) => `<p class="msg ${m.tone}">${esc(m.t)}</p>`).join('')}${I.block ? '' : '<div class="row"><button type="button" class="btn ghost" data-do="aplicar">Usar o ficheiro assim</button></div>'}`;

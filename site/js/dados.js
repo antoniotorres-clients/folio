@@ -87,7 +87,7 @@ export function mountDados(el, app) {
   el.innerHTML = `
     <div id="dEss"></div><div id="dImp"></div><div id="dPrev"></div><div id="dPx"></div><div id="dPref"></div>`;
   const part = (id) => el.querySelector('#' + id);
-  const inst = () => makeInst((app.S || {}).instrumentos);
+  const inst = () => makeInst((app.S || {}).instrumentos, (app.M || {}).classes);
   const C = () => (app.M ? calc(app.M, inst()) : null);
   const base = () => (app.sample ? null : app.M); // a file is never merged with the fictional demo portfolio
 
@@ -214,12 +214,12 @@ export function mountDados(el, app) {
     for (const k of mine) abrir(topico(k)); // what is not saved is never only inside a closed row
     seen.S = app.S;
     const S = app.S || {}, rg = S.regras || [], rv = S.revisao || {}, lb = S.lembretes || [], cx = S.concentracao || {}, fx = S.filtros || {}, pf = S.perfil || {}, ri = S.risco || {}, fu = S.fundo || {}, pl = S.plano || {}, ce = S.cenario || {}, co = S.conta || {}, own = S.instrumentos || {};
-    const c = C(), pub = makeInst({});
+    const c = C(), pub = makeInst({}, (app.M || {}).classes);
     const held = c ? c.pos : [];
     ui.held = heldKey();
     const inp = (name, v, label, ph = '', cls = '') => `<input class="in n ${cls}" type="text" inputmode="decimal" autocomplete="off" name="${name}" value="${esc(numVal(v))}" aria-label="${esc(label)}"${ph ? ` placeholder="${esc(ph)}"` : ''}>`;
     const fld = (label, inner, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${inner}</label>`;
-    const heldBy = (classe) => held.filter((p) => p.classe === classe).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
+    const heldBy = (classe) => held.filter((p) => p.classe === classe && !p.acao).map((p) => ({ isin: p.isin, tk: p.tk, nome: p.nome }));
     const L = vm().linhas, tema = (id, t, html) => ({ id, t, ...L[id], html });
     const M = mais('dados', [
       { id: 'uso', t: 'Dados em uso e de referência', v: '', html: '<div id="dInfo"></div><div id="dRef"></div>' },
@@ -281,7 +281,7 @@ export function mountDados(el, app) {
           <p class="hint">Vazio fica o valor público ou, num produto que a página não conhece, a classificação pelo nome.</p>
           <table class="tbl ins"><thead><tr><th>Produto</th><th>Classe</th><th>EUA (%)</th><th>TER (%)</th></tr></thead><tbody>
           ${held.map((p) => { const o = own[p.isin] || {}, pb = pub(p.isin, (app.M.nomes || {})[p.isin]); return `<tr><td><b>${esc(p.tk)}</b><span class="sub">${esc(pb.auto ? pb.auto : 'valores públicos')}</span></td>
-            <td data-l="Classe"><select class="in" name="i.${esc(p.isin)}.classe" aria-label="Classe de ${esc(p.tk)}"><option value="">${esc(pb.classe)}${pb.auto ? ' (pelo nome)' : ''}</option>${['Ações', 'Defensivo'].map((k) => `<option${o.classe === k ? ' selected' : ''}>${k}</option>`).join('')}</select></td>
+            <td data-l="Classe"><select class="in" name="i.${esc(p.isin)}.classe" aria-label="Classe de ${esc(p.tk)}"><option value="">${esc(pb.classe)}${pb.auto && !pb.acao ? ' (pelo nome)' : ''}</option>${['Ações', 'Defensivo'].map((k) => `<option${o.classe === k ? ' selected' : ''}>${k}</option>`).join('')}</select></td>
             <td data-l="EUA (%)">${inp(`i.${p.isin}.eua`, o.eua, 'Peso dos EUA em ' + p.tk + ' (%)', pb.eua === null ? 'n/d' : fmt(pb.eua, 1))}</td>
             <td data-l="TER (%)">${inp(`i.${p.isin}.ter`, o.ter, 'TER de ' + p.tk + ' (%)', pb.ter.replace('%', ''))}</td></tr>`; }).join('')}
           </tbody></table></fieldset>` : ''}`),
