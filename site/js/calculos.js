@@ -790,6 +790,30 @@ ${docs.length ? `<h3>Documentos consultados</h3><ul class="cs-docs">${docs.map((
 </section>`;
 }
 
+// What changes with shares of companies. Marked (data-acoes), so that the page can be compared with one without it.
+const ACOES = {
+  como: [
+    'Uma posição é uma ação quando o extrato da Trade Republic a classifica assim (STOCK) e ela não está na lista de ETF que o Folio conhece.',
+    'O nome curto é o que vem no extrato, sem a forma jurídica (Inc., SE, S.A.).',
+    'Lotes, custo, ganho, comissões e IRS da venda calculam-se como nos fundos, com a mesma parte isenta pela antiguidade.',
+    'Peso dos EUA: 100% quando o ISIN começa por US, 0% nos outros. As duas primeiras letras do ISIN são o país da sede da empresa.',
+    'Semelhanças, as sugestões do Perfil e os ETF das Recomendações e dos cenários só usam fundos: uma ação nunca é proposta como ETF.',
+    'No peso das classes, no plano e no limite de concentração, uma ação conta como ações.',
+  ],
+  limites: [
+    'A sede pode não ser o país do negócio: uma empresa americana com sede na Irlanda conta 0% nos EUA, e um certificado americano (ADR) de uma empresa de outro país conta 100%. Corrige-se em Dados, em Instrumentos.',
+    'No Histórico e nos cenários das Recomendações, uma ação segue a série do FTSE All-World. Uma só empresa pode cair muito mais do que o mercado e não recuperar.',
+    'Desdobramentos, fusões e trocas de títulos não mexem nas posições, com aviso: confirma na app as unidades.',
+  ],
+};
+const acoesSec = () => `<section class="cs" data-acoes aria-labelledby="cs-acoes">
+<h2 id="cs-acoes" tabindex="-1">Ações de empresas</h2>
+<p class="cs-what">O que muda nas contas quando a carteira tem ações de empresas, além de fundos.</p>
+<h3>Como se calcula</h3>${list(ACOES.como)}
+<h3>Limites</h3>${list(ACOES.limites)}
+<h3>Fontes</h3><p class="cs-src"><button type="button" class="textbtn" data-cs="cf-tr">Trade Republic</button></p>
+</section>`;
+
 function fonte(x) {
   return `<article class="fonte" aria-labelledby="cf-${x.id}">
 <h3 id="cf-${x.id}" tabindex="-1">${esc(x.nome)}</h3>
@@ -811,7 +835,7 @@ function grupo(g, secoes) {
 }
 
 export function renderCalculos(el, vm) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas'], ['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
   const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
@@ -826,13 +850,13 @@ ${list([
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
-<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
+<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${id === 'cs-acoes' ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">
 <h2 id="cs-palavras" tabindex="-1">Palavras usadas</h2>
 <dl class="cs-words">${vm.palavras.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 </section>
-${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}
+${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}
 <section class="cs" aria-labelledby="cs-fontes">
 <h2 id="cs-fontes" tabindex="-1">As fontes e os seus limites</h2>
 <p class="cs-what">De onde vem cada dado, porque se pode confiar nele e o que o limita. Limites verificados nas páginas de cada fonte a ${esc(vm.verificado)}; podem mudar.</p>

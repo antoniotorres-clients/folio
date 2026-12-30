@@ -4,8 +4,9 @@
 import { enter, leave, moveLogin, watchIdle, serverKey } from './gate.js';
 import { mountMais, abre, comFoco } from './mais.js';
 import { calc, fmt, isoToday } from './engine.js';
-import { makeInst } from './inst.js';
+import { makeInst as instDe } from './inst.js';
 import { demoModel } from './demo.js';
+import { demoAcoes } from './demo-acoes.js';
 import { taxasDe } from './residencia.js';
 import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce, MAX_PONTUAIS } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
@@ -152,6 +153,7 @@ const FROM_C = ['resumo', 'posicoes', 'semelhancas', 'risco', 'evolucao', 'plano
 // every change in memory; with the login, both come from this browser and every change is saved there.
 function start(gone, demo) {
   const app = { demo, sample: demo, M: null, broken: '', S: {}, hasSettings: false };
+  const makeInst = (mine) => instDe(mine, (app.M || {}).classes);
   // The key to the page's server, derived at login (gate.js): prices and reference data. None in the demo.
   const key = demo ? '' : serverKey();
   // The server refused that key (401): its data are only for the logins allowed on it. Known once it answers, kept in
@@ -159,7 +161,7 @@ function start(gone, demo) {
   let semAcesso = false;
   const acesso = (r) => { const was = semAcesso; if (r.status === 401) semAcesso = true; else if (r.ok) semAcesso = false; return was !== semAcesso; };
   let demoFechos = null; // the demo's fictional monthly closes, for Evolução
-  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoModel());
+  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = new URLSearchParams(location.search).has('acoes') ? demoAcoes() : demoModel()); // "?acoes": the demo with shares
   else { ({ M: app.M, problem: app.broken } = loadData()); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes

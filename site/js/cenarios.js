@@ -340,7 +340,7 @@ export function cenariosVM(C, M, S, inst, an, ui, today, O = {}) {
   };
   const pick = (i) => (an && an.picks[i].best ? an.picks[i].best.isin : null), daL = (k, fora) => (daLista(k, F, fora) || {}).isin || null;
   const nucI = pl ? pl.acoesIsin : pick(0) || daL('nuc'), nuc = nucI ? prod(nucI, 'nuc', { plano: !!pl }) : { k: 'nuc', isin: null, tk: '', us: EUA_MUNDO / 100, tem: false };
-  const jaDiv = C.pos.filter((q) => q.classe === 'Ações' && q.isin !== nucI && (base[q.isin] && base[q.isin].cat ? base[q.isin].cat === 'diversificar' : q.eua === 0)).sort((x, y) => y.valor - x.valor)[0];
+  const jaDiv = C.pos.filter((q) => q.classe === 'Ações' && !q.acao && q.isin !== nucI && (base[q.isin] && base[q.isin].cat ? base[q.isin].cat === 'diversificar' : q.eua === 0)).sort((x, y) => y.valor - x.valor)[0];
   const divI = jaDiv ? jaDiv.isin : pick(1) || (an ? null : daL('div', [nucI])), div = divI ? prod(divI, 'div') : null;
   const deg = pick(2) ? prod(pick(2), 'deg') : null;
   const dvI = pl ? pl.defIsin : daL('def'), dv = dvI ? prod(dvI, 'def', { plano: !!pl }) : { k: 'def', isin: null, tk: '', us: 0, tem: false };

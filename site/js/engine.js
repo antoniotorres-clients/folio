@@ -8,7 +8,7 @@
 //     classes: { ISIN: asset_class of the export (FUND, STOCK, DERIVATIVE...) }, absent in data read before 2026-12-22,
 //     tx:  [{ d, t: 'B' | 'S', isin, un, amt (total, costs included), fee, tax, ent? (the type of a row that brought
 //           units without a buy: saveback, an offer, a transfer in) }],  in a sale amt is gross and fee includes tax
-//     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros) }] }
+//     mov: [{ d, t: 'DEP' | 'LEV' | 'JUR' | 'DIV' | other, v (signed euros), isin? (of what paid a DIV) }] }
 //   depLiq, the money put in: deposits less withdrawals, plus every other movement of the account (a card payment takes
 //   money out, a refund puts it back), so that only the investments and the interest make the return.
 
@@ -115,7 +115,7 @@ export function calc(M, inst, taxas = CONTINENTE) {
     if (!pr) tx.forEach((t) => { if (t.isin === isin && t.t === 'B') pr = { p: t.amt / t.un, d: t.d, src: 'compra (com custos)' }; });
     const valor = r2(p.un * pr.p);
     p.lots.forEach((L) => { L.valor = valor * L.un / p.un; });
-    return { isin, tk: I.tk, nome: I.nome, classe: I.classe, ac: cls[isin] || '', sx: semExcl(cls[isin]), eua: I.eua, ter: I.ter, auto: I.auto || '', un: p.un, custo: r2(p.custo), preco: pr.p, pd: pr.d, ph: pr.h || null, psrc: pr.src, valor, lots: p.lots };
+    return { isin, tk: I.tk, nome: I.nome, classe: I.classe, acao: !!I.acao, ac: cls[isin] || '', sx: semExcl(cls[isin]), eua: I.eua, ter: I.ter, auto: I.auto || '', un: p.un, custo: r2(p.custo), preco: pr.p, pd: pr.d, ph: pr.h || null, psrc: pr.src, valor, lots: p.lots };
   });
   ps.sort((a, b) => (a.classe === 'Ações' ? 0 : 1) - (b.classe === 'Ações' ? 0 : 1));
   const posBy = {};

@@ -100,7 +100,7 @@ export function nivel(o) {
 // The equity ETFs held, each with its kind of index, its regions and its yearly cost. base: the ETF base of
 // Recomendações, normalised (or null), for an ETF the public list does not know.
 export function fichas(C, M, inst, base) {
-  return C.pos.filter((p) => p.classe === 'Ações').map((p) => {
+  return C.pos.filter((p) => p.classe === 'Ações' && !p.acao).map((p) => {
     const I = inst(p.isin, (M.nomes || {})[p.isin]), b = base ? base.etfs.find((e) => e.isin === p.isin) : null;
     const foco = I.foco || (b && b.foco) || '', u = universoDe(foco), imi = comSmall(foco);
     const eua = p.eua !== null ? p.eua : b && typeof b.eua === 'number' ? b.eua : null;

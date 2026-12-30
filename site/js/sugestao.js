@@ -101,7 +101,7 @@ export function mensalDe(tx, today) {
 // the day of the move to the Portuguese branch, the weight of each class today.
 export function doCsv(C, M, today) {
   if (!C || !M) return {};
-  const out = {}, big = (cl) => C.pos.filter((p) => p.classe === cl).sort((a, b) => b.valor - a.valor)[0];
+  const out = {}, big = (cl) => C.pos.filter((p) => p.classe === cl && !p.acao).sort((a, b) => b.valor - a.valor)[0];
   const eq = big('Ações'), df = big('Defensivo');
   if (eq) out.acoesIsin = eq.isin;
   if (df) out.defIsin = df.isin;
