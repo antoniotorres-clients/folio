@@ -1,7 +1,7 @@
 // The page Empresas (site/js/empresas.js) and what it keeps (empresas-precos.js), with fictional companies.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MEDIDAS, empVM, lugar, pede, prepara, procura, renderEmp } from '../site/js/empresas.js';
+import { MEDIDAS, aoLado, empVM, ladoVM, lucroAnos, lugar, pede, prepara, procura, renderEmp } from '../site/js/empresas.js';
 import { EMP_KEY, checkEmp, loadEmp, saveEmp } from '../site/js/empresas-precos.js';
 import { EMPRESAS, HOJE } from './fixtures/empresas.mjs';
 
@@ -87,6 +87,67 @@ test('no calculation where it would mean nothing, and a warning for a price that
   assert.equal(ver('EXA', com(40, '2026-12-24')).cota.velho, '');
 });
 
+// Side by side.
+const lado = (t, outras, mais = {}) => ladoVM(B, { t, ret: 10, precos: {}, lado: outras, ...mais }, HOJE), fila = (L, n) => L.linhas.find((l) => l.nome === n).cel, visto = (x) => x.v || x.nil;
+const htmlLado = (t, outras, mais) => { const el = { innerHTML: '' }; renderEmp(el, ver(t), lado(t, outras, mais)); return el.innerHTML; };
+
+test('side by side: each figure is the one of the page of that company', () => {
+  const L = lado('EXA', ['OUR', 'BEX']);
+  assert.deepEqual(L.cols.map((c) => c.t), ['EXA', 'OUR', 'BEX']);
+  for (const [i, t] of ['EXA', 'OUR', 'BEX'].entries()) for (const [a, b] of [['Vendas', 'Vendas'], ['Margem líquida', 'Margem líquida']]) assert.equal(visto(fila(L, a)[i]), linha(ver(t), b)[2], t + ' ' + a);
+  assert.deepEqual(L.linhas.map((l) => [l.nome, visto(l.cel[0])]), [['Vendas', '1,2 mil M$'], ['Crescimento', '+20,0%'], ['Margem líquida', '10,0%'], ['Caixa livre', '12,5%'], ['Dívida', '2,0'], ['Lucro em 5 anos', '+10,0%'], ['Dividendo', '25%'], ['Preço', 'sem preço'], ['Contas até', '09/2026']]);
+  // The place is the one of the page too; in the debt, the other way round: fuller is owing less.
+  assert.equal(fila(L, 'Crescimento')[1].p, 88);
+  assert.equal(fila(L, 'Dívida')[0].p, 100 - lugar(B.U.divida, 2));
+  assert.equal(fila(lado('EXV', []), 'Crescimento')[0].v, '-10,0%');
+});
+
+test('side by side: a figure that is missing, or does not apply, has no bar and no place', () => {
+  assert.deepEqual(['Caixa livre', 'Dívida', 'Preço', 'Lucro em 5 anos'].map((n) => fila(lado('EXA', ['BEX']), n)[1]), [{ nil: 'não se aplica' }, { nil: 'não se aplica' }, { nil: 'n/d' }, { nil: 'n/d' }]);
+  assert.deepEqual(fila(lado('EXA', ['OUR']), 'Dívida')[1], { nil: 'n/d' });
+  for (const c of EMPRESAS.empresas) for (const l of lado(c.t, EMPRESAS.empresas.map((x) => x.t)).linhas) for (const x of l.cel) if (['n/d', 'não se aplica', 'sem preço', 'sem lucro'].includes(x.nil)) assert.equal(x.p, undefined, c.t + ' ' + l.nome);
+  // A debt with no free cash to pay it is behind the others, never ahead; negative equity is a warning, not a figure.
+  const [a, b] = fila(lado('EXA', ['EXV']), 'Dívida');
+  assert.deepEqual([b.nil, b.p < a.p], ['sem caixa livre', true]);
+  assert.match(lado('EXA', ['EXV']).saber.find((x) => x.nome === 'Exemplo Verde').t, /^contas atrasadas; .*capital próprio negativo/);
+  assert.deepEqual(lado('EXA', ['EXV']).saber.map((x) => x.nome), ['Exemplo Verde'], 'only the ones with something to know');
+});
+
+test('side by side: with two currencies the sales are in euros; the price over the profit is one of each company', () => {
+  const L = lado('EXA', ['EUX'], { precos: { EXA: { p: 40, d: HOJE }, EUX: { p: 40, d: '2026-12-01' } } });
+  assert.equal(fila(L, 'Vendas')[0].v, '960 M€'); // 1.200 M$ at 1,25
+  assert.match(L.linhas[0].sub, /em euros/);
+  assert.deepEqual(fila(L, 'Preço').map(visto), ['25,0', '10,0']);
+  assert.deepEqual(fila(L, 'Dividendo por 100 €').map(visto), ['1,00 €', '1,25 €']);
+  assert.match(L.saber[0].t, /só contas anuais; preço escrito há mais de 7 dias/);
+  assert.match(lado('EXA', [], { precos: { EXA: { p: 4, d: HOJE } } }).saber[0].t, /^preço por confirmar$/);
+  // Without a price there is a way to write it, but not where it would serve for nothing.
+  assert.deepEqual(fila(lado('EXA', ['EXV', 'BEX']), 'Preço'), [{ nil: 'sem preço', escreve: 'EXA', nome: 'Exemplo Azul' }, { nil: 'sem lucro' }, { nil: 'n/d' }]);
+});
+
+test('side by side: four at most, none twice, and none that left the list', () => {
+  assert.deepEqual(aoLado(B, { lado: ['GONE', 'OUR', 'EXA', 'OUR'] }, 'EXA'), ['EXA', 'OUR']);
+  assert.deepEqual(aoLado(B, {}, 'EXA'), ['EXA']);
+  const cheio = lado('EXA', ['OUR', 'BEX', 'EXV', 'EUX']);
+  assert.deepEqual([cheio.cols.length, cheio.cheio], [4, true]);
+  assert.doesNotMatch(htmlLado('EXA', ['OUR', 'BEX', 'EXV']), /id="epJ"/);
+  assert.deepEqual(lado('EXA', ['OUR'], { precos: { EXA: { p: 1, d: HOJE }, OUR: { p: 1, d: HOJE }, EXV: { p: 1, d: HOJE } } }).sugere, [{ t: 'EXV', nome: 'Exemplo Verde' }]);
+  assert.match(htmlLado('EXA', []), /Comparar com outras empresas/);
+  assert.match(htmlLado('EXA', ['OUR', 'EXV']), /Lado a lado com O’Ouro &amp; Filhos e Exemplo Verde/);
+  assert.doesNotMatch(htmlLado('EXA', []), /<table class="n"><thead><tr><th scope/);
+  for (const c of EMPRESAS.empresas) assert.doesNotMatch(htmlLado(c.t, ['EXA', 'EXV', 'BEX', 'OUR', 'EUX'], com(20)), /NaN|undefined|null|Infinity|\[object/, c.t);
+});
+
+test('the growth of the profit: only between two years with a profit, five apart, of the same company', () => {
+  const c = B.E.get('EXA'), anos = (f) => ({ ...c, anos: c.anos.map(f) });
+  assert.equal(lucroAnos(c).toFixed(6), '10.000000');
+  assert.equal(lucroAnos(anos((a, i) => (i === 4 ? { ...a, lucro: -1 } : a))), null);
+  assert.equal(lucroAnos(anos((a, i) => (i === 9 ? { ...a, lucro: 0 } : a))), null);
+  assert.equal(lucroAnos({ ...c, anos: c.anos.filter((a, i) => i !== 6) }), null, 'a year is missing in between');
+  assert.equal(lucroAnos({ ...c, quebra: '2022-12-31' }), null);
+  assert.equal(lucroAnos({ ...c, anos: [] }), null);
+});
+
 test('the search: the symbol, how the name starts, a word of it, without accents or signs', () => {
   const p = (q) => procura(B.lista, q).map((c) => c.t);
   assert.deepEqual([p('exa')[0], p('exv')[0], p('verde'), p('oouro'), p('O’Ouro'), p('  '), p('zzz')], ['EXA', 'EXV', ['EXV'], ['OUR'], ['OUR'], [], []]);
@@ -101,22 +162,27 @@ test('a file that is not one, or a company that left it', () => {
 });
 
 test('text from the file is never read as HTML', () => {
-  const mau = prepara({ ...EMPRESAS, empresas: [{ ...EMPRESAS.empresas[0], nome: '<img src=x onerror=1>', oficial: '"><script>', t: 'EXA' }] });
-  assert.doesNotMatch(html(empVM(mau, { t: 'EXA', ret: 10, precos: com(40).precos }, HOJE)), /<img|<script/);
+  const mau = prepara({ ...EMPRESAS, empresas: [{ ...EMPRESAS.empresas[0], nome: '<img src=x onerror=1>', oficial: '"><script>', t: 'EXA' }, { ...EMPRESAS.empresas[1], nome: '<img src=y>' }] }), ui = { t: 'EXA', ret: 10, precos: com(40).precos, lado: ['EXV'] }, el = { innerHTML: '' };
+  renderEmp(el, empVM(mau, ui, HOJE), ladoVM(mau, ui, HOJE));
+  assert.doesNotMatch(el.innerHTML, /<img|<script/);
 });
 
 test('what is kept: read back as it was, and nothing when it is not good', () => {
-  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, o = { t: 'EXA', ret: 12, precos: com(40).precos };
-  assert.deepEqual(loadEmp(store), { t: '', ret: 10, precos: {} });
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, o = { t: 'EXA', ret: 12, precos: com(40).precos, lado: ['OUR', 'BEX'] }, nada = { t: '', ret: 10, precos: {}, lado: [] };
+  assert.deepEqual(loadEmp(store), nada);
   assert.ok(saveEmp({ ...o, txt: '40', erro: 'x' }, store));
   assert.deepEqual(JSON.parse(m.get(EMP_KEY)), { v: 1, ...o });
   assert.deepEqual(loadEmp(store), o);
-  for (const mau of [{ ...o }, { v: 1, ...o, ret: 9 }, { v: 1, ...o, t: '<b>' }, { v: 1, ...o, precos: { 'a b': { p: 1, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 0, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 1, d: 'ontem' } } }, { v: 1, ...o, precos: [] }]) {
+  const { lado: _, ...antes } = o; // as it was kept before there was a side by side
+  m.set(EMP_KEY, JSON.stringify({ v: 1, ...antes }));
+  assert.deepEqual(loadEmp(store), { ...antes, lado: [] });
+  for (const mau of [{ ...o }, { v: 1, ...o, ret: 9 }, { v: 1, ...o, t: '<b>' }, { v: 1, ...o, precos: { 'a b': { p: 1, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 0, d: HOJE } } }, { v: 1, ...o, precos: { EXA: { p: 1, d: 'ontem' } } }, { v: 1, ...o, precos: [] }, { v: 1, ...o, lado: 'OUR' }, { v: 1, ...o, lado: ['OUR', 'OUR'] }, { v: 1, ...o, lado: ['<b>'] }, { v: 1, ...o, lado: [1] }, { v: 1, ...o, lado: null }, { v: 1, ...o, lado: ['A', 'B', 'C', 'D'] }]) {
     assert.ok(checkEmp(mau).length, JSON.stringify(mau));
     m.set(EMP_KEY, JSON.stringify(mau));
-    assert.deepEqual(loadEmp(store), { t: '', ret: 10, precos: {} });
+    assert.deepEqual(loadEmp(store), nada);
   }
   loadEmp(store).precos.X = 1;
-  assert.deepEqual(loadEmp(store).precos, {}, 'the empty one is never shared');
+  loadEmp(store).lado.push('X');
+  assert.deepEqual(loadEmp(store), nada, 'the empty one is never shared');
   assert.equal(saveEmp(o, { setItem: () => { throw new Error('full'); } }), false);
 });

@@ -76,6 +76,43 @@ test('a company is found, read and priced, on a wide screen and on a phone', asy
   assert.deepEqual(p.problems(), []);
 });
 
+test('companies side by side: found, opened, taken away, on a wide screen and on a phone', async (t) => {
+  const { p } = await abre(t, file), cols = `[...document.querySelectorAll('.rcmp.lado thead .t .lx')].map((x) => x.textContent).join('|')`;
+  await p.go('empresas');
+  await p.until(`/Exemplo Azul/.test(${nome})`);
+  await p.click('#epVai');
+  assert.equal(await p.ev('document.activeElement.id'), 'epJ');
+  await p.type('#epJ', 'azul');
+  await p.until(`/Já está na comparação/.test(document.querySelector('#epJR').textContent)`);
+  await p.type('#epJ', 'verde');
+  await p.until(`document.querySelectorAll('#epJR .epr').length === 1`);
+  await p.click('#epJR .epr');
+  await p.until(`${cols} === 'Exemplo Azul|Exemplo Verde'`);
+  assert.equal(await p.ev('document.activeElement.id'), 'epLado');
+  for (const q of ['banco', 'europa']) { await p.type('#epJ', q); await p.ev(`document.querySelector('#epJF').requestSubmit()`); }
+  await p.until(`${cols} === 'Exemplo Azul|Exemplo Verde|Banco Exemplo|Europa Exemplo'`);
+  assert.equal(await p.ev(`!!document.querySelector('#epJ')`), false, 'four is the most');
+  for (const [w, h] of [[1366, 900], [768, 1024], [390, 844]]) {
+    await p.size(w, h);
+    assert.ok(await p.ev(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.rcmp.lado').scrollWidth <= document.querySelector('.rcmp.lado').clientWidth`), 'wider than the window at ' + w);
+  }
+  assert.equal(await p.ev(`getComputedStyle(document.querySelector('.rcmp.lado .simb')).display`), 'inline', 'on a phone, the symbols');
+  await p.size(1366, 900);
+  // Opened from there, it changes places with the one on the page.
+  await p.click('[data-emp="EUX"]');
+  await p.until(`/Europa Exemplo/.test(${nome}) && ${cols} === 'Europa Exemplo|Exemplo Verde|Banco Exemplo|Exemplo Azul'`);
+  assert.equal(await p.ev('document.activeElement.id'), 'epNome');
+  // The price of another one is written on its own page, and the comparison has it.
+  await p.click('[data-preco="EXA"]');
+  await p.until(`document.activeElement.id === 'epPreco' && /Exemplo Azul/.test(${nome})`);
+  await p.type('#epPreco', '40');
+  await p.click('#epOk');
+  await p.until(`/25,0/.test(document.querySelector('.rcmp.lado').textContent)`);
+  for (const x of ['EXV', 'BEX', 'EUX']) await p.click(`[data-tira="${x}"]`);
+  await p.until(`!document.querySelector('.rcmp.lado') && !!document.querySelector('#epJ')`);
+  assert.deepEqual(p.problems(), []);
+});
+
 test('with the login the price is kept, comes back after a reload and goes in the backup', async (t) => {
   const hash = await digest(USER, PASS, '00'), s = await serve({ login: { salt: '00', hashes: [hash] }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
   t.after(s.close);
@@ -89,11 +126,14 @@ test('with the login the price is kept, comes back after a reload and goes in th
   await p.type('#epPreco', '40');
   await p.click('#epOk');
   await p.until(`/Preço que escreveste a/.test(document.querySelector('#empresas-preco').textContent)`);
+  await p.type('#epJ', 'verde');
+  await p.ev(`document.querySelector('#epJF').requestSubmit()`);
+  await p.until(`!!document.querySelector('.rcmp.lado')`);
   await p.load(s.folio + 'favicon.svg'); // away and back: the address alone would only change page
   await p.load(s.dev + '#empresas');
-  await p.until(`!!document.querySelector('#epPreco') && document.querySelector('#epPreco').value === '40,00'`);
-  const copia = `(async () => { const m = await import('./js/backup.js'), b = m.makeBackup((k) => localStorage.getItem(k), '2026-12-30T10:00:00.000Z'), r = m.readBackup(JSON.stringify(b)); return [b.partes.empresas.precos.EXA.p, r.ok]; })()`;
-  assert.deepEqual(await p.ev(copia), [40, true]);
+  await p.until(`!!document.querySelector('#epPreco') && document.querySelector('#epPreco').value === '40,00' && !!document.querySelector('[data-tira="EXV"]')`);
+  const copia = `(async () => { const m = await import('./js/backup.js'), b = m.makeBackup((k) => localStorage.getItem(k), '2026-12-30T10:00:00.000Z'), r = m.readBackup(JSON.stringify(b)); return [b.partes.empresas.precos.EXA.p, b.partes.empresas.lado, r.ok]; })()`;
+  assert.deepEqual(await p.ev(copia), [40, ['EXV'], true]);
   // An empty field takes the price away.
   await p.type('#epPreco', ' ');
   await p.click('#epOk');

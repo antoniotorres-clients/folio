@@ -6,7 +6,7 @@
 import { fmt, pct, dt, isoToday } from './engine.js';
 import { essencial, mais, abre, comFoco } from './mais.js';
 import { typedNum } from './csv.js';
-import { RETORNOS, VAZIO, loadEmp, saveEmp } from './empresas-precos.js';
+import { RETORNOS, VAZIO, LADO, loadEmp, saveEmp } from './empresas-precos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => ` tabindex="0" data-tip="${esc(JSON.stringify(t))}"`;
@@ -55,15 +55,26 @@ export function procura(lista, q, max = 8) {
   return (inteiras.length ? inteiras : L).sort((a, b) => a[0] - b[0]).slice(0, max).map(([, c]) => c);
 }
 
-const SIMB = { USD: '$', EUR: '€', GBP: '£' };
-// ui: { t, ret, precos, and of this visit: txt (what is in the price field), erro, demo }.
+const SIMB = { USD: '$', EUR: '€', GBP: '£' }, simbolo = (m) => SIMB[m] || m;
+const milhoes = (s) => ' M' + (s.length > 1 ? ' ' : '') + s;
+const emMilhoes = (s) => (v) => (!has(v) ? 'n/d' : Math.abs(v) >= 1000 ? fmt(v / 1000, 1) + ' mil' + milhoes(s) : fmt(v, 0) + milhoes(s));
+// The price over the profit of one share, in the currency of the accounts; null without one of them, or without a profit.
+const perDe = (B, px, c) => (px && c.lpa > 0 && B.cambio[c.moeda] > 0 ? px.p * B.cambio[c.moeda] / c.lpa : null);
+// How much the profit grew a year over the last ANOS closed ones, in %. Null when one end had no profit, or when the
+// company split off a business in between: the two years are not of the same company.
+export function lucroAnos(c) {
+  const L = c.anos || [], b = L[L.length - 1], a = L[L.length - 1 - ANOS];
+  if (!a || !(a.lucro > 0) || !(b.lucro > 0) || Math.abs(days(a.fim, b.fim) - 365.25 * ANOS) >= 20 || (c.quebra && a.fim < c.quebra)) return null;
+  return ((b.lucro / a.lucro) ** (1 / ANOS) - 1) * 100;
+}
+// ui: { t, ret, precos, lado, and of this visit: txt (what is in the price field), erro, demo }.
 export function empVM(B, ui, hoje) {
-  const c = B.E.get(ui.t) || B.lista[0], s = SIMB[c.moeda] || c.moeda, M = Object.fromEntries(Object.entries(MEDIDAS).map(([k, f]) => [k, f(c)])), milhoes = ' M' + (s.length > 1 ? ' ' : '') + s;
-  const mm = (v) => (!has(v) ? 'n/d' : Math.abs(v) >= 1000 ? fmt(v / 1000, 1) + ' mil' + milhoes : fmt(v, 0) + milhoes), num = (v) => (has(v) ? fmt(v, 2) + ' ' + s : 'n/d'), per100 = (v) => (has(v) ? pct(v) : 'n/d');
+  const c = B.E.get(ui.t) || B.lista[0], s = simbolo(c.moeda), M = Object.fromEntries(Object.entries(MEDIDAS).map(([k, f]) => [k, f(c)]));
+  const mm = emMilhoes(s), num = (v) => (has(v) ? fmt(v, 2) + ' ' + s : 'n/d'), per100 = (v) => (has(v) ? pct(v) : 'n/d');
   const antes = { ...c, vendas: c.vendas0, vendas0: null, lucro: c.lucro0, cfo: c.cfo0, invest: c.invest0 }, livre = livreDe(c), perda = has(c.lucro) && c.lucro <= 0, NA = 'não se aplica';
   const lug = (k, acima, abaixo) => { const p = lugar(B.U[k], M[k]); return p === null ? '' : p >= 50 ? acima + ' ' + p + '% delas' : abaixo + ' ' + (100 - p) + '% delas'; };
   const linhas = [
-    ['Vendas', has(c.vendas) ? 'O que faturou. 1 mil' + milhoes + ' são mil milhões.' : 'As contas não dão um total.', mm(c.vendas), mm(c.vendas0), lug('cresc', 'cresce mais do que', 'cresce menos do que')],
+    ['Vendas', has(c.vendas) ? 'O que faturou. 1 mil' + milhoes(s) + ' são mil milhões.' : 'As contas não dão um total.', mm(c.vendas), mm(c.vendas0), lug('cresc', 'cresce mais do que', 'cresce menos do que')],
     ['Margem líquida', 'De cada 100 ' + s + ' vendidos, quanto fica em lucro.', per100(M.margem), per100(MEDIDAS.margem(antes)), lug('margem', 'maior do que', 'menor do que')],
     ['Lucro por ação', 'O lucro a dividir por todas as ações.', num(c.lpa), num(c.lpa0), ''],
     c.financeira ? ['Caixa livre', 'Num banco ou numa seguradora, o dinheiro dos clientes passa por estas contas.', NA, '', '']
@@ -84,9 +95,7 @@ export function empVM(B, ui, hoje) {
   ].filter(Boolean);
 
   // The price: typed in euros, over the profit of the same twelve months in the currency of the accounts.
-  const px = ui.precos[c.t] || null, taxa = B.cambio[c.moeda], per = px && c.lpa > 0 && taxa > 0 ? px.p * taxa / c.lpa : null, L = c.anos || [];
-  const a5 = L[L.length - 1], a0 = L[L.length - 1 - ANOS], seguidos = a5 && a0 && Math.abs(days(a0.fim, a5.fim) - 365.25 * ANOS) < 20;
-  const c5 = seguidos && a0.lucro > 0 && a5.lucro > 0 && !(c.quebra && a0.fim < c.quebra) ? ((a5.lucro / a0.lucro) ** (1 / ANOS) - 1) * 100 : null;
+  const px = ui.precos[c.t] || null, taxa = B.cambio[c.moeda], per = perDe(B, px, c), L = c.anos || [], c5 = lucroAnos(c);
   const cota = {
     sem: !has(c.lpa) ? 'As contas desta empresa não trazem o lucro por ação num só número, quase sempre por ter mais do que um tipo de ação. Sem ele, esta conta não se faz.' : c.lpa <= 0 ? 'A empresa não teve lucro nestes 12 meses, por isso esta conta não se faz.' : '',
     txt: ui.txt !== undefined ? ui.txt : px ? fmt(px.p, 2) : '', erro: ui.erro || '', tem: !!px, ref: px ? 'Preço que escreveste a ' + dt(px.d) + '.' : '', per: per === null ? '' : fmt(per, 1),
@@ -108,6 +117,42 @@ export function empVM(B, ui, hoje) {
     ate: dt(c.ate), periodo: 'Contas até ' + dt(c.ate) + ', entregues a ' + dt(c.entregue) + '. Lidas nos dados da SEC a ' + dt(B.feito) + '.' + (ui.demo ? ' São as verdadeiras, também na demonstração.' : ''),
     fontes: Object.keys(NOME).filter((k) => F[k]).map((k) => ({ n: NOME[k], form: F[k].form, ate: dt(F[k].ate), entregue: dt(F[k].entregue), tag: F[k].tag, url: 'https://www.sec.gov/Archives/edgar/data/' + c.cik + '/' + F[k].accn.replace(/-/g, '') + '/' })),
   };
+}
+
+// Side by side: the company on the page and up to LADO others that the user picked, each figure the one of its own page.
+// Nobody wins: a bar shows the place among the largest American ones, the fuller the better, and a figure that is missing
+// or does not apply has neither bar nor place. What to know about each company goes with the table.
+export const aoLado = (B, ui, t) => [...new Set([t, ...(ui.lado || []).filter((x) => B.E.has(x))])].slice(0, LADO + 1);
+export function ladoVM(B, ui, hoje) {
+  const T = aoLado(B, ui, (B.E.get(ui.t) || B.lista[0]).t), C = T.map((t) => B.E.get(t)), px = C.map((c) => ui.precos[c.t] || null), per = C.map((c, i) => perDe(B, px[i], c));
+  const euros = new Set(C.map((c) => c.moeda)).size > 1, mm = emMilhoes(euros ? '€' : simbolo(C[0].moeda)), sinal = (v) => (v >= 0 ? '+' : '') + pct(v);
+  const nd = { nil: 'n/d' }, na = { nil: 'não se aplica' };
+  const medida = (k, txt) => (c) => { const v = MEDIDAS[k](c), p = lugar(B.U[k], v); return v === null ? (c.financeira && (k === 'livre' || k === 'divida') ? na : nd) : { ...txt(v), p: k === 'divida' ? 100 - p : p }; };
+  const linhas = [
+    ['Vendas', euros ? 'em 12 meses, em euros' : 'em 12 meses', (c) => { const v = !has(c.vendas) ? null : euros ? c.vendas / B.cambio[c.moeda] : c.vendas; return has(v) ? { v: mm(v) } : nd; }],
+    ['Crescimento', 'das vendas, face aos 12 meses anteriores', medida('cresc', (v) => ({ v: sinal(v) }))],
+    ['Margem líquida', 'lucro em cada 100 de vendas', medida('margem', (v) => ({ v: pct(v) }))],
+    ['Caixa livre', 'em cada 100 de vendas', medida('livre', (v) => ({ v: pct(v) }))],
+    ['Dívida', 'anos de caixa livre para a pagar', medida('divida', (v) => (v === SEM ? { nil: 'sem caixa livre' } : v === 0 ? { v: 'nenhuma' } : { v: fmt(v, 1) }))],
+    ['Lucro em ' + ANOS + ' anos', 'crescimento por ano', (c) => { const v = lucroAnos(c); return v === null ? nd : { v: sinal(v) }; }],
+    ['Dividendo', 'parte do lucro', (c) => (c.dps === 0 ? { nil: 'nenhum' } : !has(c.dps) || !has(c.lpa) ? nd : c.lpa > 0 ? { v: pct(c.dps / c.lpa * 100, 0) } : { nil: 'sem lucro' })],
+    ['Preço', 'vezes o lucro de 12 meses', (c, i) => (!has(c.lpa) ? nd : c.lpa <= 0 ? { nil: 'sem lucro' } : per[i] === null ? { nil: 'sem preço', escreve: c.t, nome: c.nome } : { v: fmt(per[i], 1) })],
+    px.some(Boolean) && ['Dividendo por 100 €', 'num ano, antes de impostos', (c, i) => (c.dps === 0 ? { nil: 'nenhum' } : !has(c.dps) ? nd : !px[i] ? { nil: 'sem preço' } : { v: fmt(c.dps / (px[i].p * B.cambio[c.moeda]) * 100, 2) + ' €' })],
+    ['Contas até', 'mês e ano', (c) => ({ v: dt(c.ate).slice(3) })],
+  ].filter(Boolean).map(([nome, sub, f]) => ({ nome, sub, cel: C.map(f) }));
+  const saber = C.map((c) => { const v = empVM(B, { ...ui, t: c.t }, hoje); return { nome: c.nome, t: [...v.avisos.map((a) => a[0]), v.cota.velho && 'Preço escrito há mais de ' + PRECO_VELHO + ' dias', v.cota.estranho && 'Preço por confirmar'].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join('; ') }; }).filter((x) => x.t);
+  return { cols: C.map((c) => ({ t: c.t, nome: c.nome })), linhas, saber, n: B.n, cheio: C.length > LADO, sugere: B.lista.filter((c) => ui.precos[c.t] && !T.includes(c.t)).slice(0, 6).map((c) => ({ t: c.t, nome: c.nome })) };
+}
+export function ladoSec(L) {
+  const cel = (x) => (x.nil ? `<span class="nil">${x.nil}</span>` : `<b>${esc(x.v)}</b>`) + (x.p ? `<span class="lbar" aria-hidden="true"><i style="width:${x.p}%"></i></span><small><span class="lx">à frente de </span>${x.p}%</small>` : '') + (x.escreve ? `<small class="soecra"><button type="button" class="textbtn" data-preco="${esc(x.escreve)}" aria-label="Escrever o preço da ${esc(x.nome)}">Escrever</button></small>` : '');
+  const tabela = L.cols.length < 2 ? '' : `<div class="rcmp curta cen lado${L.cheio ? ' cheio' : ''}"><table class="n"><thead><tr><th scope="col"><span class="vh">Número</span></th>${L.cols.map((c, i) => `<th scope="col"><span class="t d"><span class="lx">${esc(c.nome)}</span>${L.cheio ? `<span class="simb" aria-hidden="true">${esc(c.t)}</span>` : ''}</span>${i ? `<span class="nm soecra"><button type="button" class="textbtn" data-emp="${esc(c.t)}" aria-label="Abrir a ${esc(c.nome)}">Abrir</button> <button type="button" class="textbtn" data-tira="${esc(c.t)}" aria-label="Tirar a ${esc(c.nome)}">Tirar</button></span>` : ''}</th>`).join('')}</tr></thead><tbody>${L.linhas.map((l) => `<tr class="ci"><th scope="row">${esc(l.nome)}${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</th>${l.cel.map((x) => `<td>${cel(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+<p class="fine">A barra é o lugar entre ${L.n} das maiores dos EUA: quanto mais cheia, mais a empresa cresce, mais ganha ou menos deve do que as outras. A margem, a caixa livre e a dívida só se comparam bem entre empresas do mesmo ramo.</p>
+${L.saber.length ? `<div class="notes"><div class="note warn"><b>Antes de comparares</b>${L.saber.map((x) => `<span class="lsab">${esc(x.nome)}: ${esc(x.t)}.</span>`).join('')}</div></div>` : ''}`;
+  const juntar = L.cheio ? '<p class="hint soecra">São quatro, o máximo. Tira uma para juntares outra.</p>' : `<form class="epq soecra" id="epJF" role="search"><label class="fld"><span>Juntar uma empresa</span><input class="in" id="epJ" type="search" autocomplete="off" spellcheck="false" placeholder="Nome ou símbolo"></label><div id="epJR" role="status"></div></form>
+${L.sugere.length ? `<div class="segs soecra" role="group" aria-label="Juntar uma das que têm preço escrito por ti"><span>Com preço teu</span>${L.sugere.map((c) => `<button type="button" class="seg" data-junta="${esc(c.t)}">${esc(c.nome)}</button>`).join('')}</div>` : ''}`;
+  return `<section class="hcard${tabela ? '' : ' soecra'}" id="empresas-lado"><div class="hh"><h2 id="epLado" tabindex="-1">Lado a lado</h2></div>
+${tabela || `<p class="hint soecra">Compara a ${esc(L.cols[0].nome)} com até três empresas, número a número.</p>`}
+${juntar}</section>`;
 }
 
 // One measure, year by year: bars from the zero line, one colour; the years before a split-off are paler. The last value
@@ -136,7 +181,7 @@ ${q.pede ? `<div class="stats"><div class="stat"><div class="fig n">${q.per}</di
 <p class="fine">${[q.c5 && 'Nos últimos ' + ANOS + ' anos fechados, o lucro total ' + q.c5 + ' por ano.', 'A conta deixa de fora os dividendos, os impostos e o câmbio.', q.cambio].filter(Boolean).map(esc).join(' ')}</p>` : ''}</section>`;
 }
 
-export function renderEmp(el, vm) {
+export function renderEmp(el, vm, L = null) {
   const A = vm.anos, X = mais('empresas', [
     A.length && { id: 'anos', t: 'Os anos em tabela', v: A[0].ano + ' a ' + A[A.length - 1].ano, html: `<div class="htbl"><table class="n"><thead><tr><th>Ano até</th><th class="r">Vendas</th><th class="r">Lucro</th><th class="r">Margem</th>${vm.financeira ? '' : '<th class="r">Caixa livre</th>'}</tr></thead><tbody>${A.slice().reverse().map((a) => `<tr><td>${dt(a.fim)}</td><td class="r">${vm.mm(a.vendas)}</td><td class="r">${vm.mm(a.lucro)}</td><td class="r">${has(a.lucro) && a.vendas > 0 ? pct(a.lucro / a.vendas * 100) : 'n/d'}</td>${vm.financeira ? '' : `<td class="r">${vm.mm(a.livre)}</td>`}</tr>`).join('')}</tbody></table></div>` },
     { id: 'fontes', t: 'De que relatório vem cada número', v: vm.fontes.length + (vm.fontes.length === 1 ? ' número' : ' números'), html: `<div class="htbl"><table class="n"><thead><tr><th>Número</th><th>Relatório</th><th>Até</th><th>Entregue</th><th>Nome nas contas</th></tr></thead><tbody>${vm.fontes.map((f) => `<tr><td>${esc(f.n)}</td><td><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.form)}</a></td><td>${f.ate}</td><td>${f.entregue}</td><td class="tag1">${esc(f.tag)}</td></tr>`).join('')}</tbody></table></div><p class="fine">10-K é o relatório anual, 10-Q o trimestral e 20-F o anual de uma empresa de fora dos EUA, entregues à SEC, o regulador americano. Nome oficial: ${esc(vm.oficial)}. Símbolo: ${esc(vm.t)}.</p>` },
@@ -145,6 +190,7 @@ export function renderEmp(el, vm) {
   const minis = barras(vm, 'vendas', 'Vendas') + barras(vm, 'lucro', 'Lucro') + barras(vm, 'livre', 'Caixa livre');
   el.innerHTML = `${vm.vistas.length ? `<div class="segs soecra" role="group" aria-label="As que têm preço escrito por ti">${vm.vistas.map((e) => `<button type="button" class="seg" data-emp="${esc(e.t)}" aria-pressed="${e.sel}">${esc(e.nome)}</button>`).join('')}</div>` : ''}
 <h2 id="epNome" tabindex="-1">${esc(vm.nome)}${vm.nome === vm.t ? '' : ` <small>${esc(vm.t)}</small>`}</h2>
+${L ? `<p class="soecra"><button type="button" class="textbtn" id="epVai">${L.cols.length < 2 ? 'Comparar com outras empresas' : 'Lado a lado com ' + esc(L.cols.slice(1).map((c) => c.nome).join(', ').replace(/, ([^,]*)$/, ' e $1'))}</button></p>` : ''}
 ${essencial(vm.frase)}
 <div class="ptbl etbl"><table class="n"><thead><tr><th><span class="vh">Número</span></th><th class="r">12 meses até ${vm.ate}</th><th class="r">12 anteriores</th><th>Face a ${vm.n} das maiores dos EUA</th></tr></thead><tbody>${vm.linhas.map(([a, b, v, w, l]) => `<tr><td><b>${esc(a)}</b><small>${esc(b)}</small></td><td class="r" data-l="12 meses"><b>${esc(v)}</b></td><td class="r" data-l="12 anteriores">${esc(w)}</td><td data-l="Face às maiores">${esc(l)}</td></tr>`).join('')}</tbody></table></div>
 <p class="fine">${esc(vm.periodo)}</p>
@@ -153,11 +199,12 @@ ${precoSec(vm)}
 ${minis ? `<section class="hcard" id="empresas-graficos"><div class="hh"><h2>Ano a ano</h2><span class="state none">anos fechados</span></div>
 <div class="minis">${minis}</div>
 ${vm.quebra ? `<p class="fine">Antes de ${vm.quebra}, a cor clara: as vendas desses anos incluem negócios que a empresa já separou, e não se comparam com as seguintes.</p>` : ''}</section>` : ''}
+${L ? ladoSec(L) : ''}
 ${X.ver}
 ${X.area}`;
 }
 
-const lista = (L, q, n) => (!q.trim() ? '' : L.length ? L.map((c) => `<button type="button" class="epr" data-emp="${esc(c.t)}"><b>${esc(c.nome)}</b><span>${esc(c.t)}</span></button>`).join('') : '<p class="hint">Nenhuma empresa com esse nome ou símbolo. A lista tem ' + n + ' das maiores cotadas nos EUA e algumas europeias.</p>');
+const lista = (L, q, n, faz = 'emp') => (!q.trim() ? '' : L.length ? L.map((c) => `<button type="button" class="epr" data-${faz}="${esc(c.t)}"><b>${esc(c.nome)}</b><span>${esc(c.t)}</span></button>`).join('') : '<p class="hint">Nenhuma empresa com esse nome ou símbolo. A lista tem ' + n + ' das maiores cotadas nos EUA e algumas europeias.</p>');
 
 // Opens the page: called once, by main.js. In the demo nothing is kept.
 export async function mountEmpresas(el, { demo = false, store = globalThis.localStorage } = {}) {
@@ -166,7 +213,7 @@ export async function mountEmpresas(el, { demo = false, store = globalThis.local
   let B = null;
   try { const r = await fetch('empresas.json'); if (r.ok) B = prepara(await r.json()); } catch { /* said below */ }
   if (!B) { estado('<b>As contas das empresas não chegaram.</b> As outras páginas não dependem delas. Recarrega o Folio para tentar outra vez.'); return; }
-  const ui = demo ? { ...VAZIO, precos: {}, demo } : loadEmp(store);
+  const ui = demo ? { ...VAZIO, precos: {}, lado: [], demo } : loadEmp(store);
   el.innerHTML = `<div data-nomask>
 <form class="epq soecra" id="epQF" role="search"><label class="fld"><span>Procurar uma empresa</span><input class="in" id="epQ" type="search" autocomplete="off" spellcheck="false" placeholder="Nome ou símbolo, por exemplo Apple ou AAPL"></label><div id="epR" role="status"></div></form>
 <div id="epCorpo"></div>
@@ -174,23 +221,39 @@ export async function mountEmpresas(el, { demo = false, store = globalThis.local
   const $ = (s) => el.querySelector(s), Q = $('#epQ');
   const pinta = () => comFoco(() => {
     const a = document.activeElement, on = a && $('#epCorpo').contains(a) ? a : null, keep = !on ? '' : on.id ? '#' + on.id : on.dataset.ret ? `[data-ret="${on.dataset.ret}"]` : '';
-    renderEmp($('#epCorpo'), empVM(B, ui, isoToday()));
+    renderEmp($('#epCorpo'), empVM(B, ui, isoToday()), ladoVM(B, ui, isoToday()));
     if (keep && $(keep)) $(keep).focus();
   });
   // False when this browser would not keep it: the page goes on with it for the visit and says so.
   const guarda = () => demo || saveEmp(ui, store);
   const mostra = () => { $('#epR').innerHTML = lista(procura(B.lista, Q.value), Q.value, B.n); };
-  const escolhe = (t) => { ui.t = t; delete ui.txt; ui.erro = ''; guarda(); Q.value = ''; mostra(); pinta(); $('#epNome').focus(); };
+  // Opening one of the companies side by side only changes places with the one on the page: they stay together.
+  const aqui = () => (B.E.get(ui.t) || B.lista[0]).t;
+  const escolhe = (t) => { const a = aqui(); if (t !== a) ui.lado = ui.lado.map((x) => (x === t ? a : x)); ui.t = t; delete ui.txt; ui.erro = ''; guarda(); Q.value = ''; mostra(); pinta(); $('#epNome').focus(); };
   Q.addEventListener('input', mostra);
   $('#epQF').addEventListener('submit', (e) => { e.preventDefault(); const c = procura(B.lista, Q.value, 1)[0]; if (c) escolhe(c.t); });
-  el.addEventListener('input', (e) => { if (e.target.id === 'epPreco') ui.txt = e.target.value; });
+  // Side by side: the others are kept with the one on the page; the search leaves out the ones that are already there.
+  const poeLado = (L) => { const t = aqui(); Object.assign(ui, { t, lado: L.filter((x) => x !== t).slice(0, LADO) }); guarda(); pinta(); $('#epLado').focus(); };
+  const junta = (t) => poeLado([...aoLado(B, ui, aqui()), t]);
+  const outras = (q, max) => { const T = aoLado(B, ui, aqui()); return procura(B.lista.filter((c) => !T.includes(c.t)), q, max); };
+  el.addEventListener('input', (e) => {
+    if (e.target.id === 'epPreco') ui.txt = e.target.value;
+    if (e.target.id !== 'epJ') return;
+    const q = e.target.value, L = outras(q);
+    $('#epJR').innerHTML = !L.length && procura(B.lista, q).length ? '<p class="hint">Já está na comparação.</p>' : lista(L, q, B.n, 'junta');
+  });
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-emp],[data-ret]');
+    if (e.target.id === 'epVai') { (aoLado(B, ui, aqui()).length < 2 ? $('#epJ') : $('#epLado')).focus(); return; }
+    const b = e.target.closest('[data-emp],[data-ret],[data-junta],[data-tira],[data-preco]'), d = b && b.dataset;
     if (!b) return;
-    if (b.dataset.emp) { escolhe(b.dataset.emp); return; }
+    if (d.emp) { escolhe(d.emp); return; }
+    if (d.junta) { junta(d.junta); return; }
+    if (d.tira) { poeLado(ui.lado.filter((x) => x !== d.tira)); return; }
+    if (d.preco) { escolhe(d.preco); $('#epPreco').focus(); return; }
     ui.ret = Number(b.dataset.ret); guarda(); pinta();
   });
   el.addEventListener('submit', (e) => {
+    if (e.target.id === 'epJF') { e.preventDefault(); const c = outras($('#epJ').value, 1)[0]; if (c) junta(c.t); return; }
     if (e.target.id !== 'epForm') return;
     e.preventDefault();
     const t = empVM(B, ui, isoToday()).t, txt = $('#epPreco').value.trim(), v = typedNum(txt);
