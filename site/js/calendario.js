@@ -204,7 +204,7 @@ export function calVM(C, M, S, inst) {
     + (passo ? ' Tens um passo por fazer.' : '') + (decide ? ' Tens uma decisão por tomar.' : '') + (porConf ? ' Há ' + (porConf === 1 ? 'um ponto' : porConf + ' pontos') + ' por confirmar.' : '') };
 
   const falta = [!pl && 'o plano', !pf && 'o perfil', !S.cenario && 'o cenário base', !rv && 'as revisões'].filter(Boolean);
-  return { frase, perto: perto.map(ver), depois: items.filter((x) => x[2] !== 'feito' && !perto.includes(x)).map(ver), feito: cal.filter((c) => c.st === 'feito'), cal, cons, conf: aberto, feitos, irs: { ano: +Y, txt: irsP.join('; ') }, falta: falta.length ? 'Para completar o calendário, falta definir ' + joinE(falta) + '.' : '' };
+  return { frase, temAcoes: C.temAcoes, perto: perto.map(ver), depois: items.filter((x) => x[2] !== 'feito' && !perto.includes(x)).map(ver), feito: cal.filter((c) => c.st === 'feito'), cal, cons, conf: aberto, feitos, irs: { ano: +Y, txt: irsP.join('; ') }, falta: falta.length ? 'Para completar o calendário, falta definir ' + joinE(falta) + '.' : '' };
 }
 
 export function renderCal(el, vm) {
@@ -219,7 +219,7 @@ export function renderCal(el, vm) {
 <li>No computador, abre o Google Calendar e cria um calendário novo, por exemplo «Folio». Assim as datas ficam separadas das tuas.</li>
 <li>Nas definições, em Importar e exportar, escolhe o ficheiro e o calendário «Folio», e importa. A Google só deixa importar num computador; depois, as datas aparecem também no telemóvel com a mesma conta.</li>
 <li>Para receberes avisos, liga nas definições desse calendário as notificações de eventos de dia inteiro. O ficheiro pede um aviso na véspera, mas a Google pode não o usar.</li></ol>
-<p class="fine">O ficheiro tem os próximos ${ANOS_ICS} anos: prazos do IRS, lotes que passam 2, 5 ou 8 anos, revisões e lembretes com data. Não leva valores nem unidades, mas leva o nome do ETF, a data de compra de cada lote e os lembretes tal como os escreveste. Não se atualiza sozinho: se venderes ou mudares as revisões ou os lembretes, elimina o calendário «Folio», cria-o de novo e importa outro ficheiro. Sem mudanças, basta fazê-lo de ${ANOS_ICS} em ${ANOS_ICS} anos.</p></details>
+<p class="fine">O ficheiro tem os próximos ${ANOS_ICS} anos: prazos do IRS, lotes que passam 2, 5 ou 8 anos, revisões e lembretes com data. Não leva valores nem unidades, mas leva o nome ${vm.temAcoes ? 'do título' : 'do ETF'}, a data de compra de cada lote e os lembretes tal como os escreveste. Não se atualiza sozinho: se venderes ou mudares as revisões ou os lembretes, elimina o calendário «Folio», cria-o de novo e importa outro ficheiro. Sem mudanças, basta fazê-lo de ${ANOS_ICS} em ${ANOS_ICS} anos.</p></details>
 <div role="status"></div></div>` },
     vm.cons.length && { id: 'conselhos', t: 'Conselhos', v: n(vm.cons, 'conselho', 'conselhos'), html: `<div class="ctiles">${vm.cons.map((t, i) => `<p class="ctile ${tones[i % 3]}">${esc(t)}</p>`).join('')}</div>` },
     vm.feito.length && { id: 'feito', t: 'O que já fizeste desde o início do plano', v: n(vm.feito, 'registo', 'registos'), html: lista(vm.feito) },

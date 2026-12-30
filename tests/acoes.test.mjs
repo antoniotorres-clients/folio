@@ -13,6 +13,12 @@ import { fichas, semVM } from '../site/js/semelhancas.js';
 import { doCsv } from '../site/js/sugestao.js';
 import { norm, recoVM } from '../site/js/recomendacoes.js';
 import { calcVM, renderCalculos } from '../site/js/calculos.js';
+import { posVM, renderPos } from '../site/js/posicoes.js';
+import { linhasIrs, vendasIrsVM } from '../site/js/vendasirs.js';
+import { fiscVM } from '../site/js/fiscalidade.js';
+import { evoVM, renderEvo } from '../site/js/evolucao.js';
+import { calVM, renderCal } from '../site/js/calendario.js';
+import { applyQuotes, reportVM } from '../site/js/refresh.js';
 
 const APPLE = 'US0378331005', SAP = 'DE0007164600', ACCENTURE = 'IE00B4BNMY34', GALP = 'PTGAL0AM0009', VWCE = 'IE00BK5BQT80', NOVO = 'IE00TEST0001';
 const TODAY = '2026-12-30', AGORA = new Date(TODAY + 'T12:00:00Z');
@@ -20,7 +26,7 @@ const { model: M, settings: S, fechos: F } = demoAcoes(AGORA), inst = makeInst({
 
 test('a share is told by the class in the export: short name, country of its ISIN, no TER', () => {
   const i = makeInst({}, { [APPLE]: 'STOCK', [SAP]: 'stock' }), a = i(APPLE, 'Apple Inc.'), s = i(SAP, 'SAP SE');
-  assert.deepEqual([a.tk, a.nome, a.classe, a.acao, a.eua, a.ter, a.terN], ['Apple', 'Apple Inc.', 'Ações', true, 100, 'não tem', null]);
+  assert.deepEqual([a.tk, a.nome, a.classe, a.acao, a.eua, a.ter, a.terN], ['Apple', 'Apple Inc.', 'Ações', true, 100, 'sem', null]);
   assert.deepEqual([s.tk, s.acao, s.eua], ['SAP', true, 0]);
   assert.equal(i(APPLE).tk, APPLE, 'without a name, the ISIN');
   // A name that has a word of a fund does not make it one.
@@ -114,6 +120,75 @@ test('Recomendações never takes a share for an ETF: not the one that diversifi
   assert.ok(v.cen.produtos.some((q) => q.tk === 'DIV1'), 'the European fund of the base diversifies, although SAP is held and has no US weight');
   assert.ok(!v.cen.produtos.some((q) => M.classes[q.isin]));
   assert.ok(!/(Apple|SAP|Accenture|Galp Energia)[^.]* de fora: já/.test(JSON.stringify(v)));
+});
+
+test('Posições: a share by its name in the wide column, no TER asked for, and sentences about positions', () => {
+  const v = posVM(C, M, S, inst), a = v.rows.find((r) => r.isin === APPLE), html = {};
+  assert.deepEqual([a.curto, a.classe, a.ter, a.eua], ['Apple', 'Ação de uma empresa', 'sem', '100%']);
+  assert.equal(v.frase.t, 'As tuas posições valem 3.713,40 € mais do que pagaste (+10,8%). A perder: Accenture e Galp Energia.');
+  assert.deepEqual([v.semTer, v.semEua], [[], []]);
+  // The yearly cost is that of the funds alone, the same as in the plain demo; the commissions are of the 19 orders, 1 € each.
+  const X = demoModel(AGORA), x = posVM(calc(X.model, makeInst({})), X.model, X.settings, makeInst({}));
+  assert.equal(v.ano, x.ano);
+  assert.match(v.custos, /Em comissões de ordens pagaste 19,00 €, em 19 ordens/);
+  renderPos(html, v);
+  assert.match(html.innerHTML, /aria-label="Apple: detalhe"><span class="tk" style="[^"]+"><\/span><span class="tx"><span class="nm">Apple<\/span><small>Ação de uma empresa</);
+  assert.match(html.innerHTML, /<small>US0378331005 · Ação<\/small>/, 'short beside the ISIN: the whole table has 9 columns');
+  assert.match(html.innerHTML, /8 posições[\s\S]*Quanto custa a carteira/);
+  // A share alone, and one that is the largest position.
+  const so = { ...M, tx: M.tx.filter((t) => t.isin === GALP) }, g = posVM(calc(so, inst), so, S, inst);
+  assert.equal(g.frase.t, 'A tua posição vale 551,00 € menos do que pagaste (-55,0%).');
+  assert.deepEqual(g.stats.slice(0, 2).map((s) => s[1]), ['das ações estão em Galp Energia, a maior posição', 'do património em Galp Energia']);
+});
+
+test('the line under the title of Posições comes back when there is no share', () => {
+  const intro = { textContent: 'Cada fundo que tens.' }, el = { parentElement: { querySelector: () => intro } }, X = demoModel(AGORA);
+  renderPos(el, posVM(C, M, S, inst));
+  assert.match(intro.textContent, /^Cada posição que tens/);
+  renderPos(el, posVM(calc(X.model, makeInst({})), X.model, X.settings, makeInst({})));
+  assert.equal(intro.textContent, 'Cada fundo que tens.');
+});
+
+test('the sale of a share goes in the return with code G01, in either annex, and its IRS is right', () => {
+  const op = (t, d, un, amt) => ({ d, t, isin: APPLE, un, amt, fee: 1, tax: 0 });
+  // 10 bought at 140 € and 1 € of commission; 4 sold at 200 €: 799 - 4 x 140,10 = 238,60 € of gain.
+  const uma = (venda) => ({ ref: '2026-12-01', nomes: { [APPLE]: 'Apple Inc.' }, classes: { [APPLE]: 'STOCK' }, precos: {}, mov: [{ d: '2023-03-01', t: 'DEP', v: 5000 }], tx: [op('B', '2023-03-03', 10, 1401), op('S', venda, 4, 800)] });
+  for (const [venda, anexo, contra] of [['2026-09-10', 'G', '620'], ['2026-01-10', 'J', '276']]) {
+    const m = uma(venda), s = { ...S, sucursal: '2026-02-01' }, i = makeInst({}, m.classes), c = calc(m, i), [l] = linhasIrs(c, m, s, i);
+    assert.deepEqual([l.tk, l.anexo, l.codigo, l.aberto, l.contra, l.fonte, l.rea, l.aq, l.desp], ['Apple', anexo, 'G01', 'Sim', contra, '840', 800, 560, 1.4]);
+    assert.ok(!/não reconhece/.test(JSON.stringify(vendasIrsVM(c, m, s, i, {}))));
+    // More than 2 years: 10% left out. 238,60 x 0,9 x 28% = 60,13 €.
+    assert.match(fiscVM(c, m, s, { tax: 0 }).frase.t, /60,13 €/);
+  }
+});
+
+test('Fiscalidade says the code of shares next to those of the funds, also after the last one is sold', () => {
+  const diz = (m, i) => JSON.stringify(fiscVM(calc(m, i), m, S, { tax: 0 })), G01 = /Estes códigos são os dos fundos: a venda de ações de uma empresa leva o código G01/;
+  assert.match(diz(M, inst), G01);
+  // Through the German entity, the countries listed next to code G20 are those of the funds only.
+  const alema = JSON.stringify(fiscVM(C, { ...M, mig: [] }, { ...S, sucursal: 'alema' }, { tax: 0 }));
+  assert.match(alema, /\(código G20; país da fonte 372 para SXR8, VWCE, IWDA; 442 para XEON\)/);
+  const vendida = { ...M, tx: M.tx.filter((t) => !M.classes[t.isin] || t.isin === APPLE).concat({ d: M.ref, t: 'S', isin: APPLE, un: 6, amt: 1380, fee: 1, tax: 0 }) };
+  assert.ok(!calc(vendida, inst).pos.some((p) => p.acao));
+  assert.match(diz(vendida, inst), G01);
+  assert.doesNotMatch(diz(demoModel(AGORA).model, makeInst({})), /G01/);
+});
+
+test('a quote refused for a share says that it may be a split; for a fund, the message is the same as ever', () => {
+  const r = applyQuotes({ ...M, precos: { [APPLE]: { p: 200, d: '2026-12-28' }, [VWCE]: { p: 100, d: '2026-12-28' } } },
+    { precos: { [APPLE]: { p: 100, ts: Date.parse('2026-12-29T16:00:00Z') / 1000, bolsa: 'XETRA' }, [VWCE]: { p: 50, ts: Date.parse('2026-12-29T16:00:00Z') / 1000, bolsa: 'XETRA' } } }, [APPLE, VWCE]);
+  const h = reportVM({ isins: [APPLE, VWCE], res: r.res, ans: { precos: {}, falhas: {} }, tk: (i) => inst(i, M.nomes[i]).tk, acao: (i) => !!inst(i).acao, old: () => undefined, ref: M.ref, today: TODAY, h: '10:00' }).rows[0].html;
+  assert.match(h, /<b>Apple<\/b>: a cotação está 50% longe do preço anterior e não foi aplicada: numa ação, pode ser um dia de resultados ou um desdobramento\. Confirma na app as unidades e o preço, e escreve-o em Dados\./);
+  assert.match(h, /<b>VWCE<\/b>: a cotação está 50% longe do preço anterior e não foi aplicada: confirma o preço em Dados\./);
+});
+
+test('Evolução and Calendário speak of securities when there are shares, and of ETFs when there are none', () => {
+  const X = demoModel(AGORA), i0 = makeInst({}), c0 = calc(X.model, i0), txt = (f) => { const el = {}; f(el); return el.innerHTML; };
+  const evo = (m, c, i) => txt((el) => renderEvo(el, evoVM(m, c, i))), cal = (m, c, i) => txt((el) => renderCal(el, calVM(c, m, S, i)));
+  assert.match(evo(M, C, inst), /fechos mensais de cada título, até um ano/);
+  assert.match(cal(M, C, inst), /leva o nome do título, a data/);
+  assert.match(evo(X.model, c0, i0), /fechos mensais de cada ETF, até um ano/);
+  assert.match(cal(X.model, c0, i0), /leva o nome do ETF, a data/);
 });
 
 test('the Ficha Técnica says what changes with shares, all of it marked', () => {

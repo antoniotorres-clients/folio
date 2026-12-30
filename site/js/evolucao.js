@@ -100,7 +100,7 @@ export function evoVM(M, C, inst, F = null) {
       l.push(['Títulos ao custo', f(cost, 2) + ' €'], ['Títulos a valor de mercado', f(mk, 2) + ' €', tone(mk - cost)]);
       l.push(['Total face aos depósitos', sg(tit + din - dep) + ' €', tone(tit + din - dep)]);
     } else l.push(['Total a custo face aos depósitos', sg(tit + din - dep) + ' €', tone(tit + din - dep)]);
-    const note = base === 'custo' ? (end === lastDay(ym) ? 'Títulos ao custo de compra: falta o fecho deste mês de algum ETF.' : 'Títulos ao custo de compra: o mês ainda não fechou.') : '';
+    const note = base === 'custo' ? (end === lastDay(ym) ? 'Títulos ao custo de compra: falta o fecho deste mês de algum ' + (C.temAcoes ? 'título.' : 'ETF.') : 'Títulos ao custo de compra: o mês ainda não fechou.') : '';
     return { ym, end, lab: ym === REF.slice(0, 7) ? 'até ' + dt(REF) : mLab(ym + '-01'), dep, tit, din, tot: r2(tit + din), base, g: r2(tit + din - dep), mes,
       tip: tip(mLab(ym + '-01') + (ym === REF.slice(0, 7) ? ', até ' + dt(REF) : ''), l.map((q) => q.filter((v) => v !== null)), note) };
   });
@@ -198,7 +198,7 @@ export function evoVM(M, C, inst, F = null) {
   const custo = rows.filter((r) => r.base === 'custo' && r.end === lastDay(r.ym));
   const mercado = mrows.length ? 'Os meses de ' + mLab(mrows[0].ym + '-01') + ' a ' + mLab(mrows.at(-1).ym + '-01') + ' aparecem a valor de mercado' + (custo.length ? '; ' + (custo.length === 1 ? 'o outro aparece' : 'os outros ' + custo.length + ' aparecem') + ' ao custo de compra.' : '.') : '';
   return {
-    pDep, pCost, pMkt: pMkt.trim(), mDots, mercado, buys, now, hot, xt, yl: [1, 2, 3].map((i) => ({ y: ty(ymax * i / 3), lab: k(ymax * i / 3) })),
+    temAcoes: C.temAcoes, pDep, pCost, pMkt: pMkt.trim(), mDots, mercado, buys, now, hot, xt, yl: [1, 2, 3].map((i) => ({ y: ty(ymax * i / 3), lab: k(ymax * i / 3) })),
     hojeRow: { dep: depNow, tit: r2(C.AC + C.DV), din: C.CASH, tot: C.T, g: r2(g), base: 'mercado', desde, tip: hoje },
     temMes: rows.some((r) => r.mes && r.base === 'mercado'), mes: mesNota(lastWhole, fim, desde), mesGanho: lastWhole && lastWhole.base === 'mercado' && lastWhole.mes ? sg(lastWhole.mes.gain) + ' €' : '',
     rows: rows.slice().reverse(),
@@ -267,7 +267,7 @@ ${buys}
 <div class="hots">${hot}</div>
 </div>
 <div class="legend"><span><i class="k-dep"></i>depósitos acumulados (líquidos)</span><span><i class="k-cost"></i>títulos ao custo de compra</span><span><i class="k-eq"></i>compras de ações</span><span><i class="k-def"></i>compras do defensivo</span>${mk ? '<span><i class="k-mkt"></i>património a valor de mercado, no fim de cada mês</span>' : ''}<span><i class="k-now"></i>património hoje, a valor de mercado</span></div>
-<p class="fine">${mk ? esc(vm.mercado) + ' <span class="soecra">O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.</span>' : 'O passado aparece ao custo de compra e só hoje a valor de mercado. <span class="soecra">O botão de atualizar traz os fechos mensais de cada ETF, até um ano para trás.</span>'}</p>
+<p class="fine">${mk ? esc(vm.mercado) + ' <span class="soecra">O botão de atualizar traz os fechos que faltam, até um ano para trás; os que já vieram ficam neste navegador.</span>' : 'O passado aparece ao custo de compra e só hoje a valor de mercado. <span class="soecra">O botão de atualizar traz os fechos mensais de cada ' + (vm.temAcoes ? 'título' : 'ETF') + ', até um ano para trás.</span>'}</p>
 </section>
 ${M.ver}
 ${M.area}`;

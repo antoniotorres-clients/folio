@@ -795,10 +795,13 @@ const ACOES = {
   como: [
     'Uma posição é uma ação quando o extrato da Trade Republic a classifica assim (STOCK) e ela não está na lista de ETF que o Folio conhece.',
     'O nome curto é o que vem no extrato, sem a forma jurídica (Inc., SE, S.A.).',
+    'Uma ação não tem TER: não entra no custo por ano nem na TER média.',
     'Lotes, custo, ganho, comissões e IRS da venda calculam-se como nos fundos, com a mesma parte isenta pela antiguidade.',
     'Peso dos EUA: 100% quando o ISIN começa por US, 0% nos outros. As duas primeiras letras do ISIN são o país da sede da empresa.',
     'Semelhanças, as sugestões do Perfil e os ETF das Recomendações e dos cenários só usam fundos: uma ação nunca é proposta como ETF.',
     'No peso das classes, no plano e no limite de concentração, uma ação conta como ações.',
+    'Código da venda na declaração de IRS: G01, no quadro 9 do Anexo G e no quadro 9.2A do Anexo J, pelas instruções dos dois impressos (na Bibliografia). Os fundos têm outros, G22 e G20.',
+    'Uma cotação a mais de ' + JUMP * 100 + '% de um preço com menos de 30 dias não é aplicada, como nos fundos. Numa ação pode ser um dia de resultados ou um desdobramento: a página avisa e fica o preço anterior até o confirmares em Dados.',
   ],
   limites: [
     'A sede pode não ser o país do negócio: uma empresa americana com sede na Irlanda conta 0% nos EUA, e um certificado americano (ADR) de uma empresa de outro país conta 100%. Corrige-se em Dados, em Instrumentos.',
