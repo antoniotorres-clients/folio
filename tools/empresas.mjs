@@ -55,6 +55,21 @@ export const cabe = (c, valor) => c !== null && c.vendas > 0 && !(valor / 1e6 > 
 // in the others. By the SEC's activity codes, without health plans and insurance agents, which only sell a service.
 export const financeira = (sic) => sic >= 6000 && sic < 6500 && ![6324, 6411].includes(sic);
 
+// The days on which the company told its results, oldest first, from its list of filings: for each quarterly or annual
+// report, the last notice of results (8-K, item 2.02) after the end of the period; an earlier one is often a warning and not
+// the results. Without a notice, the day of the report. A notice whose report is still to come counts when it falls near the
+// day of the year before. The European ones only mark the annual report (20-F). The page works out the next one from these.
+export const MAIS_52 = 364; // days: the same weekday a year later
+const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+export function anuncios(f, europa = false, n = 6) {
+  const L = ((f && f.form) || []).map((form, i) => ({ form, dia: f.filingDate[i], ate: f.reportDate[i], itens: f.items[i] || '' })), de = (...t) => L.filter((x) => t.includes(x.form)).sort((a, b) => (a.dia < b.dia ? -1 : 1));
+  if (europa) return [...new Set(de('20-F').map((x) => x.dia))].slice(-n);
+  const avisos = de('8-K').filter((x) => x.itens.split(',').includes('2.02')).map((x) => x.dia), rel = de('10-Q', '10-K');
+  const D = [...new Set(rel.map((r) => avisos.filter((a) => a > r.ate && a <= r.dia).pop() || r.dia))], ultimo = rel.length ? rel[rel.length - 1].dia : '';
+  const novo = avisos.filter((a) => a > ultimo && D.some((d) => Math.abs(dias(d, a) - MAIS_52) <= 14)).pop();
+  return (novo && !D.includes(novo) ? [...D, novo] : D).slice(-n);
+}
+
 export function cambios(xml, moedas) {
   const d = (xml.match(/time='(\d{4}-\d{2}-\d{2})'/) || [])[1];
   if (!d) throw new Error('the ECB rates changed shape');
@@ -76,7 +91,7 @@ export async function base({ get, hoje, n = 500, log = () => {} }) {
         if (!c || !(europa || cabe(c, val))) continue; // a European bank may give no total of sales
         const s = JSON.parse(await get(`${SEC}submissions/CIK${pad(cik)}.json`) || '{}'), t = (s.tickers || [])[0];
         if (!t) continue; // no longer listed
-        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : {}), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), ...c };
+        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : {}), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), anuncios: anuncios((s.filings || {}).recent, europa), ...c };
       } catch (e) { falhas.push(cik + ': ' + e.message); }
     }
   }));

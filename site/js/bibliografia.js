@@ -167,6 +167,7 @@ export const BIB_EMPRESAS = {
   itens: [
     doc('sec-api', 'EDGAR: acesso aos dados das contas', 'SEC, o regulador dos mercados dos EUA', 'https://www.sec.gov/search-filings/edgar-application-programming-interfaces', 'O serviço público, sem chave, com os números de cada relatório entregue (10-K, 10-Q, 20-F).', ['empresas'], E),
     doc('sec-lim', 'EDGAR: regras de acesso', 'SEC', 'https://www.sec.gov/os/accessing-edgar-data', 'O limite de 10 pedidos por segundo.', ['empresas'], E),
+    doc('sec-8k', 'Formulário 8-K: perguntas e respostas, secção 106', 'SEC', 'https://www.sec.gov/rules-regulations/staff-guidance/compliance-disclosure-interpretations/exchange-act-form-8-k', 'O anúncio dos resultados de um trimestre ou ano fechado entrega-se à SEC no ponto 2.02 deste formulário: é daí que vem o dia de cada anúncio.', ['empresas'], E),
     doc('sec-uso', 'Informação pública e reutilização', 'SEC', 'https://www.sec.gov/privacy', 'A informação publicada no site pode ser copiada e distribuída sem autorização.', ['empresas'], E),
     doc('bce-cambio', 'Taxas de câmbio de referência do euro', 'Banco Central Europeu', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html', 'O câmbio com que o preço em euros se compara com contas noutra moeda. Sai nos dias úteis, por volta das 16:00, e serve só de informação.', ['empresas'], E),
   ],

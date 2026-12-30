@@ -22,7 +22,7 @@ export const PARTS = [
   ['colados', 'money.reco.v1', 'os dados colados em Recomendações'],
   ['definicoes', APP_KEY, 'estas definições'],
   ['mercado', MKT_KEY, 'os dados da última atualização'],
-  ['empresas', EMP_KEY, 'os preços que escreveste em Empresas'],
+  ['empresas', EMP_KEY, 'os preços e as notas que escreveste em Empresas'],
 ];
 // Everything "Apagar tudo" removes: the parts, the login with its key to the server and its last use, the refresh code
 // of before 2026-12-17 (never in a backup) and the mark that the setup was seen (setup.js), so that it opens again on
@@ -106,8 +106,8 @@ export function readBackup(text) {
     const problems = checkEmp(p.empresas);
     if (problems.length) return bad('Cópia: ' + problems[0] + '.');
     write[EMP_KEY] = JSON.stringify(p.empresas);
-    const n = Object.keys(p.empresas.precos).length;
-    resumo.push(['Empresas', n + (n === 1 ? ' preço escrito' : ' preços escritos')]);
+    const n = Object.keys(p.empresas.precos).length, m = Object.keys(p.empresas.notas || {}).length;
+    resumo.push(['Empresas', n + (n === 1 ? ' preço escrito' : ' preços escritos') + (m ? ' e ' + m + (m === 1 ? ' nota' : ' notas') : '')]);
   }
   if (!resumo.length) return bad('A cópia não tem nada para restaurar.');
   const criado = typeof o.criado === 'string' && /^\d{4}-\d{2}-\d{2}/.test(o.criado) ? o.criado.slice(0, 10) : null;
