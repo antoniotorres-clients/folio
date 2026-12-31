@@ -1,7 +1,7 @@
 // The page Radar de Fundos (site/js/radar.js) and what it keeps (radar-escolhas.js), with fictional funds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { comunsVM, movimento, prazo, prepara, radarVM, renderRadar, seguinte } from '../site/js/radar.js';
+import { comunsVM, fundosDe, fundosTabela, movimento, prazo, prepara, radarVM, renderRadar, seguinte } from '../site/js/radar.js';
 import { RAD_KEY, checkRad, loadRad, saveRad } from '../site/js/radar-escolhas.js';
 import { FUNDOS } from './fixtures/fundos.mjs';
 
@@ -70,6 +70,27 @@ test('the page: a way to Empresas only for those it has, the options apart, and 
   renderRadar(el, radarVM(mau, { f: 'alfa', segue: [] }, HOJE), comunsVM(mau, []), mau);
   assert.doesNotMatch(el.innerHTML, /<img/);
   assert.doesNotMatch(h + html(ver('beta')) + html(ver('velho')), /NaN|undefined|Infinity/);
+});
+
+test('the funds that have one company: by weight, with what each did, and without the ones far behind', () => {
+  const v = fundosDe(B, 'EXA');
+  assert.deepEqual(v.linhas.map((l) => [l.id, l.tem, Math.round(l.peso), l.m, l.fim]), [['velho', true, 100, 'Manteve', '30/06/2026'], ['alfa', true, 60, 'Reforçou 20%', '30/09/2026'], ['beta', true, 34, 'Nova', '30/09/2026']]);
+  assert.equal(v.frase, '3 dos 4 fundos do Radar tinham esta ação no último trimestre que declararam. Onde pesa mais: Velho Exemplo, 100,0%; Alfa Exemplo, 60,0%; Beta Exemplo, 34,0%.');
+  assert.deepEqual(v.fora, ['Alfa Exemplo (opção de venda: ganha se descer)']);
+  assert.match(fundosTabela(v), /<a href="#radar\/alfa">Alfa Exemplo<\/a><\/td><td>Reforçou 20%<\/td><td class="r">60,0%<\/td><td>30\/09\/2026<\/td>[^]*Opções e dívida, que não contam aqui: Alfa Exemplo/);
+  // Two quarters behind the others: left out, also of the count. All of the same day: the day is said once.
+  const atras = prepara({ ...FUNDOS, fundos: FUNDOS.fundos.map((f) => (f.id === 'velho' ? { ...f, fim: '2026-03-31' } : f)) });
+  assert.equal(fundosDe(atras, 'EXA').frase, '2 dos 3 fundos do Radar tinham esta ação a 30/09/2026. Onde pesa mais: Alfa Exemplo, 60,0%; Beta Exemplo, 34,0%.');
+  assert.doesNotMatch(fundosTabela(fundosDe(atras, 'EXA')), /Trimestre/);
+  assert.equal(fundosDe(atras, 'M0').frase, '1 dos 3 fundos do Radar tinha esta ação a 30/09/2026: Beta Exemplo, onde pesa 3,8%.');
+  // Sold by the only one that had it, and never held by any.
+  const s = fundosDe(atras, 'EXV');
+  assert.deepEqual([s.n, s.frase, s.linhas.map((l) => [l.tem, l.m])], [0, 'Nenhum dos 3 fundos do Radar tinha esta ação a 30/09/2026.', [[false, 'Já não aparece']]]);
+  assert.match(fundosTabela(s), /<td>Já não aparece<\/td><td class="r"><\/td>/);
+  assert.equal(fundosTabela(fundosDe(atras, 'NADA')), '');
+  assert.equal(fundosDe(null, 'EXA'), null);
+  const x = '<img src=x>';
+  assert.doesNotMatch(fundosTabela(fundosDe(prepara({ ...FUNDOS, fundos: [{ ...FUNDOS.fundos[0], id: x, nome: x }] }), 'EXA')), /<img/);
 });
 
 test('a file that is not one', () => {

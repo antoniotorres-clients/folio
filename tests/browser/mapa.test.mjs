@@ -7,6 +7,7 @@ import { serve } from '../../tools/local.mjs';
 import { digest, accessKey } from '../../site/js/login.js';
 import { sha256hex } from '../../worker/site.js';
 import { EMPRESAS } from '../fixtures/empresas.mjs';
+import { daFundos } from '../fixtures/fundos.mjs';
 
 const [A] = EMPRESAS.empresas, SET = ['Tecnologia', 'Saúde', 'Finanças', 'Energia'];
 const JOGO = { ...EMPRESAS, empresas: Array.from({ length: 130 }, (_, i) => ({ ...A, t: 'M' + i, nome: 'Muitas ' + i, setor: SET[i % 4], acoes: Math.round(90000 / (i + 1)) })).concat({ ...A, t: 'SEM', nome: 'Sem Ações', setor: 'Saúde', acoes: null }) };
@@ -22,7 +23,7 @@ test('with the login: drawn at every width, by period and by sector, and a compa
     dias.push(d); const n = dias.length;
     return Response.json({ resultsCount: 131, results: JOGO.empresas.map((c, i) => ({ T: c.t, c: n === 1 ? (i % 2 ? 90 : 110) : n === 2 ? 100 : 50 })) });
   };
-  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env: { MASSIVE_KEY: 'k'.repeat(32), FOLIO_ACESSOS: await sha256hex(key) }, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
+  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env: { MASSIVE_KEY: 'k'.repeat(32), FOLIO_ACESSOS: await sha256hex(key) }, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : daFundos(path)) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
@@ -66,7 +67,7 @@ test('with the login: drawn at every width, by period and by sector, and a compa
 });
 
 test('in the demo there are no prices: the page says so, with no controls', async (t) => {
-  const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
+  const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? file() : daFundos(path)) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);

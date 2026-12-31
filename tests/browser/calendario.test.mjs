@@ -6,6 +6,7 @@ import { open, USER, PASS } from './chrome.mjs';
 import { serve } from '../../tools/local.mjs';
 import { digest, accessKey } from '../../site/js/login.js';
 import { EMPRESAS } from '../fixtures/empresas.mjs';
+import { daFundos } from '../fixtures/fundos.mjs';
 
 // 120 companies expected from 10 to 39 days from now: their results of a year ago came 52 weeks before that.
 const [A] = EMPRESAS.empresas, dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -25,7 +26,7 @@ async function entra(t, before) {
 
 test('a company followed in Empresas shows its date, and the largest are there week by week', async (t) => {
   let pedidos = 0;
-  const { p, s } = await entra(t, (path) => (path === '/folio-dev/empresas.json' ? (pedidos++, file()) : null));
+  const { p, s } = await entra(t, (path) => (path === '/folio-dev/empresas.json' ? (pedidos++, file()) : daFundos(path)));
   await p.load(s.dev + '#calendario');
   await p.until(`/Ainda não segues nenhuma empresa/.test((document.querySelector('#calendario-empresas') || {}).textContent)`);
   assert.match(await p.text('#calendario'), /Ainda sem dados/, 'the dates do not need the portfolio');

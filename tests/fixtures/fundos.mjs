@@ -13,3 +13,5 @@ export const FUNDOS = {
     { id: 'velho', nome: 'Velho Exemplo', fim: '2026-06-30', entregue: '2026-08-14', antes: '2026-03-31', L: [['EXA', 'Exemplo Azul', 1, 50, 5, 50, 5, 0]] },
   ],
 };
+// For the browser tests that open Empresas, which asks for this file too: it is not in the repository.
+export const daFundos = (path) => (path === '/folio-dev/fundos.json' ? Response.json(FUNDOS) : null);

@@ -9,6 +9,7 @@ import { essencial, mais, abre, comFoco } from './mais.js';
 import { typedNum } from './csv.js';
 import { palavra, lista as listaPal } from './glossario.js';
 import { estadoCot, precoAuto, serieDe } from './cotacoes.js';
+import { abreFundos, fundosDe, fundosTabela } from './radar.js';
 import { RETORNOS, VAZIO, LADO, MAX_NOTA, loadEmp, saveEmp, segue as segueT } from './empresas-precos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -151,7 +152,7 @@ export function empVM(B, ui, hoje) {
     vistas: segue.map((x) => ({ t: x.t, nome: x.nome, sel: x.t === c.t })),
     prox: !prox ? '' : prox.passou ? 'As contas seguintes deviam sair por volta de ' + dt(prox.d) + ' e ainda não estão aqui.' : (c.europa ? 'Próximas contas anuais' : 'Próximos resultados') + ': por volta de ' + dt(prox.d) + '.',
     parado: days(B.feito, hoje) > FEITO_VELHO ? 'As contas desta página foram lidas há ' + days(B.feito, hoje) + ' dias e deviam renovar-se todas as semanas. Pode já haver outras no site de cada empresa.' : '',
-    nota: nota ? nota.x : '', notaD: nota ? dt(nota.d) : '', palavras: palavras(c, { mm, num, margem: M.margem, livre, per, auto, prox }), serie: S.L.length > 1 ? S : null,
+    fundos: fundosDe(ui.fundos, c.t), nota: nota ? nota.x : '', notaD: nota ? dt(nota.d) : '', palavras: palavras(c, { mm, num, margem: M.margem, livre, per, auto, prox }), serie: S.L.length > 1 ? S : null,
     ate: dt(c.ate), periodo: 'Contas até ' + dt(c.ate) + ', entregues a ' + dt(c.entregue) + '. Lidas nos dados da SEC a ' + dt(B.feito) + '.' + (ui.demo ? ' São as verdadeiras, também na demonstração.' : ''),
     fontes: Object.keys(NOME).filter((k) => F[k]).map((k) => ({ n: NOME[k], form: F[k].form, ate: dt(F[k].ate), entregue: dt(F[k].entregue), tag: F[k].tag, url: 'https://www.sec.gov/Archives/edgar/data/' + c.cik + '/' + F[k].accn.replace(/-/g, '') + '/' })),
   };
@@ -247,6 +248,7 @@ export function renderEmp(el, vm, L = null) {
   const A = vm.anos, X = mais('empresas', [
     A.length && { id: 'anos', t: 'Os anos em tabela', v: A[0].ano + ' a ' + A[A.length - 1].ano, html: `<div class="htbl"><table class="n"><thead><tr><th>Ano até</th><th class="r">Vendas</th><th class="r">Lucro</th><th class="r">Margem</th>${vm.financeira ? '' : '<th class="r">Caixa livre</th>'}</tr></thead><tbody>${A.slice().reverse().map((a) => `<tr><td>${dt(a.fim)}</td><td class="r">${vm.mm(a.vendas)}</td><td class="r">${vm.mm(a.lucro)}</td><td class="r">${has(a.lucro) && a.vendas > 0 ? pct(a.lucro / a.vendas * 100) : 'n/d'}</td>${vm.financeira ? '' : `<td class="r">${vm.mm(a.livre)}</td>`}</tr>`).join('')}</tbody></table></div>` },
     vm.serie && { id: 'precos', t: 'O preço mês a mês em tabela', v: vm.serie.L.length + ' fechos', html: `<div class="htbl"><table class="n"><thead><tr><th>Fecho de</th><th class="r">Preço de uma ação</th></tr></thead><tbody>${vm.serie.L.slice().reverse().map((f) => `<tr><td>${dt(f.d)}</td><td class="r">${dolar(f.v)}</td></tr>`).join('')}</tbody></table></div><p class="fine">Em dólares e por ação de hoje: os preços de antes de um desdobramento já estão divididos.</p>` },
+    vm.fundos && vm.fundos.linhas.length + vm.fundos.fora.length && { id: 'fundos', t: 'Os fundos que a têm ou tinham', v: !vm.fundos.n ? 'nenhum a tem' : vm.fundos.n === 1 ? '1 tem-na' : vm.fundos.n + ' têm-na', html: `<p class="hint">O movimento é no número de ações, face ao trimestre anterior. O peso é na parte da carteira que o fundo declara nos EUA.</p>${fundosTabela(vm.fundos)}<p class="fine">Pode já não ser assim: os fundos têm 45 dias para declarar.</p>` },
     { id: 'fontes', t: 'De que relatório vem cada número', v: vm.fontes.length + (vm.fontes.length === 1 ? ' número' : ' números'), html: `<div class="htbl"><table class="n"><thead><tr><th>Número</th><th>Relatório</th><th>Até</th><th>Entregue</th><th>Nome nas contas</th></tr></thead><tbody>${vm.fontes.map((f) => `<tr><td>${esc(f.n)}</td><td><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.form)}</a></td><td>${f.ate}</td><td>${f.entregue}</td><td class="tag1">${esc(f.tag)}</td></tr>`).join('')}</tbody></table></div><p class="fine">10-K é o relatório anual, 10-Q o trimestral e 20-F o anual de uma empresa de fora dos EUA, entregues à SEC, o regulador americano. Nome oficial: ${esc(vm.oficial)}. Símbolo: ${esc(vm.t)}.</p>` },
     { id: 'palavras', t: 'As palavras desta página', v: vm.palavras.length + ' palavras', html: listaPal(vm.palavras) + '<p class="fine soecra">Há mais palavras no <a href="#glossario">Glossário</a>.</p>' },
     { id: 'falta', t: 'O que estas contas não dizem', v: 'para estudares à parte', html: '<p class="hint">O que a empresa vende e a quem, quem são os concorrentes, quem a gere e o que pode correr mal. O relatório anual tem-no nos primeiros capítulos («Business» e «Risk Factors»). Também não há aqui preço-alvo de analistas nem uma nota: o lugar entre as outras empresas diz como foi o ano, não se a ação é boa compra.</p>' },
@@ -260,6 +262,7 @@ ${essencial(vm.frase)}
 <p class="fine">${esc(vm.periodo)}</p>
 ${vm.parado ? `<p class="hmsg warn">${esc(vm.parado)}</p>` : ''}
 ${vm.prox ? `<p class="hint epprox">${esc(vm.prox)} <span class="state none">estimativa</span> <a class="soecra" href="#calendario/resultados">Ver as outras no Calendário</a></p>` : ''}
+${vm.fundos ? `<p class="hint" id="epFundos">${esc(vm.fundos.frase)}${vm.fundos.linhas.length + vm.fundos.fora.length ? ' <a class="soecra" href="#empresas/fundos">Ver o que cada um fez</a>' : ''}</p>` : ''}
 ${vm.avisos.length ? `<div class="notes">${vm.avisos.map(([t, x, agir]) => `<div class="note${agir ? ' warn' : ''}"><b>${esc(t)}</b>${esc(x)}</div>`).join('')}</div>` : ''}
 ${precoSec(vm)}
 ${cotSec(vm)}
@@ -365,8 +368,12 @@ export async function mountEmpresas(el, { demo = false, dados, store = globalThi
   };
   pinta();
   D.pede();
+  // The funds are not waited for: the line comes when they do, and without them there is no line (the page Radar de Fundos says why).
+  const fundos = abreFundos().then((F) => { if (F) { ui.fundos = F; calma(); } });
   addEventListener('hashchange', doEndereco);
   if (doEndereco()) return;
-  const [pg, parte] = location.hash.slice(1).split('/'), alvo = pg === 'empresas' && parte && abre('empresas', parte);
+  const [pg, parte] = location.hash.slice(1).split('/');
+  if (parte === 'fundos') await fundos;
+  const alvo = pg === 'empresas' && parte && abre('empresas', parte);
   if (alvo) alvo.scrollIntoView({ block: 'start' });
 }

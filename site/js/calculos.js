@@ -926,6 +926,7 @@ const RADAR = {
     'As correções entregues mais tarde entram: umas substituem o relatório, outras acrescentam posições.',
     'O símbolo de cada ação vem do OpenFIGI, que só recebe o código dela. As duas classes de ações da Alphabet e da Fox contam juntas.',
     'Em mais do que um fundo: entre os que segues, se forem dois ou mais; se não, entre todos. Só entram os que já entregaram o último trimestre.',
+    'Na página Empresas, cada fundo conta com o último trimestre que entregou. Fica de fora o que tenha dois ou mais trimestres de atraso face aos outros.',
   ],
   limites: [
     'É a carteira no último dia do trimestre, e o fundo tem 45 dias para a entregar.',
