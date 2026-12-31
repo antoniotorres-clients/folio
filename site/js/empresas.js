@@ -7,6 +7,7 @@
 import { fmt, pct, dt, isoToday } from './engine.js';
 import { essencial, mais, abre, comFoco } from './mais.js';
 import { typedNum } from './csv.js';
+import { palavra, lista as listaPal } from './glossario.js';
 import { estadoCot, precoAuto, serieDe } from './cotacoes.js';
 import { RETORNOS, VAZIO, LADO, MAX_NOTA, loadEmp, saveEmp, segue as segueT } from './empresas-precos.js';
 
@@ -78,23 +79,23 @@ export function proxima(c, hoje) {
   const D = c.anuncios || [], d = D.map((x) => new Date(Date.parse(x) + MAIS_52 * 864e5).toISOString().slice(0, 10)).filter((x) => !D.some((y) => Math.abs(days(x, y)) <= PERTO)).sort()[0];
   return d ? { d, passou: d < hoje } : null;
 }
-// The words of the page, with the one that English reports use, and what each is in the company on the page.
+// The words of the page, each as the Glossário has it, and what it is in the company on the page.
 export function palavras(c, x) {
   const na = (t) => (t ? 'Na ' + c.nome + ': ' + t + '.' : '');
   return [
-    ['Vendas', 'revenue, net sales', 'Tudo o que a empresa faturou, antes de tirar qualquer custo.', na(has(c.vendas) && x.mm(c.vendas))],
-    ['Lucro', 'net income', 'O que sobra das vendas depois de todos os custos, juros e impostos.', na(has(c.lucro) && x.mm(c.lucro))],
-    ['Margem líquida', 'net margin', 'O que fica em lucro de cada 100 vendidos.', na(x.margem !== null && pct(x.margem))],
-    ['Lucro por ação', 'diluted EPS', 'O lucro a dividir por todas as ações, já com as que a empresa prometeu entregar, por exemplo a empregados.', na(has(c.lpa) && x.num(c.lpa))],
-    ['Caixa livre', 'free cash flow', 'O dinheiro que o negócio gerou menos o que gastou em instalações e equipamento. É dele que saem os dividendos e o pagamento das dívidas.', na(x.livre !== null && x.mm(x.livre))],
-    ['Dívida', 'debt', 'Os empréstimos e as obrigações por pagar.', na(!c.financeira && has(c.divida) && x.mm(c.divida))],
-    ['Capital próprio', 'equity', 'O que a empresa tem menos o que deve.', na(has(c.capital) && x.mm(c.capital))],
-    ['Dividendo', 'dividend', 'A parte do lucro que a empresa paga em dinheiro a quem tem ações. Pode cortá-lo quando quiser.', na(c.dps > 0 && x.num(c.dps) + ' por ação em 12 meses')],
-    ['Vezes o lucro', 'P/E', 'O preço de uma ação a dividir pelo lucro por ação. A 20 vezes, pagas 20 € por cada euro de lucro num ano.', na(x.per !== null && fmt(x.per, 1) + ' vezes, ao ' + (x.auto ? 'último fecho' : 'preço que escreveste'))],
-    ['Compra de ações próprias', 'buyback', 'A empresa compra ações suas. O mesmo lucro passa a dividir-se por menos ações, e o lucro por ação sobe sem o negócio crescer.', ''],
-    ['Resultados', 'earnings', 'O anúncio das contas de um trimestre, quase sempre antes do relatório completo.', na(x.prox && !x.prox.passou && 'os próximos devem sair por volta de ' + dt(x.prox.d))],
-    ['Previsões da empresa', 'guidance', 'O que a direção conta vender e ganhar a seguir. Saem com os resultados e não fazem parte das contas, por isso não estão aqui.', ''],
-  ];
+    ['Vendas', has(c.vendas) && x.mm(c.vendas)],
+    ['Lucro', has(c.lucro) && x.mm(c.lucro)],
+    ['Margem líquida', x.margem !== null && pct(x.margem)],
+    ['Lucro por ação', has(c.lpa) && x.num(c.lpa)],
+    ['Caixa livre', x.livre !== null && x.mm(x.livre)],
+    ['Dívida', !c.financeira && has(c.divida) && x.mm(c.divida)],
+    ['Capital próprio', has(c.capital) && x.mm(c.capital)],
+    ['Dividendo', c.dps > 0 && x.num(c.dps) + ' por ação em 12 meses'],
+    ['Vezes o lucro', x.per !== null && fmt(x.per, 1) + ' vezes, ao ' + (x.auto ? 'último fecho' : 'preço que escreveste')],
+    ['Compra de ações próprias'],
+    ['Resultados', x.prox && !x.prox.passou && 'os próximos devem sair por volta de ' + dt(x.prox.d)],
+    ['Previsões da empresa'],
+  ].map(([p, v]) => [...palavra(p), na(v)]);
 }
 // ui: { t, ret, precos, lado, notas, cot (the closing prices, or null), and of this visit: cotE (what is said of them), txt (what is in the price field), erro, demo }.
 export function empVM(B, ui, hoje) {
@@ -247,7 +248,7 @@ export function renderEmp(el, vm, L = null) {
     A.length && { id: 'anos', t: 'Os anos em tabela', v: A[0].ano + ' a ' + A[A.length - 1].ano, html: `<div class="htbl"><table class="n"><thead><tr><th>Ano até</th><th class="r">Vendas</th><th class="r">Lucro</th><th class="r">Margem</th>${vm.financeira ? '' : '<th class="r">Caixa livre</th>'}</tr></thead><tbody>${A.slice().reverse().map((a) => `<tr><td>${dt(a.fim)}</td><td class="r">${vm.mm(a.vendas)}</td><td class="r">${vm.mm(a.lucro)}</td><td class="r">${has(a.lucro) && a.vendas > 0 ? pct(a.lucro / a.vendas * 100) : 'n/d'}</td>${vm.financeira ? '' : `<td class="r">${vm.mm(a.livre)}</td>`}</tr>`).join('')}</tbody></table></div>` },
     vm.serie && { id: 'precos', t: 'O preço mês a mês em tabela', v: vm.serie.L.length + ' fechos', html: `<div class="htbl"><table class="n"><thead><tr><th>Fecho de</th><th class="r">Preço de uma ação</th></tr></thead><tbody>${vm.serie.L.slice().reverse().map((f) => `<tr><td>${dt(f.d)}</td><td class="r">${dolar(f.v)}</td></tr>`).join('')}</tbody></table></div><p class="fine">Em dólares e por ação de hoje: os preços de antes de um desdobramento já estão divididos.</p>` },
     { id: 'fontes', t: 'De que relatório vem cada número', v: vm.fontes.length + (vm.fontes.length === 1 ? ' número' : ' números'), html: `<div class="htbl"><table class="n"><thead><tr><th>Número</th><th>Relatório</th><th>Até</th><th>Entregue</th><th>Nome nas contas</th></tr></thead><tbody>${vm.fontes.map((f) => `<tr><td>${esc(f.n)}</td><td><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.form)}</a></td><td>${f.ate}</td><td>${f.entregue}</td><td class="tag1">${esc(f.tag)}</td></tr>`).join('')}</tbody></table></div><p class="fine">10-K é o relatório anual, 10-Q o trimestral e 20-F o anual de uma empresa de fora dos EUA, entregues à SEC, o regulador americano. Nome oficial: ${esc(vm.oficial)}. Símbolo: ${esc(vm.t)}.</p>` },
-    { id: 'palavras', t: 'As palavras desta página', v: vm.palavras.length + ' palavras', html: `<dl class="cs-words epw">${vm.palavras.map(([p, en, q, ex]) => `<div><dt>${esc(p)}<small lang="en">${esc(en)}</small></dt><dd>${esc(q)}${ex ? ' ' + esc(ex) : ''}</dd></div>`).join('')}</dl>` },
+    { id: 'palavras', t: 'As palavras desta página', v: vm.palavras.length + ' palavras', html: listaPal(vm.palavras) + '<p class="fine soecra">Há mais palavras no <a href="#glossario">Glossário</a>.</p>' },
     { id: 'falta', t: 'O que estas contas não dizem', v: 'para estudares à parte', html: '<p class="hint">O que a empresa vende e a quem, quem são os concorrentes, quem a gere e o que pode correr mal. O relatório anual tem-no nos primeiros capítulos («Business» e «Risk Factors»). Também não há aqui preço-alvo de analistas nem uma nota: o lugar entre as outras empresas diz como foi o ano, não se a ação é boa compra.</p>' },
   ]);
   const minis = barras(vm, 'vendas', 'Vendas') + barras(vm, 'lucro', 'Lucro') + barras(vm, 'livre', 'Caixa livre');
