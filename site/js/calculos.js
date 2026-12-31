@@ -838,6 +838,7 @@ const EMPRESAS = {
     'Lucro em 5 anos: crescimento por ano = (lucro do último ano fechado ÷ lucro de 5 anos antes)^(1/5) − 1. Não se mostra quando um dos dois anos deu prejuízo, nem quando a empresa separou um negócio pelo meio.',
     'Lado a lado: cada número é o da página dessa empresa. Com moedas diferentes, as vendas passam a euros ao mesmo câmbio do BCE. A barra é o lugar entre as maiores e, na dívida, conta ao contrário: mais cheia é dever menos. Um número em falta não tem barra nem lugar.',
     'Próximos resultados: o dia em que a empresa anunciou os do mesmo trimestre no ano anterior + 52 semanas. É uma estimativa. Nas 500 maiores, mais de 9 em cada 10 anúncios do último ano saíram a uma semana ou menos desse dia. Nas europeias conta o dia do relatório anual.',
+    'Na página Aprender, os passos das contas e do preço voltam a abrir quando a empresa entrega contas até um dia mais recente do que o das que lá estavam ao marcá-los.',
     'No Calendário estão as datas das empresas que segues (as que têm preço ou nota tua) e, semana a semana, as de todas nos próximos 3 meses. A semana estimada foi a certa em 3 de cada 4 anúncios do último ano. Quando o dia passa e o anúncio ainda não chegou às contas, a página diz que já passou.',
     'A cor clara no gráfico marca os anos antes de uma correção de vendas acima de 5%, quase sempre porque a empresa separou ou vendeu um negócio.',
   ],

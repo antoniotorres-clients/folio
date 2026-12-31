@@ -230,7 +230,7 @@ ${salto ? `<p class="hmsg warn">Entre ${dt(salto[0])} e ${dt(salto[1])}, o preç
 
 function precoSec(vm) {
   const q = vm.cota, inval = q.erro ? ' aria-invalid="true" aria-describedby="epErr"' : '';
-  const head = '<div class="hh"><h2>O que o preço já pede</h2><span class="state none">estimativa</span></div>';
+  const head = '<div class="hh"><h2 id="epPede" tabindex="-1">O que o preço já pede</h2><span class="state none">estimativa</span></div>';
   const estado = `<p class="fine soecra" id="epCot" role="status">${esc(q.estado)}</p>`;
   if (q.sem) return `<section class="hcard" id="empresas-preco">${head}<p class="hint">${esc(q.sem)}</p>${q.auto ? `<p class="fine">${esc(q.ref)}</p>` : ''}${estado}</section>`;
   return `<section class="hcard" id="empresas-preco">${head}
@@ -275,7 +275,7 @@ ${X.ver}
 ${X.area}`;
 }
 
-const lista = (L, q, n, faz = 'emp') => (!q.trim() ? '' : L.length ? L.map((c) => `<button type="button" class="epr" data-${faz}="${esc(c.t)}"><b>${esc(c.nome)}</b><span>${esc(c.t)}</span></button>`).join('') : '<p class="hint">Nenhuma empresa com esse nome ou símbolo. A lista tem ' + n + ' das maiores cotadas nos EUA e algumas europeias.</p>');
+export const lista = (L, q, n, faz = 'emp') => (!q.trim() ? '' : L.length ? L.map((c) => `<button type="button" class="epr" data-${faz}="${esc(c.t)}"><b>${esc(c.nome)}</b><span>${esc(c.t)}</span></button>`).join('') : '<p class="hint">Nenhuma empresa com esse nome ou símbolo. A lista tem ' + n + ' das maiores cotadas nos EUA e algumas europeias.</p>');
 
 export const SEM_CONTAS = '<b>As contas das empresas não chegaram.</b> As outras páginas não dependem delas. Recarrega o Folio para tentar outra vez.';
 // Opens the page: called once, by main.js. In the demo nothing is kept. dados: the accounts and the prices (empresas-dados.js).
@@ -288,6 +288,7 @@ export async function mountEmpresas(el, { demo = false, dados, store = globalThi
   let B;
   const traz = () => { B = D.B; ui.cot = D.cot; ui.cotE = D.cotE; };
   traz();
+  D.notas = ui.notas; // Aprender counts them too
   el.innerHTML = `<div data-nomask>
 <form class="epq soecra" id="epQF" role="search"><label class="fld"><span>Procurar uma empresa</span><input class="in" id="epQ" type="search" autocomplete="off" spellcheck="false" placeholder="Nome ou símbolo, por exemplo Apple ou AAPL"></label><div id="epR" role="status"></div></form>
 <div id="epCorpo"></div>
@@ -323,6 +324,7 @@ export async function mountEmpresas(el, { demo = false, dados, store = globalThi
     const t = aqui(), notas = { ...ui.notas };
     if (x.trim()) notas[t] = { x: x.slice(0, MAX_NOTA), d: isoToday() }; else delete notas[t];
     Object.assign(ui, { t, notas });
+    D.notas = notas;
     const ok = guarda(), E = $('#epNotaE'), txt = ok ? notaEstado({ nota: notas[t] ? x : '', demo, notaD: dt(isoToday()) }) : 'Este navegador não deixou guardar a nota: vale só para esta visita.';
     if (E.textContent !== txt) E.textContent = txt; // said once, not at each key
     $('#empresas-nota').classList.toggle('soecra', !notas[t]);
@@ -357,13 +359,16 @@ export async function mountEmpresas(el, { demo = false, dados, store = globalThi
     pinta();
     if ($('#epPreco')) $('#epPreco').focus();
   });
-  // The address of a company (#empresas/AAPL), from the page Descobrir. It is taken off once used: the page keeps the last company
-  // seen, and a reload would go back to that one.
+  // The address of a company (#empresas/AAPL), from the page Descobrir, or of a place in it (#empresas/AAPL/preco), from Aprender.
+  // It is taken off once used: the page keeps the last company seen, and a reload would go back to that one.
+  const LUGAR = { lado: () => (aoLado(B, ui, aqui()).length < 2 ? '#epJ' : '#epLado'), preco: () => '#epPede', nota: () => '#epNota' };
   const doEndereco = () => {
-    const [pg, t] = location.hash.slice(1).split('/');
+    const [pg, t, onde] = location.hash.slice(1).split('/');
     if (pg !== 'empresas' || !B.E.has(t)) return false;
     history.replaceState(null, '', '#empresas');
     escolhe(t);
+    const alvo = Object.hasOwn(LUGAR, onde || '') && $(LUGAR[onde]());
+    if (alvo) { alvo.focus({ preventScroll: true }); alvo.closest('section').scrollIntoView({ block: 'start' }); }
     return true;
   };
   pinta();
@@ -371,6 +376,7 @@ export async function mountEmpresas(el, { demo = false, dados, store = globalThi
   // The funds are not waited for: the line comes when they do, and without them there is no line (the page Radar de Fundos says why).
   const fundos = abreFundos().then((F) => { if (F) { ui.fundos = F; calma(); } });
   addEventListener('hashchange', doEndereco);
+  if (/^#empresas\/[^/]+\/./.test(location.hash)) await fundos; // their line would push the place down after it was found
   if (doEndereco()) return;
   const [pg, parte] = location.hash.slice(1).split('/');
   if (parte === 'fundos') await fundos;
