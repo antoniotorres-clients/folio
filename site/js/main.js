@@ -381,7 +381,7 @@ function start(gone, demo) {
     const abrir = () => {
       if (emp.hidden) return;
       removeEventListener('hashchange', abrir);
-      import('./empresas.js').then((m) => m.mountEmpresas($('#empresas .pb'), { demo })).catch((e) => draw('empresas', () => { throw e; }));
+      import('./empresas.js').then((m) => m.mountEmpresas($('#empresas .pb'), { demo, key })).catch((e) => draw('empresas', () => { throw e; }));
     };
     addEventListener('hashchange', abrir);
     abrir();

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { open, USER, PASS } from './chrome.mjs';
 import { serve } from '../../tools/local.mjs';
 import { digest, accessKey } from '../../site/js/login.js';
+import { sha256hex } from '../../worker/site.js';
 import { EMPRESAS } from '../fixtures/empresas.mjs';
 
 const nome = `document.querySelector('#epNome') && document.querySelector('#epNome').textContent`;
@@ -164,6 +165,60 @@ test('with the login the price is kept, comes back after a reload and goes in th
   // Under dev's own mark; and /folio has no such page.
   await p.load(s.folio);
   assert.deepEqual(await p.ev(`[Object.keys(localStorage).filter((k) => /empresas/.test(k)), !!document.querySelector('#empresas')]`), [['folio-dev:money.empresas.v1'], false]);
+});
+
+test('the closing prices: they come by themselves to the login allowed, do not disturb who is typing, and are kept', async (t) => {
+  const hash = await digest(USER, PASS, '00'), key = await accessKey(USER, PASS), pedidos = [];
+  // A fictional market: 40 dollars a year ago and one more each month. Slow at the last close, so that the user is typing by then.
+  const fonte = async (u) => {
+    const d = (u.match(/stocks\/(\d{4}-\d{2}-\d{2})\?/) || [])[1]; pedidos.push(d || 'desd');
+    if (!d) return Response.json({ results: [] });
+    if (pedidos.length === 1) await new Promise((ok) => setTimeout(ok, 1200));
+    const meses = (Date.now() - Date.parse(d)) / 864e5 / 30.4;
+    return Response.json({ resultsCount: 4, results: ['EXA', 'EXV', 'BEX', 'OUR'].map((T) => ({ T, c: Math.round(52 - meses) })) });
+  };
+  const env = { MASSIVE_KEY: 'k'.repeat(32), FOLIO_ACESSOS: await sha256hex(key) };
+  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
+  t.after(s.close);
+  const p = await open();
+  t.after(p.stop);
+  await p.size(1366, 900);
+  await p.load(s.folio + 'favicon.svg');
+  await p.ev(`for (const [k, v] of Object.entries(${JSON.stringify({ 'money.login': hash, 'money.acesso': key, 'money.setup.v1': '1' })})) localStorage.setItem('folio-dev:' + k, v)`);
+  await p.load(s.dev + '#empresas');
+  await p.until(`!!document.querySelector('#epNota')`);
+  await p.type('#epNota', 'A meio de');
+  await p.until(`Object.keys((JSON.parse(localStorage.getItem('money.cotacoes.v1')) || { meses: {} }).meses).length === 12`);
+  assert.deepEqual(await p.ev(`[document.activeElement.id, document.querySelector('#epNota').value, !!document.querySelector('#empresas-cotacao')]`), ['epNota', 'A meio de', false], 'not drawn again while the user types');
+  await p.ev(`document.activeElement.blur()`);
+  await p.until(`!!document.querySelector('#empresas-cotacao')`);
+  assert.match(await p.text('#empresas-preco'), /Fecho de \d\d\/\d\d\/\d{4} na bolsa dos EUA: 52,00 \$, que são 41,60 € .*Fonte: Massive/);
+  assert.equal(await p.ev(`document.querySelector('#epNota').value`), 'A meio de');
+  assert.equal(pedidos.length, 14);
+  assert.ok(await p.ev(`document.querySelectorAll('#empresas-cotacao .mhot span').length`) >= 12);
+  for (const [w, h] of [[1366, 900], [768, 1024], [390, 844]]) {
+    await p.size(w, h);
+    assert.ok(await p.ev('document.documentElement.scrollWidth <= innerWidth'), 'wider than the window at ' + w);
+  }
+  await p.size(1366, 900);
+  // The user's own price counts until there is a newer close, and the automatic one comes back without it.
+  await p.type('#epPreco', '80');
+  await p.click('#epOk');
+  await p.until(`/Preço que escreveste a/.test(document.querySelector('#empresas-preco').textContent)`);
+  await p.type('#epPreco', ' ');
+  await p.click('#epOk');
+  await p.until(`/Fecho de/.test(document.querySelector('#empresas-preco').textContent)`);
+  assert.deepEqual(await p.ev(`(async () => { const m = await import('./js/backup.js'), b = m.makeBackup((k) => localStorage.getItem(k), '2026-12-31T10:00:00.000Z'), r = m.readBackup(JSON.stringify(b)); return [b.partes.cotacoes.dia.p.EXA, r.ok]; })()`), [52, true]);
+  // The next visit asks for nothing; another login gets nothing, not even what is kept here.
+  await p.load(s.folio + 'favicon.svg'); await p.load(s.dev + '#empresas');
+  await p.until(`!!document.querySelector('#empresas-cotacao')`);
+  assert.equal(pedidos.length, 14);
+  env.FOLIO_ACESSOS = 'b'.repeat(64);
+  await p.ev(`(() => { const o = JSON.parse(localStorage.getItem('money.cotacoes.v1')); o.meses = {}; localStorage.setItem('money.cotacoes.v1', JSON.stringify(o)); })()`);
+  await p.load(s.folio + 'favicon.svg'); await p.load(s.dev + '#empresas');
+  await p.until(`/Esta entrada não recebe/.test((document.querySelector('#epCot') || {}).textContent) && !/Fecho de/.test(document.querySelector('#empresas-preco').textContent)`);
+  assert.equal(pedidos.length, 14);
+  p.problems(); // the 401 itself
 });
 
 test('without the file the page says so, and the others go on', async (t) => {

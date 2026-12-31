@@ -829,7 +829,10 @@ const EMPRESAS = {
     'Dívida = empréstimos e obrigações a pagar mais tarde + os que vencem num ano. Os anos para a pagar são a dívida ÷ a caixa livre dos 12 meses. Não entram as rendas nem o que se deve a fornecedores.',
     'Num banco, numa seguradora ou numa corretora, a caixa livre e a dívida não se aplicam: o dinheiro dos clientes passa pelas mesmas contas.',
     'Lugar entre as maiores: a parte das empresas americanas da lista com um valor abaixo do desta. São quatro comparações à parte, sem uma nota final.',
-    'Preço por lucro = preço em euros × câmbio do BCE ÷ lucro por ação de 12 meses. O preço é o que escreveste; o câmbio é o do dia em que as contas foram lidas.',
+    'Preço por lucro = preço em euros × câmbio do BCE ÷ lucro por ação de 12 meses. O preço é o mais recente dos dois, o último fecho ou o que escreveste; o câmbio é o do dia em que as contas foram lidas.',
+    'Preços de fecho: os da bolsa americana, pedidos à Massive uma vez por dia para todas as ações dos EUA de uma vez. Nenhum pedido diz que empresas estudas. Este navegador guarda só os das empresas da lista: o último e o do fim de cada um dos 12 meses anteriores. Vão na cópia de segurança.',
+    'Só os recebe a entrada autorizada no servidor, porque a fonte só permite uso pessoal. Noutra entrada e na demonstração, o preço escreve-se à mão.',
+    'Desdobramento entre o último relatório e o último fecho: o lucro e o dividendo por ação dividem-se pelo número de ações que cada uma passou a ser, e a página avisa. No gráfico do preço, os fechos anteriores também se dividem.',
     'O que o preço já pede: crescimento por ano = (1 + retorno que queres) × (preço por lucro de hoje ÷ preço por lucro daqui a 5 anos)^(1/5) − 1. Não é uma previsão: diz o que teria de acontecer.',
     'Lucro em 5 anos: crescimento por ano = (lucro do último ano fechado ÷ lucro de 5 anos antes)^(1/5) − 1. Não se mostra quando um dos dois anos deu prejuízo, nem quando a empresa separou um negócio pelo meio.',
     'Lado a lado: cada número é o da página dessa empresa. Com moedas diferentes, as vendas passam a euros ao mesmo câmbio do BCE. A barra é o lugar entre as maiores e, na dívida, conta ao contrário: mais cheia é dever menos. Um número em falta não tem barra nem lugar.',
@@ -841,14 +844,16 @@ const EMPRESAS = {
     'Cada empresa escolhe os nomes com que declara. Quando usa um que a página não conhece, o número falta: acontece mais na dívida e no investimento.',
     'A margem, a caixa livre e a dívida dependem do ramo: entre um supermercado e uma empresa de programas, a diferença diz mais do ramo do que das empresas.',
     'Empresas com vários tipos de ação, como a Visa ou a Berkshire Hathaway, podem não dar o lucro por ação num só número.',
-    'Depois de a empresa trocar cada ação por várias, o lucro por ação só fica certo com o relatório seguinte: até lá é o da ação antiga.',
+    'Depois de a empresa trocar cada ação por várias, o lucro por ação só fica certo com o relatório seguinte: até lá é o da ação antiga. Com preços de fecho automáticos, a página já o acerta.',
     'O dia dos próximos resultados é estimado: a data certa está no site da empresa. Nas europeias faltam os resultados do trimestre e do semestre, que a SEC não separa das outras notícias.',
-    'O preço é escrito por ti: a página confirma se faz sentido face ao lucro, não se está certo.',
+    'Num preço escrito por ti, a página confirma se faz sentido face ao lucro, não se está certo.',
+    'O último fecho é o do dia útil anterior, e não o preço de agora. Nas europeias não há preço automático: o que se negoceia nos EUA é um certificado (ADR), que pode valer mais ou menos do que uma ação.',
+    'O gráfico do preço não conta os dividendos. A fonte não regista todas as trocas de ações: quando as contas mostram uma que falta lá, o gráfico começa depois dela; quando o preço muda mais de 80% entre dois fechos, a página avisa.',
   ],
 };
 const empresasSec = (B) => `<section class="cs" data-acoes aria-labelledby="cs-empresas">
 <div class="hh"><h2 id="cs-empresas" tabindex="-1">Empresas</h2><a class="cs-go" href="#empresas">Abrir Empresas</a></div>
-<p class="cs-what">As contas de uma empresa, ano a ano, e o que o preço de hoje já pede ao lucro dela.</p>
+<p class="cs-what">As contas de uma empresa, ano a ano, e o que o preço já pede ao lucro dela.</p>
 <h3>Como se calcula</h3>${list(EMPRESAS.como)}
 <h3>Limites</h3>${list(EMPRESAS.limites)}
 <h3>Documentos consultados</h3><ul class="cs-docs">${B.itens.map((x) => `<li>${fora(x)}</li>`).join('')}</ul>

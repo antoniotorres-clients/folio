@@ -132,6 +132,7 @@ export function contas(j) {
   const restated = Y.find((f) => { const o = first.get(f.tag + f.end.slice(0, 7)); return o && o.filed < f.filed && Math.abs(f.val / o.val - 1) > 0.05; });
   const src = (x) => (x ? { form: x.form, ate: x.end, entregue: x.filed, accn: x.accn, tag: x.tag } : undefined);
   const fontes = { vendas: src(N.rev && N.rev.f), lucro: src(N.ni && N.ni.f), lpa: src(N.eps && N.eps.f), cfo: src(N.cfo && N.cfo.f), invest: src(N.cap && N.cap.f), dps: src(N.dps && N.dps.f), divida: D ? { ...src(D.of[0]), tag: D.of.filter(Boolean).map((x) => x.tag).join(' + ') } : undefined };
+  const trocas = S.filter((s) => day(ate) - day(s.de) < 730); // for the chart of the price: its source does not list them all
   return {
     moeda: (X.rev[X.rev.length - 1] || X.ni[X.ni.length - 1]).u, ate, base: isYear(head.f) ? 'ano' : '12 meses', entregue: head.f.filed,
     vendas: mi(v(N.rev)), vendas0: mi(before('rev')), lucro: mi(v(N.ni)), lucro0: mi(before('ni')), lpa: round(v(N.eps)), lpa0: round(before('eps')),
@@ -139,6 +140,7 @@ export function contas(j) {
     divida: D ? mi(D.v) : null, dividaIncerta: !!(D && D.unsure), capital: eq ? mi(eq.val) : null, dps: round(dps),
     quebra: restated && restated !== Y[0] ? restated.end : null,
     anos: Y.map((f) => { const k = f.end.slice(0, 7); return { fim: f.end, vendas: mi(f.val), lucro: mi(L.get(k)), livre: O.has(k) && K.has(k) ? mi(O.get(k) - K.get(k)) : null }; }),
+    ...(trocas.length ? { trocas } : {}),
     fontes: Object.fromEntries(Object.entries(fontes).filter(([, x]) => x)),
   };
 }

@@ -1,8 +1,8 @@
 // The server of the dev version, antoniotorres.eu/folio-dev, beside /folio on the same address. The pages are this Worker's
-// own files (binding ASSETS, the folder site/); the API is asked of the Worker of /folio (binding FOLIO), so that dev has no
-// keys and a quote is paid for once. On the way out it puts in the name "Folio dev", the address and the script that keeps
+// own files (binding ASSETS, the folder site/); the API is asked of the Worker of /folio (binding FOLIO), so that a quote is
+// paid for once. Only the closing prices of the American companies are dev's own (MERCADO below). On the way out it puts in the name "Folio dev", the address and the script that keeps
 // dev's data apart (site/js/separar.js), so that the pages in site/ stay as they are in main. wrangler.jsonc publishes it.
-import { BASE, SEGURANCA } from './site.js';
+import { BASE, SEGURANCA, acesso } from './site.js';
 
 export const DEV = '/folio-dev';
 
@@ -41,10 +41,60 @@ function api(request, env, path, url) {
   return env.FOLIO.fetch(new Request(url.origin + BASE + path + url.search, request));
 }
 
-export async function dev(request, env) {
+// The closing prices of the page Empresas (site/js/cotacoes.js): every American share on one day, or the list of splits, as the
+// source gives them. Its free plan is for personal use only, so the secret FOLIO_ACESSOS of dev has the owner's login alone.
+// The key (secret MASSIVE_KEY) goes in a header and never in an address or an answer. The body goes through unread: opening
+// it would take longer than the free plan of Cloudflare gives.
+export const MERCADO = '/api/mercado', MASSIVE = 'https://api.massive.com';
+export const SOURCES = ['api.massive.com'];
+const H6 = 21600, D30 = 2592000; // seconds in Cloudflare's cache: what may still change, and a day that is over
+const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+const json = (status, o, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
+
+// What a request may ask for, and nothing else: { id, path, ttl }, or null.
+export function alvo(o, now) {
+  const hoje = iso(now);
+  if (!o || typeof o !== 'object') return null;
+  if (o.desdobramentos === true) return { id: 'desdobramentos-' + hoje, path: `/stocks/v1/splits?execution_date.gte=${iso(now - 600 * 864e5)}&limit=5000`, ttl: H6 };
+  const d = o.dia;
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)) || iso(Date.parse(d)) !== d) return null;
+  if (d >= hoje || d < iso(now - 400 * 864e5) || new Date(d).getUTCDay() % 6 === 0) return null;
+  return { id: d, path: `/v2/aggs/grouped/locale/us/market/stocks/${d}?adjusted=false`, ttl: d >= iso(now - 5 * 864e5) ? H6 : D30 };
+}
+// The same body, with none of the source's headers but the ones that say how to read it.
+function passa(r, cache) {
+  const out = new Response(r.body, r);
+  for (const k of [...out.headers.keys()]) if (k !== 'content-encoding') out.headers.delete(k);
+  out.headers.set('Content-Type', 'application/json; charset=utf-8'); out.headers.set('X-Content-Type-Options', 'nosniff'); out.headers.set('Cache-Control', cache);
+  return out;
+}
+async function mercado(request, env, deps, url) {
+  if (request.method !== 'POST') return reply(405, 'Only POST', { Allow: 'POST' });
+  const a = env.MASSIVE_KEY ? await acesso(request, env) : 'config';
+  if (a !== 'ok') return json(a === 'config' ? 503 : 401, { ok: false, erro: a });
+  const text = await request.text();
+  let o = null;
+  try { o = text.length <= 200 ? JSON.parse(text) : null; } catch { /* refused below */ }
+  const x = alvo(o, deps.now());
+  if (!x) return json(400, { ok: false, erro: 'pedido' });
+  const k = new Request(url.origin + DEV + '/api/_cache/mercado/' + x.id), hit = deps.cache && await deps.cache.match(k).catch(() => null);
+  if (hit) return passa(hit, 'no-store');
+  let r;
+  try { r = await deps.fetch(MASSIVE + x.path, { headers: { Authorization: 'Bearer ' + env.MASSIVE_KEY }, redirect: 'manual', signal: AbortSignal.timeout(30000) }); } catch { return json(502, { ok: false, erro: 'fonte' }); }
+  // 403: the plan does not have that day yet. A redirect is not followed: the key goes nowhere else.
+  if (r.status !== 200) return json(r.status === 429 ? 429 : r.status === 403 ? 404 : 502, { ok: false, erro: r.status === 429 ? 'limite' : r.status === 403 ? 'dia' : 'fonte' });
+  if (!deps.cache) return passa(r, 'no-store');
+  const copia = passa(r.clone(), 'max-age=' + x.ttl);
+  deps.waitUntil(deps.cache.put(k, copia).catch(() => { /* no cache, no harm */ }));
+  return passa(r, 'no-store');
+}
+
+export async function dev(request, env, deps = {}) {
+  deps = { fetch: (...a) => fetch(...a), cache: null, now: () => Date.now(), waitUntil: () => {}, ...deps };
   const url = new URL(request.url), path = url.pathname.slice(DEV.length);
   if (url.pathname === DEV) return new Response(null, { status: 301, headers: { Location: url.origin + DEV + '/' + url.search } });
   if (!url.pathname.startsWith(DEV + '/')) return reply(404, 'Not found');
+  if (path === MERCADO) return mercado(request, env, deps, url);
   if (/^\/api(\/|$)/.test(path)) return api(request, env, path, url);
   if (request.method !== 'GET' && request.method !== 'HEAD') return reply(405, 'Only GET and HEAD', { Allow: 'GET, HEAD' });
 
@@ -78,4 +128,7 @@ export async function renova(env, go = (...a) => fetch(...a)) {
   if (!r.ok) throw new Error('the publication was refused: ' + r.status);
 }
 
-export default { fetch: (request, env) => dev(request, env), scheduled: (controller, env, ctx) => ctx.waitUntil(renova(env)) };
+export default {
+  fetch: (request, env, ctx) => dev(request, env, { cache: typeof caches !== 'undefined' ? caches.default : null, waitUntil: (p) => ctx.waitUntil(p) }),
+  scheduled: (controller, env, ctx) => ctx.waitUntil(renova(env)),
+};
