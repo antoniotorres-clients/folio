@@ -48,10 +48,9 @@ test('the ones followed, by a price or a note, by date; one without a date is le
   assert.deepEqual([segue(ui({ A: P }), 'A'), segue(ui({}, { A: { x: 'a' } }), 'A'), segue({ precos: {} }, 'A')], [true, true, false]);
 });
 
-test('following none: how to, and in the demo that there is none; no accounts: said, with no topic', () => {
+test('following none: how to; no accounts: said, with no topic', () => {
   const B = base(de('A', '2027-01-28'));
   assert.match(renderRes(resVM(B, ui(), HOJE)).sec, /Ainda não segues nenhuma empresa\. Guarda um preço ou uma nota/);
-  assert.match(renderRes(resVM(B, null, HOJE)).sec, /Na demonstração não segues nenhuma empresa/);
   const sem = renderRes(null);
   assert.match(sem.sec, /As contas das empresas não chegaram/);
   assert.equal(sem.topico, null);
@@ -64,10 +63,12 @@ test('a name is never HTML, and a European one says that its accounts are of the
   assert.match(r.topico.html, /Empresa E<\/a> <small>contas anuais/);
 });
 
-test('what this browser keeps is read by the page, and not in the demo', async () => {
+test('what this browser keeps is read by the page, and in the demo what the visit has', async () => {
   const B = base(de('A', '2027-01-28')), store = { getItem: (k) => (k === EMP_KEY ? JSON.stringify({ v: 1, t: 'A', ret: 10, precos: { A: P } }) : null) };
   assert.match((await resultados(Promise.resolve({ B }), HOJE, { store })).sec, /As que segues/);
-  assert.match((await resultados(Promise.resolve({ B }), HOJE, { store, demo: true })).sec, /Na demonstração/);
+  const demo = (emp) => resultados(Promise.resolve({ B, exemplo: { emp } }), HOJE, { store, demo: true });
+  assert.match((await demo(ui())).sec, /Ainda não segues/);
+  assert.match((await demo(ui({ A: P }))).sec, /As que segues/);
   assert.match((await resultados(Promise.resolve(null), HOJE, { store })).sec, /não chegaram/);
 });
 

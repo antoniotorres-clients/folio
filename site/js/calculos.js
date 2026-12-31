@@ -980,7 +980,7 @@ ${list([
     'As contas de impostos usam as taxas da residência fiscal que escolhes em Dados: Portugal continental, Açores ou Madeira. Sem escolha, as do continente. Quem reside noutro país segue outras regras, que o Folio não conhece.',
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
-  ])}
+  ])}${empresas ? '<p class="fine" data-acoes>A carteira dos exemplos é só de ETF e dinheiro: não tem as ações que a demonstração mostra.</p>' : ''}
 <nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-mapa', 'cs-empresas', 'cs-radar'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">

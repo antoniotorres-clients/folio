@@ -36,7 +36,8 @@ import { processa } from './processar.js';
 import { mountImprimir } from './imprimir.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
-import { mountVisit, PRIMEIRA } from './visita.js';
+import { mountVisit, PRIMEIRA, STOPS } from './visita.js';
+import { PRIMEIRA_DEV, STOPS_DEV } from './demo-dev.js';
 import { mountCalculos, PALAVRAS } from './calculos.js';
 import { indiceVM, renderIndice } from './indice.js';
 import { vendasIrsVM, renderVendasIrs, paraCopiar, paraCsv, UI as IUI } from './vendasirs.js';
@@ -149,6 +150,10 @@ function draw(id, fn) {
 // The pages drawn from the calculated portfolio.
 const FROM_C = ['resumo', 'posicoes', 'semelhancas', 'risco', 'evolucao', 'plano', 'historico', 'projecao', 'fiscalidade', 'calendario', 'recomendacoes'];
 
+// Only dev has the page Empresas (worker/dev.js). Its demo opens with shares and has a visit of its own (demo-dev.js); "?etf" in the
+// address opens the demo of /folio.
+const soDev = () => !!$('#empresas'), demoDev = () => soDev() && !new URLSearchParams(location.search).has('etf');
+
 // The state of the page: the portfolio (M) and the settings (S). The demo starts from the fictional ones and keeps
 // every change in memory; with the login, both come from this browser and every change is saved there.
 function start(gone, demo) {
@@ -161,7 +166,7 @@ function start(gone, demo) {
   let semAcesso = false;
   const acesso = (r) => { const was = semAcesso; if (r.status === 401) semAcesso = true; else if (r.ok) semAcesso = false; return was !== semAcesso; };
   let demoFechos = null; // the demo's fictional monthly closes, for Evolução
-  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = new URLSearchParams(location.search).has('acoes') ? demoAcoes() : demoModel()); // "?acoes": the demo with shares
+  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoDev() ? demoAcoes() : demoModel());
   else { ({ M: app.M, problem: app.broken } = loadData()); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
@@ -629,7 +634,7 @@ function start(gone, demo) {
   };
   // The first visit of a login (visita.js): it opens when the setup that opened by itself closes, and Definições shows
   // it again. The demo has its own, mounted in enter().
-  if (!demo) { const first = mountVisit({ stops: PRIMEIRA, empty: () => !app.M }); app.firstVisit = () => first.start(); }
+  if (!demo) { const first = mountVisit({ stops: soDev() ? PRIMEIRA_DEV : PRIMEIRA, empty: () => !app.M }); app.firstVisit = () => first.start(); }
   const defs = mountDefinicoes($('#definicoes .pb'), { demo, app: () => A, set: setApp, code, visita: app.firstVisit });
   for (const b of document.querySelectorAll('.eye')) b.addEventListener('click', () => { setApp({ esconder: !A.esconder }); defs.paint(); });
   paint();
@@ -654,7 +659,7 @@ enter((gone, demo) => {
   $('#leaveBtn').addEventListener('click', () => { if (!app.unsaved || !app.unsaved() || confirm('Tens preferências por guardar em Dados. Sair sem as guardar?')) leave(); });
   // The demo opens with the guided visit (visita.js), once the splash is gone; the rail can show it again.
   if (demo) {
-    const visit = mountVisit({ leave });
+    const visit = mountVisit({ stops: demoDev() ? STOPS_DEV : STOPS, leave });
     $('#leaveBtn').textContent = 'Sair da demonstração';
     const again = Object.assign(document.createElement('button'), { className: 'textbtn', type: 'button', id: 'visitAgain', textContent: 'Rever a visita' });
     again.addEventListener('click', () => { if (document.body.classList.contains('menu')) $('#navClose').click(); visit.start(); });

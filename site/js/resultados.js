@@ -12,10 +12,10 @@ const semana = (d) => (new Date(d + 'T00:00:00Z').getUTCDay() || 7) - 1; // days
 const n = (x) => x + (x === 1 ? ' empresa' : ' empresas');
 const curta = (a, b) => (a.slice(0, 4) === b.slice(0, 4) ? dt(a).slice(0, 5) : dt(a)) + ' a ' + dt(b);
 
-// B: the accounts (empresas.js, prepara); ui: what Empresas keeps, or null in the demo; hoje: ISO.
+// B: the accounts (empresas.js, prepara); ui: what Empresas keeps, or in the demo has for the visit; hoje: ISO.
 export function resVM(B, ui, hoje) {
   const T = B.lista.map((c) => ({ t: c.t, nome: c.nome, europa: !!c.europa, p: proxima(c, hoje) })).filter((x) => x.p).map(({ p, ...x }) => ({ ...x, ...p }));
-  const segues = ui ? T.filter((x) => segue(ui, x.t)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)) : [];
+  const segues = T.filter((x) => segue(ui, x.t)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const ate = addM(hoje, MESES), S = new Map();
   for (const x of T) {
     if (x.passou || x.d > ate) continue;
@@ -29,7 +29,7 @@ export function resVM(B, ui, hoje) {
   }));
   const cheia = semanas.reduce((a, s) => (!a || s.n > a.n ? s : a), null);
   return {
-    demo: !ui, segues: segues.map((x) => ({ ...x, d: dt(x.d) })), semanas, cheia: cheia && cheia.n > 1 ? { t: cheia.t, n: cheia.n } : null,
+    segues: segues.map((x) => ({ ...x, d: dt(x.d) })), semanas, cheia: cheia && cheia.n > 1 ? { t: cheia.t, n: cheia.n } : null,
     passaram: T.filter((x) => x.passou), depois: T.filter((x) => !x.passou && x.d > ate).length, ate: dt(ate), feito: dt(B.feito),
   };
 }
@@ -41,7 +41,7 @@ export function renderRes(vm) {
 ${h}</section>`;
   if (!vm) return { sec: caixa(`<p class="hint">${SEM_CONTAS}</p>`), topico: null };
   const prim = vm.semanas[0], sec = caixa(`${vm.segues.length ? `<div class="htbl rseg"><table class="n"><thead><tr><th>As que segues</th><th class="r">Por volta de</th></tr></thead><tbody>${vm.segues.map((x) => `<tr><td class="wrap">${liga(x)}</td><td class="r">${x.d}${x.passou ? ' <small>já passou</small>' : ''}</td></tr>`).join('')}</tbody></table></div>`
-    : `<p class="hint">${vm.demo ? 'Na demonstração não segues nenhuma empresa.' : 'Ainda não segues nenhuma empresa. Guarda um preço ou uma nota em <a href="#empresas">Empresas</a> e o dia dela aparece aqui.'}</p>`}
+    : `<p class="hint">Ainda não segues nenhuma empresa. Guarda um preço ou uma nota em <a href="#empresas">Empresas</a> e o dia dela aparece aqui.</p>`}
 ${vm.cheia ? `<p class="hint">A semana com mais anúncios é a de ${vm.cheia.t}, com ${n(vm.cheia.n)}. <a class="soecra" href="#calendario/resultados">Ver as maiores, semana a semana</a></p>` : ''}
 <p class="fine">O dia é estimado pelo do ano passado e pode falhar por uma semana: o certo está no site da empresa. Estas datas não entram no ficheiro para o teu calendário.</p>`);
   const linhas = (L) => `<div class="rdia">${L.map(liga).join(', ')}</div>`;
@@ -58,5 +58,5 @@ ${vm.cheia ? `<p class="hint">A semana com mais anúncios é a de ${vm.cheia.t},
 // dados: the accounts, already asked for (empresas-dados.js). What to draw in Calendário, or the word that they did not come.
 export async function resultados(dados, hoje, { demo = false, store = globalThis.localStorage } = {}) {
   const D = await dados;
-  return renderRes(D && resVM(D.B, demo ? null : loadEmp(store), hoje));
+  return renderRes(D && resVM(D.B, demo ? D.exemplo.emp : loadEmp(store), hoje));
 }
