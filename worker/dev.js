@@ -49,6 +49,9 @@ export async function dev(request, env) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return reply(405, 'Only GET and HEAD', { Allow: 'GET, HEAD' });
 
   const file = await env.ASSETS.fetch(new Request(url.origin + path, { headers: request.headers }));
+  // Cloudflare gives the page at /index.html, /index and // too. There it would go out without its changes, and so with the
+  // data of /folio: any page but the one at / is sent there.
+  if (path !== '/' && file.ok && /^text\/html/i.test(file.headers.get('Content-Type') || '')) return new Response(null, { status: 302, headers: { Location: url.origin + DEV + '/' + url.search } });
   const out = new Headers(file.headers), to = out.get('Location');
   for (const [k, v] of Object.entries(SEGURANCA)) out.set(k, v);
   out.set('X-Robots-Tag', 'noindex'); // the one to be found is /folio
