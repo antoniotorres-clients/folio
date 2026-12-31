@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { open, PAGES } from './chrome.mjs';
 import { serve } from '../../tools/local.mjs';
+import { EMPRESAS } from '../fixtures/empresas.mjs';
 
 // Where a text runs over what is beside it: the ticker of a row over the name, or anything past the edge of the page.
 const TAPADOS = (id) => `(() => { const out = [], fim = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
@@ -12,7 +13,7 @@ const TAPADOS = (id) => `(() => { const out = [], fim = (n) => { const r = docum
   return out; })()`;
 
 test('"?acoes" opens the demo with shares, on every page', async (t) => {
-  const s = await serve();
+  const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? Response.json(EMPRESAS) : null) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);

@@ -377,14 +377,32 @@ function start(gone, demo) {
   // Descobrir, Mapa and Empresas, pages that only dev has (worker/dev.js puts them in): their code comes when each is first opened,
   // the accounts with the first of them, and nothing of the portfolio goes into them.
   let contas = null;
+  const contasEmp = () => (contas ||= import('./empresas-dados.js').then((m) => m.abreDados({ demo, key })));
   for (const [id, traz] of [['descobrir', () => import('./descobrir.js').then((m) => m.mountDescobrir)], ['mapa', () => import('./mapa.js').then((m) => m.mountMapa)], ['empresas', () => import('./empresas.js').then((m) => m.mountEmpresas)]]) {
     const pane = $('#' + id);
     if (!pane) continue;
     const abrir = () => {
       if (pane.hidden) return;
       removeEventListener('hashchange', abrir);
-      contas ||= import('./empresas-dados.js').then((m) => m.abreDados({ demo, key }));
-      traz().then((mount) => mount($(`#${id} .pb`), { demo, dados: contas })).catch((e) => draw(id, () => { throw e; }));
+      const dados = contasEmp();
+      traz().then((mount) => mount($(`#${id} .pb`), { demo, dados })).catch((e) => draw(id, () => { throw e; }));
+    };
+    addEventListener('hashchange', abrir);
+    abrir();
+  }
+  // Calendário, in dev alone: when the companies should give their next results, once the accounts are here. Asked again each time
+  // the page opens, because following a company in Empresas changes it.
+  let resEmp = null;
+  const paintCal = () => { if (!app.M) renderCalEmpty($('#calendario .pb'), resEmp); else if (C) draw('calendario', () => renderCal($('#calendario .pb'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos)), resEmp)); };
+  if ($('#empresas')) {
+    const abrir = async () => {
+      if ($('#calendario').hidden) return;
+      const novo = await import('./resultados.js').then((m) => m.resultados(contasEmp(), isoToday(), { demo })).catch(() => null);
+      if (!novo || JSON.stringify(novo) === JSON.stringify(resEmp)) return;
+      const primeira = !resEmp;
+      resEmp = novo;
+      comFoco(paintCal);
+      if (primeira && location.hash === '#calendario/resultados') { const d = abre('calendario', 'resultados'); if (d) d.scrollIntoView({ block: 'start' }); }
     };
     addEventListener('hashchange', abrir);
     abrir();
@@ -400,7 +418,7 @@ function start(gone, demo) {
   };
   const paint0 = () => {
     const age = $('#age');
-    if (!app.M) { renderEmpty($('#resumo .pb'), app.broken); renderPosEmpty($('#posicoes .pb')); renderSemEmpty($('#semelhancas .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb')); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
+    if (!app.M) { renderEmpty($('#resumo .pb'), app.broken); renderPosEmpty($('#posicoes .pb')); renderSemEmpty($('#semelhancas .pb')); renderRiscoEmpty($('#risco .pb')); risco = null; renderEvoEmpty($('#evolucao .pb')); renderPlanoEmpty($('#plano .pb')); renderProjEmpty($('#projecao .pb')); renderFiscEmpty($('#fiscalidade .pb')); renderCalEmpty($('#calendario .pb'), resEmp); renderRecoEmpty($('#recomendacoes .pb')); paintHist(); age.hidden = true; total(null, gone); updState(); return; }
     let inst, vm = null;
     C = null;
     try { inst = makeInst(app.S.instrumentos); C = calc(app.M, inst, taxasDe(app.S)); } catch (e) { for (const id of FROM_C) draw(id, () => { throw e; }); risco = null; }
@@ -417,7 +435,7 @@ function start(gone, demo) {
       paintHist();
       paintProj();
       paintFisc();
-      draw('calendario', () => renderCal($('#calendario .pb'), calVM(C, app.M, app.S, makeInst(app.S.instrumentos))));
+      paintCal();
       paintReco();
     }
     if (vm) { age.textContent = vm.idadeLab; age.className = 'age ' + vm.idadeTone; }

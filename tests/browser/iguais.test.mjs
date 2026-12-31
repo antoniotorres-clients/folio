@@ -1,6 +1,6 @@
 // Who holds no shares sees no difference: every page of the demo in dev is the same, in text and in structure, as in the
-// last version of main that dev has in it. The exceptions, marked data-acoes, are what the Ficha Técnica says of shares
-// and the way into the page Empresas, in the menu.
+// last version of main that dev has in it. The exceptions, marked data-acoes, are what the Ficha Técnica says of shares,
+// the results of the companies in Calendário and the way into the page Empresas, in the menu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { open, PAGES } from './chrome.mjs';
 import { serve } from '../../tools/local.mjs';
+import { EMPRESAS } from '../fixtures/empresas.mjs';
 
 // site/ as it is in that version of main, in a temporary folder.
 function siteOfMain(t) {
@@ -32,9 +33,10 @@ async function read(p, home) {
   const look = (what) => p.ev(`(async () => { let a = '', n = 0; while (n < 3) { const b = JSON.stringify(${what}); n = b === a ? n + 1 : 0; a = b; await new Promise((r) => setTimeout(r, 40)); } return a; })()`); // once it stops moving
   for (const id of PAGES) {
     await p.go(id);
+    if (id === 'calendario' && home.includes('folio-dev')) await p.until(`!!document.querySelector('#calendario-empresas')`); // it comes after the page
     await p.ev(`document.querySelectorAll('#${id} details').forEach((d) => { d.open = true; })`);
-    const extra = await p.ev(`(() => { const x = [...document.querySelectorAll('#${id} [data-acoes]')]; x.forEach((e) => e.remove()); return x.length; })()`);
-    assert.ok(!extra || id === 'calculos', id + ' has something marked as being about shares');
+    const extra = await p.ev(`(() => { const x = [...document.querySelectorAll('#${id} [data-acoes]')]; x.forEach((e) => { const a = e.previousSibling; if (a && a.nodeType === 3 && !a.data.trim()) a.remove(); e.remove(); }); return x.length; })()`);
+    assert.ok(!extra || ['calculos', 'calendario'].includes(id), id + ' has something marked as being about shares');
     out[id] = JSON.parse(await look(`[document.getElementById('${id}').innerText, document.getElementById('${id}').outerHTML]`)).map(plain);
   }
   out['around the pages'] = JSON.parse(await look(`(() => { const b = document.body.cloneNode(true); b.querySelectorAll('.pane, script, .nav [data-acoes]').forEach((x) => x.remove()); return [b.textContent, b.innerHTML]; })()`)).map((x) => plain(x).replace(/\s+/g, ' '));
@@ -44,7 +46,7 @@ async function read(p, home) {
 const apart = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return `\nmain: …${a.slice(Math.max(0, i - 80), i + 120)}…\ndev:  …${b.slice(Math.max(0, i - 80), i + 120)}…`; };
 
 test('the pages of the demo are the same in dev and in main', async (t) => {
-  const s = await serve({ folio: siteOfMain(t) });
+  const s = await serve({ folio: siteOfMain(t), before: (path) => (path === '/folio-dev/empresas.json' ? Response.json(EMPRESAS) : null) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);

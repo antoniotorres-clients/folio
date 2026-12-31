@@ -148,8 +148,8 @@ test('with the login the price is kept, comes back after a reload and goes in th
   assert.equal(await p.ev(`document.querySelector('#epNota').value`), '', 'each company has its own');
   await p.type('#epNota', 'Esperar');
   await p.load(s.folio + 'favicon.svg');
-  await p.load(s.dev + '#empresas/datas');
-  await p.until(`!!document.querySelector('#epNota') && document.querySelector('#epNota').value === 'Esperar' && document.querySelector('#empresas-datas').open`);
+  await p.load(s.dev + '#empresas/palavras');
+  await p.until(`!!document.querySelector('#epNota') && document.querySelector('#epNota').value === 'Esperar' && document.querySelector('#empresas-palavras').open`);
   assert.deepEqual(await p.ev(`[...document.querySelectorAll('#epCorpo > .segs [data-emp]')].map((b) => b.textContent)`), ['Exemplo Azul', 'Exemplo Verde']);
   await p.click('#epCorpo > .segs [data-emp="EXA"]');
   await p.until(`document.querySelector('#epNota').value === 'Gosto do negócio'`);

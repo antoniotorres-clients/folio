@@ -8,6 +8,7 @@ import { serve } from '../../tools/local.mjs';
 import { digest, accessKey } from '../../site/js/login.js';
 import { demoModel } from '../../site/js/demo.js';
 import { makeBackup } from '../../site/js/backup.js';
+import { EMPRESAS } from '../fixtures/empresas.mjs';
 
 const MARK = 'folio-dev:', OUT = `document.body.classList.contains('locked')`;
 const HASH = await digest(USER, PASS, '00');
@@ -17,7 +18,7 @@ const COPY = JSON.stringify(makeBackup((k) => KEPT[k] ?? null, '2026-01-01T00:00
 
 // Chrome with both versions served, and /folio in use: logged in, with a portfolio.
 async function both(t, before) {
-  const s = await serve({ login: { salt: '00', hashes: [HASH] }, before });
+  const s = await serve({ login: { salt: '00', hashes: [HASH] }, before: (path) => (before && before(path)) || (path === '/folio-dev/empresas.json' ? Response.json(EMPRESAS) : null) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);

@@ -28,6 +28,8 @@ export function checkEmp(o) {
   if (x) return ['o preço de ' + x[0] + ' não é válido'];
   return L.length > MAX ? ['há preços de empresas a mais'] : [];
 }
+// A company the user follows: one with a price typed or a note.
+export const segue = (o, t) => !!(o.precos[t] || (o.notas || {})[t]);
 export function loadEmp(store) {
   try { const o = JSON.parse(store.getItem(EMP_KEY)); if (!checkEmp(o).length) return { t: o.t, ret: o.ret, precos: o.precos, lado: o.lado || [], notas: o.notas || {} }; } catch { /* nothing kept, or not readable */ }
   return { ...VAZIO, precos: {}, lado: [], notas: {} };

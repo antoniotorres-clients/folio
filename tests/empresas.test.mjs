@@ -179,12 +179,10 @@ test('accounts that stopped being renewed: said after two weeks', () => {
   assert.doesNotMatch(html(em(HOJE)), /deviam renovar-se/);
 });
 
-test('the next results of the companies followed: the ones with a price or a note, by date', () => {
+test('the companies followed, with a price or a note: a shortcut to each, by name, and their dates in Calendário', () => {
   const vm = ver('EXA', { precos: { EUX: { p: 40, d: HOJE } }, notas: { EXA: { x: 'a', d: HOJE } } });
-  assert.deepEqual(vm.datas.map((x) => [x.t, x.d]), [['EXA', '28/01/2027'], ['EUX', '24/02/2027']]);
   assert.deepEqual(vm.vistas.map((x) => x.t), ['EUX', 'EXA'], 'the shortcuts, by name');
-  assert.match(html(vm), /Próximos resultados das que segues/);
-  assert.doesNotMatch(html(ver('EXA', com(40))), /das que segues/, 'not for one alone');
+  assert.match(html(vm), /href="#calendario\/resultados">Ver as outras no Calendário/);
 });
 
 test('the words of the page: with the figure of the company, only where there is one', () => {
