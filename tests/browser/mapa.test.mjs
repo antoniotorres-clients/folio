@@ -43,9 +43,10 @@ test('with the login: drawn at every width, by period and by sector, and a compa
   await p.until(`${blocos} === 100`);
   await p.ev(`document.querySelectorAll('#mapa details').forEach((d) => { d.open = true; })`);
   for (const [w, h, n] of [[1366, 900, 100], [1024, 768, 100], [768, 1024, 100], [390, 844, 50], [320, 640, 50]]) {
+    // Another width draws the map again, a moment later: what is measured is the new one, not the old one squeezed.
+    if (w !== 1366) await p.ev(`document.querySelector('.mapa').dataset.velho = '1'`);
     await p.size(w, h);
-    // Drawn for this width: the number of companies alone is the same at 390 and at 320.
-    await p.until(`${blocos} === ${n} && (() => { const c = document.querySelector('#mpCorpo').getBoundingClientRect().right; return Math.abs(Math.max(...[...document.querySelectorAll('.mapa a')].map((a) => a.getBoundingClientRect().right)) - c) < 2; })()`);
+    await p.until(`${blocos} === ${n} && !document.querySelector('.mapa[data-velho]')`);
     assert.ok(await p.ev('document.documentElement.scrollWidth <= innerWidth'), 'wider than the window at ' + w);
     assert.deepEqual(await p.ev(`[...document.querySelectorAll('.mapa a')].filter((a) => [...a.children].some((x) => x.getBoundingClientRect().width > a.getBoundingClientRect().width)).map((a) => a.textContent)`), [], 'text cut at ' + w);
     assert.equal(await p.ev(`document.querySelectorAll('#mapa details[open]').length === document.querySelectorAll('#mapa details').length`), true, 'what was open stays open');
