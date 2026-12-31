@@ -172,15 +172,15 @@ test('the bibliography: every document has its link, who wrote it, what it suppo
   for (const n of artigos) assert.ok(all.some((x) => x.id === 'cirs-' + n), 'artigo ' + n + '.º');
 });
 
-test('the sections of Empresas and Descobrir, with their documents, are only where the pages are', () => {
+test('the sections of Empresas, Descobrir and Radar de Fundos, with their documents, are only where the pages are', () => {
   const draw = (...a) => { const el = { innerHTML: '' }; renderCalculos(el, calcVM(new Date('2026-12-14T12:00:00Z')), ...a); return el.innerHTML; }, sem = draw(), com = draw(true);
-  assert.doesNotMatch(sem, /cs-empresas|cs-descobrir|cs-mapa|sec\.gov/);
+  assert.doesNotMatch(sem, /cs-empresas|cs-descobrir|cs-mapa|cs-radar|sec\.gov/);
   const all = BIBLIOGRAFIA.flatMap((g) => g.itens);
   for (const x of BIB_EMPRESAS.itens) {
     assert.equal(com.split('href="' + x.url + '"').length, 3, x.id + ': in the section and in the bibliography');
     assert.ok(x.nome && x.quem && x.da.length > 10 && /^\d{4}-\d{2}-\d{2}$/.test(x.aberto) && !all.some((y) => y.id === x.id || y.url === x.url), x.id);
   }
-  for (const re of [/Lado a lado: cada número/, /Próximos resultados: o dia/, /O dia dos próximos resultados é estimado/, /Média = soma dos lugares/, /Valor em bolsa = último preço/]) { assert.match(com, re); assert.doesNotMatch(sem, re); }
+  for (const re of [/Lado a lado: cada número/, /Próximos resultados: o dia/, /O dia dos próximos resultados é estimado/, /Média = soma dos lugares/, /Valor em bolsa = último preço/, /Movimento = número de ações agora/]) { assert.match(com, re); assert.doesNotMatch(sem, re); }
   for (const b of com.matchAll(/data-cs="([\w-]+)"/g)) assert.ok(com.includes(`id="${b[1]}"`), b[1]);
   assert.ok(!/NaN|undefined/.test(com));
 });

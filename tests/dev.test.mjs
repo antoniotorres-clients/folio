@@ -54,12 +54,12 @@ test('the page says it is dev, and starts only from the script that keeps the da
   assert.match(await (await get('/folio-dev/js/main.js')).text(), /' · Folio dev'/);
 });
 
-test('the pages Descobrir, Mapa, Empresas and Glossário are in dev alone: in the menu before Dados, and in their places', async () => {
+test('the pages Descobrir, Mapa, Empresas, Radar de Fundos and Glossário are in dev alone: in the menu before Dados, and in their places', async () => {
   const html = await (await get('/folio-dev/')).text(), menu = [...html.matchAll(/<a class="nl" href="#(\w+)"/g)].map((m) => m[1]), panes = [...html.matchAll(/<section class="pane" id="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(panes, menu);
-  assert.deepEqual(menu.slice(menu.indexOf('dados') - 4, menu.indexOf('dados')), ['descobrir', 'mapa', 'empresas', 'glossario']);
+  assert.deepEqual(menu.slice(menu.indexOf('dados') - 5, menu.indexOf('dados')), ['descobrir', 'mapa', 'empresas', 'radar', 'glossario']);
   assert.equal(new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])).size, [...html.matchAll(/\bid="([^"]+)"/g)].length, 'a repeated id');
-  assert.doesNotMatch(readFileSync('site/index.html', 'utf8'), /empresas|descobrir|id="mapa"|#mapa|gloss/i, '/folio does not have them');
+  assert.doesNotMatch(readFileSync('site/index.html', 'utf8'), /empresas|descobrir|id="mapa"|#mapa|gloss|radar/i, '/folio does not have them');
 });
 
 test('a page that changed and no longer takes the mark is not served', async () => {
