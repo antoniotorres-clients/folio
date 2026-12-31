@@ -161,7 +161,8 @@ function cellName(tk, color, nome, full, sub, t) {
 // The line under the title is written in the page, for funds: kept here to come back when there is no share.
 let intro0 = null;
 
-export function renderPos(el, vm) {
+// dentro: the chart of what is inside the ETFs, already drawn (dentro.js), only in dev.
+export function renderPos(el, vm, dentro = '') {
   const intro = el.parentElement && el.parentElement.querySelector('.intro');
   if (intro) { if (intro0 === null) intro0 = intro.textContent; intro.textContent = vm.misto ? 'Cada posição que tens, quanto vale hoje e quanto ganhou desde que a compraste.' : intro0; }
   const r = vm.rows.map((p) => `<tr>${cellName(p.acao ? '' : p.tk, p.color, p.curto, p.nome, p.isin + ' · ' + (p.acao ? 'Ação' : p.classe), p.tip)}
@@ -189,7 +190,7 @@ export function renderPos(el, vm) {
   ]);
   el.innerHTML = `${essencial(vm.frase)}
 <div class="ptbl"><table class="n"><thead><tr><th>Posição</th><th class="r">Valor</th><th class="r">Ganho</th><th class="r">Peso</th></tr></thead><tbody>${curta}</tbody></table></div>
-${vm.plano ? `<p class="fine">${esc(vm.plano)}</p>` : ''}
+${vm.plano ? `<p class="fine">${esc(vm.plano)}</p>` : ''}${dentro && '\n' + dentro}
 ${X.ver}
 ${X.area}`;
 }

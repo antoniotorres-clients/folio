@@ -1,7 +1,7 @@
 // The page Mapa (site/js/mapa.js) with fictional companies: the rectangles, what each period compares, and what the page says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { baseDe, conjunto, desenha, encaixa, mapaVM, passo, quadros, renderMapa } from '../site/js/mapa.js';
+import { baseDe, conjunto, contasVM, desenha, encaixa, mapaVM, passo, quadros, renderMapa } from '../site/js/mapa.js';
 import { mesesAntes } from '../site/js/cotacoes.js';
 
 const HOJE = '2026-12-31', M = mesesAntes(HOJE), perto = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) < d, a + ' and ' + b);
@@ -101,4 +101,22 @@ test('the page: the same in a table, the limits of the colours, and what it says
   assert.doesNotMatch(sem, /class="mapa"/);
   const mau = pagina(ver({}, COT, { lista: [emp('A', 1, '<i>x</i>', { nome: '<img src=x>"\'' })] }));
   assert.doesNotMatch(mau, /<img|<i>x/);
+});
+
+// Without prices (the demo): profit and sales of the accounts.
+const conta = (t, lucro, vendas, vendas0, setor = 'Tecnologia', mais = {}) => ({ t, nome: 'Empresa ' + t, setor, moeda: 'USD', lucro, vendas, vendas0, ...mais });
+const BC = { cambio: { USD: 1.2, CAD: 1.5 }, lista: [conta('A', 50000, 200, 100), conta('B', 100000, 104, 100), conta('C', 10000, 90, 100, 'Saúde', { moeda: 'CAD' }), conta('P', -5, 9, 8), conta('S', 5, 9, null), conta('EU', 9e6, 9, 8, 'Saúde', { europa: true })] };
+
+test('without prices: the size is the profit in dollars and the colour the change in sales', () => {
+  const vm = contasVM(BC, { setor: '', max: 100 }), h = pagina(vm, 1000, 'Na demonstração não há preços de fecho.');
+  assert.deepEqual(vm.L.map((x) => [x.t, Math.round(x.cap), Math.round(x.v), x.p + 0]), [['B', 100000, 4, 0], ['A', 50000, 100, 3], ['C', 8000, -10, -1]]);
+  assert.equal(vm.frase.t, 'As 3 empresas dos EUA com mais lucro ganharam 158 mil milhões de dólares num ano. As vendas cresceram em 2 delas.');
+  assert.deepEqual(vm.fora.map((x) => [x.nome, x.porque]), [['Empresa P', 'não teve lucro nestes 12 meses'], ['Empresa S', 'faltam números para comparar']]);
+  assert.equal(contasVM(BC, { setor: 'Saúde', max: 1 }).frase.t, 'A empresa de Saúde com lucro ganhou 8,0 mil milhões de dólares num ano. As vendas não cresceram.');
+  assert.deepEqual([contasVM(BC, { setor: '', max: 1 }).n, contasVM({ ...BC, lista: [] }, { setor: '', max: 9 })], [1, null]);
+  perto(vm.porSetor.find((x) => x.s === 'Tecnologia').v, 52);
+  assert.match(h, /Não são os pesos de um ETF.*Lucro \(mil M\$\)/s);
+  assert.match(h, /-5% a -15%.*\+15% a \+30%/s);
+  assert.match(h, /Na demonstração não há preços de fecho\./);
+  assert.doesNotMatch(h, /[Vv]alor em bolsa<|O tamanho é o valor em bolsa|No dia|NaN|undefined/);
 });

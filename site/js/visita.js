@@ -50,18 +50,19 @@ const GAP = 14; // px between the lit block and the card
 const TOP = { wide: 32, narrow: 82 }; // px from the top of the window to the block (on a narrow screen, under the bar)
 
 // stops: STOPS or PRIMEIRA. leave: the way out of the demo (the demo only: its band and its last buttons). empty: true
-// while there is no portfolio (the first visit only).
-export function mountVisit({ stops = STOPS, leave = null, empty = () => false } = {}) {
+// while there is no portfolio (the first visit only). numeros: the figures of a page, [figure, what it is], or the promise of them;
+// importar: what the last button does. Both are of the demo of dev only (demo-dev.js).
+export function mountVisit({ stops = STOPS, leave = null, empty = () => false, numeros = null, importar = null } = {}) {
   const LAST = stops.length - 1;
   const card = document.createElement('section');
   Object.assign(card, { className: 'visit', id: 'visit', hidden: true });
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'false');
   card.setAttribute('aria-labelledby', 'visitT');
-  card.setAttribute('aria-describedby', 'visitP');
+  card.setAttribute('aria-describedby', numeros ? 'visitP visitF' : 'visitP');
   card.innerHTML = `<div class="vprog"><p class="vcount"><span class="vlab">Visita guiada</span><span class="vnum n"><b id="visitN">1</b> de ${stops.length}</span></p>`
     + `<span class="vticks" aria-hidden="true">${stops.map(() => '<i></i>').join('')}</span></div>`
-    + '<div class="vbody"><h2 class="d" id="visitT"></h2><p id="visitP"></p><p class="vnote" id="visitV" hidden></p></div>'
+    + '<div class="vbody"><h2 class="d" id="visitT"></h2><p id="visitP"></p><p class="vnote" id="visitV" hidden></p>' + (numeros ? '<ul class="vnums" id="visitF"></ul>' : '') + '</div>'
     + '<div class="vacts"><button class="textbtn" id="visitSkip" type="button"></button>'
     + '<button class="btn ghost" id="visitBack" type="button">Anterior</button><button class="btn" id="visitNext" type="button"></button></div>';
   const ring = document.createElement('div');
@@ -121,8 +122,20 @@ export function mountVisit({ stops = STOPS, leave = null, empty = () => false } 
     wait = new MutationObserver(() => { const el = $(where()); if (!el) return; wait.disconnect(); wait = null; if (el.getClientRects().length) settle(); });
     wait.observe($('#' + stops[at].page), { childList: true, subtree: true });
   };
+  // The figures of the stop. They follow what is changed on the page; the last asked for wins.
+  let pedido = 0, antes = '';
+  const conta = async () => {
+    if (!numeros || card.hidden) return;
+    const n = ++pedido, L = await Promise.resolve(numeros(stops[at].page)).catch(() => []);
+    if (n !== pedido || JSON.stringify(L) === antes) return;
+    antes = JSON.stringify(L);
+    $('#visitF').replaceChildren(...L.map(([fig, lab]) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.className = 'n'; b.textContent = fig; s.textContent = lab; li.append(b, s); return li; }));
+    place();
+  };
+  if (numeros) for (const ev of ['input', 'change', 'click']) $('#main').addEventListener(ev, () => requestAnimationFrame(conta));
   const show = (i) => {
     at = i;
+    conta();
     watch();
     const s = stops[i], last = i === LAST;
     $('#visitN').textContent = i + 1;
@@ -133,8 +146,8 @@ export function mountVisit({ stops = STOPS, leave = null, empty = () => false } 
     card.querySelectorAll('.vticks i').forEach((t, k) => { t.className = k < i ? 'done' : k === i ? 'now' : ''; });
     $('#visitBack').hidden = i === 0;
     $('#visitSkip').hidden = last && !leave;
-    $('#visitSkip').textContent = last ? 'Sair da demonstração' : 'Saltar a visita';
-    $('#visitNext').textContent = last ? (leave ? 'Explorar sozinho' : 'Concluir') : 'Seguinte';
+    $('#visitSkip').textContent = !last ? 'Saltar a visita' : importar ? 'Explorar' : 'Sair da demonstração';
+    $('#visitNext').textContent = !last ? 'Seguinte' : importar ? 'Importar extrato' : leave ? 'Explorar sozinho' : 'Concluir';
     if (location.hash === '#' + s.page) { settle(); return; }
     addEventListener('hashchange', settle, { once: true });
     location.hash = '#' + s.page;
@@ -150,13 +163,14 @@ export function mountVisit({ stops = STOPS, leave = null, empty = () => false } 
   // goes back to Resumo. The demo's ends where it is.
   const done = () => {
     end();
+    if (importar) importar();
     if (leave) return;
     if (empty()) document.querySelector('#dados [data-act="pick"]')?.focus();
     else location.hash = '#resumo';
   };
   $('#visitNext').addEventListener('click', () => (at < LAST ? show(at + 1) : done()));
   $('#visitBack').addEventListener('click', () => show(at - 1));
-  $('#visitSkip').addEventListener('click', () => (at < LAST || !leave ? end() : leave()));
+  $('#visitSkip').addEventListener('click', () => (at < LAST || !leave || importar ? end() : leave()));
   // Escape ends the visit wherever the focus is, unless it is closing the menu of a narrow screen (main.js): this
   // listener runs first, in the capture, while the menu is still open.
   addEventListener('keydown', (e) => {
