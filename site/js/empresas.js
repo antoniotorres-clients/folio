@@ -10,7 +10,7 @@ import { typedNum } from './csv.js';
 import { palavra, lista as listaPal } from './glossario.js';
 import { estadoCot, precoAuto, serieDe } from './cotacoes.js';
 import { abreFundos, fundosDe, fundosTabela } from './radar.js';
-import { RETORNOS, VAZIO, LADO, MAX_NOTA, loadEmp, saveEmp, segue as segueT } from './empresas-precos.js';
+import { RETORNOS, LADO, MAX_NOTA, loadEmp, saveEmp, segue as segueT } from './empresas-precos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => ` tabindex="0" data-tip="${esc(JSON.stringify(t))}"`;
@@ -92,7 +92,7 @@ export function palavras(c, x) {
     ['Dívida', !c.financeira && has(c.divida) && x.mm(c.divida)],
     ['Capital próprio', has(c.capital) && x.mm(c.capital)],
     ['Dividendo', c.dps > 0 && x.num(c.dps) + ' por ação em 12 meses'],
-    ['Vezes o lucro', x.per !== null && fmt(x.per, 1) + ' vezes, ao ' + (x.auto ? 'último fecho' : 'preço que escreveste')],
+    ['Vezes o lucro', x.per !== null && fmt(x.per, 1) + ' vezes, ao ' + (x.auto ? 'último fecho' : x.ficticio ? 'preço fictício da demonstração' : 'preço que escreveste')],
     ['Compra de ações próprias'],
     ['Resultados', x.prox && !x.prox.passou && 'os próximos devem sair por volta de ' + dt(x.prox.d)],
     ['Previsões da empresa'],
@@ -133,7 +133,7 @@ export function empVM(B, ui, hoje) {
   const px = precoDe(B, ui, c), auto = !!(px && px.auto), taxa = B.cambio[c.moeda], per = perDe(B, px, c), L = c.anos || [], c5 = lucroAnos(c);
   const cota = {
     sem: !has(c.lpa) ? 'As contas desta empresa não trazem o lucro por ação num só número, quase sempre por ter mais do que um tipo de ação. Sem ele, esta conta não se faz.' : c.lpa <= 0 ? 'A empresa não teve lucro nestes 12 meses, por isso esta conta não se faz.' : '',
-    txt: ui.txt !== undefined ? ui.txt : px && !auto ? fmt(px.p, 2) : '', erro: ui.erro || '', tem: !!px, auto, estado: c.europa && !ui.demo ? '' : estadoCot(ui.cotE || {}, ui.cot), ref: auto ? 'Fecho de ' + dt(px.d) + ' na bolsa dos EUA: ' + fmt(px.usd, 2) + ' $, que são ' + fmt(px.p, 2) + ' € ao câmbio do BCE de ' + dt(B.cambio.d) + '. Fonte: Massive.' : px ? 'Preço que escreveste a ' + dt(px.d) + '.' : '', per: per === null ? '' : fmt(per, 1),
+    txt: ui.txt !== undefined ? ui.txt : px && !auto ? fmt(px.p, 2) : '', erro: ui.erro || '', tem: !!px, auto, ficticio: !!(px && px.ficticio), estado: c.europa && !ui.demo ? '' : estadoCot(ui.cotE || {}, ui.cot), ref: auto ? 'Fecho de ' + dt(px.d) + ' na bolsa dos EUA: ' + fmt(px.usd, 2) + ' $, que são ' + fmt(px.p, 2) + ' € ao câmbio do BCE de ' + dt(B.cambio.d) + '. Fonte: Massive.' : px && px.ficticio ? 'Preço fictício da demonstração.' : px ? 'Preço que escreveste a ' + dt(px.d) + '.' : '', per: per === null ? '' : fmt(per, 1),
     por100: per === null ? '' : fmt(100 / per, 2) + ' €', div100: per === null || !has(c.dps) ? 'n/d' : c.dps === 0 ? 'nenhum' : fmt(c.dps / (px.p * taxa) * 100, 2) + ' €',
     cambio: c.moeda === 'EUR' || (auto && c.moeda === 'USD') ? '' : 'Câmbio do BCE de ' + dt(B.cambio.d) + ': 1 € = ' + fmt(taxa, 4) + ' ' + s + '.',
     velho: px && days(px.d, hoje) > PRECO_VELHO ? 'O preço tem ' + days(px.d, hoje) + ' dias. ' + (auto ? 'Não chegou nenhum mais recente: podes escrever o de hoje.' : 'Escreve o de hoje.') : '',
@@ -143,7 +143,7 @@ export function empVM(B, ui, hoje) {
   const cr = M.cresc, ganho = !has(c.lucro) ? '' : perda ? 'um prejuízo de ' + mm(Math.abs(c.lucro)) : 'um lucro de ' + mm(c.lucro);
   const frase = { tone: '', t: 'Em 12 meses, a ' + c.nome + (has(c.vendas)
     ? ' vendeu ' + mm(c.vendas) + (cr === null ? '' : ', ' + pct(Math.abs(cr)) + (cr >= 0 ? ' mais' : ' menos') + ' do que nos 12 anteriores') + (ganho ? ', e teve ' + ganho : '')
-    : ' teve ' + ganho) + '.' + (per === null ? '' : (auto ? ' Ao último fecho' : ' Ao preço que escreveste') + ', uma ação custa ' + fmt(per, 0) + ' vezes o lucro do ano.') };
+    : ' teve ' + ganho) + '.' + (per === null ? '' : (auto ? ' Ao último fecho' : px.ficticio ? ' Ao preço fictício da demonstração' : ' Ao preço que escreveste') + ', uma ação custa ' + fmt(per, 0) + ' vezes o lucro do ano.') };
   const S = serieDe(ui.cot, c), nota = (ui.notas || {})[c.t], segue = B.lista.filter((x) => segueT(ui, x.t)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   const F = c.fontes || {}, NOME = { vendas: 'Vendas', lucro: 'Lucro', lpa: 'Lucro por ação', cfo: 'Caixa do negócio', invest: 'Investimento', divida: 'Dívida', dps: 'Dividendo por ação' };
   return {
@@ -152,7 +152,7 @@ export function empVM(B, ui, hoje) {
     vistas: segue.map((x) => ({ t: x.t, nome: x.nome, sel: x.t === c.t })),
     prox: !prox ? '' : prox.passou ? 'As contas seguintes deviam sair por volta de ' + dt(prox.d) + ' e ainda não estão aqui.' : (c.europa ? 'Próximas contas anuais' : 'Próximos resultados') + ': por volta de ' + dt(prox.d) + '.',
     parado: days(B.feito, hoje) > FEITO_VELHO ? 'As contas desta página foram lidas há ' + days(B.feito, hoje) + ' dias e deviam renovar-se todas as semanas. Pode já haver outras no site de cada empresa.' : '',
-    fundos: fundosDe(ui.fundos, c.t), nota: nota ? nota.x : '', notaD: nota ? dt(nota.d) : '', palavras: palavras(c, { mm, num, margem: M.margem, livre, per, auto, prox }), serie: S.L.length > 1 ? S : null,
+    fundos: fundosDe(ui.fundos, c.t), nota: nota ? nota.x : '', notaD: nota ? dt(nota.d) : '', palavras: palavras(c, { mm, num, margem: M.margem, livre, per, auto, ficticio: !!(px && px.ficticio), prox }), serie: S.L.length > 1 ? S : null,
     ate: dt(c.ate), periodo: 'Contas até ' + dt(c.ate) + ', entregues a ' + dt(c.entregue) + '. Lidas nos dados da SEC a ' + dt(B.feito) + '.' + (ui.demo ? ' São as verdadeiras, também na demonstração.' : ''),
     fontes: Object.keys(NOME).filter((k) => F[k]).map((k) => ({ n: NOME[k], form: F[k].form, ate: dt(F[k].ate), entregue: dt(F[k].entregue), tag: F[k].tag, url: 'https://www.sec.gov/Archives/edgar/data/' + c.cik + '/' + F[k].accn.replace(/-/g, '') + '/' })),
   };
@@ -235,7 +235,7 @@ function precoSec(vm) {
   if (q.sem) return `<section class="hcard" id="empresas-preco">${head}<p class="hint">${esc(q.sem)}</p>${q.auto ? `<p class="fine">${esc(q.ref)}</p>` : ''}${estado}</section>`;
   return `<section class="hcard" id="empresas-preco">${head}
 ${q.auto ? `<p class="hint">${esc(q.ref)}</p>\n${estado}\n` : ''}<form class="row" id="epForm" novalidate><label class="fld"><span>${q.auto ? 'Experimentar outro preço, em euros' : 'Preço de uma ação, em euros'}</span><input class="in n" id="epPreco" type="text" inputmode="decimal" autocomplete="off" value="${esc(q.txt)}"${inval}></label><button class="btn ghost" type="submit" id="epOk">Guardar preço</button></form>
-${q.auto ? '' : estado + '\n'}<p class="fine">${q.auto ? '' : q.tem ? esc(q.ref) + ' ' : 'Escreve o preço que vês na Trade Republic. '}<span class="soecra">${vm.europa ? 'O da ação negociada na Europa, não o do certificado americano (ADR). ' : ''}${vm.demo ? 'Na demonstração, vale só para esta visita.' : q.auto ? 'Se escreveres outro, conta o teu até haver um fecho mais recente.' : 'Fica guardado só neste navegador.'}${q.tem && !q.auto ? ' Para o tirar, apaga-o e guarda.' : ''}</span></p>
+${q.auto ? '' : estado + '\n'}<p class="fine">${q.auto ? '' : q.tem ? esc(q.ref) + ' ' : 'Escreve o preço que vês na Trade Republic. '}<span class="soecra">${vm.europa ? 'O da ação negociada na Europa, não o do certificado americano (ADR). ' : ''}${q.ficticio ? 'Podes escrever outro.' : vm.demo ? 'Na demonstração, vale só para esta visita.' : q.auto ? 'Se escreveres outro, conta o teu até haver um fecho mais recente.' : 'Fica guardado só neste navegador.'}${q.tem && !q.auto ? ' Para o tirar, apaga-o e guarda.' : ''}</span></p>
 <div role="status">${q.erro ? `<p class="hmsg warn" id="epErr">${esc(q.erro)}</p>` : ''}${q.estranho ? `<p class="hmsg warn">${esc(q.estranho)}</p>` : ''}${q.velho ? `<p class="hmsg warn">${esc(q.velho)}</p>` : ''}</div>
 ${q.pede ? `<div class="stats"><div class="stat"><div class="fig n">${q.per}</div><div class="t">vezes o lucro por ação de 12 meses</div></div><div class="stat"><div class="fig n">${q.por100}</div><div class="t">de lucro num ano, por cada 100 € investidos</div></div><div class="stat"><div class="fig n">${q.div100}</div><div class="t">de dividendo, por cada 100 € e antes de impostos</div></div></div>
 <div class="segs" role="group" aria-label="Quanto queres ganhar por ano"><span>Quero ganhar por ano</span>${RETORNOS.map((r) => `<button type="button" class="seg" data-ret="${r}" aria-pressed="${r === vm.ret}">${r}%</button>`).join('')}</div>
@@ -284,7 +284,7 @@ export async function mountEmpresas(el, { demo = false, dados, store = globalThi
   estado('A carregar as contas.');
   const D = await dados;
   if (!D) { estado(SEM_CONTAS); return; }
-  const ui = demo ? { ...VAZIO, precos: {}, lado: [], notas: {}, demo } : loadEmp(store);
+  const ui = demo ? D.exemplo.emp : loadEmp(store);
   let B;
   const traz = () => { B = D.B; ui.cot = D.cot; ui.cotE = D.cotE; };
   traz();

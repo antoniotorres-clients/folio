@@ -1,4 +1,4 @@
-// The demo with shares of four companies added, at fictional prices, for who opens the address with "?acoes": the plain
+// The demo with shares of four companies added, at fictional prices, which dev opens with (main.js): the plain
 // demo stays as it is. One gains and was sold in part, one pays dividends, one has its seat in a country that is not
 // where it does business, and one is at a loss. At today's fictional prices the shares are worth 4.590,00 €.
 import { demoModel } from './demo.js';

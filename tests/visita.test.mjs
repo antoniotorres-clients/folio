@@ -75,8 +75,8 @@ test('the note without a portfolio is short and says where to go', () => {
 
 test('the demo has its visit; a login has the first visit, opened by the setup that opened by itself', () => {
   const main = read('site/js/main.js'), setup = read('site/js/setup.js'), defs = read('site/js/definicoes.js');
-  assert.match(main, /if \(demo\) \{\s*const visit = mountVisit\(\{ leave \}\)/);
-  assert.match(main, /if \(!demo\) \{ const first = mountVisit\(\{ stops: PRIMEIRA, empty: \(\) => !app\.M \}\)/);
+  assert.match(main, /if \(demo\) \{\s*const visit = mountVisit\(\{ stops: demoDev\(\) \? STOPS_DEV : STOPS, leave \}\)/);
+  assert.match(main, /if \(!demo\) \{ const first = mountVisit\(\{ stops: soDev\(\) \? PRIMEIRA_DEV : PRIMEIRA, empty: \(\) => !app\.M \}\)/);
   // Only the setup that opens by itself sets sozinho, and only sozinho opens the visit when it closes.
   assert.equal([...setup.matchAll(/sozinho = true/g)].length, 1);
   // It opens at once, under the splash, so that the page never shows between the login and the setup.

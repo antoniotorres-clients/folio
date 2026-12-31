@@ -4,7 +4,7 @@
 import { essencial, mais, comFoco } from './mais.js';
 import { SEM_CONTAS, lista, procura } from './empresas.js';
 import { loadEmp } from './empresas-precos.js';
-import { VAZIO, loadApr, saveApr } from './aprender-escolhas.js';
+import { loadApr, saveApr } from './aprender-escolhas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // k: the mark that is kept; ate: whether new accounts ask for it again; onde: the way, for the symbol of the company; curto: in a sentence.
@@ -59,13 +59,13 @@ export async function mountAprender(el, { demo = false, dados, store = globalThi
   el.innerHTML = '<div class="empty"><p>A carregar as contas.</p></div>';
   const D = await dados;
   if (!D) { el.innerHTML = `<div class="empty"><p>${SEM_CONTAS}</p></div>`; return; }
-  const ui = demo ? VAZIO() : loadApr(store);
+  const ui = demo ? D.exemplo.apr : loadApr(store);
   el.innerHTML = `<div data-nomask>
 <form class="epq soecra" id="aprF" role="search"><label class="fld"><span>Empresa a estudar</span><input class="in" id="aprQ" type="search" autocomplete="off" spellcheck="false" placeholder="Nome ou símbolo, por exemplo Apple ou AAPL"></label><div id="aprR" role="status"></div></form>
 <p class="hmsg warn" id="aprErro" hidden>Este navegador não guardou os passos: valem só até saíres.</p><div id="aprCorpo"></div></div>`;
   const $ = (s) => el.querySelector(s), Q = $('#aprQ');
   // The notes are the ones of Empresas: what that page has now, when it was already opened, or what this browser keeps.
-  const ve = () => aprenderVM(D.B, ui, D.notas || (demo ? {} : loadEmp(store).notas));
+  const ve = () => aprenderVM(D.B, ui, D.notas || (demo ? D.exemplo.emp : loadEmp(store)).notas);
   const pinta = () => comFoco(() => renderAprender($('#aprCorpo'), ve()));
   const guarda = () => { $('#aprErro').hidden = demo || saveApr(ui, store); };
   const mostra = () => { $('#aprR').innerHTML = lista(procura(D.B.lista, Q.value), Q.value, D.B.n, 'apr'); };

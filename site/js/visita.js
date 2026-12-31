@@ -78,9 +78,10 @@ export function mountVisit({ stops = STOPS, leave = null, empty = () => false } 
     band.querySelector('button').addEventListener('click', leave);
   }
 
-  let at = 0;
+  let at = 0, wait = null;
+  const where = () => { const s = stops[at]; return narrow() && s.narrow ? s.narrow : s.at; };
   // The block of the stop, or the page's "Ainda sem dados" note while there is no portfolio.
-  const target = () => { const s = stops[at]; return $(narrow() && s.narrow ? s.narrow : s.at) || $(`#${s.page} .empty`); };
+  const target = () => $(where()) || $(`#${stops[at].page} .empty`);
   // Lights the block of the stop. A block in the page taller than the room above the card is lit down to the card, so
   // the ring always closes; a block that does not show (the visitor opened another page) is not lit.
   const place = () => {
@@ -94,17 +95,35 @@ export function mountVisit({ stops = STOPS, leave = null, empty = () => false } 
     const bottom = rail ? r.bottom + pad : Math.min(r.bottom + pad, card.getBoundingClientRect().top - GAP);
     Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + 2 * pad}px`, height: `${Math.max(0, bottom - r.top + pad)}px` });
   };
+  // The menu scrolls on a low window: the page of the stop is brought into sight there too.
+  const inMenu = () => {
+    const nav = $('.nav'), on = nav && nav.querySelector('[aria-current]');
+    if (!on || narrow()) return;
+    const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect();
+    if (a.bottom > b.bottom) nav.scrollTop += a.bottom - b.bottom + 24;
+    else if (a.top < b.top) nav.scrollTop -= b.top - a.top + 24;
+  };
   // Brings the block to the top of the window, once its page shows (main.js shows it on the hashchange); for a block of
   // the rail or of the phone's top bar, which do not scroll, the page goes to its top.
   const settle = () => requestAnimationFrame(() => {
     const el = target();
     if (el && !el.closest('.rail, .mbar')) scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - TOP[narrow() ? 'narrow' : 'wide']), behavior: 'instant' });
     else scrollTo({ top: 0, behavior: 'instant' });
+    inMenu();
     place();
     $('#visitNext').focus({ preventScroll: true });
   });
+  // A page that brings its data when it opens draws the block later: the stop is lit again then, if it is still the one in sight.
+  const watch = () => {
+    if (wait) wait.disconnect();
+    wait = null;
+    if (card.hidden || $(where())) return;
+    wait = new MutationObserver(() => { const el = $(where()); if (!el) return; wait.disconnect(); wait = null; if (el.getClientRects().length) settle(); });
+    wait.observe($('#' + stops[at].page), { childList: true, subtree: true });
+  };
   const show = (i) => {
     at = i;
+    watch();
     const s = stops[i], last = i === LAST;
     $('#visitN').textContent = i + 1;
     $('#visitT').textContent = s.t;
@@ -122,6 +141,7 @@ export function mountVisit({ stops = STOPS, leave = null, empty = () => false } 
   };
   const end = () => {
     card.hidden = true;
+    watch();
     document.body.classList.remove('visiting');
     document.querySelector('.pane:not([hidden])')?.focus({ preventScroll: true });
   };

@@ -3,7 +3,8 @@
 // also moves with the price. The data comes in one file, the same for everyone (fundos.json, made by tools/fundos.mjs).
 import { fmt, pct, dt, isoToday } from './engine.js';
 import { essencial, mais, abre, comFoco } from './mais.js';
-import { NADA, loadRad, saveRad } from './radar-escolhas.js';
+import { loadRad, saveRad } from './radar-escolhas.js';
+import { fundosExemplo } from './demo-dev.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const PRIMEIRAS = 15, COMUNS = 10, VELHO = 14; // lines shown; days after which the file is old
@@ -136,7 +137,7 @@ export async function mountRadar(el, { demo = false, store = globalThis.localSto
   estado('A carregar os fundos.');
   const B = await abreFundos();
   if (!B) { estado(SEM_FUNDOS); return; }
-  const ui = { ...(demo ? NADA() : loadRad(store)), todas: false };
+  const ui = { ...(demo ? fundosExemplo(B.F) : loadRad(store)), todas: false };
   el.innerHTML = `<div data-nomask><div class="row soecra"><label class="fld"><span>Fundo</span><select class="in" id="rdF"></select></label><label class="chk"><input type="checkbox" id="rdS"><span>Seguir este fundo</span></label></div>
 <p class="hmsg warn" id="rdErro" hidden>Este navegador não guardou a escolha: vale só até saíres.</p><div id="rdCorpo"></div></div>`;
   const $ = (s) => el.querySelector(s), op = (L) => L.map((f) => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('');

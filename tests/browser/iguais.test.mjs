@@ -1,4 +1,4 @@
-// Who holds no shares sees no difference: every page of the demo in dev is the same, in text and in structure, as in the
+// Who holds no shares sees no difference: every page of the demo without shares ("?etf" in dev) is the same, in text and in structure, as in the
 // last version of main that dev has in it. The exceptions, marked data-acoes, are what the Ficha Técnica says of shares,
 // the results of the companies in Calendário and the way into the page Empresas, in the menu.
 import { test } from 'node:test';
@@ -51,7 +51,7 @@ test('the pages of the demo are the same in dev and in main', async (t) => {
   const p = await open();
   t.after(p.stop);
   await p.size(1366, 900);
-  const main = await read(p, s.folio), dev = await read(p, s.dev);
+  const main = await read(p, s.folio), dev = await read(p, s.dev + '?etf');
   for (const id of Object.keys(main)) {
     assert.ok(main[id][0].length > 120, id + ' is almost empty');
     ['text', 'structure'].forEach((what, i) => assert.ok(main[id][i] === dev[id][i], `${id}, ${what}: ${apart(main[id][i], dev[id][i])}`));
