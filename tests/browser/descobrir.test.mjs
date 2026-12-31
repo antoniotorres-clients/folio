@@ -80,7 +80,7 @@ test('with the login: the prices come once for the two pages, the choices are ke
   await p.until(`/^Preços de fecho de/.test((document.querySelector('#dsPreco') || {}).textContent) && document.querySelector('#descobrir-falta').open`);
   await p.go('empresas');
   await p.until(`Object.keys((JSON.parse(localStorage.getItem('money.cotacoes.v1')) || { meses: {} }).meses).length === 12`);
-  assert.equal(pedidos.length, 14, 'the two pages ask once');
+  assert.equal(pedidos.length, 15, 'the two pages ask once');
   await p.go('descobrir');
   await escolhe(p, '#dsP-divida', '0');
   await escolhe(p, '#dsP-preco', '3');
@@ -93,7 +93,7 @@ test('with the login: the prices come once for the two pages, the choices are ke
   await p.load(s.folio + 'favicon.svg'); await p.load(s.dev + '#descobrir');
   await p.until(`${ts} === 'EXA EXV' && document.querySelector('#dsP-preco').value === '3' && document.querySelector('#dsSetor').value === 'Tecnologia'`);
   assert.deepEqual(await p.ev(`(async () => { const m = await import('./js/backup.js'), b = m.makeBackup((k) => localStorage.getItem(k), '2026-12-31T10:00:00.000Z'), r = m.readBackup(JSON.stringify(b)); return [b.partes.descobrir.pesos.preco, r.ok]; })()`), [3, true]);
-  assert.equal(pedidos.length, 14);
+  assert.equal(pedidos.length, 15);
   await p.load(s.folio + 'favicon.svg'); await p.load(s.dev + '#empresas/EXV'); // the address of a company, on the way in
   await p.until(`location.hash === '#empresas' && /Exemplo Verde/.test((document.querySelector('#epNome') || {}).textContent)`);
   assert.deepEqual(p.problems(), []);

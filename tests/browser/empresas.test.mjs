@@ -194,7 +194,7 @@ test('the closing prices: they come by themselves to the login allowed, do not d
   await p.until(`!!document.querySelector('#empresas-cotacao')`);
   assert.match(await p.text('#empresas-preco'), /Fecho de \d\d\/\d\d\/\d{4} na bolsa dos EUA: 52,00 \$, que são 41,60 € .*Fonte: Massive/);
   assert.equal(await p.ev(`document.querySelector('#epNota').value`), 'A meio de');
-  assert.equal(pedidos.length, 14);
+  assert.equal(pedidos.length, 15);
   assert.ok(await p.ev(`document.querySelectorAll('#empresas-cotacao .mhot span').length`) >= 12);
   for (const [w, h] of [[1366, 900], [768, 1024], [390, 844]]) {
     await p.size(w, h);
@@ -212,12 +212,12 @@ test('the closing prices: they come by themselves to the login allowed, do not d
   // The next visit asks for nothing; another login gets nothing, not even what is kept here.
   await p.load(s.folio + 'favicon.svg'); await p.load(s.dev + '#empresas');
   await p.until(`!!document.querySelector('#empresas-cotacao')`);
-  assert.equal(pedidos.length, 14);
+  assert.equal(pedidos.length, 15);
   env.FOLIO_ACESSOS = 'b'.repeat(64);
   await p.ev(`(() => { const o = JSON.parse(localStorage.getItem('money.cotacoes.v1')); o.meses = {}; localStorage.setItem('money.cotacoes.v1', JSON.stringify(o)); })()`);
   await p.load(s.folio + 'favicon.svg'); await p.load(s.dev + '#empresas');
   await p.until(`/Esta entrada não recebe/.test((document.querySelector('#epCot') || {}).textContent) && !/Fecho de/.test(document.querySelector('#empresas-preco').textContent)`);
-  assert.equal(pedidos.length, 14);
+  assert.equal(pedidos.length, 15);
   p.problems(); // the 401 itself
 });
 

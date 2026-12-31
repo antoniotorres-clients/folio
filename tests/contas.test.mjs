@@ -2,8 +2,8 @@
 // company here is fictional, with round figures, so that each result can be checked by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contas, desdobramentos } from '../tools/contas.mjs';
-import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, saiu, trimestres } from '../tools/empresas.mjs';
+import { acoesDe, contas, desdobramentos } from '../tools/contas.mjs';
+import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, porCertificado, saiu, trimestres } from '../tools/empresas.mjs';
 
 const Q = (y) => [`${y}-01-01`, `${y}-09-30`], ANO = (y) => [`${y}-01-01`, `${y}-12-31`];
 const f = ([start, end], val, form = '10-K', filed = end.slice(0, 4) + '-12-31') => ({ start, end, val, form, filed, fp: /^10-Q/.test(form) ? 'Q3' : 'FY', accn: '0000000001-26-000001' });
@@ -216,4 +216,26 @@ test('when the new accounts cannot be made: the ones already published, none if 
   said.length = 0;
   await assert.rejects(corre('', { senao: '' }), /403/, 'by hand it fails, and the file stays as it was');
   assert.deepEqual(said, [], 'and looks for no other');
+});
+
+test('the number of shares: the cover of the last report, the average, or the profit over the profit per share', () => {
+  const ac = (end, val, filed = '2026-10-20', form = '10-Q') => ({ end, val, form, filed }), u = (...L) => tag(L, 'shares'), S = [], ATE = '2026-09-30';
+  const capa = (...L) => ({ facts: { dei: { EntityCommonStockSharesOutstanding: u(...L) } } }), g = (v, start = '2026-07-01') => ({ WeightedAverageNumberOfDilutedSharesOutstanding: u({ ...ac(ATE, v), start }) }), nada = { facts: {} };
+  assert.equal(acoesDe(capa(ac('2026-07-15', 90, '2026-07-20'), ac('2026-10-15', 88)), g(95), S, ATE, 94), 88, 'the last cover');
+  assert.equal(acoesDe(capa(ac('2020-07-15', 40, '2020-07-20')), g(95), S, ATE, 94), 95, 'a cover of years ago does not count');
+  assert.equal(acoesDe(nada, g(95), S, ATE, null), 95);
+  assert.equal(acoesDe(nada, g(0.095), S, ATE, 94), 94, 'an average in thousands');
+  assert.equal(acoesDe(nada, {}, S, ATE, 94), 94);
+  assert.deepEqual([acoesDe(nada, {}, S, ATE, null), acoesDe(nada, {}, S, ATE, -3)], [null, null]);
+  // A split after the cover: its shares are the old ones.
+  assert.equal(acoesDe(capa(ac('2026-07-15', 90, '2026-07-20')), {}, [{ de: '2026-10-20', k: 2 }], ATE, null), 180);
+  assert.equal(acoesDe(capa(ac('2026-10-15', 180)), {}, [{ de: '2026-10-20', k: 2 }], ATE, null), 180, 'already after it');
+  const c = contas({ ...exemplo(), facts: { ...exemplo().facts, dei: capa(ac('2026-10-15', 88 * E)).facts.dei } });
+  assert.deepEqual([c.acoes, contas(exemplo()).acoes > 0], [88, true], 'in millions, in the file');
+});
+
+test('a certificate of several shares: what is per share goes per certificate', () => {
+  const c = { lpa: 0.6, lpa0: null, dps: 0, acoes: 1300, lucro: 5 };
+  assert.deepEqual(porCertificado(c, 'ONC'), { lpa: 7.8, lpa0: null, dps: 0, acoes: 100, lucro: 5, certificado: 13 });
+  assert.equal(porCertificado(c, 'EXA'), c);
 });

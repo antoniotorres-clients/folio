@@ -22,6 +22,13 @@ const NOMES = {
 };
 // Initials with a vowel in them; those without any (CVS, KKR, 3M) are told by that.
 const SIGLAS = new Set(['CBRE', 'CME', 'DTE', 'EOG', 'EQT', 'KLA', 'MSCI', 'QXO', 'SBA', 'TKO', 'US', 'USA', 'WEC', 'XPO']);
+// What trades in the US is a certificate of several shares, and the accounts are per share: BeOne (13; its half-year profit per
+// certificate is 13 times the one the SEC keeps). The figures go per certificate, to be read beside the price.
+const CERTIFICADO = { ONC: 13 };
+export function porCertificado(c, t) {
+  const n = CERTIFICADO[t], x = (v, k) => (v === null ? null : Number((v * k).toPrecision(7)));
+  return n ? { ...c, lpa: x(c.lpa, n), lpa0: x(c.lpa0, n), dps: x(c.dps, n), acoes: x(c.acoes, 1 / n), certificado: n } : c;
+}
 const MIN = 0.9; // of the companies asked for: with fewer, the file that exists is better than a new one
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,7 +108,7 @@ export async function base({ get, hoje, n = 500, log = () => {} }) {
         if (!c || !(europa || cabe(c, val))) continue; // a European bank may give no total of sales
         const s = JSON.parse(await get(`${SEC}submissions/CIK${pad(cik)}.json`) || '{}'), t = (s.tickers || [])[0];
         if (!t || saiu((s.filings || {}).recent)) continue; // no longer listed
-        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : { setor: setor(Number(s.sic), t) }), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), anuncios: anuncios((s.filings || {}).recent, europa), ...c };
+        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : { setor: setor(Number(s.sic), t) }), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), anuncios: anuncios((s.filings || {}).recent, europa), ...porCertificado(c, t) };
       } catch (e) { falhas.push(cik + ': ' + e.message); }
     }
   }));

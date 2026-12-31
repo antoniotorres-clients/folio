@@ -58,10 +58,9 @@ export function descVM(T, E, { mostra = PRIMEIRAS, saber = () => '' } = {}) {
 }
 
 // What the page says of the prices, which count as one of the measures only when they are there.
-export function estadoPreco(D, hoje) {
+export function estadoPreco(D, hoje, sem = ' Sem eles, a medida «Preço» não conta.') {
   const e = D.cotE || {}, tem = D.cot && D.cot.dia ? D.cot.dia.d : '', velho = tem && Math.round((Date.parse(hoje) - Date.parse(tem)) / 864e5);
   if (tem) return 'Preços de fecho de ' + dt(tem) + '.' + (e.erro && !e.dia ? ' Os mais recentes não chegaram.' : e.fase === 'pede' ? ' A pedir os mais recentes.' : velho > PRECO_VELHO ? ' Já têm ' + velho + ' dias.' : '');
-  const sem = ' Sem eles, a medida «Preço» não conta.';
   if (e.fase === 'demo') return 'Na demonstração não há preços de fecho, porque a fonte só permite uso pessoal.' + sem;
   if (e.fase === 'chave') return 'Para receberes os preços de fecho, sai e entra outra vez.' + sem;
   if (e.fase === 'pede') return 'A pedir os preços de fecho.' + sem;
