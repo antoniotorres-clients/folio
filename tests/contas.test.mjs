@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contas, desdobramentos } from '../tools/contas.mjs';
-import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
+import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, saiu, trimestres } from '../tools/empresas.mjs';
 
 const Q = (y) => [`${y}-01-01`, `${y}-09-30`], ANO = (y) => [`${y}-01-01`, `${y}-12-31`];
 const f = ([start, end], val, form = '10-K', filed = end.slice(0, 4) + '-12-31') => ({ start, end, val, form, filed, fp: /^10-Q/.test(form) ? 'Q3' : 'FY', accn: '0000000001-26-000001' });
@@ -134,6 +134,14 @@ test('a European company: annual accounts, with the international names and its 
   assert.deepEqual([c.moeda, c.base, c.ate, c.vendas, c.vendas0, c.lucro, c.lpa, c.divida], ['EUR', 'ano', '2025-12-31', 330, 300, 33, 3.3, 80]);
 });
 
+test('a company that left the stock exchange: it ended its registration and filed nothing since', () => {
+  const lista = (...L) => ({ form: L.map((x) => x[0]), filingDate: L.map((x) => x[1]) });
+  assert.equal(saiu(lista(['15-12G', '2026-11-12'], ['8-K', '2026-11-04'], ['4', '2026-11-04'], ['10-Q', '2026-10-30'])), true);
+  assert.equal(saiu(lista(['15-12B', '2026-11-12'], ['10-Q', '2026-10-30'])), true);
+  assert.equal(saiu(lista(['4', '2026-11-20'], ['15-12G', '2026-11-12'], ['10-Q', '2026-10-30'])), false, 'only one class of its shares');
+  assert.deepEqual([saiu(lista(['10-Q', '2026-10-30'])), saiu(lista()), saiu(undefined)], [false, false, false]);
+});
+
 test('the names people use', () => {
   const L = { 'Apple Inc.': 'Apple', 'DEERE & CO': 'Deere', 'BANK OF AMERICA CORP /DE/': 'Bank Of America', 'US BANCORP \\DE\\': 'US Bancorp', 'HOME DEPOT, INC.': 'Home Depot', 'Visa Inc.': 'Visa', 'NVIDIA CORP': 'Nvidia', 'The Goldman Sachs Group, Inc.': 'Goldman Sachs', 'CVS HEALTH CORP': 'CVS Health', '3M CO': '3M', 'KLA CORP': 'KLA', 'PG&E Corp': 'PG&E', 'KEURIG DR PEPPER INC': 'Keurig Dr Pepper' };
   for (const [de, a] of Object.entries(L)) assert.equal(nomeCurto(de), a, de);
@@ -186,6 +194,9 @@ test('the file: in order of size, with the rates of its currencies, and none at 
   assert.deepEqual([b.empresas[0].anuncios, b.empresas[3].anuncios], [['2026-10-20'], ['2026-02-26']]);
   assert.deepEqual([b.empresas[0].nome, b.empresas[0].oficial], ['Exemplo 11', 'Exemplo 11 Inc.']);
   assert.ok(asked.every((u) => ['data.sec.gov', 'www.ecb.europa.eu'].includes(new URL(u).hostname)));
+  const fora = JSON.stringify({ name: 'Exemplo 12 Inc.', tickers: ['X12'], filings: { recent: { form: ['15-12G', '10-Q'], filingDate: ['2026-11-12', '2026-10-20'], reportDate: ['', '2026-09-30'], items: ['', ''] } } });
+  const semEla = await base({ get: async (url) => (/submissions\/CIK0*12\./.test(url) ? fora : web()(url)), hoje: '2026-12-30', n: 3 });
+  assert.deepEqual(semEla.empresas.map((c) => c.t).slice(0, 3), ['X11', 'X13', 'X14'], 'the one that left the exchange gives its place to the next');
   // The next one takes the place of one that fails; with two missing of three, the old file stays.
   assert.deepEqual((await base({ get: web({ 12: '{' }), hoje: '2026-12-30', n: 3 })).empresas.map((c) => c.t).slice(0, 3), ['X11', 'X13', 'X14']);
   await assert.rejects(base({ get: web({ 12: null, 13: null }), hoje: '2026-12-30', n: 3 }), /only 2 of 3/);
