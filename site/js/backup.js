@@ -12,6 +12,7 @@ import { MKT_KEY, TOKEN_KEY, checkMkt } from './refresh.js';
 import { EMP_KEY, checkEmp } from './empresas-precos.js';
 import { COT_KEY, checkCot } from './cotacoes.js';
 import { DESC_KEY, checkDesc } from './descobrir-escolhas.js';
+import { RAD_KEY, checkRad } from './radar-escolhas.js';
 
 export const TIPO = 'folio-copia';
 export const MAX_FILE = 10000000;
@@ -27,6 +28,7 @@ export const PARTS = [
   ['empresas', EMP_KEY, 'os preços e as notas que escreveste em Empresas'],
   ['cotacoes', COT_KEY, 'os preços de fecho das empresas'],
   ['descobrir', DESC_KEY, 'os pesos e os filtros de Descobrir'],
+  ['radar', RAD_KEY, 'os fundos que segues no Radar de Fundos'],
 ];
 // Everything "Apagar tudo" removes: the parts, the login with its key to the server and its last use, the refresh code
 // of before 2026-12-17 (never in a backup) and the mark that the setup was seen (setup.js), so that it opens again on
@@ -124,6 +126,12 @@ export function readBackup(text) {
     if (problems.length) return bad('Cópia: ' + problems[0] + '.');
     write[DESC_KEY] = JSON.stringify(p.descobrir);
     resumo.push(['Descobrir', 'pesos e filtros']);
+  }
+  if (p.radar !== undefined) {
+    const problems = checkRad(p.radar), n = problems.length ? 0 : p.radar.segue.length;
+    if (problems.length) return bad('Cópia: ' + problems[0] + '.');
+    write[RAD_KEY] = JSON.stringify(p.radar);
+    resumo.push(['Radar de Fundos', n === 1 ? '1 fundo seguido' : n + ' fundos seguidos']);
   }
   if (!resumo.length) return bad('A cópia não tem nada para restaurar.');
   const criado = typeof o.criado === 'string' && /^\d{4}-\d{2}-\d{2}/.test(o.criado) ? o.criado.slice(0, 10) : null;

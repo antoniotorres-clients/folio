@@ -135,7 +135,7 @@ export async function comRecurso({ senao, get, n = 500, log = () => {}, ...o }) 
 }
 
 // At most 8 requests a second, and a second try for what fails.
-function pedir() {
+export function pedir() {
   let next = 0;
   const once = async (url) => {
     const wait = Math.max(0, next - Date.now()); next = Math.max(next, Date.now()) + 125;

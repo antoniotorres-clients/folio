@@ -915,6 +915,33 @@ const mapaSec = () => `<section class="cs" data-acoes aria-labelledby="cs-mapa">
 <h3>Documentos consultados</h3><p class="cs-src">Os da secção <button type="button" class="textbtn" data-cs="cs-empresas">Empresas</button>.</p>
 </section>`;
 
+// The page Radar de Fundos, beside the ones above in dev.
+const RADAR = {
+  como: [
+    'As posições são as que cada fundo declara à SEC todos os trimestres, no formulário 13F. São lidas de novo todas as semanas, ao domingo. Um relatório só conta se vierem todas as linhas e se a soma bater com o total que o próprio fundo declara, com uma tolerância de 0,1%.',
+    'Peso = valor da posição ÷ soma das ações que o fundo declara. As opções e a dívida que pode passar a ações ficam à parte.',
+    'Movimento = número de ações agora ÷ número de ações no trimestre anterior − 1. Menos de 1% para qualquer lado é «Manteve». O peso não serve para isto: muda quando muda o preço, sem o fundo comprar nem vender.',
+    'Desdobramentos: quando as contas da empresa mostram um e o preço mudou na mesma proporção, as ações antigas acertam-se antes de comparar. Quando o preço mudou muito e não se sabe se foi por isso, a página diz só «Reforçou» ou «Reduziu», ou «Por confirmar» se nem isso for certo.',
+    'A regra manda declarar em dólares, mas há fundos que ainda declaram em milhares. O Folio percebe-o pelo preço de cada ação, comparado com o dos outros fundos no mesmo dia, e acerta o valor.',
+    'As correções entregues mais tarde entram: umas substituem o relatório, outras acrescentam posições.',
+    'O símbolo de cada ação vem do OpenFIGI, que só recebe o código dela. As duas classes de ações da Alphabet e da Fox contam juntas.',
+    'Em mais do que um fundo: entre os que segues, se forem dois ou mais; se não, entre todos. Só entram os que já entregaram o último trimestre.',
+  ],
+  limites: [
+    'É a carteira no último dia do trimestre, e o fundo tem 45 dias para a entregar.',
+    'Só estão as ações e opções compradas que se negoceiam nos EUA. Não estão o dinheiro parado, as apostas na descida, nem as ações só cotadas noutros países.',
+    'Um fundo pode deixar de fora uma posição com menos de 10.000 ações e de 200.000 dólares, ou pedir sigilo para outra. Por isso a página diz «Já não aparece», e não «Vendeu».',
+    'A lista de fundos foi escolhida à mão, entre gestoras conhecidas com poucas posições. Não é uma recomendação nem diz quem ganhou mais.',
+  ],
+};
+const radarSec = (B) => `<section class="cs" data-acoes aria-labelledby="cs-radar">
+<div class="hh"><h2 id="cs-radar" tabindex="-1">Radar de Fundos</h2><a class="cs-go" href="#radar">Abrir Radar de Fundos</a></div>
+<p class="cs-what">O que alguns fundos conhecidos declaram ter, e o que mudou num trimestre.</p>
+<h3>Como se calcula</h3>${list(RADAR.como)}
+<h3>Limites</h3>${list(RADAR.limites)}
+<h3>Documentos consultados</h3><p class="cs-src">Os da secção <button type="button" class="textbtn" data-cs="cs-empresas">Empresas</button> e mais estes:</p>${docsDe(B, 'radar')}
+</section>`;
+
 function fonte(x) {
   return `<article class="fonte" aria-labelledby="cf-${x.id}">
 <h3 id="cf-${x.id}" tabindex="-1">${esc(x.nome)}</h3>
@@ -935,9 +962,9 @@ function grupo(g, secoes) {
 <dl class="cs-dl bib">${g.itens.map((x) => `<div><dt>${fora(x)}<span>${esc(x.quem)}</span></dt><dd>${esc(x.da)}<span>Usado em: ${x.onde.map(nome).join(', ')}. ${x.aberto ? 'Aberto a ' + dt(x.aberto) + '.' : '<b>Por conferir.</b>'}${x.nota ? ' ' + esc(x.nota) : ''}</span></dd></div>`).join('')}</dl></section>`;
 }
 
-// empresas: whether this page has the pages Descobrir, Mapa and Empresas.
+// empresas: whether this page has the pages Descobrir, Mapa, Empresas and Radar de Fundos.
 export function renderCalculos(el, vm, empresas = false) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-descobrir', 'Descobrir'], ['cs-mapa', 'Mapa'], ['cs-empresas', 'Empresas']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-descobrir', 'Descobrir'], ['cs-mapa', 'Mapa'], ['cs-empresas', 'Empresas'], ['cs-radar', 'Radar de Fundos']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
   const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
@@ -952,13 +979,13 @@ ${list([
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
-<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-mapa', 'cs-empresas'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
+<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-mapa', 'cs-empresas', 'cs-radar'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">
 <h2 id="cs-palavras" tabindex="-1">Palavras usadas</h2>
 <dl class="cs-words">${vm.palavras.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 </section>
-${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? descobrirSec(BIB_EMPRESAS) + mapaSec() + empresasSec(BIB_EMPRESAS) : ''}
+${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? descobrirSec(BIB_EMPRESAS) + mapaSec() + empresasSec(BIB_EMPRESAS) + radarSec(BIB_EMPRESAS) : ''}
 <section class="cs" aria-labelledby="cs-fontes">
 <h2 id="cs-fontes" tabindex="-1">As fontes e os seus limites</h2>
 <p class="cs-what">De onde vem cada dado, porque se pode confiar nele e o que o limita. Limites verificados nas páginas de cada fonte a ${esc(vm.verificado)}; podem mudar.</p>
@@ -968,7 +995,7 @@ ${table(['Fonte', 'Limite', 'Quantas vezes o Folio pede'], vm.fontes.map((x) => 
 <section class="cs" aria-labelledby="cs-bibliografia">
 <h2 id="cs-bibliografia" tabindex="-1">Bibliografia</h2>
 <p class="cs-what">Os ${nDocs} documentos consultados para construir o Folio: o que cada um sustenta, em que secção e quando foi aberto pela última vez. As ligações abrem o site da fonte num separador novo; o Folio nunca lhes pede nada sozinho.</p>
-${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}${empresas ? `<div data-acoes>${grupo(BIB_EMPRESAS, [{ id: 'empresas', titulo: 'Empresas' }, { id: 'descobrir', titulo: 'Descobrir' }])}</div>` : ''}
+${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}${empresas ? `<div data-acoes>${grupo(BIB_EMPRESAS, [{ id: 'empresas', titulo: 'Empresas' }, { id: 'descobrir', titulo: 'Descobrir' }, { id: 'radar', titulo: 'Radar de Fundos' }])}</div>` : ''}
 </section>
 </div>`;
 }

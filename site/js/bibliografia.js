@@ -159,11 +159,11 @@ export const BIBLIOGRAFIA = [
   },
 ];
 
-// The documents of the pages Empresas and Descobrir, which only dev has: apart, so that the ones above and their count stay those of main.
+// The documents of the pages Empresas, Descobrir and Radar de Fundos, which only dev has: apart, so that the ones above and their count stay those of main.
 const E = { aberto: '2026-12-30' }, M = { aberto: '2026-12-31' };
 export const BIB_EMPRESAS = {
-  id: 'empresas', titulo: 'Contas e preços das empresas',
-  intro: 'De onde vêm os números das páginas Empresas e Descobrir e em que condições se podem usar.',
+  id: 'empresas', titulo: 'Contas, preços e fundos',
+  intro: 'De onde vêm os números das páginas Empresas, Descobrir e Radar de Fundos e em que condições se podem usar.',
   itens: [
     doc('sec-api', 'EDGAR: acesso aos dados das contas', 'SEC, o regulador dos mercados dos EUA', 'https://www.sec.gov/search-filings/edgar-application-programming-interfaces', 'O serviço público, sem chave, com os números de cada relatório entregue (10-K, 10-Q, 20-F).', ['empresas'], E),
     doc('sec-lim', 'EDGAR: regras de acesso', 'SEC', 'https://www.sec.gov/os/accessing-edgar-data', 'O limite de 10 pedidos por segundo.', ['empresas'], E),
@@ -173,6 +173,9 @@ export const BIB_EMPRESAS = {
     doc('mas-dia', 'Massive: resumo diário do mercado', 'Massive', 'https://massive.com/docs/rest/stocks/aggregates/daily-market-summary', 'O preço de fecho de todas as ações dos EUA num só pedido, com dois anos de histórico no plano gratuito.', ['empresas'], M),
     doc('mas-desd', 'Massive: desdobramentos', 'Massive', 'https://massive.com/docs/rest/stocks/corporate-actions/splits', 'O dia e a proporção de cada troca de ações: os preços desse dia já são os da ação nova.', ['empresas'], M),
     doc('mas-termos', 'Massive: termos para particulares', 'Massive', 'https://massive.com/legal/individuals-terms-of-service', 'Só para uso pessoal, sem dar os dados a outra pessoa: por isso só a entrada autorizada os recebe.', ['empresas'], M),
+    doc('sec-13f', 'Formulário 13F: perguntas e respostas', 'SEC', 'https://www.sec.gov/rules-regulations/staff-guidance/division-investment-management-frequently-asked-questions/frequently-asked-questions-about-form-13f', 'Quem declara, em que prazo, o que entra e o que fica de fora, os valores em dólares e as correções.', ['radar'], M),
+    doc('figi-api', 'OpenFIGI: como se pede', 'Bloomberg, OpenFIGI', 'https://www.openfigi.com/api/documentation', 'O símbolo de uma ação a partir do código dela, sem chave: 25 pedidos por minuto, com 10 códigos cada.', ['radar'], M),
+    doc('figi-termos', 'OpenFIGI: termos de utilização', 'Bloomberg, OpenFIGI', 'https://www.openfigi.com/docs/terms-of-service', 'O serviço é gratuito, para qualquer fim e sem garantia.', ['radar'], M),
     doc('bce-cambio', 'Taxas de câmbio de referência do euro', 'Banco Central Europeu', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html', 'O câmbio com que o preço em euros se compara com contas noutra moeda. Sai nos dias úteis, por volta das 16:00, e serve só de informação.', ['empresas'], E),
   ],
 };
