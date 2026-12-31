@@ -25,7 +25,7 @@ export const GRUPOS = [
   ] },
   { id: 'preco', t: 'O preço de uma ação', L: [
     ['Vezes o lucro', 'P/E', 'O preço de uma ação a dividir pelo lucro por ação. A 20 vezes, pagas 20 € por cada euro de lucro num ano.'],
-    ['Valor em bolsa', 'market cap', 'O preço de uma ação a multiplicar pelo número de ações da empresa. No Mapa, é o tamanho de cada bloco.'],
+    ['Valor em bolsa', 'market cap', 'O preço de uma ação a multiplicar pelo número de ações da empresa. No Mapa com preços de fecho, é o tamanho de cada bloco.'],
     ['Desdobramento', 'stock split', 'Cada ação passa a ser várias, mais baratas. Num de 10 por 1, uma ação de 500 $ passa a dez de 50 $: o que tens vale o mesmo.'],
     ['Certificado de ações', 'ADR', 'Um título negociado nos EUA que representa ações de uma empresa de fora. Pode valer uma ação, várias ou só parte de uma: por isso, o preço dele nem sempre se compara com o lucro por ação.'],
     ['Preço-alvo', 'price target', 'O preço a que um analista acha que a ação vai chegar, quase sempre em 12 meses. É uma opinião. O Folio não o mostra.'],

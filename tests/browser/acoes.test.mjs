@@ -1,5 +1,4 @@
-// The demo with shares, the one dev opens with: every page works with them, and they are never offered
-// as an ETF.
+// The demo with four shares ("?acoes" in dev): every page works with them, and they are never offered as an ETF.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { open, PAGES } from './chrome.mjs';
@@ -12,13 +11,13 @@ const TAPADOS = (id) => `(() => { const out = [], fim = (n) => { const r = docum
   if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the window');
   return out; })()`;
 
-test('the demo of dev opens with shares, on every page', async (t) => {
+test('the demo with four shares works on every page', async (t) => {
   const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? Response.json(EMPRESAS) : null) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
   await p.size(1366, 900);
-  await p.load(s.dev);
+  await p.load(s.dev + '?acoes');
   await p.click('#gateDemo');
   await p.until(`document.body.classList.contains('visiting')`);
   await p.click('#visitSkip');

@@ -95,6 +95,15 @@ test('the demo with shares adds up, on any day, and leaves the plain demo as it 
   for (const i of [APPLE, SAP, ACCENTURE, GALP]) assert.equal(Object.keys(F[i]).length, 12);
 });
 
+test('the demo dev opens with has Apple alone, about 3% of the whole', () => {
+  for (const day of ['2026-12-30', '2027-03-31', '2028-02-29']) {
+    const d = demoAcoes(new Date(day + 'T12:00:00Z'), [APPLE]), c = calc(d.model, makeInst({}, d.model.classes));
+    // 39.867,00 of the plain demo + 1.380,00 in shares + 799,00 of the sale + 1,95 of the dividend.
+    assert.equal(c.T, 42047.95, day);
+    assert.deepEqual([checkData(d.model), c.short, c.pos.filter((x) => x.acao).map((x) => x.tk), Object.keys(d.model.classes)], [[], [], ['Apple'], [APPLE]], day);
+  }
+});
+
 test('Semelhanças compares funds only', () => {
   const X = demoModel(AGORA), c = calc(X.model, makeInst({})), so = (l) => l.map((x) => x.tk).sort();
   assert.deepEqual(so(fichas(C, M, inst, null)), so(fichas(c, X.model, makeInst({}), null)));

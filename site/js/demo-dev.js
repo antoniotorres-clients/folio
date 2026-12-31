@@ -1,25 +1,50 @@
-// What the demo has only in dev (main.js uses it when the pages of dev are there): the stops of its visit, and the example that
-// Aprender, Empresas, Calendário and Radar de Fundos open with. The accounts and the funds are the real ones; the price is fictional
-// and says so. It lives in memory and is gone with the visit.
-import { STOPS, PRIMEIRA } from './visita.js';
+// What the demo has only in dev (main.js uses it when the pages of dev are there): the stops of its visit with their figures, and the
+// example that Aprender, Empresas, Calendário and Radar de Fundos open with. The accounts and the funds are the real ones; the price is
+// fictional and says so. It lives in memory and is gone with the visit.
+import { fmt, pct } from './engine.js';
+import { PRIMEIRA } from './visita.js';
 import { VAZIO as APR } from './aprender-escolhas.js';
 import { VAZIO as EMP } from './empresas-precos.js';
 import { NADA } from './radar-escolhas.js';
+import { evoVM } from './evolucao.js';
+import { custosDe } from './posicoes.js';
+import { dentroVM } from './dentro.js';
+import { riscoVM } from './risco.js';
+import { projVM } from './projecao.js';
 
-// The stops of /folio, with the shares named in Posições and the pages to study companies before the last one.
-const POSICOES = { t: 'Cada posição que tens',
-  p: 'Quanto vale cada ETF e cada ação hoje, quanto ganhou e quanto pesa. O custo anual e o peso dos EUA estão na informação complementar.' };
-const ESTUDAR = [
-  { page: 'aprender', at: '#aprCorpo', t: 'Estudar uma empresa',
-    p: 'Cinco passos, sem pressa. A Apple serve de exemplo: só falta ver o que o preço já pede.' },
-  { page: 'descobrir', at: '#dsF', t: 'O que conta para ti',
-    p: 'Dá mais peso ao que te importa, como o crescimento, a margem ou a dívida, e a lista das maiores dos EUA muda de ordem. Estar em primeiro não quer dizer que seja boa compra.' },
-  { page: 'empresas', at: '#empresas .etbl', t: 'As contas de uma empresa',
-    p: 'O que entregou ao regulador, ao lado das maiores dos EUA. As contas são verdadeiras; o preço da ação é fictício.' },
-  { page: 'radar', at: '#rdCorpo .hcard', t: 'O que os fundos declaram',
-    p: 'O que alguns fundos conhecidos tinham no fim do trimestre, e o que mudaram. Chega com semanas de atraso.' },
+// Six stops, about ETFs, each on a chart; not in the order of the menu: the companies come right after the ETFs that hold them. The
+// other pages, those to study a company among them, are in the menu.
+export const STOPS_DEV = [
+  { page: 'resumo', at: '#resumo .alloc', t: 'A carteira numa página',
+    p: 'Quanto vale, quanto rendeu e se cada classe está dentro do teu perfil.' },
+  { page: 'evolucao', at: '#evolucao .evo', t: 'O que puseste e o que vale',
+    p: 'Mês a mês, os depósitos ao lado do valor de mercado.' },
+  { page: 'posicoes', at: '#posDentro', t: 'Por dentro dos teus ETF',
+    p: 'Quanto pesam, onde investem e o que têm em comum.' },
+  { page: 'mapa', at: '#mapa .mapa', t: 'As empresas por trás dos ETF',
+    p: 'O tamanho é o lucro, a cor é o crescimento das vendas.' },
+  { page: 'risco', at: '#risco .crash', t: 'E se a bolsa cair?',
+    p: 'Arrasta a queda e vê quanto perderias, e se terias de vender ações.' },
+  { page: 'projecao', at: '#projecao .evo', t: 'Até ao teu prazo',
+    p: 'Três cenários. Importa o teu extrato e vê os teus: ficam só neste navegador.' },
 ];
-export const STOPS_DEV = [...STOPS.slice(0, -1).map((s) => (s.page === 'posicoes' ? { ...s, ...POSICOES } : s)), ...ESTUDAR, STOPS.at(-1)];
+
+// The figures in the card of each stop: [figure, what it is], at most three. They are read from the same models as the pages, each time
+// something is changed on them. x: { C, M, S, inst, base, crash, ui (of Projeção), fechos, mapa: () => the map drawn from the accounts }.
+const eur = (v) => fmt(v, 0) + ' €';
+export async function numeros(page, x) {
+  const { C, M, S, inst } = x, g = C.T - C.depLiq, mais = (v, t) => (v >= 0 ? '+' : '') + t;
+  const N = {
+    resumo: () => [[eur(C.T), 'vale a carteira'], [mais(g, eur(g)), 'face aos depósitos'], C.tir !== null && [mais(C.tir, pct(C.tir * 100)), 'por ano (TIR)']],
+    evolucao: () => { const e = evoVM(M, C, inst, x.fechos); return [[eur(C.depLiq), 'depositados'], e.mesGanho && [e.mesGanho.replace(/,\d\d /, ' '), 'ganho do último mês'], [mais(C.jur, eur(C.jur)), 'de juros da conta']]; },
+    posicoes: () => { const d = dentroVM(C, M, inst, x.base), k = custosDe(C, M, inst), [par] = d ? d.pares : []; return [d && d.eua !== null && [fmt(d.eua, 0) + '%', 'dos ETF de ações nos EUA'], par && [fmt(par.o, 0) + '%', 'em comum: ' + par.a + ' e ' + par.b], k.ter !== null && [fmt(k.ter, 2) + '%', 'de custo por ano']]; },
+    mapa: async () => { const m = await x.mapa(); return m ? [[fmt(m.n, 0), 'empresas, contas reais'], [fmt(m.lucro / 1000, 0) + ' mil M$', 'de lucro num ano'], [fmt(m.sobem, 0), 'a vender mais']] : []; },
+    risco: () => { const v = riscoVM(C, S, x.crash), tapa = C.AC ? Math.min(100, v.cob / C.AC * 100) : 0; return [[v.lossEur + ' €', 'se as ações caírem ' + x.crash + '%'], [v.lossPct, 'da carteira'], C.AC > 0 && ['-' + fmt(tapa, 0) + '%', 'queda coberta sem vender']]; },
+    projecao: () => { const v = projVM(C, S, x.ui, null); return v.falta ? [] : [[v.comp.tot + ' €', 'em ' + v.anoLabel + ', cenário base'], [projVM(C, S, { ...x.ui, hoje: true }, null).comp.tot + ' €', 'em poder de compra de hoje'], [v.refFmt + ' €', 'de reforço por mês']]; },
+  };
+  return (N[page] ? await N[page]() : []).filter(Boolean);
+}
+
 export const PRIMEIRA_DEV = PRIMEIRA.map((s) => (s.at === '.nav' ? { ...s, t: 'O menu, em cinco áreas',
   p: 'A carteira hoje, risco e passado, plano e futuro, impostos, estudar. No fim, a Ficha Técnica explica cada número e diz de onde vem.' } : s));
 

@@ -6,7 +6,7 @@ import { mountMais, abre, comFoco } from './mais.js';
 import { calc, fmt, isoToday } from './engine.js';
 import { makeInst as instDe } from './inst.js';
 import { demoModel } from './demo.js';
-import { demoAcoes } from './demo-acoes.js';
+import { demoAcoes, APPLE } from './demo-acoes.js';
 import { taxasDe } from './residencia.js';
 import { load as loadSettings, save as saveSettings, clear as clearSettings, check, segueBce, MAX_PONTUAIS } from './settings.js';
 import { loadData, saveData, clearData } from './store.js';
@@ -37,7 +37,8 @@ import { mountImprimir } from './imprimir.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA, STOPS } from './visita.js';
-import { PRIMEIRA_DEV, STOPS_DEV } from './demo-dev.js';
+import { PRIMEIRA_DEV, STOPS_DEV, numeros } from './demo-dev.js';
+import { dentroVM, renderDentro } from './dentro.js';
 import { mountCalculos, PALAVRAS } from './calculos.js';
 import { indiceVM, renderIndice } from './indice.js';
 import { vendasIrsVM, renderVendasIrs, paraCopiar, paraCsv, UI as IUI } from './vendasirs.js';
@@ -150,9 +151,9 @@ function draw(id, fn) {
 // The pages drawn from the calculated portfolio.
 const FROM_C = ['resumo', 'posicoes', 'semelhancas', 'risco', 'evolucao', 'plano', 'historico', 'projecao', 'fiscalidade', 'calendario', 'recomendacoes'];
 
-// Only dev has the page Empresas (worker/dev.js). Its demo opens with shares and has a visit of its own (demo-dev.js); "?etf" in the
-// address opens the demo of /folio.
-const soDev = () => !!$('#empresas'), demoDev = () => soDev() && !new URLSearchParams(location.search).has('etf');
+// Only dev has the page Empresas (worker/dev.js). Its demo opens with one share and has a visit of its own (demo-dev.js); in the address,
+// "?etf" opens the demo of /folio and "?acoes" one with four shares.
+const pede = (k) => new URLSearchParams(location.search).has(k), soDev = () => !!$('#empresas'), demoDev = () => soDev() && !pede('etf');
 
 // The state of the page: the portfolio (M) and the settings (S). The demo starts from the fictional ones and keeps
 // every change in memory; with the login, both come from this browser and every change is saved there.
@@ -166,7 +167,7 @@ function start(gone, demo) {
   let semAcesso = false;
   const acesso = (r) => { const was = semAcesso; if (r.status === 401) semAcesso = true; else if (r.ok) semAcesso = false; return was !== semAcesso; };
   let demoFechos = null; // the demo's fictional monthly closes, for Evolução
-  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoDev() ? demoAcoes() : demoModel());
+  if (demo) ({ model: app.M, settings: app.S, fechos: demoFechos } = demoDev() ? demoAcoes(new Date(), pede('acoes') ? undefined : [APPLE]) : demoModel());
   else { ({ M: app.M, problem: app.broken } = loadData()); const S = loadSettings(); app.S = S || {}; app.hasSettings = !!S; }
 
   let C = null, risco = null; // the Risco slider is drawn once and keeps its position while the data changes
@@ -432,7 +433,7 @@ function start(gone, demo) {
       let E = null;
       const evo = () => (E = E || evoVM(app.M, C, inst, mkt.fechos)), mesOr = () => { try { return evo(); } catch { return { mes: '' }; } };
       draw('resumo', () => { vm = resumoVM(C, app.M, app.S, inst, isoToday()); const e = mesOr(); if (e.mes) vm.notes.unshift(mesNote(e.mes, e.mesGanho)); const due = demo ? null : backupDue(A.copia, isoToday()); if (due !== null) vm.notes.push(copiaNote(A.copia, due)); renderResumo($('#resumo .pb'), vm); });
-      draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst)));
+      draw('posicoes', () => renderPos($('#posicoes .pb'), posVM(C, app.M, app.S, inst), demoDev() ? renderDentro(dentroVM(C, app.M, inst, RB.base)) : ''));
       paintSem();
       if (!draw('risco', () => { if (risco) risco.refresh(); else { risco = mountRisco($('#risco .pb'), (crash) => riscoVM(C, app.S, crash), () => { const h = histOr(); return h ? h.risco : ''; }); risco.onMove(paintHist); } })) risco = null;
       draw('evolucao', () => renderEvo($('#evolucao .pb'), evo(), indiceOr(inst)));
@@ -643,6 +644,8 @@ function start(gone, demo) {
   app.gone = gone; app.C = () => (app.M ? calc(app.M, makeInst(app.S.instrumentos), taxasDe(app.S)) : null);
   draw('perfil', () => { setup = mountSetup($('#setup'), $('#perfil .pb'), app); });
   mountImprimir({ escondido: () => A.esconder, nota: () => (!demo ? '' : app.sample ? 'Demonstração com dados fictícios' : 'Demonstração') });
+  // The figures in the card of dev's visit.
+  app.numeros = (page) => (C ? numeros(page, { C, M: app.M, S: app.S, inst: makeInst(app.S.instrumentos), base: RB.base, crash: crashNow(), ui: PUI, fechos: mkt.fechos, mapa: async () => { const D = await contasEmp(); return D && (await import('./mapa.js')).contasNoEcra(D.B); } }) : []);
   hide();
   if (!demo) watchIdle(() => A);
   return app;
@@ -659,7 +662,7 @@ enter((gone, demo) => {
   $('#leaveBtn').addEventListener('click', () => { if (!app.unsaved || !app.unsaved() || confirm('Tens preferências por guardar em Dados. Sair sem as guardar?')) leave(); });
   // The demo opens with the guided visit (visita.js), once the splash is gone; the rail can show it again.
   if (demo) {
-    const visit = mountVisit({ stops: demoDev() ? STOPS_DEV : STOPS, leave });
+    const visit = mountVisit(demoDev() ? { stops: STOPS_DEV, leave, numeros: app.numeros, importar: () => $('#csvBtn').click() } : { stops: STOPS, leave });
     $('#leaveBtn').textContent = 'Sair da demonstração';
     const again = Object.assign(document.createElement('button'), { className: 'textbtn', type: 'button', id: 'visitAgain', textContent: 'Rever a visita' });
     again.addEventListener('click', () => { if (document.body.classList.contains('menu')) $('#navClose').click(); visit.start(); });

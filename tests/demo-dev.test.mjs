@@ -3,9 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STOPS, PRIMEIRA } from '../site/js/visita.js';
-import { STOPS_DEV, PRIMEIRA_DEV, exemplo, fundosExemplo } from '../site/js/demo-dev.js';
-import { demoAcoes } from '../site/js/demo-acoes.js';
+import { PRIMEIRA } from '../site/js/visita.js';
+import { STOPS_DEV, PRIMEIRA_DEV, exemplo, fundosExemplo, numeros } from '../site/js/demo-dev.js';
+import { demoAcoes, APPLE } from '../site/js/demo-acoes.js';
+import { calc } from '../site/js/engine.js';
+import { makeInst } from '../site/js/inst.js';
+import { UI } from '../site/js/projecao.js';
 import { checkEmp } from '../site/js/empresas-precos.js';
 import { aprenderVM } from '../site/js/aprender.js';
 import { checkApr } from '../site/js/aprender-escolhas.js';
@@ -20,17 +23,28 @@ const html = await (await dev(new Request('https://x.test/folio-dev/'), { ASSETS
 const menu = [...html.matchAll(/<a class="nl" href="#(\w+)"/g)].map((m) => m[1]);
 const [E0] = EMPRESAS.empresas, com = (...L) => prepara({ ...EMPRESAS, empresas: [...EMPRESAS.empresas, ...L.map(([t, nome]) => ({ ...E0, t, nome }))] });
 
-test('the visit of dev: the stops of /folio, with the study pages before the last, in the order of the menu', () => {
-  assert.equal(STOPS_DEV.length, 12);
-  const at = STOPS_DEV.map((s) => menu.indexOf(s.page));
-  assert.ok(at.every((k) => k >= 0), 'a stop is not in the menu');
-  assert.deepEqual(at, [...at].sort((a, b) => a - b));
-  assert.deepEqual(STOPS_DEV.filter((s) => s.page !== 'posicoes' && STOPS.includes(s)), STOPS.filter((s) => s.page !== 'posicoes'));
-  // The parts of each new selector are drawn by the page of that name.
-  for (const s of STOPS_DEV.filter((x) => !STOPS.some((y) => y.page === x.page))) {
-    const code = html + read(`site/js/${s.page}.js`);
+test('the visit of dev: six stops about ETFs, each on a page of the menu and with a short text', () => {
+  assert.deepEqual(STOPS_DEV.map((s) => s.page), ['resumo', 'evolucao', 'posicoes', 'mapa', 'risco', 'projecao']);
+  for (const s of STOPS_DEV) { assert.ok(menu.includes(s.page), s.page); assert.ok(s.p.length <= 90, s.t); }
+  // The parts of each selector are drawn by the page of that name.
+  for (const s of STOPS_DEV) {
+    const code = html + read(`site/js/${s.page}.js`) + (s.page === 'posicoes' ? read('site/js/dentro.js') : '');
     for (const part of s.at.split(' ')) assert.match(code, part[0] === '#' ? new RegExp(`id="${part.slice(1)}"`) : new RegExp(`class="(?:[\\w-]+ )*${part.slice(1)}[ "$]`), `${s.page}: ${part}`);
   }
+});
+
+test('the figures of each stop are those of its page, at most three, and follow what is changed on it', async () => {
+  const { model: M, settings: S, fechos } = demoAcoes(new Date('2026-12-30T12:00:00Z'), [APPLE]), inst = makeInst({}, M.classes), C = calc(M, inst);
+  const ver = (page, mais = {}) => numeros(page, { C, M, S, inst, base: null, crash: 35, ui: UI, fechos, mapa: async () => ({ n: 100, lucro: 2261000, sobem: 98 }), ...mais });
+  assert.deepEqual(await ver('resumo'), [['42.048 €', 'vale a carteira'], ['+4.147 €', 'face aos depósitos'], ['+7,6%', 'por ano (TIR)']]);
+  assert.deepEqual((await ver('posicoes')).map((x) => x[1]), ['dos ETF de ações nos EUA', 'em comum: VWCE e IWDA', 'de custo por ano']);
+  assert.deepEqual(await ver('mapa'), [['100', 'empresas, contas reais'], ['2.261 mil M$', 'de lucro num ano'], ['98', 'a vender mais']]);
+  // 26.181 € in shares and ETFs of shares: 35% is 9.163 €, 10% is 2.618 €; 15.867 € of the rest cover a fall of 61%.
+  assert.deepEqual(await ver('risco'), [['-9.163 €', 'se as ações caírem 35%'], ['-21,8%', 'da carteira'], ['-61%', 'queda coberta sem vender']]);
+  assert.equal((await ver('risco', { crash: 10 }))[0][0], '-2.618 €');
+  assert.notDeepEqual(await ver('projecao'), await ver('projecao', { ui: { ...UI, reforco: 100 } }));
+  for (const s of STOPS_DEV) { const L = await ver(s.page); assert.equal(L.length, 3, s.page); assert.doesNotMatch(JSON.stringify(L), /NaN|undefined|null|n\/d/, s.page); }
+  assert.deepEqual([await ver('mapa', { mapa: async () => null }), await ver('dados')], [[], []]);
 });
 
 test('the first visit names the five areas of the menu, and nothing else changes in it', () => {

@@ -59,7 +59,7 @@ export function riscoVM(C, S, crash) {
   return {
     frase, wA: pct(wA), crash, lossEur: '-' + f(lossE), lossPct: '-' + f(lossP, 1) + '%', depois: f(T - lossE),
     gaugeW: Math.min(100, lossP / max * 100), zone: R ? { l: Math.min(100, R.min / max * 100), w: Math.min(100, R.max / max * 100) - Math.min(100, R.min / max * 100) } : null,
-    max, legend, tag, tone, msg, cover: cover + foraTxt, coverOk, tip, liq: perdaNoPatrimonio(S, T, lossE),
+    max, legend, tag, tone, msg, cover: cover + foraTxt, coverOk, cob, tip, liq: perdaNoPatrimonio(S, T, lossE),
     fonte: 'As ações valem ' + pct(wA) + ' do património e cerca de ' + pct(usA) + ' delas têm exposição aos EUA (estimativa). Uma queda do mercado americano afeta ' + (usA > 85 ? 'quase toda a parte acionista.' : usA > 50 ? 'a maior parte das ações.' : usA > 0 ? 'uma parte das ações (' + pct(usA) + ').' : 'diretamente as ações: nenhuma tem exposição aos EUA.'),
   };
 }

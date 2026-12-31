@@ -1,4 +1,4 @@
-// The demo of dev: its visit of twelve stops lights each block, on a wide screen and on a phone, and the study pages open with an
+// The demo of dev: its visit of six stops lights each block and gives its figures, on a wide screen and on a phone, and the study pages open with an
 // example that is gone with the visit. "?etf" opens the demo of /folio (tests/browser/iguais.test.mjs compares the two).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,16 +29,19 @@ async function entra(t, [w, h], q = '') {
   return p;
 }
 
-for (const tamanho of [[1366, 768], [390, 844]]) {
-  test(`the visit lights the block of each of the twelve stops at ${tamanho[0]}`, async (t) => {
+for (const tamanho of [[1366, 768], [390, 844], [320, 640]]) {
+  test(`the visit lights the block of each of the six stops at ${tamanho[0]}`, async (t) => {
     const p = await entra(t, tamanho);
-    assert.equal(await p.ev(`document.querySelector('.vnum').textContent`), '1 de 12');
+    assert.equal(await p.ev(`document.querySelector('.vnum').textContent`), '1 de 6');
     for (const [i, s] of STOPS_DEV.entries()) {
       if (i) await p.click('#visitNext');
       const sel = tamanho[0] < 1200 && s.narrow ? s.narrow : s.at;
       await p.until(`document.querySelector('#visitT').textContent === ${JSON.stringify(s.t)} && ${aceso(sel)}`);
       assert.equal(await p.ev('document.activeElement.id'), 'visitNext', s.t);
+      await p.until(`document.querySelectorAll('#visitF li').length === 3`);
+      assert.deepEqual(await p.ev(`(() => { const c = document.querySelector('#visit').getBoundingClientRect(); return [...document.querySelectorAll('#visitF li')].filter((l) => { const r = l.getBoundingClientRect(), b = l.firstChild.getBoundingClientRect(); return b.right > r.right + 1 || r.right > c.right; }).map((l) => l.textContent); })()`), [], 'a figure is cut: ' + s.t);
       if (tamanho[0] >= 1200) assert.ok(await p.ev(`(() => { const a = document.querySelector('.nav [aria-current]').getBoundingClientRect(), b = document.querySelector('.nav').getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; })()`), 'out of sight in the menu: ' + s.t);
+      assert.deepEqual(await p.ev(`(() => { const c = document.querySelector('#visit').getBoundingClientRect(), B = [...document.querySelectorAll('.vacts button')].filter((b) => !b.hidden), R = B.map((b) => b.getBoundingClientRect()); return B.filter((b, i) => b.scrollWidth > b.clientWidth + 1 || R[i].right > c.right - 8 || R.some((r, k) => k !== i && r.left < R[i].right && R[i].left < r.right && r.top < R[i].bottom && R[i].top < r.bottom)).map((b) => b.textContent); })()`), [], 'a button is cut or over another: ' + s.t);
       assert.ok(await p.ev('document.documentElement.scrollWidth <= innerWidth'), 'wider than the window: ' + s.t);
     }
     assert.deepEqual(p.problems(), []);
@@ -47,10 +50,10 @@ for (const tamanho of [[1366, 768], [390, 844]]) {
 
 test('a page left before its data came does not move the one in sight', async (t) => {
   const p = await entra(t, [1366, 768]);
-  for (let i = 1; i < 8; i++) await p.click('#visitNext');
+  for (let i = 1; i < 4; i++) await p.click('#visitNext');
   await p.go('glossario');
   await p.ev('scrollTo(0, 500)');
-  await p.until(`!!document.querySelector('#aprender .passos')`);
+  await p.until(`!!document.querySelector('#mapa .mapa')`);
   await p.ev('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
   assert.deepEqual(await p.ev(`[scrollY, document.querySelector('.vring').hidden]`), [500, true]);
 });
@@ -58,7 +61,7 @@ test('a page left before its data came does not move the one in sight', async (t
 test('the study pages open with the example, change with the visitor and keep nothing', async (t) => {
   const p = await entra(t, [1366, 900]);
   await p.click('#visitSkip');
-  await p.until(`/^45\\.275,25\\s?€$/.test(document.querySelector('#total').textContent)`);
+  await p.until(`/^42\\.047,95\\s?€$/.test(document.querySelector('#total').textContent)`);
   await p.go('calendario');
   await p.until(`/As que segues\\s*Por volta de\\s*Apple/.test((document.querySelector('#calendario-empresas') || {}).textContent)`);
   await p.go('aprender');
@@ -83,6 +86,19 @@ test('the study pages open with the example, change with the visitor and keep no
   await p.go('radar');
   await p.until(`/Entre os 2 que segues/.test((document.querySelector('#rdCorpo') || {}).textContent) && document.querySelector('#rdS').checked`);
   assert.deepEqual(await p.ev(`Object.keys(localStorage).filter((k) => /money/.test(k))`), []);
+  assert.deepEqual(p.problems(), []);
+});
+
+test('the figures follow the page, and the last button goes to the import', async (t) => {
+  const p = await entra(t, [1366, 768]);
+  for (let i = 1; i < 5; i++) await p.click('#visitNext');
+  await p.until(`/caírem 35%/.test(document.querySelector('#visitF').textContent)`);
+  await p.ev(`(() => { const r = document.querySelector('#rkIn'); r.value = 10; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await p.until(`/caírem 10%/.test(document.querySelector('#visitF').textContent)`);
+  await p.click('#visitNext');
+  await p.until(`document.querySelector('#visitNext').textContent === 'Importar extrato'`);
+  await p.click('#visitNext');
+  await p.until(`location.hash === '#dados' && document.activeElement.dataset.act === 'pick' && document.querySelector('#visit').hidden`);
   assert.deepEqual(p.problems(), []);
 });
 

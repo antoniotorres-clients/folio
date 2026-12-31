@@ -900,8 +900,10 @@ const MAPA = {
     'Os preços de antes de um desdobramento dividem-se por ele. Quando as contas mostram uma troca de ações que a fonte dos preços não tem, a variação aparece como «n/d».',
     'Em conjunto: soma do valor em bolsa de hoje ÷ soma do valor que as mesmas empresas teriam ao preço de então, com as ações de hoje. As maiores pesam mais.',
     'As cores têm três forças para cada lado, com limites diferentes no dia, no mês e em 12 meses, à vista por baixo do mapa. As empresas que desceram têm também riscas, para não depender da cor.',
+    'Na demonstração não há preços de fecho, porque a fonte só permite uso pessoal. O mapa faz-se só com as contas entregues ao regulador: o tamanho é o lucro dos últimos 12 meses e a cor é a variação das vendas face aos 12 anteriores, com limites de 5%, 15% e 30%. As contas noutra moeda passam a dólares.',
   ],
   limites: [
+    'Na demonstração, o tamanho não é o peso da empresa num ETF: esse segue o valor em bolsa. As empresas sem lucro nesses 12 meses ficam de fora, e a página diz quais são.',
     'Não contam os dividendos.',
     'Uma empresa com vários tipos de ação conta toda ao preço do tipo que está na lista. Quando a média declarada é só a de um dos tipos, aparece mais pequena do que é: é o caso da Interactive Brokers.',
     'As que só dão as ações e o lucro por tipo, como a Berkshire Hathaway e a Visa, não têm tamanho e ficam fora do mapa. A página diz quais são.',
@@ -914,6 +916,18 @@ const mapaSec = () => `<section class="cs" data-acoes aria-labelledby="cs-mapa">
 <h3>Como se calcula</h3>${list(MAPA.como)}
 <h3>Limites</h3>${list(MAPA.limites)}
 <h3>Documentos consultados</h3><p class="cs-src">Os da secção <button type="button" class="textbtn" data-cs="cs-empresas">Empresas</button>.</p>
+</section>`;
+
+// The chart of Posições that only dev has (dentro.js).
+const dentroSec = () => `<section class="cs" data-acoes aria-labelledby="cs-dentro">
+<div class="hh"><h2 id="cs-dentro" tabindex="-1">Por dentro dos ETF</h2><a class="cs-go" href="#posicoes">Abrir Posições</a></div>
+<p class="cs-what">Quanto pesa cada ETF de ações, em que regiões investe e o que têm em comum dois a dois.</p>
+<h3>Como se calcula</h3>${list([
+    'Largura = valor do ETF ÷ valor de todos os teus ETF de ações. As ações de empresas e o defensivo não entram.',
+    'As regiões e o que há em comum são os da secção Semelhanças: o peso dos EUA de cada ETF e, fora dos EUA, a divisão do índice que segue.',
+    'Parte nos EUA = soma do valor de cada ETF × o seu peso dos EUA ÷ soma dos valores.',
+  ])}
+<h3>Limites</h3>${list(['É uma estimativa por regiões, e não a lista das empresas de cada fundo.', 'Um ETF com um índice que o Folio não conhece aparece sem regiões e fica fora das contas.'])}
 </section>`;
 
 // The page Radar de Fundos, beside the ones above in dev.
@@ -966,7 +980,7 @@ function grupo(g, secoes) {
 
 // empresas: whether this page has the pages Descobrir, Mapa, Empresas and Radar de Fundos.
 export function renderCalculos(el, vm, empresas = false) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-descobrir', 'Descobrir'], ['cs-mapa', 'Mapa'], ['cs-empresas', 'Empresas'], ['cs-radar', 'Radar de Fundos']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-dentro', 'Por dentro dos ETF'], ['cs-descobrir', 'Descobrir'], ['cs-mapa', 'Mapa'], ['cs-empresas', 'Empresas'], ['cs-radar', 'Radar de Fundos']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
   const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
@@ -980,14 +994,14 @@ ${list([
     'As contas de impostos usam as taxas da residência fiscal que escolhes em Dados: Portugal continental, Açores ou Madeira. Sem escolha, as do continente. Quem reside noutro país segue outras regras, que o Folio não conhece.',
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
-  ])}${empresas ? '<p class="fine" data-acoes>A carteira dos exemplos é só de ETF e dinheiro: não tem as ações que a demonstração mostra.</p>' : ''}
-<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-mapa', 'cs-empresas', 'cs-radar'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
+  ])}${empresas ? '<p class="fine" data-acoes>A carteira dos exemplos é só de ETF e dinheiro: não tem a ação da Apple que a demonstração mostra.</p>' : ''}
+<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-dentro', 'cs-descobrir', 'cs-mapa', 'cs-empresas', 'cs-radar'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">
 <h2 id="cs-palavras" tabindex="-1">Palavras usadas</h2>
 <dl class="cs-words">${vm.palavras.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 </section>
-${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? descobrirSec(BIB_EMPRESAS) + mapaSec() + empresasSec(BIB_EMPRESAS) + radarSec(BIB_EMPRESAS) : ''}
+${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? dentroSec() + descobrirSec(BIB_EMPRESAS) + mapaSec() + empresasSec(BIB_EMPRESAS) + radarSec(BIB_EMPRESAS) : ''}
 <section class="cs" aria-labelledby="cs-fontes">
 <h2 id="cs-fontes" tabindex="-1">As fontes e os seus limites</h2>
 <p class="cs-what">De onde vem cada dado, porque se pode confiar nele e o que o limita. Limites verificados nas páginas de cada fonte a ${esc(vm.verificado)}; podem mudar.</p>

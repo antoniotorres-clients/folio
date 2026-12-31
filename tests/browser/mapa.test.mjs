@@ -66,7 +66,7 @@ test('with the login: drawn at every width, by period and by sector, and a compa
   assert.deepEqual(p.problems(), []);
 });
 
-test('in the demo there are no prices: the page says so, with no controls', async (t) => {
+test('in the demo there are no prices: the map is made of the accounts, with the sectors and without the periods', async (t) => {
   const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? file() : daFundos(path)) });
   t.after(s.close);
   const p = await open();
@@ -74,6 +74,11 @@ test('in the demo there are no prices: the page says so, with no controls', asyn
   await p.load(s.dev + '#mapa');
   await p.click('#gateDemo');
   await p.until(`/Na demonstração não há preços/.test(document.querySelector('#mapa').textContent)`);
-  assert.deepEqual(await p.ev(`[document.querySelector('#mpF').hidden, ${blocos}]`), [true, 0]);
+  // All the fictional companies have the same accounts: the 100 first, or the 32 of a sector.
+  assert.deepEqual(await p.ev(`[document.querySelector('#mpF').hidden, document.querySelector('#mpF .segs').getClientRects().length, ${blocos}]`), [false, 0, 100]);
+  assert.match(await p.text('#mapa .intro'), /o tamanho é o lucro/);
+  assert.match(await p.text('#mapa'), /Não são os pesos de um ETF/);
+  await p.ev(`(() => { const s = document.querySelector('#mpSetor'); s.value = 'Energia'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await p.until(`${blocos} === 32`);
   assert.deepEqual(p.problems(), []);
 });

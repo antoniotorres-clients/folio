@@ -43,7 +43,7 @@ export const UNIVERSOS = {
   sce: { nome: 'Small caps da Europa', small: true, resto: { eu: 100 } },
 };
 export const SMALL_IMI = 14; // % of small caps in an index of every size (MSCI: about 14% of each market's value)
-const COLS = [['us', 'EUA'], ['eu', 'Europa'], ['od', 'Outros desenvolvidos'], ['em', 'Emergentes'], ['sc', 'Small caps']];
+export const COLS = [['us', 'EUA'], ['eu', 'Europa'], ['od', 'Outros desenvolvidos'], ['em', 'Emergentes'], ['sc', 'Small caps']];
 
 // The kind of index, from the focus the public list gives each ETF (instruments.js): the text after "Ações," and
 // without its notes in brackets has to be one of these, whole, and each note one the page knows (NOTAS). A focus it
@@ -88,7 +88,7 @@ export function comum(a, b) {
   return { o, por };
 }
 // The regions as the tables show them: the small caps of every region in one column.
-const colunas = (v) => { const c = { us: 0, eu: 0, od: 0, em: 0, sc: 0 }; for (const k in v) c[k[0] === 's' ? 'sc' : k] += v[k]; return c; };
+export const colunas = (v) => { const c = { us: 0, eu: 0, od: 0, em: 0, sc: 0 }; for (const k in v) c[k[0] === 's' ? 'sc' : k] += v[k]; return c; };
 export function nivel(o) {
   if (o === null) return { lab: 'por classificar', tone: 'none' };
   if (o >= IGUAL) return { lab: 'quase o mesmo fundo', tone: 'bad' };
