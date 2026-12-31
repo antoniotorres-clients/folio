@@ -19,12 +19,13 @@ const positivo = (x) => typeof x === 'number' && isFinite(x) && x > 0;
 
 // ---------- What this browser keeps ----------
 // dia: the last close, { d, p: { ticker: dollars }, falta: [the ones it did not have] }; meses: { 'YYYY-MM': the same, of the
-// last open day of that month }; desd: the splits, [[ticker, day, new shares for each old one]], read with the last close.
-export const VAZIAS = { v: 1, dia: null, desd: [], meses: {} };
+// last open day of that month }; antes: the same, of the open day before the last close; desd: the splits, [[ticker, day, new
+// shares for each old one]], read with the last close.
+export const VAZIAS = { v: 1, dia: null, antes: null, desd: [], meses: {} };
 const fecho = (f) => obj(f) && dia(f.d) && obj(f.p) && Object.entries(f.p).every(([t, p]) => TICKER.test(t) && positivo(p)) && Array.isArray(f.falta) && f.falta.every((t) => typeof t === 'string' && TICKER.test(t));
 // What is wrong with what was kept, in words; [] when it is good.
 export function checkCot(o) {
-  const bem = obj(o) && o.v === 1 && (o.dia === null || fecho(o.dia)) && obj(o.meses) && Object.entries(o.meses).every(([m, f]) => YM.test(m) && fecho(f) && f.d.startsWith(m)) && Array.isArray(o.desd) && o.desd.every((x) => Array.isArray(x) && TICKER.test(x[0]) && dia(x[1]) && positivo(x[2]));
+  const bem = obj(o) && o.v === 1 && (o.dia === null || fecho(o.dia)) && (!o.antes || (fecho(o.antes) && !!o.dia && o.antes.d < o.dia.d)) && obj(o.meses) && Object.entries(o.meses).every(([m, f]) => YM.test(m) && fecho(f) && f.d.startsWith(m)) && Array.isArray(o.desd) && o.desd.every((x) => Array.isArray(x) && TICKER.test(x[0]) && dia(x[1]) && positivo(x[2]));
   return bem ? [] : ['os preços de fecho das empresas não são válidos'];
 }
 export function loadCot(store) {
@@ -48,7 +49,8 @@ export const mesesAntes = (hoje) => Array.from({ length: MESES }, (_, i) => new 
 
 // Whether a close was read when every company of the list was already in it.
 const inteiro = (f, tickers) => !!f && tickers.every((t) => f.p[t] !== undefined || f.falta.includes(t));
-export const falta = (C, hoje, tickers) => ({ dia: !inteiro(C.dia, tickers) || C.dia.d < ultimo(hoje), meses: mesesAntes(hoje).filter((m) => !inteiro(C.meses[m], tickers)) });
+// antes came later: what was kept before it has none.
+export const falta = (C, hoje, tickers) => ({ dia: !inteiro(C.dia, tickers) || C.dia.d < ultimo(hoje), antes: !inteiro(C.antes, tickers), meses: mesesAntes(hoje).filter((m) => !inteiro(C.meses[m], tickers)) });
 
 // ---------- The answers ----------
 const naFonte = (t) => t.replace('-', '.'); // BRK-B in the accounts is BRK.B in the prices
@@ -95,14 +97,20 @@ export async function pedeCot({ C, key, tickers, hoje, guarda, avisa = () => {},
     return null;
   };
   try {
-    const f = falta(C, hoje, tickers);
+    const f = falta(C, hoje, tickers), ja = inteiro(C.dia, tickers) ? C.dia : null; // the last close of the visit before
     if (f.dia) {
       // Up to the day that is already kept: after a holiday there may be nothing newer.
       const novo = await fechoDe(ultimo(hoje), inteiro(C.dia, tickers) ? C.dia.d : '');
       // The price and the splits are kept together: a price of after a split without that split would be compared wrong.
-      if (novo) { const desd = leDesd(await pede({ desdobramentos: true }), tickers); C = { ...C, dia: novo, desd }; guarda(C); } else if (!C.dia) throw new Error('fonte');
+      if (novo) { const desd = leDesd(await pede({ desdobramentos: true }), tickers); C = { ...C, dia: novo, antes: null, desd }; guarda(C); } else if (!C.dia) throw new Error('fonte');
     }
     avisa({ feitos: MESES - f.meses.length, dia: true });
+    // The open day before the last close: the one of the visit before, unless the market opened in between.
+    if (!inteiro(C.antes, tickers)) {
+      const vespera = util(mais(C.dia.d, -1)), velho = ja && ja.d < C.dia.d ? ja : null;
+      const x = velho && velho.d >= vespera ? velho : await fechoDe(vespera, velho ? velho.d : '') || velho;
+      if (x) { C = { ...C, antes: x }; guarda(C); avisa({ feitos: MESES - f.meses.length }); }
+    }
     for (const [i, m] of f.meses.entries()) {
       const x = await fechoDe(fimDe(m));
       if (!x || !x.d.startsWith(m)) throw new Error('fonte');
@@ -132,10 +140,18 @@ export function comTrocas(B, C) {
   if (!C || !C.dia || !C.desd.length) return B;
   const lista = B.lista.map((c) => {
     const L = c.europa ? [] : dela(C, c.t, c.entregue, C.dia.d).filter((x) => troca(x[2])), k = L.reduce((n, x) => n * troca(x[2]), 1), por = (v) => (v === null || v === undefined ? v : v / k);
-    return L.length ? { ...c, lpa: por(c.lpa), lpa0: por(c.lpa0), dps: por(c.dps), troca: { k, d: L[L.length - 1][1] } } : c;
+    return L.length ? { ...c, lpa: por(c.lpa), lpa0: por(c.lpa0), dps: por(c.dps), acoes: c.acoes ? c.acoes * k : c.acoes, troca: { k, d: L[L.length - 1][1] } } : c;
   });
   return { ...B, lista, E: new Map(lista.map((c) => [c.t, c])) };
 }
+// How much the price of a company changed since the close f, in %, per share of today; null without one of the two prices, or
+// when the accounts show a split in between that the source does not list.
+export function variacao(C, c, f) {
+  const hoje = C.dia.p[c.t], antes = f && f.p[c.t];
+  if (!hoje || !antes || semLista(C, c).some((s) => s.de > f.d && s.de <= C.dia.d)) return null;
+  return (hoje / dela(C, c.t, f.d, C.dia.d).reduce((v, x) => v / x[2], antes) - 1) * 100;
+}
+const semLista = (C, c) => (c.trocas || []).filter((s) => !C.desd.some(([t, d, k]) => t === c.t && d <= s.de && Date.parse(s.de) - Date.parse(d) < 200 * 864e5 && Math.abs(k / s.k - 1) < 0.02));
 // The closes of a company, oldest first, all per share of today: { L: [{ d, v }], corte, salto }. corte: the day of the report that
 // shows a split the source does not list; the prices before it cannot be compared and are left out. salto: the two days around
 // a change too large to be taken for granted.
@@ -143,8 +159,7 @@ export function serieDe(C, c) {
   const vazia = { L: [], corte: '', salto: null };
   if (!C || !C.dia || c.europa || !C.dia.p[c.t]) return vazia;
   const fim = C.dia.d, M = Object.values(C.meses).filter((f) => f.p[c.t] && f.d < fim).concat(C.dia).sort((a, b) => a.d.localeCompare(b.d));
-  const semLista = (c.trocas || []).filter((s) => !C.desd.some(([t, d, k]) => t === c.t && d <= s.de && Date.parse(s.de) - Date.parse(d) < 200 * 864e5 && Math.abs(k / s.k - 1) < 0.02));
-  const corte = semLista.map((s) => s.de).filter((d) => d > M[0].d && d <= fim).sort().pop() || '';
+  const corte = semLista(C, c).map((s) => s.de).filter((d) => d > M[0].d && d <= fim).sort().pop() || '';
   const L = M.filter((f) => f.d >= corte).map((f) => ({ d: f.d, v: dela(C, c.t, f.d, fim).reduce((v, x) => v / x[2], f.p[c.t]) }));
   const i = L.findIndex((x, n) => n && (x.v / L[n - 1].v > SALTO || L[n - 1].v / x.v > SALTO));
   return { L, corte, salto: i > 0 ? [L[i - 1].d, L[i].d] : null };

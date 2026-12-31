@@ -1,10 +1,11 @@
-// The accounts and the closing prices that the pages Empresas and Descobrir share (only in dev): read once a visit, by the
-// first of the two that opens, and with the prices asked for once, because the source takes few requests a minute.
+// The accounts and the closing prices that the pages Empresas, Descobrir and Mapa share (only in dev): read once a visit, by the
+// first of them that opens, and with the prices asked for once, because the source takes few requests a minute.
 import { prepara } from './empresas.js';
 import { MESES, comTrocas, falta, hojeNY, loadCot, pedeCot, saveCot, temChave } from './cotacoes.js';
 
 // Null when the accounts did not come. { B: the accounts, per share of today; cot: the prices, or null; cotE: what is said of
-// them (estadoCot); ouve(f): f(mudou) at each step of the requests, mudou when there is something new to draw; pede() }.
+// them (estadoCot); ouve(f): f(mudou) at each step of the requests, mudou when there is something new to draw in the two pages
+// that only need the last close; pede() }.
 export async function abreDados({ demo = false, key = '', store = globalThis.localStorage } = {}) {
   let B0 = null;
   try { const r = await fetch('empresas.json'); if (r.ok) B0 = prepara(await r.json()); } catch { /* the page says it */ }
@@ -16,7 +17,7 @@ export async function abreDados({ demo = false, key = '', store = globalThis.loc
   // What is missing: the last close first, and then the months of the chart, which take some minutes the first time.
   const precos = async () => {
     const tickers = B0.lista.filter((c) => !c.europa).map((c) => c.t), hoje = hojeNY(Date.now()), f = falta(D.cot, hoje, tickers);
-    if (!f.dia && !f.meses.length) return;
+    if (!f.dia && !f.antes && !f.meses.length) return;
     let cheio = false;
     const diz = (e, mudou = false) => { D.cotE = { ...e, cheio }; avisa(mudou); };
     diz(f.dia ? { fase: 'pede' } : { feitos: MESES - f.meses.length });
