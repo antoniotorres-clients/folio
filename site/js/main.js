@@ -37,7 +37,7 @@ import { mountImprimir } from './imprimir.js';
 import { createMask } from './mask.js';
 import { mountSetup } from './setup.js';
 import { mountVisit, PRIMEIRA } from './visita.js';
-import { mountCalculos } from './calculos.js';
+import { mountCalculos, PALAVRAS } from './calculos.js';
 import { indiceVM, renderIndice } from './indice.js';
 import { vendasIrsVM, renderVendasIrs, paraCopiar, paraCsv, UI as IUI } from './vendasirs.js';
 import { pontualVM, renderPontual, UI as XUI } from './pontual.js';
@@ -374,17 +374,17 @@ function start(gone, demo) {
     const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
     if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }
   };
-  // Descobrir, Mapa and Empresas, pages that only dev has (worker/dev.js puts them in): their code comes when each is first opened,
-  // the accounts with the first of them, and nothing of the portfolio goes into them.
+  // Descobrir, Mapa, Empresas and Glossário, pages that only dev has (worker/dev.js puts them in): their code comes when each is first
+  // opened, the accounts with the first of them that needs them, and nothing of the portfolio goes into them.
   let contas = null;
   const contasEmp = () => (contas ||= import('./empresas-dados.js').then((m) => m.abreDados({ demo, key })));
-  for (const [id, traz] of [['descobrir', () => import('./descobrir.js').then((m) => m.mountDescobrir)], ['mapa', () => import('./mapa.js').then((m) => m.mountMapa)], ['empresas', () => import('./empresas.js').then((m) => m.mountEmpresas)]]) {
+  for (const [id, traz] of [['descobrir', () => import('./descobrir.js').then((m) => m.mountDescobrir)], ['mapa', () => import('./mapa.js').then((m) => m.mountMapa)], ['empresas', () => import('./empresas.js').then((m) => m.mountEmpresas)], ['glossario', () => import('./glossario.js').then((m) => (el) => m.mountGlossario(el, PALAVRAS))]]) {
     const pane = $('#' + id);
     if (!pane) continue;
     const abrir = () => {
       if (pane.hidden) return;
       removeEventListener('hashchange', abrir);
-      const dados = contasEmp();
+      const dados = id === 'glossario' ? null : contasEmp();
       traz().then((mount) => mount($(`#${id} .pb`), { demo, dados })).catch((e) => draw(id, () => { throw e; }));
     };
     addEventListener('hashchange', abrir);

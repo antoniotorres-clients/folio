@@ -10,11 +10,13 @@ export const DEV = '/folio-dev';
 const MENU = `<div class="grp" data-acoes><p class="gl" id="g5">Estudar</p><ul aria-labelledby="g5">
         <li><a class="nl" href="#descobrir">Descobrir</a></li>
         <li><a class="nl" href="#mapa">Mapa</a></li>
-        <li><a class="nl" href="#empresas">Empresas</a></li></ul></div>
+        <li><a class="nl" href="#empresas">Empresas</a></li>
+        <li><a class="nl" href="#glossario">Glossário</a></li></ul></div>
       `;
 const PAGINA = `<section class="pane" id="descobrir" aria-labelledby="h-descobrir" tabindex="-1" hidden><header class="phead"><h1 id="h-descobrir">Descobrir</h1><p class="intro">As maiores empresas dos EUA, filtradas e ordenadas pelo que mais te importa nas contas.</p><a class="ftl" href="#calculos/descobrir">Como se calcula</a><a class="ftl fmais" href="#descobrir/mais">Ir para a informação complementar</a></header><div class="pb"></div></section>
     <section class="pane" id="mapa" aria-labelledby="h-mapa" tabindex="-1" hidden><header class="phead"><h1 id="h-mapa">Mapa</h1><p class="intro">As maiores empresas dos EUA de uma só vez: o tamanho é o que valem na bolsa, a cor é quanto subiram ou desceram.</p><a class="ftl" href="#calculos/mapa">Como se calcula</a><a class="ftl fmais" href="#mapa/mais">Ir para a informação complementar</a></header><div class="pb"></div></section>
     <section class="pane" id="empresas" aria-labelledby="h-empresas" tabindex="-1" hidden><header class="phead"><h1 id="h-empresas">Empresas</h1><p class="intro">Uma empresa pelas contas que entregou ao regulador: o que vende, o que ganha e o que o preço já pede.</p><a class="ftl" href="#calculos/empresas">Como se calcula</a><a class="ftl fmais" href="#empresas/mais">Ir para a informação complementar</a></header><div class="pb"></div></section>
+    <section class="pane" id="glossario" aria-labelledby="h-glossario" tabindex="-1" hidden><header class="phead"><h1 id="h-glossario">Glossário</h1><p class="intro">As palavras das contas, da bolsa e da tua carteira, sem complicar, com o termo que os relatórios em inglês usam.</p></header><div class="pb"></div></section>
     `;
 
 // What changes in each file, on its way out. A change that no longer fits stops the file (500): the page never goes out
