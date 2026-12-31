@@ -838,6 +838,7 @@ const EMPRESAS = {
     'Lucro em 5 anos: crescimento por ano = (lucro do último ano fechado ÷ lucro de 5 anos antes)^(1/5) − 1. Não se mostra quando um dos dois anos deu prejuízo, nem quando a empresa separou um negócio pelo meio.',
     'Lado a lado: cada número é o da página dessa empresa. Com moedas diferentes, as vendas passam a euros ao mesmo câmbio do BCE. A barra é o lugar entre as maiores e, na dívida, conta ao contrário: mais cheia é dever menos. Um número em falta não tem barra nem lugar.',
     'Próximos resultados: o dia em que a empresa anunciou os do mesmo trimestre no ano anterior + 52 semanas. É uma estimativa. Nas 500 maiores, mais de 9 em cada 10 anúncios do último ano saíram a uma semana ou menos desse dia. Nas europeias conta o dia do relatório anual.',
+    'No Calendário estão as datas das empresas que segues (as que têm preço ou nota tua) e, semana a semana, as de todas nos próximos 3 meses. A semana estimada foi a certa em 3 de cada 4 anúncios do último ano. Quando o dia passa e o anúncio ainda não chegou às contas, a página diz que já passou.',
     'A cor clara no gráfico marca os anos antes de uma correção de vendas acima de 5%, quase sempre porque a empresa separou ou vendeu um negócio.',
   ],
   limites: [
@@ -846,7 +847,7 @@ const EMPRESAS = {
     'A margem, a caixa livre e a dívida dependem do ramo: entre um supermercado e uma empresa de programas, a diferença diz mais do ramo do que das empresas.',
     'Empresas com vários tipos de ação, como a Visa ou a Berkshire Hathaway, podem não dar o lucro por ação num só número.',
     'Depois de a empresa trocar cada ação por várias, o lucro por ação só fica certo com o relatório seguinte: até lá é o da ação antiga. Com preços de fecho automáticos, a página já o acerta.',
-    'O dia dos próximos resultados é estimado: a data certa está no site da empresa. Nas europeias faltam os resultados do trimestre e do semestre, que a SEC não separa das outras notícias.',
+    'O dia dos próximos resultados é estimado: a data certa está no site da empresa. Nas europeias faltam os resultados do trimestre e do semestre, que a SEC não separa das outras notícias. As datas não entram no ficheiro para o teu calendário, que não se atualiza sozinho.',
     'Num preço escrito por ti, a página confirma se faz sentido face ao lucro, não se está certo.',
     'O último fecho é o do dia útil anterior, e não o preço de agora. Nas europeias não há preço automático: o que se negoceia nos EUA é um certificado (ADR), que pode valer mais ou menos do que uma ação.',
     'O gráfico do preço não conta os dividendos. A fonte não regista todas as trocas de ações: quando as contas mostram uma que falta lá, o gráfico começa depois dela; quando o preço muda mais de 80% entre dois fechos, a página avisa.',

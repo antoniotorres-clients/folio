@@ -1445,3 +1445,29 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .mq.desce { background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--m-risca) 7px 8px); }
 .mleg { gap: 6px 16px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .mleg i { width: 22px; height: 14px; border-radius: 2px; }
+
+/* ---------- Calendário: the results of the companies (only in dev) ---------- */
+.rseg { max-width: 680px; }
+.rseg + .hint { margin-top: 18px; }
+.rsem { border-bottom: 1px solid var(--line2); }
+.rsem > summary { display: grid; grid-template-columns: 210px 110px minmax(0, 1fr); gap: 2px 16px; padding: 12px 0; font-size: var(--fs-ui); line-height: 1.45; cursor: pointer; list-style: none; }
+.rsem > summary::-webkit-details-marker { display: none; }
+.rsem > summary b { font-variant-numeric: tabular-nums; }
+.rsem > summary b::before { content: "+"; display: inline-block; width: 16px; font-weight: 400; color: var(--ink3); }
+.rsem[open] > summary b::before { content: "−"; }
+.rsem > summary:hover b { color: var(--accent); }
+.rsem > summary span { color: var(--ink2); }
+.rsem > summary small { font-size: var(--fs-cap); color: var(--ink3); }
+.rsem .cs-dl { margin: 0 0 14px 16px; border-top: 1px solid var(--line2); }
+.rsem .cs-dl > div { grid-template-columns: 140px minmax(0, 1fr); break-inside: auto; }
+.rsem .cs-dl > div:last-child { border-bottom: 0; }
+.rsem > .hint, .rsem > .rdia { margin: 0 0 14px 16px; }
+.rdia { font-size: var(--fs-ui); line-height: 1.8; }
+.rdia a, .rseg a { color: inherit; }
+.rdia a:hover, .rseg a:hover { color: var(--accent); }
+.rdia small, .rseg small { font-size: var(--fs-cap); color: var(--ink3); }
+@media screen and (max-width: 640px) {
+  .rsem > summary { grid-template-columns: 1fr auto; }
+  .rsem > summary small { grid-column: 1 / -1; padding-left: 16px; }
+  .rsem .cs-dl > div { grid-template-columns: 1fr; }
+}

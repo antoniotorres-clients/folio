@@ -207,12 +207,14 @@ export function calVM(C, M, S, inst) {
   return { frase, temAcoes: C.temAcoes, perto: perto.map(ver), depois: items.filter((x) => x[2] !== 'feito' && !perto.includes(x)).map(ver), feito: cal.filter((c) => c.st === 'feito'), cal, cons, conf: aberto, feitos, irs: { ano: +Y, txt: irsP.join('; ') }, falta: falta.length ? 'Para completar o calendário, falta definir ' + joinE(falta) + '.' : '' };
 }
 
-export function renderCal(el, vm) {
+// res: the results of the companies (resultados.js), only in dev: { sec, topico }, or null.
+export function renderCal(el, vm, res = null) {
   const mark = { feito: '✓', seguinte: '!' };
   const lista = (L) => `<ol class="cal">${L.map((c) => `<li class="cv ${c.st || 'plain'}"><span class="dot" aria-hidden="true">${mark[c.st] || ''}</span><div><div class="cd n">${esc(c.data)}${c.estado ? `<span class="ce">${esc(c.estado)}</span>` : ''}</div><div class="ct">${esc(c.texto)}</div></div></li>`).join('')}</ol>`;
   const tones = ['c1', 'c2', 'c3'];
   const n = (L, um, mais1) => L.length + ' ' + (L.length === 1 ? um : mais1);
   const M = mais('calendario', [
+    res && res.topico,
     vm.depois.length && { id: 'datas', t: 'As outras datas', v: n(vm.depois, 'data', 'datas'), html: lista(vm.depois) },
     { id: 'ficheiro', t: 'Levar as datas para o teu calendário', v: 'ficheiro .ics', html: `<div class="ics"><button type="button" class="btn ghost" data-ics>Descarregar para o calendário (.ics)</button>
 <details><summary>Como pôr as datas no Google Calendar</summary><ol>
@@ -231,10 +233,10 @@ ${lista(vm.perto)}
 ${vm.conf.length ? `<section class="hcard" id="cConf" tabindex="-1"><div class="hh"><h2>A confirmar</h2><span class="state warn">${vm.conf.length} por confirmar</span></div>
 <div class="conf">${vm.conf.map((c) => `<div class="cfi"><p>${esc(c.t)}</p><button type="button" class="btn ghost" data-conf="${esc(c.key)}">Confirmado</button></div>`).join('')}</div>
 <p class="fine">Confirmas depois de ver na app ou com a Trade Republic. Fica neste navegador, com as preferências.</p></section>` : ''}
-${M.ver}
+${res ? res.sec + '\n' : ''}${M.ver}
 ${M.area}`;
 }
 
-export function renderCalEmpty(el) {
-  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.</p></div>';
+export function renderCalEmpty(el, res = null) {
+  el.innerHTML = '<div class="empty"><p><b>Ainda sem dados.</b> Importa o extrato de transações da Trade Republic (CSV) na página Dados.</p></div>' + (res ? res.sec + mais('calendario', [res.topico]).area : '');
 }

@@ -13,14 +13,14 @@ export const essencial = (frase, extra = '') => `<p class="nivel">O essencial</p
 
 // topics: { id, t: title, v: main figure, html, tone, chip }, or a falsy value for one that does not apply. With a
 // tone the row shows the chip instead of the figure. Gives back the area and ver, the line of the topics to act on.
-// nota: the line under the title (HTML); caixa: what goes around the rows, given one by one (Dados has a form there).
+// acoes: marks what only dev has. nota: the line under the title (HTML); caixa: what goes around the rows, given one by one (Dados has a form there).
 export function mais(page, topics, { nota = 'Não precisas dela para decidir. Serve para perceber os números ou confirmá-los.', caixa = (rows) => rows.join('\n') } = {}) {
   const L = topics.filter((x) => x && x.html), key = (x) => page + '/' + x.id;
   if (L.some((x) => x.id === RESERVADO)) throw new Error('a topic cannot be called ' + RESERVADO);
   if (!L.length) return { ver: '', area: '' };
   const agir = L.filter((x) => x.tone === 'warn' || x.tone === 'bad');
   const ver = agir.length ? `<p class="hmsg warn">Para veres: ${agir.map((x) => `<a href="#${key(x)}">${esc(x.t)}, ${esc(x.chip)}</a>`).join('; ')}.</p>` : '';
-  const row = (x) => `<details class="mt" id="${page}-${x.id}" data-mais="${key(x)}"${abertos.has(key(x)) ? ' open' : ''}><summary><h3>${esc(x.t)}</h3>${x.tone ? `<span class="state ${x.tone}">${esc(x.chip)}</span>` : `<span class="mv n">${esc(x.v)}</span>`}</summary><div class="mb">${x.html}</div></details>`;
+  const row = (x) => `<details class="mt" id="${page}-${x.id}"${x.acoes ? ' data-acoes' : ''} data-mais="${key(x)}"${abertos.has(key(x)) ? ' open' : ''}><summary><h3>${esc(x.t)}</h3>${x.tone ? `<span class="state ${x.tone}">${esc(x.chip)}</span>` : `<span class="mv n">${esc(x.v)}</span>`}</summary><div class="mb">${x.html}</div></details>`;
   const area = `<section class="mais" id="${page}-${RESERVADO}" tabindex="-1" aria-labelledby="${page}-maisT">
 <div class="mh"><h2 id="${page}-maisT">Informação complementar</h2><button type="button" class="textbtn" data-maisall>${rotulo(L.every((x) => abertos.has(key(x))))}</button></div>
 <p class="hint">${nota}</p>

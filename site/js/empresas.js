@@ -8,7 +8,7 @@ import { fmt, pct, dt, isoToday } from './engine.js';
 import { essencial, mais, abre, comFoco } from './mais.js';
 import { typedNum } from './csv.js';
 import { estadoCot, precoAuto, serieDe } from './cotacoes.js';
-import { RETORNOS, VAZIO, LADO, MAX_NOTA, loadEmp, saveEmp } from './empresas-precos.js';
+import { RETORNOS, VAZIO, LADO, MAX_NOTA, loadEmp, saveEmp, segue as segueT } from './empresas-precos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tipAttr = (t) => ` tabindex="0" data-tip="${esc(JSON.stringify(t))}"`;
@@ -142,14 +142,13 @@ export function empVM(B, ui, hoje) {
   const frase = { tone: '', t: 'Em 12 meses, a ' + c.nome + (has(c.vendas)
     ? ' vendeu ' + mm(c.vendas) + (cr === null ? '' : ', ' + pct(Math.abs(cr)) + (cr >= 0 ? ' mais' : ' menos') + ' do que nos 12 anteriores') + (ganho ? ', e teve ' + ganho : '')
     : ' teve ' + ganho) + '.' + (per === null ? '' : (auto ? ' Ao último fecho' : ' Ao preço que escreveste') + ', uma ação custa ' + fmt(per, 0) + ' vezes o lucro do ano.') };
-  const S = serieDe(ui.cot, c), nota = (ui.notas || {})[c.t], segue = B.lista.filter((x) => ui.precos[x.t] || (ui.notas || {})[x.t]).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const S = serieDe(ui.cot, c), nota = (ui.notas || {})[c.t], segue = B.lista.filter((x) => segueT(ui, x.t)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   const F = c.fontes || {}, NOME = { vendas: 'Vendas', lucro: 'Lucro', lpa: 'Lucro por ação', cfo: 'Caixa do negócio', invest: 'Investimento', divida: 'Dívida', dps: 'Dividendo por ação' };
   return {
     t: c.t, nome: c.nome, oficial: c.oficial, demo: !!ui.demo, europa: !!c.europa, financeira: !!c.financeira, n: B.n, ret: ui.ret, mm, frase, linhas, avisos, cota, quebra: c.quebra ? +c.quebra.slice(0, 4) : 0,
     anos: L.map((a) => ({ ...a, livre: c.financeira ? null : a.livre, ano: a.fim.slice(0, 4), velho: !!c.quebra && a.fim < c.quebra })),
     vistas: segue.map((x) => ({ t: x.t, nome: x.nome, sel: x.t === c.t })),
     prox: !prox ? '' : prox.passou ? 'As contas seguintes deviam sair por volta de ' + dt(prox.d) + ' e ainda não estão aqui.' : (c.europa ? 'Próximas contas anuais' : 'Próximos resultados') + ': por volta de ' + dt(prox.d) + '.',
-    datas: segue.map((x) => ({ t: x.t, nome: x.nome, p: proxima(x, hoje) })).filter((x) => x.p).sort((a, b) => (a.p.d < b.p.d ? -1 : 1)).map((x) => ({ t: x.t, nome: x.nome, d: dt(x.p.d), passou: x.p.passou })),
     parado: days(B.feito, hoje) > FEITO_VELHO ? 'As contas desta página foram lidas há ' + days(B.feito, hoje) + ' dias e deviam renovar-se todas as semanas. Pode já haver outras no site de cada empresa.' : '',
     nota: nota ? nota.x : '', notaD: nota ? dt(nota.d) : '', palavras: palavras(c, { mm, num, margem: M.margem, livre, per, auto, prox }), serie: S.L.length > 1 ? S : null,
     ate: dt(c.ate), periodo: 'Contas até ' + dt(c.ate) + ', entregues a ' + dt(c.entregue) + '. Lidas nos dados da SEC a ' + dt(B.feito) + '.' + (ui.demo ? ' São as verdadeiras, também na demonstração.' : ''),
@@ -245,7 +244,6 @@ ${q.pede ? `<div class="stats"><div class="stat"><div class="fig n">${q.per}</di
 
 export function renderEmp(el, vm, L = null) {
   const A = vm.anos, X = mais('empresas', [
-    vm.datas.length > 1 && { id: 'datas', t: 'Próximos resultados das que segues', v: 'a partir de ' + vm.datas[0].d, html: `<div class="htbl"><table class="n"><thead><tr><th>Empresa</th><th class="r">Por volta de</th></tr></thead><tbody>${vm.datas.map((x) => `<tr><td>${esc(x.nome)}</td><td class="r">${x.d}${x.passou ? ' <small>já passou</small>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="fine">As que têm preço ou nota tua. São estimativas: confirma o dia no site da empresa.</p>` },
     A.length && { id: 'anos', t: 'Os anos em tabela', v: A[0].ano + ' a ' + A[A.length - 1].ano, html: `<div class="htbl"><table class="n"><thead><tr><th>Ano até</th><th class="r">Vendas</th><th class="r">Lucro</th><th class="r">Margem</th>${vm.financeira ? '' : '<th class="r">Caixa livre</th>'}</tr></thead><tbody>${A.slice().reverse().map((a) => `<tr><td>${dt(a.fim)}</td><td class="r">${vm.mm(a.vendas)}</td><td class="r">${vm.mm(a.lucro)}</td><td class="r">${has(a.lucro) && a.vendas > 0 ? pct(a.lucro / a.vendas * 100) : 'n/d'}</td>${vm.financeira ? '' : `<td class="r">${vm.mm(a.livre)}</td>`}</tr>`).join('')}</tbody></table></div>` },
     vm.serie && { id: 'precos', t: 'O preço mês a mês em tabela', v: vm.serie.L.length + ' fechos', html: `<div class="htbl"><table class="n"><thead><tr><th>Fecho de</th><th class="r">Preço de uma ação</th></tr></thead><tbody>${vm.serie.L.slice().reverse().map((f) => `<tr><td>${dt(f.d)}</td><td class="r">${dolar(f.v)}</td></tr>`).join('')}</tbody></table></div><p class="fine">Em dólares e por ação de hoje: os preços de antes de um desdobramento já estão divididos.</p>` },
     { id: 'fontes', t: 'De que relatório vem cada número', v: vm.fontes.length + (vm.fontes.length === 1 ? ' número' : ' números'), html: `<div class="htbl"><table class="n"><thead><tr><th>Número</th><th>Relatório</th><th>Até</th><th>Entregue</th><th>Nome nas contas</th></tr></thead><tbody>${vm.fontes.map((f) => `<tr><td>${esc(f.n)}</td><td><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.form)}</a></td><td>${f.ate}</td><td>${f.entregue}</td><td class="tag1">${esc(f.tag)}</td></tr>`).join('')}</tbody></table></div><p class="fine">10-K é o relatório anual, 10-Q o trimestral e 20-F o anual de uma empresa de fora dos EUA, entregues à SEC, o regulador americano. Nome oficial: ${esc(vm.oficial)}. Símbolo: ${esc(vm.t)}.</p>` },
@@ -260,7 +258,7 @@ ${essencial(vm.frase)}
 <div class="ptbl etbl"><table class="n"><thead><tr><th><span class="vh">Número</span></th><th class="r">12 meses até ${vm.ate}</th><th class="r">12 anteriores</th><th>Face a ${vm.n} das maiores dos EUA</th></tr></thead><tbody>${vm.linhas.map(([a, b, v, w, l]) => `<tr><td><b>${esc(a)}</b><small>${esc(b)}</small></td><td class="r" data-l="12 meses"><b>${esc(v)}</b></td><td class="r" data-l="12 anteriores">${esc(w)}</td><td data-l="Face às maiores">${esc(l)}</td></tr>`).join('')}</tbody></table></div>
 <p class="fine">${esc(vm.periodo)}</p>
 ${vm.parado ? `<p class="hmsg warn">${esc(vm.parado)}</p>` : ''}
-${vm.prox ? `<p class="hint epprox">${esc(vm.prox)} <span class="state none">estimativa</span></p>` : ''}
+${vm.prox ? `<p class="hint epprox">${esc(vm.prox)} <span class="state none">estimativa</span> <a class="soecra" href="#calendario/resultados">Ver as outras no Calendário</a></p>` : ''}
 ${vm.avisos.length ? `<div class="notes">${vm.avisos.map(([t, x, agir]) => `<div class="note${agir ? ' warn' : ''}"><b>${esc(t)}</b>${esc(x)}</div>`).join('')}</div>` : ''}
 ${precoSec(vm)}
 ${cotSec(vm)}
