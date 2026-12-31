@@ -12,7 +12,7 @@ const file = (path) => 'site' + (path === '/' ? '/index.html' : path);
 // The files of site/ as Cloudflare's binding gives them; changed: other contents for some of them.
 const assets = (changed = {}) => ({ ASSETS: { fetch: async (q) => {
   const path = new URL(q.url).pathname;
-  if (path === '/index.html') return new Response(null, { status: 307, headers: { Location: '/' } });
+  if (/^\/+(index(\.html)?\/?)?$/.test(path) && changed['/'] === undefined) return new Response(readFileSync(file('/')), { headers: { ETag: '"x"', 'Content-Type': 'text/html; charset=utf-8' } }); // it follows its own redirects
   if (changed[path] === undefined && !existsSync(file(path))) return new Response('', { status: 404 });
   return new Response(changed[path] ?? readFileSync(file(path)), { headers: { ETag: '"x"' } });
 } } });
@@ -22,7 +22,10 @@ test('dev answers at /folio-dev alone, with the headers of /folio', async () => 
   const moved = await get('/folio-dev?x=1');
   assert.equal(moved.status, 301);
   assert.equal(moved.headers.get('Location'), HOST + '/folio-dev/?x=1');
-  assert.equal((await get('/folio-dev/index.html')).headers.get('Location'), '/folio-dev/', 'never to the root of the address');
+  for (const path of ['index.html', 'index', 'index/', '/', '/index.html', 'index.html?x=1']) {
+    const r = await get('/folio-dev/' + path);
+    assert.deepEqual([r.status, r.headers.get('Location'), await r.text()], [302, HOST + '/folio-dev/' + (path.includes('?') ? '?x=1' : ''), ''], 'the page without its changes would open the data of /folio: ' + path);
+  }
   for (const path of ['/folio-devx', '/folio/', '/', '/folio-dev/none.js']) assert.equal((await get(path)).status, 404, path);
   assert.equal((await get('/folio-dev/', { method: 'POST' })).status, 405);
   for (const path of ['/folio-dev/', '/folio-dev/js/store.js']) {
