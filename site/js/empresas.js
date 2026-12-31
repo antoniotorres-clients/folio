@@ -7,7 +7,7 @@
 import { fmt, pct, dt, isoToday } from './engine.js';
 import { essencial, mais, abre, comFoco } from './mais.js';
 import { typedNum } from './csv.js';
-import { MESES, comTrocas, estadoCot, falta, hojeNY, loadCot, pedeCot, precoAuto, saveCot, serieDe, temChave } from './cotacoes.js';
+import { estadoCot, precoAuto, serieDe } from './cotacoes.js';
 import { RETORNOS, VAZIO, LADO, MAX_NOTA, loadEmp, saveEmp } from './empresas-precos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -21,7 +21,7 @@ const ESTRANHO = [3, 300]; // times the profit: beyond these, a price of another
 // The figures that are compared with the other companies, each from the same twelve months. In a bank or an insurer the
 // money of the customers goes through the accounts: free cash and debt mean something else there, and are left out.
 // SEM: a debt with no free cash to pay it counts as the heaviest of all, or the comparison would leave out the worst.
-const SEM = 9999;
+export const SEM = 9999;
 const livreDe = (c) => (!c.financeira && has(c.cfo) && has(c.invest) ? c.cfo - c.invest : null);
 export const MEDIDAS = {
   cresc: (c) => (has(c.vendas) && c.vendas0 > 0 ? (c.vendas / c.vendas0 - 1) * 100 : null),
@@ -63,7 +63,7 @@ const emMilhoes = (s) => (v) => (!has(v) ? 'n/d' : Math.abs(v) >= 1000 ? fmt(v /
 // The price in use: the last close or the one the user typed, whichever is the most recent.
 const precoDe = (B, ui, c) => { const a = precoAuto(ui.cot, c, B.cambio), meu = ui.precos[c.t] || null; return a && (!meu || a.d >= meu.d) ? a : meu; };
 // The price over the profit of one share, in the currency of the accounts; null without one of them, or without a profit.
-const perDe = (B, px, c) => (px && c.lpa > 0 && B.cambio[c.moeda] > 0 ? px.p * B.cambio[c.moeda] / c.lpa : null);
+export const perDe = (B, px, c) => (px && c.lpa > 0 && B.cambio[c.moeda] > 0 ? px.p * B.cambio[c.moeda] / c.lpa : null);
 // How much the profit grew a year over the last ANOS closed ones, in %. Null when one end had no profit, or when the
 // company split off a business in between: the two years are not of the same company.
 export function lucroAnos(c) {
@@ -161,6 +161,8 @@ export function empVM(B, ui, hoje) {
 // Nobody wins: a bar shows the place among the largest American ones, the fuller the better, and a figure that is missing
 // or does not apply has neither bar nor place. What to know about each company goes with the table.
 export const aoLado = (B, ui, t) => [...new Set([t, ...(ui.lado || []).filter((x) => B.E.has(x))])].slice(0, LADO + 1);
+// What to know before trusting the figures of a company, in a few words each: v is its empVM.
+export const saberDe = (v, velho = true) => [...v.avisos.map((a) => a[0]), velho && v.cota.velho && (v.cota.auto ? 'Preço com mais de ' : 'Preço escrito há mais de ') + PRECO_VELHO + ' dias', v.cota.estranho && 'Preço por confirmar'].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join('; ');
 export function ladoVM(B, ui, hoje) {
   const T = aoLado(B, ui, (B.E.get(ui.t) || B.lista[0]).t), C = T.map((t) => B.E.get(t)), px = C.map((c) => precoDe(B, ui, c)), per = C.map((c, i) => perDe(B, px[i], c));
   const euros = new Set(C.map((c) => c.moeda)).size > 1, mm = emMilhoes(euros ? '€' : simbolo(C[0].moeda)), sinal = (v) => (v >= 0 ? '+' : '') + pct(v);
@@ -178,7 +180,7 @@ export function ladoVM(B, ui, hoje) {
     px.some(Boolean) && ['Dividendo por 100 €', 'num ano, antes de impostos', (c, i) => (c.dps === 0 ? { nil: 'nenhum' } : !has(c.dps) ? nd : !px[i] ? { nil: 'sem preço' } : { v: fmt(c.dps / (px[i].p * B.cambio[c.moeda]) * 100, 2) + ' €' })],
     ['Contas até', 'mês e ano', (c) => ({ v: dt(c.ate).slice(3) })],
   ].filter(Boolean).map(([nome, sub, f]) => ({ nome, sub, cel: C.map(f) }));
-  const saber = C.map((c) => { const v = empVM(B, { ...ui, t: c.t }, hoje); return { nome: c.nome, t: [...v.avisos.map((a) => a[0]), v.cota.velho && (v.cota.auto ? 'Preço com mais de ' : 'Preço escrito há mais de ') + PRECO_VELHO + ' dias', v.cota.estranho && 'Preço por confirmar'].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join('; ') }; }).filter((x) => x.t);
+  const saber = C.map((c) => ({ nome: c.nome, t: saberDe(empVM(B, { ...ui, t: c.t }, hoje)) })).filter((x) => x.t);
   return { cols: C.map((c) => ({ t: c.t, nome: c.nome })), linhas, saber, n: B.n, cheio: C.length > LADO, sugere: B.lista.filter((c) => ui.precos[c.t] && !T.includes(c.t)).slice(0, 6).map((c) => ({ t: c.t, nome: c.nome })) };
 }
 export function ladoSec(L) {
@@ -273,16 +275,17 @@ ${X.area}`;
 
 const lista = (L, q, n, faz = 'emp') => (!q.trim() ? '' : L.length ? L.map((c) => `<button type="button" class="epr" data-${faz}="${esc(c.t)}"><b>${esc(c.nome)}</b><span>${esc(c.t)}</span></button>`).join('') : '<p class="hint">Nenhuma empresa com esse nome ou símbolo. A lista tem ' + n + ' das maiores cotadas nos EUA e algumas europeias.</p>');
 
-// Opens the page: called once, by main.js. In the demo nothing is kept. key: the login's, for the closing prices.
-export async function mountEmpresas(el, { demo = false, key = '', store = globalThis.localStorage } = {}) {
+export const SEM_CONTAS = '<b>As contas das empresas não chegaram.</b> As outras páginas não dependem delas. Recarrega o Folio para tentar outra vez.';
+// Opens the page: called once, by main.js. In the demo nothing is kept. dados: the accounts and the prices (empresas-dados.js).
+export async function mountEmpresas(el, { demo = false, dados, store = globalThis.localStorage } = {}) {
   const estado = (t) => { el.innerHTML = `<div class="empty"><p>${t}</p></div>`; };
   estado('A carregar as contas.');
-  let B0 = null;
-  try { const r = await fetch('empresas.json'); if (r.ok) B0 = prepara(await r.json()); } catch { /* said below */ }
-  if (!B0) { estado('<b>As contas das empresas não chegaram.</b> As outras páginas não dependem delas. Recarrega o Folio para tentar outra vez.'); return; }
+  const D = await dados;
+  if (!D) { estado(SEM_CONTAS); return; }
   const ui = demo ? { ...VAZIO, precos: {}, lado: [], notas: {}, demo } : loadEmp(store);
-  ui.cot = demo || !temChave(key) ? null : loadCot(store); ui.cotE = demo ? { fase: 'demo' } : ui.cot ? {} : { fase: 'chave' };
-  let B = comTrocas(B0, ui.cot);
+  let B;
+  const traz = () => { B = D.B; ui.cot = D.cot; ui.cotE = D.cotE; };
+  traz();
   el.innerHTML = `<div data-nomask>
 <form class="epq soecra" id="epQF" role="search"><label class="fld"><span>Procurar uma empresa</span><input class="in" id="epQ" type="search" autocomplete="off" spellcheck="false" placeholder="Nome ou símbolo, por exemplo Apple ou AAPL"></label><div id="epR" role="status"></div></form>
 <div id="epCorpo"></div>
@@ -295,20 +298,14 @@ export async function mountEmpresas(el, { demo = false, key = '', store = global
   });
   // What comes on its own is drawn when nobody is typing or pressing something in the page: a new drawing would take it away.
   const calma = () => { const C = $('#epCorpo'), a = document.activeElement, J = $('#epJ'); if (C.querySelector(':active') || (a && C.contains(a) && a.matches('input,textarea')) || (J && J.value) || ui.txt !== undefined) setTimeout(calma, 1000); else pinta(); };
-  // The closing prices that are missing: the last one first, and then the months of the chart, which take some minutes the first time.
-  const precos = async () => {
-    const tickers = B0.lista.filter((c) => !c.europa).map((c) => c.t), hoje = hojeNY(Date.now()), f = falta(ui.cot, hoje, tickers);
-    if (!f.dia && !f.meses.length) return;
-    let cheio = false;
-    const diz = (e) => { ui.cotE = { ...e, cheio }; const E = $('#epCot'), t = empVM(B, ui, isoToday()).cota.estado; if (E && E.textContent !== t) E.textContent = t; };
-    diz(f.dia ? { fase: 'pede' } : { feitos: MESES - f.meses.length });
-    const r = await pedeCot({ C: ui.cot, key, tickers, hoje, guarda: (c) => { ui.cot = c; cheio = !saveCot(c, store); }, avisa: (e) => { diz(e); if (e.dia && f.dia) { B = comTrocas(B0, ui.cot); calma(); } } });
-    if (r.erro === 'codigo') { ui.cot = null; B = B0; } // what another login left in this browser is not for this one
-    diz(r.ok ? {} : { erro: r.erro, dia: !!ui.cot && !falta(ui.cot, hoje, tickers).dia });
-    calma();
-  };
   // False when this browser would not keep it: the page goes on with it for the visit and says so.
   const guarda = () => demo || saveEmp(ui, store);
+  D.ouve((mudou) => {
+    traz();
+    const E = $('#epCot'), t = empVM(B, ui, isoToday()).cota.estado;
+    if (E && E.textContent !== t) E.textContent = t;
+    if (mudou) calma();
+  });
   const mostra = () => { $('#epR').innerHTML = lista(procura(B.lista, Q.value), Q.value, B.n); };
   // Opening one of the companies side by side only changes places with the one on the page: they stay together.
   const aqui = () => (B.E.get(ui.t) || B.lista[0]).t;
@@ -358,8 +355,19 @@ export async function mountEmpresas(el, { demo = false, key = '', store = global
     pinta();
     if ($('#epPreco')) $('#epPreco').focus();
   });
+  // The address of a company (#empresas/AAPL), from the page Descobrir. It is taken off once used: the page keeps the last company
+  // seen, and a reload would go back to that one.
+  const doEndereco = () => {
+    const [pg, t] = location.hash.slice(1).split('/');
+    if (pg !== 'empresas' || !B.E.has(t)) return false;
+    history.replaceState(null, '', '#empresas');
+    escolhe(t);
+    return true;
+  };
   pinta();
-  if (ui.cot) precos();
+  D.pede();
+  addEventListener('hashchange', doEndereco);
+  if (doEndereco()) return;
   const [pg, parte] = location.hash.slice(1).split('/'), alvo = pg === 'empresas' && parte && abre('empresas', parte);
   if (alvo) alvo.scrollIntoView({ block: 'start' });
 }

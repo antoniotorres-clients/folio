@@ -8,6 +8,7 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { contas } from './contas.mjs';
+import { setor } from './setores.mjs';
 
 const SEC = 'https://data.sec.gov/', BCE = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 // SAP, ASML, Novo Nordisk, Shell, TotalEnergies, AstraZeneca, Novartis, Unilever, Santander, BBVA, ING, Sanofi, BP, HSBC,
@@ -100,7 +101,7 @@ export async function base({ get, hoje, n = 500, log = () => {} }) {
         if (!c || !(europa || cabe(c, val))) continue; // a European bank may give no total of sales
         const s = JSON.parse(await get(`${SEC}submissions/CIK${pad(cik)}.json`) || '{}'), t = (s.tickers || [])[0];
         if (!t || saiu((s.filings || {}).recent)) continue; // no longer listed
-        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : {}), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), anuncios: anuncios((s.filings || {}).recent, europa), ...c };
+        feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : { setor: setor(Number(s.sic), t) }), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), anuncios: anuncios((s.filings || {}).recent, europa), ...c };
       } catch (e) { falhas.push(cik + ': ' + e.message); }
     }
   }));

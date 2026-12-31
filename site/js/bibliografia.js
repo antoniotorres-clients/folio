@@ -159,15 +159,16 @@ export const BIBLIOGRAFIA = [
   },
 ];
 
-// The documents of the page Empresas, which only dev has: apart, so that the ones above and their count stay those of main.
+// The documents of the pages Empresas and Descobrir, which only dev has: apart, so that the ones above and their count stay those of main.
 const E = { aberto: '2026-12-30' }, M = { aberto: '2026-12-31' };
 export const BIB_EMPRESAS = {
   id: 'empresas', titulo: 'Contas e preços das empresas',
-  intro: 'De onde vêm os números da página Empresas e em que condições se podem usar.',
+  intro: 'De onde vêm os números das páginas Empresas e Descobrir e em que condições se podem usar.',
   itens: [
     doc('sec-api', 'EDGAR: acesso aos dados das contas', 'SEC, o regulador dos mercados dos EUA', 'https://www.sec.gov/search-filings/edgar-application-programming-interfaces', 'O serviço público, sem chave, com os números de cada relatório entregue (10-K, 10-Q, 20-F).', ['empresas'], E),
     doc('sec-lim', 'EDGAR: regras de acesso', 'SEC', 'https://www.sec.gov/os/accessing-edgar-data', 'O limite de 10 pedidos por segundo.', ['empresas'], E),
     doc('sec-8k', 'Formulário 8-K: perguntas e respostas, secção 106', 'SEC', 'https://www.sec.gov/rules-regulations/staff-guidance/compliance-disclosure-interpretations/exchange-act-form-8-k', 'O anúncio dos resultados de um trimestre ou ano fechado entrega-se à SEC no ponto 2.02 deste formulário: é daí que vem o dia de cada anúncio.', ['empresas'], E),
+    doc('sec-sic', 'Lista dos códigos de atividade (SIC)', 'SEC', 'https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list', 'O código da atividade de cada empresa, de onde sai o setor.', ['descobrir'], M),
     doc('sec-uso', 'Informação pública e reutilização', 'SEC', 'https://www.sec.gov/privacy', 'A informação publicada no site pode ser copiada e distribuída sem autorização.', ['empresas'], E),
     doc('mas-dia', 'Massive: resumo diário do mercado', 'Massive', 'https://massive.com/docs/rest/stocks/aggregates/daily-market-summary', 'O preço de fecho de todas as ações dos EUA num só pedido, com dois anos de histórico no plano gratuito.', ['empresas'], M),
     doc('mas-desd', 'Massive: desdobramentos', 'Massive', 'https://massive.com/docs/rest/stocks/corporate-actions/splits', 'O dia e a proporção de cada troca de ações: os preços desse dia já são os da ação nova.', ['empresas'], M),

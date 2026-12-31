@@ -192,6 +192,7 @@ test('the file: in order of size, with the rates of its currencies, and none at 
   assert.deepEqual(b.empresas.map((c) => c.t), ['X11', 'X12', 'X13', 'X' + EUROPA[0]]);
   assert.deepEqual([b.v, b.feito, b.cambio], [1, '2026-12-30', { d: '2026-12-30', USD: 1.05 }]);
   assert.deepEqual(b.empresas.map((c) => [!!c.financeira, !!c.europa]), [[false, false], [true, false], [false, false], [false, true]]);
+  assert.deepEqual(b.empresas.map((c) => c.setor), ['Tecnologia', 'Finanças', 'Tecnologia', undefined], 'the European ones have none');
   assert.deepEqual([b.empresas[0].anuncios, b.empresas[3].anuncios], [['2026-10-20'], ['2026-02-26']]);
   assert.deepEqual([b.empresas[0].nome, b.empresas[0].oficial], ['Exemplo 11', 'Exemplo 11 Inc.']);
   assert.ok(asked.every((u) => ['data.sec.gov', 'www.ecb.europa.eu'].includes(new URL(u).hostname)));

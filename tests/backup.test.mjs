@@ -16,6 +16,7 @@ const APP = { v: 1, tema: 'escuro', esconder: true, login: 'tempo', minutos: 30,
 const MKT = { v: 1, tickers: { IE00B4L5Y983: 'EUNL.XETRA' }, bce: { taxa: 2.5, data: '2026-12-15' }, ultima: '2026-12-15T10:08:26.000Z' };
 const COT = { v: 1, dia: { d: '2026-12-11', p: { EXA: 50 }, falta: [] }, desd: [['EXA', '2026-05-04', 2]], meses: { '2026-11': { d: '2026-11-30', p: { EXA: 48 }, falta: [] } } };
 const EMP = { v: 1, t: 'EXA', ret: 10, precos: { EXA: { p: 185.4, d: '2026-12-15' } }, lado: ['OUR'], notas: { EXA: { x: 'Uma nota\ncom duas linhas.', d: '2026-12-15' }, OUR: { x: 'Outra', d: '2026-12-16' } } };
+const DESC = { v: 1, pesos: { cresc: 1, margem: 2, livre: 0, divida: 1, preco: 3 }, min: { cresc: 0, margem: 50, livre: 0, divida: 0, preco: 25 }, setor: 'Saúde' };
 const CODE = 'codigo-ficticio-0123456789';
 const full = () => memory({
   'money.data.v1': JSON.stringify({ ...model, v: 1 }),
@@ -26,6 +27,7 @@ const full = () => memory({
   'money.mkt.v1': JSON.stringify(MKT),
   'money.empresas.v1': JSON.stringify(EMP),
   'money.cotacoes.v1': JSON.stringify(COT),
+  'money.descobrir.v1': JSON.stringify(DESC),
   'money.login': 'hash-do-login',
   'money.seen': '123',
   'money.token.v1': CODE,
@@ -35,7 +37,7 @@ test('a backup carries every part this browser keeps, and never the login nor th
   const s = full();
   const b = makeBackup(s.getItem, '2026-12-14T22:00:00.000Z');
   assert.equal(b.tipo, TIPO);
-  assert.deepEqual(Object.keys(b.partes), ['carteira', 'preferencias', 'referencia', 'colados', 'definicoes', 'mercado', 'empresas', 'cotacoes']);
+  assert.deepEqual(Object.keys(b.partes), ['carteira', 'preferencias', 'referencia', 'colados', 'definicoes', 'mercado', 'empresas', 'cotacoes', 'descobrir']);
   assert.equal(b.partes.colados, '{"etfs":[]}', 'the pasted text stays text');
   assert.ok(!JSON.stringify(b).includes('hash-do-login'));
   assert.ok(!JSON.stringify(b).includes(CODE));
@@ -47,7 +49,7 @@ test('read back: what it has, in words, and the date it was made', () => {
   const r = readBackup(JSON.stringify(makeBackup(full().getItem, '2026-12-14T22:00:00.000Z')));
   assert.ok(r.ok);
   assert.equal(r.criado, '14/12/2026');
-  assert.deepEqual(r.resumo.map((x) => x[0]), ['Carteira', 'Preferências', 'Dados de referência', 'Recomendações', 'Definições', 'Última atualização', 'Empresas', 'Preços de fecho']);
+  assert.deepEqual(r.resumo.map((x) => x[0]), ['Carteira', 'Preferências', 'Dados de referência', 'Recomendações', 'Definições', 'Última atualização', 'Empresas', 'Preços de fecho', 'Descobrir']);
   assert.match(r.resumo[0][1], /compras e vendas/);
   assert.equal(r.resumo[2][1], 'Recomendações');
   assert.equal(r.resumo[6][1], '1 preço escrito e 2 notas');
@@ -70,6 +72,7 @@ test('anything the page could not use refuses the whole file', () => {
   assert.match(readBackup(with_('empresas', { ...EMP, precos: { EXA: { p: -1, d: '2026-12-15' } } })).msgs[0].t, /^Cópia: o preço de EXA não é válido\.$/);
   assert.match(readBackup(with_('empresas', { ...EMP, notas: { EXA: { x: 5, d: '2026-12-15' } } })).msgs[0].t, /^Cópia: a nota de EXA não é válida\.$/);
   assert.equal(readBackup(with_('empresas', { v: 1, t: '', ret: 10, precos: {} })).ok, true, 'one made before there were notes');
+  for (const x of [{ ...DESC, setor: '<b>' }, { ...DESC, pesos: { ...DESC.pesos, preco: 4 } }, { ...DESC, min: {} }]) assert.match(readBackup(with_('descobrir', x)).msgs[0].t, /^Cópia: as escolhas da página Descobrir não são válidas\.$/);
   assert.match(readBackup('x'.repeat(10000001)).msgs[0].t, /grande demais/);
 });
 
@@ -105,5 +108,5 @@ test('restore: when the browser refuses halfway, what it had is back', () => {
 });
 
 test('"Apagar tudo" removes every key of the page', () => {
-  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.mkt.v1', 'money.empresas.v1', 'money.cotacoes.v1', 'money.login', 'money.acesso', 'money.seen', 'money.token.v1', 'money.setup.v1']);
+  assert.deepEqual(ALL_KEYS, ['money.data.v1', 'money.settings.v1', 'money.ref.v1', 'money.reco.v1', 'money.app.v1', 'money.mkt.v1', 'money.empresas.v1', 'money.cotacoes.v1', 'money.descobrir.v1', 'money.login', 'money.acesso', 'money.seen', 'money.token.v1', 'money.setup.v1']);
 });
