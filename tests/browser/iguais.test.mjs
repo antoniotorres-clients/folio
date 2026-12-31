@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { open, PAGES } from './chrome.mjs';
 import { serve } from '../../tools/local.mjs';
+import { EMPRESAS } from '../fixtures/empresas.mjs';
 
 // site/ as it is in that version of main, in a temporary folder.
 function siteOfMain(t) {
@@ -45,7 +46,7 @@ async function read(p, home) {
 const apart = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return `\nmain: …${a.slice(Math.max(0, i - 80), i + 120)}…\ndev:  …${b.slice(Math.max(0, i - 80), i + 120)}…`; };
 
 test('the pages of the demo are the same in dev and in main', async (t) => {
-  const s = await serve({ folio: siteOfMain(t) });
+  const s = await serve({ folio: siteOfMain(t), before: (path) => (path === '/folio-dev/empresas.json' ? Response.json(EMPRESAS) : null) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
