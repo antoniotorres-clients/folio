@@ -81,6 +81,7 @@ test('after a split, the profit and the dividend per share are all per share of 
     assert.deepEqual([c.lucro, c.vendas], [120, 1200], 'the totals do not change');
   }
   assert.deepEqual(desdobramentos(dividida(10).facts['us-gaap']), [{ de: '2026-10-20', k: 10 }]);
+  assert.deepEqual([contas(dividida(1 / 2)).trocas, contas(exemplo()).trocas], [[{ de: '2026-10-20', k: 0.5 }], undefined], 'in the file, for the chart of the price');
 });
 
 test('a split is told by the same period written twice: not by new shares, a mistake of unit or a small correction', () => {

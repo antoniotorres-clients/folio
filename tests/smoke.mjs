@@ -70,13 +70,13 @@ for (const file of files('site', /\.(html|css|m?js)$/)) {
   const text = readFileSync(file, 'utf8');
   if (file === BIB) {
     if (/api_token|apikey|data-api\.|\bfetch\b|\bimport\b|XMLHttpRequest|sendBeacon|WebSocket|http:/i.test(text)) failures.push(`${file} asks for something, holds a key or links without https: it is a list of links only`);
-  } else if (/eodhd\.com|api_token|data-api\.ecb|alphavantage/i.test(text)) failures.push(`${file} names a data source or its key: only the Worker and the local ETF tool may`);
+  } else if (/eodhd\.com|api_token|data-api\.ecb|alphavantage|massive\.com/i.test(text)) failures.push(`${file} names a data source or its key: only the Worker and the local ETF tool may`);
 }
 for (const file of [...files('worker', /\.m?js$/), ...files('site', /\.(html|m?js)$/), ...files('tools', /\.m?js$/)]) {
   const text = readFileSync(file, 'utf8');
   if (/api_token=[A-Za-z0-9]{8,}/.test(text)) failures.push(`${file} holds an EODHD key`);
   if (/apikey[=:]\s*['"`]?[A-Z0-9]{12,}/i.test(text)) failures.push(`${file} holds an Alpha Vantage key: it is typed or set in ALPHAVANTAGE_KEY`);
-  if (/(EODHD_KEY|FOLIO_TOKEN|FOLIO_ACESSOS|ALPHAVANTAGE_KEY)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
+  if (/(EODHD_KEY|FOLIO_TOKEN|FOLIO_ACESSOS|ALPHAVANTAGE_KEY|MASSIVE_KEY)\s*[:=]\s*['"`][^'"`]{8,}/.test(text)) failures.push(`${file} writes a secret's value: it belongs in the Worker's secrets`);
 }
 
 if (failures.length) {

@@ -10,6 +10,7 @@ import { dt } from './engine.js';
 import { checkData } from './store.js';
 import { MKT_KEY, TOKEN_KEY, checkMkt } from './refresh.js';
 import { EMP_KEY, checkEmp } from './empresas-precos.js';
+import { COT_KEY, checkCot } from './cotacoes.js';
 
 export const TIPO = 'folio-copia';
 export const MAX_FILE = 10000000;
@@ -23,6 +24,7 @@ export const PARTS = [
   ['definicoes', APP_KEY, 'estas definições'],
   ['mercado', MKT_KEY, 'os dados da última atualização'],
   ['empresas', EMP_KEY, 'os preços e as notas que escreveste em Empresas'],
+  ['cotacoes', COT_KEY, 'os preços de fecho das empresas'],
 ];
 // Everything "Apagar tudo" removes: the parts, the login with its key to the server and its last use, the refresh code
 // of before 2026-12-17 (never in a backup) and the mark that the setup was seen (setup.js), so that it opens again on
@@ -108,6 +110,12 @@ export function readBackup(text) {
     write[EMP_KEY] = JSON.stringify(p.empresas);
     const n = Object.keys(p.empresas.precos).length, m = Object.keys(p.empresas.notas || {}).length;
     resumo.push(['Empresas', n + (n === 1 ? ' preço escrito' : ' preços escritos') + (m ? ' e ' + m + (m === 1 ? ' nota' : ' notas') : '')]);
+  }
+  if (p.cotacoes !== undefined) {
+    const problems = checkCot(p.cotacoes);
+    if (problems.length) return bad('Cópia: ' + problems[0] + '.');
+    write[COT_KEY] = JSON.stringify(p.cotacoes);
+    if (p.cotacoes.dia) resumo.push(['Preços de fecho', 'das empresas, até ' + dt(p.cotacoes.dia.d)]);
   }
   if (!resumo.length) return bad('A cópia não tem nada para restaurar.');
   const criado = typeof o.criado === 'string' && /^\d{4}-\d{2}-\d{2}/.test(o.criado) ? o.criado.slice(0, 10) : null;

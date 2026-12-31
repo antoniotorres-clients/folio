@@ -1361,6 +1361,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .mplot .velho { fill: var(--c-acoes-3); }
 .mplot .neg { fill: var(--ch-neg); }
 .mplot line { stroke: var(--ink); stroke-width: 1; }
+.mplot path { fill: none; stroke: var(--ch-cost); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.mplot .fim { stroke-width: 9; }
+#epCot:empty { margin: 0; }
+.cot { max-width: 720px; margin-top: 18px; }
+.cot .mhot span { position: absolute; top: 0; bottom: 0; }
 .mhot { position: absolute; inset: 0; display: flex; }
 .mhot span { flex: 1; border-radius: var(--r-s); }
 .mhot span:hover { background: var(--focus-soft); }

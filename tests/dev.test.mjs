@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { dev, DEV, HOOKS, renova } from '../worker/dev.js';
+import { alvo, dev, DEV, HOOKS, MASSIVE, SOURCES, renova } from '../worker/dev.js';
 import { SEGURANCA, handle, sha256hex } from '../worker/site.js';
 
 const HOST = 'https://antoniotorres.eu', MARK = 'folio-dev:';
@@ -84,6 +84,54 @@ test('the API is that of /folio: asked of its Worker as it came, and only what t
   assert.deepEqual(asked, [], 'the reference data is published at /folio alone');
   const sem = await get('/folio-dev/api/atualizar', pedido);
   assert.deepEqual([sem.status, await sem.json()], [503, { ok: false, erro: 'config' }], 'what the page already knows how to say');
+});
+
+// The closing prices: dev's own route, with a source that answers what resposta() gives.
+const CHAVE = 'c3'.repeat(32), SEGREDO = 'm'.repeat(32), AGORA = Date.parse('2026-12-31T09:00:00Z');
+async function preco(body, { key = CHAVE, env = {}, resposta = () => new Response('{"results":[1]}', { headers: { 'Set-Cookie': 'a=1', 'X-Request-Id': 'z' } }), cache = null, method = 'POST' } = {}) {
+  const asked = [], waits = [], r = await dev(new Request(HOST + '/folio-dev/api/mercado', { method, headers: { Authorization: 'Bearer ' + key }, body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined }), { ...assets(), MASSIVE_KEY: SEGREDO, FOLIO_ACESSOS: await sha256hex(CHAVE), ...env }, { cache, now: () => AGORA, waitUntil: (p) => waits.push(p), fetch: async (u, o) => { asked.push([u, o]); return resposta(u); } });
+  await Promise.all(waits);
+  return { r, asked, text: await r.text() };
+}
+test('the closing prices: only for the login allowed on dev, and the key of the source is in no answer', async () => {
+  for (const key of ['', 'd4'.repeat(32), await sha256hex(CHAVE), SEGREDO]) {
+    const x = await preco({ dia: '2026-12-30' }, { key });
+    assert.deepEqual([x.r.status, JSON.parse(x.text), x.asked.length], [401, { ok: false, erro: 'codigo' }, 0]);
+  }
+  for (const env of [{ MASSIVE_KEY: undefined }, { FOLIO_ACESSOS: undefined }]) {
+    const x = await preco({ dia: '2026-12-30' }, { env });
+    assert.deepEqual([x.r.status, JSON.parse(x.text).erro, x.asked.length], [503, 'config', 0], 'before the secrets are there, dev goes on as it was');
+  }
+  const { r, asked, text } = await preco({ dia: '2026-12-30' });
+  assert.deepEqual([r.status, text], [200, '{"results":[1]}']);
+  assert.equal(asked[0][0], MASSIVE + '/v2/aggs/grouped/locale/us/market/stocks/2026-12-30?adjusted=false');
+  assert.deepEqual([asked[0][1].headers, asked[0][1].redirect], [{ Authorization: 'Bearer ' + SEGREDO }, 'manual'], 'the key goes to the source in a header, and the login\'s key does not go');
+  assert.deepEqual([...r.headers.keys()].sort(), ['cache-control', 'content-type', 'x-content-type-options'], 'nothing else that the source says');
+  assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(SOURCES, [new URL(MASSIVE).hostname]);
+  assert.equal((await preco(null, { method: 'GET' })).r.status, 405);
+});
+test('the closing prices: one day that is over, or the splits, and no other request', async () => {
+  for (const o of [null, [], {}, { dia: 1 }, { dia: '2026-12-31' }, { dia: '2027-01-04' }, { dia: '2026-12-27' }, { dia: '2026-02-30' }, { dia: '2025-06-02' }, { dia: '2026-12-30/../x' }, { desdobramentos: 1 }]) assert.equal(alvo(o, AGORA), null, JSON.stringify(o));
+  for (const body of ['', '{', '{"dia":"2026-12-30"' + ' '.repeat(300) + '}']) { const x = await preco(body); assert.deepEqual([x.r.status, x.asked.length], [400, 0]); }
+  assert.equal(alvo({ desdobramentos: true }, AGORA).path, '/stocks/v1/splits?execution_date.gte=2025-05-10&limit=5000');
+  assert.ok(alvo({ dia: '2026-12-28' }, AGORA).ttl < alvo({ dia: '2026-11-30' }, AGORA).ttl, 'the last days may still be completed');
+  assert.ok(alvo({ dia: '2025-12-31' }, AGORA), 'the oldest month of the chart');
+});
+test('the closing prices: what fails is said without the words of the source, and a good answer is asked once', async () => {
+  for (const [status, dá, erro] of [[429, 429, 'limite'], [403, 404, 'dia'], [401, 502, 'fonte'], [500, 502, 'fonte'], [302, 502, 'fonte']]) {
+    const x = await preco({ dia: '2026-12-30' }, { resposta: () => new Response(status + ' ' + SEGREDO, { status, headers: { Location: 'https://example.com' } }) });
+    assert.deepEqual([x.r.status, JSON.parse(x.text), x.asked.length], [dá, { ok: false, erro }, 1]);
+  }
+  assert.deepEqual(JSON.parse((await preco({ dia: '2026-12-30' }, { resposta: () => { throw new Error(SEGREDO); } })).text), { ok: false, erro: 'fonte' });
+  const m = new Map(), cache = { match: async (k) => m.get(k.url)?.clone(), put: async (k, r) => { m.set(k.url, r); } };
+  const um = await preco({ dia: '2026-12-30' }, { cache }), dois = await preco({ dia: '2026-12-30' }, { cache });
+  assert.deepEqual([um.asked.length, dois.asked.length, dois.text, dois.r.headers.get('Cache-Control')], [1, 0, um.text, 'no-store']);
+  assert.match([...m.values()][0].headers.get('Cache-Control'), /^max-age=\d+$/);
+  assert.equal((await preco({ dia: '2026-12-30' }, { cache, key: 'd4'.repeat(32) })).r.status, 401, 'what is in the cache is not for another login');
+  await preco({ dia: '2026-12-29' }, { cache, resposta: () => new Response('', { status: 500 }) });
+  assert.equal(m.size, 1, 'a failure is not kept');
+  assert.equal((await preco({ dia: '2026-12-29' }, { cache: { match: async () => { throw new Error('x'); }, put: async () => { throw new Error('x'); } } })).r.status, 200, 'without the cache it goes on');
 });
 
 test('the configuration: this address alone, no other one, and no keys', async () => {
