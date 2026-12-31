@@ -1395,3 +1395,31 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .rcmp.lado.cheio th:first-child { width: 26%; }
   .rcmp.lado.cheio td b { font-size: var(--fs-ui); }
 }
+
+/* ---------- Descobrir ---------- */
+#dsF > .fld { max-width: 420px; }
+.dst { width: 100%; max-width: 760px; margin-top: 18px; border-collapse: collapse; font-size: var(--fs-ui); }
+.dst th, .dst td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line2); text-align: left; vertical-align: middle; }
+.dst thead th { font-size: var(--fs-cap); font-weight: 600; color: var(--ink3); }
+.dst tbody th { font-weight: 600; }
+.dst th small { display: block; margin-top: 2px; font-size: var(--fs-cap); font-weight: 400; color: var(--ink3); }
+.dst td { width: 27%; }
+.dst td:last-child { padding-right: 0; }
+#dsConta { margin-top: 18px; }
+.dstop td { vertical-align: top; }
+.dstop td:first-child { min-width: 190px; white-space: normal; }
+.dstop th small, .dstop td small { display: block; margin-top: 3px; font-size: var(--fs-cap); font-weight: 400; color: var(--ink3); }
+.dstop td a { color: inherit; }
+.dstop td a:hover { color: var(--accent); }
+.dstop .dsn { color: var(--ink3); }
+.dstop td small.dsa { color: var(--warn); }
+.dstop .nc { color: var(--ink3); }
+.dstop .nc .lbar { visibility: hidden; }
+.dstop .dsm b { font-family: var(--f-fig); font-weight: var(--fig-w); font-size: var(--fs-lede); }
+@media screen and (max-width: 760px) {
+  .dst th small { display: none; }
+  .dst td { width: 34%; padding-right: 8px; }
+  .dst .in { padding-left: 6px; padding-right: 2px; font-size: var(--fs-ui); }
+  .dstop .lbar { margin-left: 0; }
+  .ptbl.dstop tbody td { white-space: normal; }
+}

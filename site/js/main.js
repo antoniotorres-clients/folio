@@ -374,14 +374,17 @@ function start(gone, demo) {
     const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
     if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }
   };
-  // Empresas, a page that only dev has (worker/dev.js puts it in): its code and its accounts come when it is first opened,
-  // and nothing of the portfolio goes into it.
-  const emp = $('#empresas');
-  if (emp) {
+  // Descobrir and Empresas, pages that only dev has (worker/dev.js puts them in): their code comes when each is first opened,
+  // the accounts with the first of the two, and nothing of the portfolio goes into them.
+  let contas = null;
+  for (const [id, traz] of [['descobrir', () => import('./descobrir.js').then((m) => m.mountDescobrir)], ['empresas', () => import('./empresas.js').then((m) => m.mountEmpresas)]]) {
+    const pane = $('#' + id);
+    if (!pane) continue;
     const abrir = () => {
-      if (emp.hidden) return;
+      if (pane.hidden) return;
       removeEventListener('hashchange', abrir);
-      import('./empresas.js').then((m) => m.mountEmpresas($('#empresas .pb'), { demo, key })).catch((e) => draw('empresas', () => { throw e; }));
+      contas ||= import('./empresas-dados.js').then((m) => m.abreDados({ demo, key }));
+      traz().then((mount) => mount($(`#${id} .pb`), { demo, dados: contas })).catch((e) => draw(id, () => { throw e; }));
     };
     addEventListener('hashchange', abrir);
     abrir();

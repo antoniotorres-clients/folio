@@ -856,7 +856,36 @@ const empresasSec = (B) => `<section class="cs" data-acoes aria-labelledby="cs-e
 <p class="cs-what">As contas de uma empresa, ano a ano, e o que o preço já pede ao lucro dela.</p>
 <h3>Como se calcula</h3>${list(EMPRESAS.como)}
 <h3>Limites</h3>${list(EMPRESAS.limites)}
-<h3>Documentos consultados</h3><ul class="cs-docs">${B.itens.map((x) => `<li>${fora(x)}</li>`).join('')}</ul>
+<h3>Documentos consultados</h3>${docsDe(B, 'empresas')}
+</section>`;
+const docsDe = (B, id) => `<ul class="cs-docs">${B.itens.filter((x) => x.onde.includes(id)).map((x) => `<li>${fora(x)}</li>`).join('')}</ul>`;
+
+// The page Descobrir, beside Empresas in dev.
+const DESCOBRIR = {
+  como: [
+    'As contas e os preços de fecho são os da página Empresas. Entram só as 500 maiores cotadas nos EUA: as europeias ficam de fora, porque só entregam contas anuais e não têm preço automático.',
+    'São cinco medidas: crescimento das vendas, margem líquida, caixa livre em cada 100 de vendas, dívida em anos de caixa livre, e preço por lucro ao último fecho. Um preço escrito por ti em Empresas não conta aqui, para que todas se comparem no mesmo dia.',
+    'Lugar = a parte das empresas da lista que fica atrás, de 1% a 99%. Na dívida e no preço conta ao contrário: à frente é dever menos e custar menos vezes o lucro.',
+    'Média = soma dos lugares × o que cada medida conta (0, 1, 2 ou 3) ÷ soma do que contam. A lista vai da média mais alta para a mais baixa e, em caso de empate, por ordem alfabética.',
+    'Uma empresa a que falte um dos números em uso sai da lista, e a página diz quantas saíram e por que medida. Um número em falta nunca conta como zero.',
+    'Uma empresa com prejuízo fica no fim no preço, porque não há lucro que o pague. Uma com dívida e sem caixa livre fica no fim na dívida.',
+    'Bancos, seguradoras e corretoras ordenam-se à parte, com três medidas: crescimento, margem e preço. O lugar deles é, na mesma, entre as 500.',
+    'O setor sai do código de atividade que a SEC guarda, em onze grupos. Alguns códigos são vagos, como o que junta a Visa, a Uber e a eBay: nesses casos, o setor foi escrito à mão, empresa a empresa.',
+  ],
+  limites: [
+    'O lugar mede o ano que passou. Um lucro fora do normal, uma compra ou uma venda de um negócio mudam-no sem que a empresa tenha melhorado ou piorado: os avisos de cada linha são os da página Empresas.',
+    'As medidas não são independentes: uma empresa com margem alta costuma ter também caixa livre alta, e conta duas vezes por isso.',
+    'Nenhuma medida foi testada como forma de ganhar mais do que o mercado. A lista serve para escolher o que estudar.',
+    'Num setor, o lugar continua a ser entre as 500, e não só entre as do setor.',
+    'Uma empresa que entre na lista fica com o setor do código dela, que pode não ser o mais certo.',
+  ],
+};
+const descobrirSec = (B) => `<section class="cs" data-acoes aria-labelledby="cs-descobrir">
+<div class="hh"><h2 id="cs-descobrir" tabindex="-1">Descobrir</h2><a class="cs-go" href="#descobrir">Abrir Descobrir</a></div>
+<p class="cs-what">As maiores empresas dos EUA, filtradas e ordenadas pelo que escolheres que conta.</p>
+<h3>Como se calcula</h3>${list(DESCOBRIR.como)}
+<h3>Limites</h3>${list(DESCOBRIR.limites)}
+<h3>Documentos consultados</h3><p class="cs-src">Os da secção <button type="button" class="textbtn" data-cs="cs-empresas">Empresas</button> e mais este:</p>${docsDe(B, 'descobrir')}
 </section>`;
 
 function fonte(x) {
@@ -879,9 +908,9 @@ function grupo(g, secoes) {
 <dl class="cs-dl bib">${g.itens.map((x) => `<div><dt>${fora(x)}<span>${esc(x.quem)}</span></dt><dd>${esc(x.da)}<span>Usado em: ${x.onde.map(nome).join(', ')}. ${x.aberto ? 'Aberto a ' + dt(x.aberto) + '.' : '<b>Por conferir.</b>'}${x.nota ? ' ' + esc(x.nota) : ''}</span></dd></div>`).join('')}</dl></section>`;
 }
 
-// empresas: whether this page has the page Empresas.
+// empresas: whether this page has the pages Empresas and Descobrir.
 export function renderCalculos(el, vm, empresas = false) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-empresas', 'Empresas']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-descobrir', 'Descobrir'], ['cs-empresas', 'Empresas']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
   const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
@@ -896,13 +925,13 @@ ${list([
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
-<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${id === 'cs-acoes' || id === 'cs-empresas' ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
+<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-empresas'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">
 <h2 id="cs-palavras" tabindex="-1">Palavras usadas</h2>
 <dl class="cs-words">${vm.palavras.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 </section>
-${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? empresasSec(BIB_EMPRESAS) : ''}
+${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? descobrirSec(BIB_EMPRESAS) + empresasSec(BIB_EMPRESAS) : ''}
 <section class="cs" aria-labelledby="cs-fontes">
 <h2 id="cs-fontes" tabindex="-1">As fontes e os seus limites</h2>
 <p class="cs-what">De onde vem cada dado, porque se pode confiar nele e o que o limita. Limites verificados nas páginas de cada fonte a ${esc(vm.verificado)}; podem mudar.</p>
@@ -912,7 +941,7 @@ ${table(['Fonte', 'Limite', 'Quantas vezes o Folio pede'], vm.fontes.map((x) => 
 <section class="cs" aria-labelledby="cs-bibliografia">
 <h2 id="cs-bibliografia" tabindex="-1">Bibliografia</h2>
 <p class="cs-what">Os ${nDocs} documentos consultados para construir o Folio: o que cada um sustenta, em que secção e quando foi aberto pela última vez. As ligações abrem o site da fonte num separador novo; o Folio nunca lhes pede nada sozinho.</p>
-${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}${empresas ? `<div data-acoes>${grupo(BIB_EMPRESAS, [{ id: 'empresas', titulo: 'Empresas' }])}</div>` : ''}
+${vm.bibliografia.map((g) => grupo(g, vm.secoes)).join('\n')}${empresas ? `<div data-acoes>${grupo(BIB_EMPRESAS, [{ id: 'empresas', titulo: 'Empresas' }, { id: 'descobrir', titulo: 'Descobrir' }])}</div>` : ''}
 </section>
 </div>`;
 }
