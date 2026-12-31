@@ -830,8 +830,9 @@ const EMPRESAS = {
     'Num banco, numa seguradora ou numa corretora, a caixa livre e a dívida não se aplicam: o dinheiro dos clientes passa pelas mesmas contas.',
     'Lugar entre as maiores: a parte das empresas americanas da lista com um valor abaixo do desta. São quatro comparações à parte, sem uma nota final.',
     'Preço por lucro = preço em euros × câmbio do BCE ÷ lucro por ação de 12 meses. O preço é o mais recente dos dois, o último fecho ou o que escreveste; o câmbio é o do dia em que as contas foram lidas.',
-    'Preços de fecho: os da bolsa americana, pedidos à Massive uma vez por dia para todas as ações dos EUA de uma vez. Nenhum pedido diz que empresas estudas. Este navegador guarda só os das empresas da lista: o último e o do fim de cada um dos 12 meses anteriores. Vão na cópia de segurança.',
+    'Preços de fecho: os da bolsa americana, pedidos à Massive uma vez por dia para todas as ações dos EUA de uma vez. Nenhum pedido diz que empresas estudas. Este navegador guarda só os das empresas da lista: o último, o do dia anterior e o do fim de cada um dos 12 meses anteriores. Vão na cópia de segurança.',
     'Só os recebe a entrada autorizada no servidor, porque a fonte só permite uso pessoal. Noutra entrada e na demonstração, o preço escreve-se à mão.',
+    'Uma ação da BeOne na bolsa dos EUA é um certificado que vale 13 ações da empresa: o lucro por ação dela está multiplicado por 13, para se comparar com esse preço.',
     'Desdobramento entre o último relatório e o último fecho: o lucro e o dividendo por ação dividem-se pelo número de ações que cada uma passou a ser, e a página avisa. No gráfico do preço, os fechos anteriores também se dividem.',
     'O que o preço já pede: crescimento por ano = (1 + retorno que queres) × (preço por lucro de hoje ÷ preço por lucro daqui a 5 anos)^(1/5) − 1. Não é uma previsão: diz o que teria de acontecer.',
     'Lucro em 5 anos: crescimento por ano = (lucro do último ano fechado ÷ lucro de 5 anos antes)^(1/5) − 1. Não se mostra quando um dos dois anos deu prejuízo, nem quando a empresa separou um negócio pelo meio.',
@@ -888,6 +889,31 @@ const descobrirSec = (B) => `<section class="cs" data-acoes aria-labelledby="cs-
 <h3>Documentos consultados</h3><p class="cs-src">Os da secção <button type="button" class="textbtn" data-cs="cs-empresas">Empresas</button> e mais este:</p>${docsDe(B, 'descobrir')}
 </section>`;
 
+// The page Mapa, beside the two above in dev.
+const MAPA = {
+  como: [
+    'As contas e os preços de fecho são os da página Empresas. No mapa estão as 100 maiores pelo valor em bolsa, ou as 50 maiores num ecrã estreito; ao escolher um setor, todas as desse setor.',
+    'Valor em bolsa = último preço de fecho × número de ações. O número de ações é o que a empresa declara na capa do último relatório. Quem só o declara por tipo de ação conta com a média do último período, já com as ações prometidas, por exemplo a empregados.',
+    'Variação = último fecho ÷ fecho de comparação − 1. No dia: o dia útil anterior. No mês: o fim do mês anterior. Em 12 meses: o fecho mais antigo que o Folio guarda, no fim de um mês, há 11 a 12 meses. A página diz sempre as duas datas.',
+    'Os preços de antes de um desdobramento dividem-se por ele. Quando as contas mostram uma troca de ações que a fonte dos preços não tem, a variação aparece como «n/d».',
+    'Em conjunto: soma do valor em bolsa de hoje ÷ soma do valor que as mesmas empresas teriam ao preço de então, com as ações de hoje. As maiores pesam mais.',
+    'As cores têm três forças para cada lado, com limites diferentes no dia, no mês e em 12 meses, à vista por baixo do mapa. As empresas que desceram têm também riscas, para não depender da cor.',
+  ],
+  limites: [
+    'Não contam os dividendos.',
+    'Uma empresa com vários tipos de ação conta toda ao preço do tipo que está na lista. Quando a média declarada é só a de um dos tipos, aparece mais pequena do que é: é o caso da Interactive Brokers.',
+    'As que só dão as ações e o lucro por tipo, como a Berkshire Hathaway e a Visa, não têm tamanho e ficam fora do mapa. A página diz quais são.',
+    'As ações mudam todos os dias, com compras de ações próprias e entregas a empregados: o número pode ter uns meses.',
+  ],
+};
+const mapaSec = () => `<section class="cs" data-acoes aria-labelledby="cs-mapa">
+<div class="hh"><h2 id="cs-mapa" tabindex="-1">Mapa</h2><a class="cs-go" href="#mapa">Abrir Mapa</a></div>
+<p class="cs-what">O valor em bolsa das maiores empresas dos EUA e quanto subiram ou desceram.</p>
+<h3>Como se calcula</h3>${list(MAPA.como)}
+<h3>Limites</h3>${list(MAPA.limites)}
+<h3>Documentos consultados</h3><p class="cs-src">Os da secção <button type="button" class="textbtn" data-cs="cs-empresas">Empresas</button>.</p>
+</section>`;
+
 function fonte(x) {
   return `<article class="fonte" aria-labelledby="cf-${x.id}">
 <h3 id="cf-${x.id}" tabindex="-1">${esc(x.nome)}</h3>
@@ -908,9 +934,9 @@ function grupo(g, secoes) {
 <dl class="cs-dl bib">${g.itens.map((x) => `<div><dt>${fora(x)}<span>${esc(x.quem)}</span></dt><dd>${esc(x.da)}<span>Usado em: ${x.onde.map(nome).join(', ')}. ${x.aberto ? 'Aberto a ' + dt(x.aberto) + '.' : '<b>Por conferir.</b>'}${x.nota ? ' ' + esc(x.nota) : ''}</span></dd></div>`).join('')}</dl></section>`;
 }
 
-// empresas: whether this page has the pages Empresas and Descobrir.
+// empresas: whether this page has the pages Descobrir, Mapa and Empresas.
 export function renderCalculos(el, vm, empresas = false) {
-  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-descobrir', 'Descobrir'], ['cs-empresas', 'Empresas']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
+  const toc = [['cs-palavras', 'Palavras usadas']].concat(vm.secoes.map((s) => ['cs-' + s.id, s.titulo]), [['cs-acoes', 'Ações de empresas']], empresas ? [['cs-descobrir', 'Descobrir'], ['cs-mapa', 'Mapa'], ['cs-empresas', 'Empresas']] : [], [['cs-fontes', 'As fontes e os seus limites'], ['cs-bibliografia', 'Bibliografia']]);
   const nDocs = vm.bibliografia.reduce((n, g) => n + g.itens.length, 0);
   el.innerHTML = `<div data-nomask>
 <section class="cs first" aria-labelledby="cs-ideias">
@@ -925,13 +951,13 @@ ${list([
     'Nada aqui é segredo: cada regra de impostos tem o artigo da lei, e cada dado tem a fonte, com a ligação para a página oficial. São ' + nDocs + ' documentos, todos na Bibliografia, no fim.',
     'Os exemplos usam a carteira fictícia da demonstração, calculada hoje (' + vm.hoje + ') com as mesmas contas que a tua.',
   ])}
-<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-empresas'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
+<nav class="cs-toc" aria-label="Nesta página"><h3>Nesta página</h3><ol>${toc.map(([id, t]) => `<li${['cs-acoes', 'cs-descobrir', 'cs-mapa', 'cs-empresas'].includes(id) ? ' data-acoes' : ''}><button type="button" class="textbtn" data-cs="${id}">${esc(t)}</button></li>`).join('')}</ol></nav>
 </section>
 <section class="cs" aria-labelledby="cs-palavras">
 <h2 id="cs-palavras" tabindex="-1">Palavras usadas</h2>
 <dl class="cs-words">${vm.palavras.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 </section>
-${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? descobrirSec(BIB_EMPRESAS) + empresasSec(BIB_EMPRESAS) : ''}
+${vm.secoes.map((s) => secao(s, vm.fontes)).join('')}${acoesSec()}${empresas ? descobrirSec(BIB_EMPRESAS) + mapaSec() + empresasSec(BIB_EMPRESAS) : ''}
 <section class="cs" aria-labelledby="cs-fontes">
 <h2 id="cs-fontes" tabindex="-1">As fontes e os seus limites</h2>
 <p class="cs-what">De onde vem cada dado, porque se pode confiar nele e o que o limita. Limites verificados nas páginas de cada fonte a ${esc(vm.verificado)}; podem mudar.</p>

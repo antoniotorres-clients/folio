@@ -54,6 +54,7 @@ function copia(el, escondido) {
   for (const x of c.querySelectorAll('.ftl, .fimp, .soecra, .cs-toc, .cs-go, .note:has(a[href="#definicoes"])')) x.remove();
   const texto = (x) => x.replaceWith(Object.assign(document.createElement('span'), { className: x.matches('.seg') ? 'dito' : '', textContent: x.textContent }));
   for (const b of c.querySelectorAll('button')) if (b.matches('[aria-pressed="true"], .cs-src button')) texto(b); else b.remove();
+  for (const a of c.querySelectorAll('.mapa a')) a.removeAttribute('href'); // a company of the map stays a block, with its place and colour
   for (const a of c.querySelectorAll('a[href^="#"]')) if (ACAO.test(a.textContent)) a.remove(); else texto(a);
   for (const x of [...c.querySelectorAll('form, .row, .frow, .rbtns, .rmeta, .notes, .fine')].reverse()) if (!x.textContent.trim()) x.remove();
   for (const x of [c, ...c.querySelectorAll('*')]) for (const a of ['id', 'for', 'tabindex', 'aria-labelledby', 'aria-describedby', 'data-tip', 'data-mais']) x.removeAttribute(a);

@@ -374,10 +374,10 @@ function start(gone, demo) {
     const L = (app.S.pontuais || []).concat(r.lista).slice(-MAX_PONTUAIS);
     if (!app.setSettings({ ...app.S, pontuais: L }).length) { const h = $('#rcFeito-' + k); if (h) h.focus(); }
   };
-  // Descobrir and Empresas, pages that only dev has (worker/dev.js puts them in): their code comes when each is first opened,
-  // the accounts with the first of the two, and nothing of the portfolio goes into them.
+  // Descobrir, Mapa and Empresas, pages that only dev has (worker/dev.js puts them in): their code comes when each is first opened,
+  // the accounts with the first of them, and nothing of the portfolio goes into them.
   let contas = null;
-  for (const [id, traz] of [['descobrir', () => import('./descobrir.js').then((m) => m.mountDescobrir)], ['empresas', () => import('./empresas.js').then((m) => m.mountEmpresas)]]) {
+  for (const [id, traz] of [['descobrir', () => import('./descobrir.js').then((m) => m.mountDescobrir)], ['mapa', () => import('./mapa.js').then((m) => m.mountMapa)], ['empresas', () => import('./empresas.js').then((m) => m.mountEmpresas)]]) {
     const pane = $('#' + id);
     if (!pane) continue;
     const abrir = () => {
