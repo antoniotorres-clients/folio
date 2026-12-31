@@ -91,6 +91,17 @@ export function desdobramentos(g) {
   return E;
 }
 
+// How many shares there are, in units, per share of today: the ones the last report declares on its cover; where the company
+// declares them by class, which this file leaves out, the average of the last period with all the promised ones, unless it is far
+// from the profit over the profit per share (one written in thousands), which is what is left. Null without any of them.
+const RECENTE = 200; // days
+export function acoesDe(j, g, S, ate, implicitas) {
+  const ult = (L) => L.filter((f) => CONTAS.test(f.form) && f.val > 0 && Math.abs(day(f.end) - day(ate)) < RECENTE).sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed) || (a.start || '').localeCompare(b.start || '')).pop();
+  const hoje = (f) => (f ? S.reduce((v, s) => (f.filed < s.de ? v * s.k : v), f.val) : null), de = (x) => ((x || { units: {} }).units.shares || []);
+  const capa = hoje(ult(de((j.facts.dei || {}).EntityCommonStockSharesOutstanding))), media = hoje(ult(de(g[ACOES[0]])) || ult(de(g[ACOES[1]]))), i = implicitas > 0 ? implicitas : null;
+  return capa || (media && !(i && (media / i > 3 || media / i < 1 / 3)) ? media : i);
+}
+
 // What the company owes to lenders: what is due later plus what is due within a year. Some put the long-term debt due this
 // year inside the short-term borrowings and some apart: a short-term figure at least as large already has it.
 function debt(at) {
@@ -137,7 +148,7 @@ export function contas(j) {
     moeda: (X.rev[X.rev.length - 1] || X.ni[X.ni.length - 1]).u, ate, base: isYear(head.f) ? 'ano' : '12 meses', entregue: head.f.filed,
     vendas: mi(v(N.rev)), vendas0: mi(before('rev')), lucro: mi(v(N.ni)), lucro0: mi(before('ni')), lpa: round(v(N.eps)), lpa0: round(before('eps')),
     cfo: mi(v(N.cfo)), cfo0: mi(before('cfo')), invest: mi(v(N.cap)), invest0: mi(before('cap')), op: mi(v(N.op)),
-    divida: D ? mi(D.v) : null, dividaIncerta: !!(D && D.unsure), capital: eq ? mi(eq.val) : null, dps: round(dps),
+    divida: D ? mi(D.v) : null, dividaIncerta: !!(D && D.unsure), capital: eq ? mi(eq.val) : null, dps: round(dps), acoes: mi(acoesDe(j, g, S, ate, shares)),
     quebra: restated && restated !== Y[0] ? restated.end : null,
     anos: Y.map((f) => { const k = f.end.slice(0, 7); return { fim: f.end, vendas: mi(f.val), lucro: mi(L.get(k)), livre: O.has(k) && K.has(k) ? mi(O.get(k) - K.get(k)) : null }; }),
     ...(trocas.length ? { trocas } : {}),
