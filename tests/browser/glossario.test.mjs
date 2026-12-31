@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { open } from './chrome.mjs';
 import { serve } from '../../tools/local.mjs';
 import { EMPRESAS } from '../fixtures/empresas.mjs';
+import { daFundos } from '../fixtures/fundos.mjs';
 
 test('the words are there without the accounts, and the search finds them in either language', async (t) => {
   let contas = 0;
-  const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? (contas++, Response.json(EMPRESAS)) : null) });
+  const s = await serve({ before: (path) => (path === '/folio-dev/empresas.json' ? (contas++, Response.json(EMPRESAS)) : daFundos(path)) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);

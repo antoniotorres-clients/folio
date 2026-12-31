@@ -86,3 +86,34 @@ test('without the file the page says so', async (t) => {
   await p.until(`/Os dados dos fundos não chegaram/.test(document.querySelector('#radar').textContent)`);
   p.problems(); // the 404 itself
 });
+
+test('from a company to the funds that have it, and from there to one of them', async (t) => {
+  let pedidos = 0;
+  const s = await serve({ before: (path) => { if (path === '/folio-dev/fundos.json') pedidos++; return ficheiros(path); } });
+  t.after(s.close);
+  const p = await open();
+  t.after(p.stop);
+  await p.size(1366, 900);
+  await p.load(s.dev + '#empresas/fundos'); // the address of the topic waits for the funds
+  await p.click('#gateDemo');
+  await p.until(`document.body.classList.contains('visiting')`);
+  await p.click('#visitSkip');
+  await p.until(`!document.body.classList.contains('visiting')`);
+  await p.until(`/3 dos 4 fundos do Radar tinham/.test((document.querySelector('#epFundos') || {}).textContent) && document.querySelector('#empresas-fundos').open`);
+  await p.ev(`document.querySelector('#empresas-fundos').open = false`);
+  await p.ev(`location.hash = '#empresas'`);
+  await p.click('#epFundos a');
+  await p.until(`document.querySelector('#empresas-fundos').open && document.activeElement.parentElement.id === 'empresas-fundos'`);
+  await p.size(320, 640);
+  assert.ok(await p.ev('document.documentElement.scrollWidth <= innerWidth'), 'wider than a small phone');
+  await p.size(1366, 900);
+  // The first time it opens the page, and the second it finds it open.
+  for (const [id, nome] of [['beta', 'Beta Exemplo'], ['velho', 'Velho Exemplo']]) {
+    await p.click(`#empresas-fundos a[href="#radar/${id}"]`);
+    await p.until(`location.hash === '#radar' && /${nome}:/.test((document.querySelector('#rdCorpo') || {}).textContent) && document.activeElement.id === 'rdF' && document.querySelector('#rdF').value === '${id}'`);
+    await p.click('#radar a[href="#empresas/EXA"]');
+    await p.until(`!document.querySelector('#empresas').hidden && document.activeElement.id === 'epNome'`);
+  }
+  assert.equal(pedidos, 1, 'the file is read once for the two pages');
+  assert.deepEqual(p.problems(), []);
+});

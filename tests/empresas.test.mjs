@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { MEDIDAS, aoLado, empVM, ladoVM, lucroAnos, lugar, notaEstado, pede, prepara, procura, proxima, renderEmp } from '../site/js/empresas.js';
 import { EMP_KEY, MAX_NOTA, checkEmp, loadEmp, saveEmp } from '../site/js/empresas-precos.js';
 import { EMPRESAS, HOJE } from './fixtures/empresas.mjs';
+import { FUNDOS } from './fixtures/fundos.mjs';
+import { prepara as preparaFundos } from '../site/js/radar.js';
 
 const B = prepara(EMPRESAS), ver = (t, mais = {}) => empVM(B, { t, ret: 10, precos: {}, ...mais }, HOJE), linha = (vm, n) => vm.linhas.find((l) => l[0] === n), com = (p, d = HOJE) => ({ precos: { EXA: { p, d } } });
 const html = (vm) => { const el = { innerHTML: '' }; renderEmp(el, vm); return el.innerHTML; };
@@ -192,6 +194,16 @@ test('the words of the page: with the figure of the company, only where there is
   const b = de('BEX');
   assert.deepEqual([b['Caixa livre'], b['Dívida'], b['Lucro por ação'], b['Vezes o lucro'], b.Dividendo], ['', '', '', '', '']);
   assert.deepEqual([de('EUX').Vendas, de('EXV').Dividendo], ['', '']);
+});
+
+test('the funds that have it: a line and a topic, and nothing without the file or without any', () => {
+  const F = preparaFundos(FUNDOS), h = html(ver('EXA', { fundos: F })), so = html(ver('BEX', { fundos: F }));
+  assert.match(h, /id="epFundos">3 dos 4 fundos do Radar tinham esta ação [^<]*<a class="soecra" href="#empresas\/fundos">/);
+  assert.match(h, /id="empresas-fundos"[^]*<span class="mv n">3 têm-na<\/span>[^]*href="#radar\/alfa"/);
+  assert.match(so, /id="epFundos">Nenhum dos 4 fundos do Radar tinha esta ação no último trimestre que declarou\.<\/p>/);
+  assert.match(html(ver('EXV', { fundos: F })), /id="epFundos">Nenhum dos 4[^<]*<a [^]*<span class="mv n">nenhum a tem<\/span>[^]*<td>Já não aparece<\/td>/);
+  assert.doesNotMatch(so, /empresas-fundos|#empresas\/fundos/);
+  assert.doesNotMatch(html(ver('EXA')), /epFundos|empresas-fundos/);
 });
 
 test('a note: shown as it was written, never as HTML, and on paper only when there is one', () => {

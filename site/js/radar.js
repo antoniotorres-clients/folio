@@ -18,6 +18,10 @@ export function prepara(j) {
   return F.length ? { feito: j.feito, F, fim: F.map((f) => f.fim).sort().pop() } : null;
 }
 
+// The file is read once a visit, by the first page that needs it: this one or Empresas. Null when it did not come.
+let lido = null;
+export const abreFundos = () => (lido ||= fetch('fundos.json').then(async (r) => (r.ok ? prepara(await r.json()) : null)).catch(() => null));
+
 // The last day to declare a quarter: 45 days after it ends, or the next working day. In February that may be the holiday of the
 // Presidents, the third Monday, when the SEC is closed.
 export function prazo(fim) {
@@ -75,6 +79,25 @@ export function comunsVM(B, segue) {
   return { meus, n: F.length, fim: dt(B.fim), fora: (meus ? S : B.F).length - F.length, comuns: T.filter((c) => c.tem.length > 1).sort(ord('tem', 'compram')).slice(0, COMUNS), compradas: T.filter((c) => c.compram.length > 1).sort(ord('compram', 'tem')).slice(0, COMUNS), vendidas: T.filter((c) => c.vendem.length > 1).sort(ord('vendem', 'tem')).slice(0, COMUNS) };
 }
 
+// The funds that have one company, for the page Empresas: each by the last quarter it gave, the ones where it weighs more first.
+// A fund two quarters or more behind the others no longer says what it has, and is left out. Null without the file.
+export function fundosDe(B, t) {
+  if (!B) return null;
+  const F = B.F.filter((f) => seguinte(f.fim) >= B.fim), linhas = [], fora = [];
+  for (const f of F) {
+    const x = f.L.find((l) => l[0] === t), soma = f.L.reduce((s, l) => s + l[3], 0);
+    if (x) linhas.push({ id: f.id, nome: f.nome, fim: dt(f.fim), tem: !!x[4], peso: x[4] && soma ? x[3] / soma * 100 : 0, m: movimento(x, !!f.antes).t });
+    for (const [tk, , tipo] of f.fora || []) if (tk === t) fora.push(`${f.nome} (${(TIPOS[tipo] || tipo).toLowerCase()})`);
+  }
+  linhas.sort((a, b) => b.tem - a.tem || b.peso - a.peso || a.nome.localeCompare(b.nome, 'pt'));
+  const T = linhas.filter((l) => l.tem), n = T.length, datas = new Set(F.map((f) => f.fim)), igual = datas.size === 1, tinha = n > 1 ? 'tinham' : 'tinha';
+  const quando = igual ? 'a ' + dt(B.fim) : 'no último trimestre que ' + (n > 1 ? 'declararam' : 'declarou'), quais = T.slice(0, 3).map((l) => l.nome + ', ' + peso(l.peso)).join('; ');
+  return { n, linhas, fora, igual, frase: `${n || 'Nenhum'} dos ${F.length} fundos do Radar ${tinha} esta ação ${quando}` + (!n ? '.' : n === 1 ? `: ${T[0].nome}, onde pesa ${peso(T[0].peso)}.` : `. Onde pesa mais: ${quais}.`) };
+}
+// Its table, for the topic of the page Empresas.
+export const fundosTabela = (v) => (v.linhas.length ? tabela([['Fundo'], ['Movimento'], ['Peso', 1]].concat(v.igual ? [] : [['Trimestre']]), v.linhas.map((l) => `<tr><td class="wrap"><a href="#radar/${esc(l.id)}">${esc(l.nome)}</a></td><td>${esc(l.m)}</td><td class="r">${l.tem ? peso(l.peso) : ''}</td>${v.igual ? '' : `<td>${l.fim}</td>`}</tr>`)) : '')
+  + (v.fora.length ? `<p class="fine">Opções e dívida, que não contam aqui: ${esc(v.fora.join('; '))}.</p>` : '');
+
 const empresa = (x) => (x.emp ? `<a href="#empresas/${esc(x.t)}">${esc(x.nome)}</a>` : esc(x.nome)) + (x.t ? ` <span class="ind">${esc(x.t)}</span>` : '');
 const quem = (L) => esc(L.slice(0, 4).join(', ') + (L.length > 4 ? ' e mais ' + (L.length - 4) : ''));
 const peso = (v) => (v === null ? 'n/d' : v > 0 && v < 0.05 ? 'menos de 0,1%' : pct(v));
@@ -111,8 +134,7 @@ export const SEM_FUNDOS = '<b>Os dados dos fundos não chegaram.</b> As outras p
 export async function mountRadar(el, { demo = false, store = globalThis.localStorage } = {}) {
   const estado = (t) => { el.innerHTML = `<div class="empty"><p>${t}</p></div>`; };
   estado('A carregar os fundos.');
-  let B = null;
-  try { const r = await fetch('fundos.json'); if (r.ok) B = prepara(await r.json()); } catch { /* said below */ }
+  const B = await abreFundos();
   if (!B) { estado(SEM_FUNDOS); return; }
   const ui = { ...(demo ? NADA() : loadRad(store)), todas: false };
   el.innerHTML = `<div data-nomask><div class="row soecra"><label class="fld"><span>Fundo</span><select class="in" id="rdF"></select></label><label class="chk"><input type="checkbox" id="rdS"><span>Seguir este fundo</span></label></div>
@@ -129,15 +151,26 @@ export async function mountRadar(el, { demo = false, store = globalThis.localSto
     if (e.target.id === 'rdF') muda({ f: e.target.value, todas: false });
     if (e.target.id === 'rdS') { const f = $('#rdF').value; muda({ f, segue: ui.segue.filter((x) => x !== f).concat(e.target.checked ? [f] : []) }); }
   });
+  const vai = (f) => { muda({ f, todas: false }); $('#rdF').focus({ preventScroll: true }); el.closest('.pane').scrollIntoView({ block: 'start' }); };
+  // The address of a fund (#radar/berkshire), from the page Empresas: taken off once used, because the page keeps the last one seen.
+  const doEndereco = () => {
+    const [pg, f] = location.hash.slice(1).split('/');
+    if (pg !== 'radar' || !B.F.some((x) => x.id === f)) return false;
+    history.replaceState(null, '', '#radar');
+    vai(f);
+    return true;
+  };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fundo]');
-    if (b) { muda({ f: b.dataset.fundo, todas: false }); $('#rdF').focus({ preventScroll: true }); el.closest('.pane').scrollIntoView({ block: 'start' }); }
+    if (b) vai(b.dataset.fundo);
     if (e.target.id !== 'rdMais') return;
     ui.todas = true; pinta(); // the focus goes to the first of the new lines
     const tr = $('#rdCorpo tbody').rows[PRIMEIRAS];
     if (tr) { tr.tabIndex = -1; tr.focus(); }
   });
   pinta();
+  addEventListener('hashchange', doEndereco);
+  if (doEndereco()) return;
   const [pg, parte] = location.hash.slice(1).split('/'), alvo = pg === 'radar' && parte && abre('radar', parte);
   if (alvo) alvo.scrollIntoView({ block: 'start' });
 }

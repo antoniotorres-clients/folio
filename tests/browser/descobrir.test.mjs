@@ -7,6 +7,7 @@ import { serve } from '../../tools/local.mjs';
 import { digest, accessKey } from '../../site/js/login.js';
 import { sha256hex } from '../../worker/site.js';
 import { EMPRESAS } from '../fixtures/empresas.mjs';
+import { daFundos } from '../fixtures/fundos.mjs';
 
 const SETOR = { EXA: 'Tecnologia', EXV: 'Tecnologia', BEX: 'Finanças', OUR: 'Consumo básico' }, [A] = EMPRESAS.empresas;
 const JOGO = { ...EMPRESAS, empresas: EMPRESAS.empresas.map((c) => ({ ...c, setor: SETOR[c.t] })).concat(Array.from({ length: 14 }, (_, i) => ({ ...A, t: 'M' + i, nome: 'Muitas ' + i, setor: 'Saúde', vendas: 1210 + i }))) };
@@ -15,7 +16,7 @@ const escolhe = (p, id, v) => p.ev(`(() => { const s = document.querySelector('$
 const largura = async (p) => { for (const [w, h] of [[1366, 900], [1024, 768], [768, 1024], [390, 844], [320, 640]]) { await p.size(w, h); assert.ok(await p.ev('document.documentElement.scrollWidth <= innerWidth'), 'wider than the window at ' + w); } await p.size(1366, 900); };
 
 test('in the demo: chosen, put in order and opened in Empresas, on a wide screen and on a phone', async (t) => {
-  const asked = [], s = await serve({ before: (path) => { asked.push(path); return path === '/folio-dev/empresas.json' ? file() : null; } });
+  const asked = [], s = await serve({ before: (path) => { asked.push(path); return path === '/folio-dev/empresas.json' ? file() : daFundos(path); } });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
@@ -69,7 +70,7 @@ test('in the demo: chosen, put in order and opened in Empresas, on a wide screen
 test('with the login: the prices come once for the two pages, the choices are kept and go in the backup', async (t) => {
   const hash = await digest(USER, PASS, '00'), key = await accessKey(USER, PASS), pedidos = [];
   const fonte = async (u) => { const d = (u.match(/stocks\/(\d{4}-\d{2}-\d{2})\?/) || [])[1]; pedidos.push(d || 'desd'); return Response.json(d ? { resultsCount: 18, results: JOGO.empresas.filter((c) => !c.europa).map((c) => ({ T: c.t, c: c.t === 'OUR' ? 20 : 50 })) } : { results: [{ ticker: 'EXA', execution_date: '2026-12-01', split_from: 1, split_to: 2 }] }); };
-  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env: { MASSIVE_KEY: 'k'.repeat(32), FOLIO_ACESSOS: await sha256hex(key) }, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
+  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env: { MASSIVE_KEY: 'k'.repeat(32), FOLIO_ACESSOS: await sha256hex(key) }, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : daFundos(path)) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);

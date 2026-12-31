@@ -7,11 +7,12 @@ import { serve } from '../../tools/local.mjs';
 import { digest, accessKey } from '../../site/js/login.js';
 import { sha256hex } from '../../worker/site.js';
 import { EMPRESAS } from '../fixtures/empresas.mjs';
+import { daFundos } from '../fixtures/fundos.mjs';
 
 const nome = `document.querySelector('#epNome') && document.querySelector('#epNome').textContent`;
 // dev with the file given by what(), in a browser that is already in the demo.
 async function abre(t, what) {
-  const asked = [], s = await serve({ before: (path) => { asked.push(path); return path === '/folio-dev/empresas.json' ? what() : null; } });
+  const asked = [], s = await serve({ before: (path) => { asked.push(path); return path === '/folio-dev/empresas.json' ? what() : daFundos(path); } });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
@@ -115,7 +116,7 @@ test('companies side by side: found, opened, taken away, on a wide screen and on
 });
 
 test('with the login the price is kept, comes back after a reload and goes in the backup', async (t) => {
-  const hash = await digest(USER, PASS, '00'), s = await serve({ login: { salt: '00', hashes: [hash] }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
+  const hash = await digest(USER, PASS, '00'), s = await serve({ login: { salt: '00', hashes: [hash] }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : daFundos(path)) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
@@ -178,7 +179,7 @@ test('the closing prices: they come by themselves to the login allowed, do not d
     return Response.json({ resultsCount: 4, results: ['EXA', 'EXV', 'BEX', 'OUR'].map((T) => ({ T, c: Math.round(52 - meses) })) });
   };
   const env = { MASSIVE_KEY: 'k'.repeat(32), FOLIO_ACESSOS: await sha256hex(key) };
-  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : null) });
+  const s = await serve({ login: { salt: '00', hashes: [hash] }, mercado: { env, deps: { fetch: fonte } }, before: (path) => (path === '/folio-dev/empresas.json' ? file() : daFundos(path)) });
   t.after(s.close);
   const p = await open();
   t.after(p.stop);
