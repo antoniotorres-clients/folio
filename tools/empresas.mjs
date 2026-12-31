@@ -72,6 +72,13 @@ export function anuncios(f, europa = false, n = 6) {
   return (novo && !D.includes(novo) ? [...D, novo] : D).slice(-n);
 }
 
+// Whether the company left the stock exchange: it ended its registration (form 15) and filed nothing since. One that ends it
+// for a single class of its shares goes on filing.
+export function saiu(f) {
+  const L = ((f && f.form) || []).map((form, i) => ({ form, dia: f.filingDate[i] })), fim = L.filter((x) => /^15-12/.test(x.form)).map((x) => x.dia).sort().pop();
+  return !!fim && !L.some((x) => /^(10-K|10-Q|20-F|8-K|6-K|4)(\/A)?$/.test(x.form) && x.dia > fim);
+}
+
 export function cambios(xml, moedas) {
   const d = (xml.match(/time='(\d{4}-\d{2}-\d{2})'/) || [])[1];
   if (!d) throw new Error('the ECB rates changed shape');
@@ -92,7 +99,7 @@ export async function base({ get, hoje, n = 500, log = () => {} }) {
         const facts = await get(`${SEC}api/xbrl/companyfacts/CIK${pad(cik)}.json`), c = facts && contas(JSON.parse(facts));
         if (!c || !(europa || cabe(c, val))) continue; // a European bank may give no total of sales
         const s = JSON.parse(await get(`${SEC}submissions/CIK${pad(cik)}.json`) || '{}'), t = (s.tickers || [])[0];
-        if (!t) continue; // no longer listed
+        if (!t || saiu((s.filings || {}).recent)) continue; // no longer listed
         feitas[i] = { t, nome: nomeCurto(s.name, t), oficial: s.name, cik, ...(europa ? { europa: true } : {}), ...(financeira(Number(s.sic)) ? { financeira: true } : {}), anuncios: anuncios((s.filings || {}).recent, europa), ...c };
       } catch (e) { falhas.push(cik + ': ' + e.message); }
     }

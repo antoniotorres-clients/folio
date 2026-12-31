@@ -2,8 +2,8 @@
 // company here is fictional, with round figures, so that each result can be checked by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contas } from '../tools/contas.mjs';
-import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, trimestres } from '../tools/empresas.mjs';
+import { contas, desdobramentos } from '../tools/contas.mjs';
+import { EUROPA, anuncios, base, cabe, cambios, comRecurso, financeira, maiores, nomeCurto, saiu, trimestres } from '../tools/empresas.mjs';
 
 const Q = (y) => [`${y}-01-01`, `${y}-09-30`], ANO = (y) => [`${y}-01-01`, `${y}-12-31`];
 const f = ([start, end], val, form = '10-K', filed = end.slice(0, 4) + '-12-31') => ({ start, end, val, form, filed, fp: /^10-Q/.test(form) ? 'Q3' : 'FY', accn: '0000000001-26-000001' });
@@ -53,6 +53,49 @@ test('the figure filed last counts, and a restated year tells where the series s
   assert.equal(contas(j).quebra, null);
 });
 
+test('only the documents with the accounts count: the notice of the annual meeting comes later and says the profit in another unit', () => {
+  const j = exemplo(), g = j.facts['us-gaap'], certo = contas(exemplo());
+  g.NetIncomeLoss.units.USD.push(f(ANO(2024), 80, 'DEF 14A', '2026-11-01'), f(ANO(2025), 100, 'DEF 14A', '2026-11-01'));
+  g.Revenues.units.USD.push(f(ANO(2025), 1, 'DEF 14A', '2026-11-01'));
+  assert.deepEqual(contas(j), certo);
+  // Nor does it pass for the first word on a year, which would look like a business sold off since.
+  g.Revenues.units.USD.unshift(f(ANO(2025), 5, 'PRE 14A', '2025-12-30'));
+  assert.equal(contas(j).quebra, null);
+  // A correction in a report of accounts still counts.
+  g.NetIncomeLoss.units.USD.push(f(ANO(2025), 104 * E, '10-K/A', '2026-11-02'));
+  assert.equal(contas(j).lucro, 124);
+});
+
+// A split of k for one between the report of 2025 and the ones of this year: these write the shares and the profit per share
+// of 2025 up to September again; the last year is only in the old report, and 2024 up to September in the one before it.
+function dividida(k, mais = {}) {
+  const acoes = [f(ANO(2024), 100), f(ANO(2025), 100, '10-K', '2026-02-10'), f(Q(2024), 100, '10-Q', '2025-10-20'), f(Q(2025), 100, '10-Q', '2025-10-20'), f(Q(2025), 100 * k, '10-Q', '2026-10-20'), f(Q(2026), 100 * k, '10-Q', '2026-10-20')];
+  const porAcao = (y24, y25, q24, q25, q26) => tag([f(ANO(2024), y24), f(ANO(2025), y25, '10-K', '2026-02-10'), f(Q(2024), q24, '10-Q', '2025-10-20'), f(Q(2025), q25, '10-Q', '2025-10-20'), f(Q(2025), q25 / k, '10-Q', '2026-10-20'), f(Q(2026), q26 / k, '10-Q', '2026-10-20')], 'USD-per-shares');
+  return exemplo({ WeightedAverageNumberOfDilutedSharesOutstanding: tag(acoes, 'shares'), EarningsPerShareDiluted: porAcao(0.8, 1, 0.6, 0.7, 0.9), CommonStockDividendsPerShareDeclared: porAcao(0.4, 0.4, 0.3, 0.3, 0.36), ...mais });
+}
+test('after a split, the profit and the dividend per share are all per share of today', () => {
+  const perto = (a, b) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-6, a + ' and not ' + b));
+  for (const k of [2, 10, 25, 1.5, 1 / 2, 1 / 5]) {
+    const c = contas(dividida(k));
+    perto([c.lpa, c.lpa0, c.dps], [1.2 / k, 0.9 / k, 0.46 / k]); // 1.2, 0.9 and 0.46 per old share
+    assert.deepEqual([c.lucro, c.vendas], [120, 1200], 'the totals do not change');
+  }
+  assert.deepEqual(desdobramentos(dividida(10).facts['us-gaap']), [{ de: '2026-10-20', k: 10 }]);
+});
+
+test('a split is told by the same period written twice: not by new shares, a mistake of unit or a small correction', () => {
+  const de = (...L) => desdobramentos({ WeightedAverageNumberOfDilutedSharesOutstanding: tag(L.map(([ano, val, filed, form = '10-K']) => f(ANO(ano), val, form, filed)), 'shares') });
+  assert.deepEqual(de([2024, 100, '2025-02-01'], [2025, 200, '2026-02-01']), [], 'a company that doubled its shares to buy another');
+  assert.deepEqual(de([2024, 100, '2025-02-01'], [2024, 100000, '2026-02-01']), [], 'thousands');
+  assert.deepEqual(de([2024, 100, '2025-02-01'], [2024, 103, '2026-02-01']), []);
+  assert.deepEqual(de([2024, 100, '2025-02-01'], [2024, 230, '2026-02-01']), [], 'another way of counting, not a whole number of times');
+  assert.deepEqual(de([2024, 100, '2025-02-01'], [2024, 200, '2026-02-01', 'DEF 14A']), []);
+  // The same split shows in each period that is written again, and counts once; two of the same size, a year apart, are two.
+  assert.deepEqual(de([2023, 100, '2024-02-01'], [2024, 100, '2025-02-01'], [2023, 300, '2026-02-01'], [2024, 300, '2027-02-01']), [{ de: '2026-02-01', k: 3 }]);
+  assert.deepEqual(de([2022, 100, '2023-02-01'], [2022, 300, '2024-02-01'], [2023, 300, '2024-02-01'], [2023, 900, '2025-02-01']), [{ de: '2024-02-01', k: 3 }, { de: '2025-02-01', k: 3 }]);
+  assert.deepEqual(desdobramentos({}), []);
+});
+
 test('the debt: due later plus due this year, without counting any of it twice', () => {
   const divida = (mais) => { const c = contas(exemplo({ LongTermDebtNoncurrent: undefined, LongTermDebtCurrent: undefined, ShortTermBorrowings: undefined, ...mais })); return [c.divida, c.dividaIncerta]; }, v = (x) => tag([at('2026-09-30', x * E)]);
   assert.deepEqual([contas(exemplo()).divida, contas(exemplo()).fontes.divida.tag], [240, 'LongTermDebtNoncurrent + LongTermDebtCurrent + ShortTermBorrowings']);
@@ -89,6 +132,14 @@ test('a European company: annual accounts, with the international names and its 
   const ano = (a, b, u = 'EUR') => tag([f(ANO(2024), a, '20-F', '2025-03-01'), f(ANO(2025), b, '20-F', '2026-03-01')], u);
   const c = contas({ facts: { 'us-gaap': { NetIncomeLoss: tag([f(ANO(2012), 5 * E, '20-F')]) }, 'ifrs-full': { Revenue: ano(300 * E, 330 * E), ProfitLossAttributableToOwnersOfParent: ano(30 * E, 33 * E), DilutedEarningsLossPerShare: ano(3, 3.3, 'EUR-per-shares'), Borrowings: tag([{ end: '2025-12-31', val: 80 * E, form: '20-F', filed: '2026-03-01', accn: 'x' }], 'EUR') } } });
   assert.deepEqual([c.moeda, c.base, c.ate, c.vendas, c.vendas0, c.lucro, c.lpa, c.divida], ['EUR', 'ano', '2025-12-31', 330, 300, 33, 3.3, 80]);
+});
+
+test('a company that left the stock exchange: it ended its registration and filed nothing since', () => {
+  const lista = (...L) => ({ form: L.map((x) => x[0]), filingDate: L.map((x) => x[1]) });
+  assert.equal(saiu(lista(['15-12G', '2026-11-12'], ['8-K', '2026-11-04'], ['4', '2026-11-04'], ['10-Q', '2026-10-30'])), true);
+  assert.equal(saiu(lista(['15-12B', '2026-11-12'], ['10-Q', '2026-10-30'])), true);
+  assert.equal(saiu(lista(['4', '2026-11-20'], ['15-12G', '2026-11-12'], ['10-Q', '2026-10-30'])), false, 'only one class of its shares');
+  assert.deepEqual([saiu(lista(['10-Q', '2026-10-30'])), saiu(lista()), saiu(undefined)], [false, false, false]);
 });
 
 test('the names people use', () => {
@@ -143,6 +194,9 @@ test('the file: in order of size, with the rates of its currencies, and none at 
   assert.deepEqual([b.empresas[0].anuncios, b.empresas[3].anuncios], [['2026-10-20'], ['2026-02-26']]);
   assert.deepEqual([b.empresas[0].nome, b.empresas[0].oficial], ['Exemplo 11', 'Exemplo 11 Inc.']);
   assert.ok(asked.every((u) => ['data.sec.gov', 'www.ecb.europa.eu'].includes(new URL(u).hostname)));
+  const fora = JSON.stringify({ name: 'Exemplo 12 Inc.', tickers: ['X12'], filings: { recent: { form: ['15-12G', '10-Q'], filingDate: ['2026-11-12', '2026-10-20'], reportDate: ['', '2026-09-30'], items: ['', ''] } } });
+  const semEla = await base({ get: async (url) => (/submissions\/CIK0*12\./.test(url) ? fora : web()(url)), hoje: '2026-12-30', n: 3 });
+  assert.deepEqual(semEla.empresas.map((c) => c.t).slice(0, 3), ['X11', 'X13', 'X14'], 'the one that left the exchange gives its place to the next');
   // The next one takes the place of one that fails; with two missing of three, the old file stays.
   assert.deepEqual((await base({ get: web({ 12: '{' }), hoje: '2026-12-30', n: 3 })).empresas.map((c) => c.t).slice(0, 3), ['X11', 'X13', 'X14']);
   await assert.rejects(base({ get: web({ 12: null, 13: null }), hoje: '2026-12-30', n: 3 }), /only 2 of 3/);

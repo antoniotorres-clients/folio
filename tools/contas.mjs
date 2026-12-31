@@ -2,6 +2,7 @@
 // (tools/empresas.mjs does the calls and the file). Amounts come out in millions of the currency of the accounts.
 // - A figure that is not in the file is null, never zero.
 // - The last figure filed for a period is the one that counts: companies correct and restate.
+// - Only the documents that hold the accounts are read, and what is per share is put per share of today.
 // - "Twelve months" is the last financial year plus this year so far, less the same months of the year before.
 const day = (s) => Date.parse(s) / 864e5, near = (a, b, d) => Math.abs(a - b) <= d;
 const YEAR = 364, M = 1e6;
@@ -33,12 +34,15 @@ const IFRS = {
   later: ['LongtermBorrowings', 'NoncurrentPortionOfNoncurrentBorrowings'], all: ['Borrowings'], now: ['CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings'], part: ['CurrentPortionOfLongtermBorrowings'], short: ['ShorttermBorrowings'],
 };
 const ANNUAL = /^(10-K|20-F|40-F)/;
+// The documents with the accounts. The notice of the annual meeting (DEF 14A) repeats the profit of the year, in some
+// companies in another unit, and comes after the report: it would count as a correction of it.
+const CONTAS = /^(10-K|10-Q|20-F|40-F|8-K|6-K)/;
 
 // The facts of one name, one per period, oldest first.
 export function factos(g, tag) {
   if (!g[tag]) return [];
   const { units } = g[tag], u = Object.keys(units).sort((a, b) => units[b].length - units[a].length)[0], m = new Map();
-  for (const f of units[u] || []) { const k = (f.start || '') + '|' + f.end, o = m.get(k); if (!o || f.filed >= o.filed) m.set(k, { ...f, u, tag }); }
+  for (const f of units[u] || []) { if (!CONTAS.test(f.form)) continue; const k = (f.start || '') + '|' + f.end, o = m.get(k); if (!o || f.filed >= o.filed) m.set(k, { ...f, u, tag }); }
   return [...m.values()].sort((a, b) => a.end.localeCompare(b.end));
 }
 // The facts of several names together; for the same period, the first name in the list. largest: the largest figure
@@ -68,6 +72,25 @@ function twelve(F, month, back = 0) {
   return a && b ? { v: y.val + a.val - b.val, ate: a.end, f: a } : null;
 }
 
+// The splits of the shares: [{ de, k }], oldest first, k new shares for each old one. A report after a split writes the
+// average number of shares of an earlier period again, k times what it was: de is the day of the first one that does, so
+// what was last filed before it is per old share. Two filings of a period with a known split between them show that same one.
+const ACOES = ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted', 'WeightedAverageNumberOfSharesOutstandingBasic'];
+const inteiro = (r) => (r < 1 ? 1 / inteiro(1 / r) : r < 1.75 ? 1.5 : Math.round(r)); // 3 for 2, or a whole number
+export function desdobramentos(g) {
+  const pares = [], E = [];
+  for (const tag of ACOES) for (const u of Object.values((g[tag] || { units: {} }).units)) {
+    const m = new Map();
+    for (const f of u.filter((x) => CONTAS.test(x.form) && x.val > 0).sort((a, b) => a.filed.localeCompare(b.filed))) {
+      const p = f.start + '|' + f.end, o = m.get(p), r = o ? f.val / o.val : 1, k = inteiro(r);
+      if (o && k <= 50 && k >= 1 / 50 && Math.abs(r / k - 1) < 0.01) pares.push({ antes: o.filed, de: f.filed, k });
+      m.set(p, f);
+    }
+  }
+  for (const { antes, de, k } of pares.sort((a, b) => a.de.localeCompare(b.de))) if (!E.some((e) => antes < e.de && e.de <= de)) E.push({ de, k });
+  return E;
+}
+
 // What the company owes to lenders: what is due later plus what is due within a year. Some put the long-term debt due this
 // year inside the short-term borrowings and some apart: a short-term figure at least as large already has it.
 function debt(at) {
@@ -86,7 +109,8 @@ const round = (x) => (x === null || x === undefined || !Number.isFinite(x) ? nul
 export function contas(j) {
   // Of the two sets of names, the one with the latest profit: a company that moved to the other leaves old figures behind.
   const [g, names] = [[j.facts['us-gaap'] || {}, US], [j.facts['ifrs-full'] || {}, IFRS]].sort((a, b) => lastEnd(...b).localeCompare(lastEnd(...a)))[0];
-  const X = Object.fromEntries(['rev', 'ni', 'eps', 'cfo', 'cap', 'op', 'dps', 'dvt'].map((k) => [k, joined(g, names[k], k === 'rev')]));
+  const X = Object.fromEntries(['rev', 'ni', 'eps', 'cfo', 'cap', 'op', 'dps', 'dvt'].map((k) => [k, joined(g, names[k], k === 'rev')])), S = desdobramentos(g);
+  if (S.length) for (const k of ['eps', 'dps']) X[k] = X[k].map((f) => ({ ...f, val: S.reduce((v, s) => (f.filed < s.de ? v / s.k : v), f.val) }));
   const fy = X.rev.concat(X.ni).filter((f) => isYear(f) && ANNUAL.test(f.form) && (f.fp === 'FY' || !f.fp)).sort((a, b) => a.end.localeCompare(b.end)).pop(), month = fy ? +fy.end.slice(5, 7) : 0;
   const t = (k, back) => twelve(X[k], month, back), ni = t('ni'), rev = t('rev'), head = ni || rev;
   if (!head) return null;
@@ -104,7 +128,7 @@ export function contas(j) {
   // A business sold or split off: the last reports restate the sales of the years next to it, and the older ones stay as they
   // were. quebra: the first year restated by more than 5%; the years before it count what the company no longer has.
   const first = new Map();
-  for (const tag of names.rev) for (const u of Object.values((g[tag] || { units: {} }).units)) for (const f of u) { if (!isYear(f)) continue; const k = tag + f.end.slice(0, 7), o = first.get(k); if (!o || f.filed < o.filed) first.set(k, f); }
+  for (const tag of names.rev) for (const u of Object.values((g[tag] || { units: {} }).units)) for (const f of u) { if (!isYear(f) || !CONTAS.test(f.form)) continue; const k = tag + f.end.slice(0, 7), o = first.get(k); if (!o || f.filed < o.filed) first.set(k, f); }
   const restated = Y.find((f) => { const o = first.get(f.tag + f.end.slice(0, 7)); return o && o.filed < f.filed && Math.abs(f.val / o.val - 1) > 0.05; });
   const src = (x) => (x ? { form: x.form, ate: x.end, entregue: x.filed, accn: x.accn, tag: x.tag } : undefined);
   const fontes = { vendas: src(N.rev && N.rev.f), lucro: src(N.ni && N.ni.f), lpa: src(N.eps && N.eps.f), cfo: src(N.cfo && N.cfo.f), invest: src(N.cap && N.cap.f), dps: src(N.dps && N.dps.f), divida: D ? { ...src(D.of[0]), tag: D.of.filter(Boolean).map((x) => x.tag).join(' + ') } : undefined };
