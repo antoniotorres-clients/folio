@@ -1382,6 +1382,17 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 #epNota { max-width: 720px; min-height: 138px; field-sizing: content; font-family: inherit; font-size: var(--fs-text); line-height: 1.5; }
 .epn .fld { max-width: none; }
 .epw dt small { display: block; margin-top: 2px; font-family: var(--f-text); font-size: var(--fs-cap); font-weight: 400; color: var(--ink3); }
+/* Aprender (dev) */
+#aprCorpo { margin-top: 30px; }
+#aprCorpo > .segs { margin-top: 0; margin-bottom: 26px; }
+.passos { list-style: none; margin: 26px 0 0; padding: 0; max-width: 760px; }
+.passos li { padding: 18px 0 20px; border-top: 1px solid var(--line); break-inside: avoid; }
+.passos h2 { display: inline; margin: 0 10px 0 0; font-size: var(--fs-lede); }
+.passos p { margin: 8px 0 0; line-height: 1.55; color: var(--ink2); }
+.passos .row { align-items: center; margin-top: 14px; }
+.passos .chk { margin: 0; }
+#empresas-preco, #empresas-lado, #empresas-nota { scroll-margin-top: 24px; }
+@media screen and (max-width: 1199px) { #empresas-preco, #empresas-lado, #empresas-nota { scroll-margin-top: 76px; } }
 /* Radar de Fundos (dev) */
 #radar .row .chk { align-self: flex-end; margin: 0 0 11px; }
 #rdCorpo { margin-top: 30px; }
